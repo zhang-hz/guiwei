@@ -186,7 +186,8 @@ GitHub Release 链未启用时，生产部署使用本地包：构建在开发�
 
 - 只推版本 tag，不推 `latest` 等移动 tag，保持发布单元不可变；镜像 digest 写入 Release 说明，便于与 `build-info.json` 的 commit/tag 对齐。
 - GHCR 是分发渠道，不是部署来源：`ops deploy` 仍消费 Release 中的镜像 tar 与 `SHA256SUMS`，不直接拉取 registry；公开镜像不携带生产凭据。
-- 发布 job 需要 `contents: write` 与 `packages: write`；其余 job 与顶层保持只读。
+- API 与 Worker 镜像推送失败即终止发布；Renderer 镜像带 provenance/attestation，GHCR 对 Actions token 可能拒绝其 manifest，失败只记录告警，Release 继续并以镜像 tar 提供 renderer。
+- 发布 job 需要 `contents: write`、`packages: write` 与 `attestations: write`；其余 job 与顶层保持只读。
 - 首次推送后由维护者把包可见性设为 public，再在 README 中作为公共入口列出。
 
 ## 4. 契约与失败语义
