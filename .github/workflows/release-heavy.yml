@@ -109,6 +109,7 @@ jobs:
     permissions:
       contents: write
       packages: write
+      attestations: write
     env:
       CHANNEL_REASON: ${{ needs.detect.outputs.reason }}
     steps:
@@ -235,7 +236,18 @@ jobs:
             echo "## 公共容器镜像"
             echo
           } >> "$RUNNER_TEMP/release-notes.md"
-          for name in api worker renderer; do
+          # renderer 镜像包含 provenance/attestation，GHCR 对 Actions token 可能拒绝 manifest；
+          # 失败只记录告警，Release 仍以镜像 tar 资产提供 renderer。
+          if docker tag "guiwei/renderer:$TAG" "ghcr.io/$OWNER/renderer:$TAG" \
+             && docker push "ghcr.io/$OWNER/renderer:$TAG"; then
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/$OWNER/renderer:$TAG" 2>/dev/null || true)
+            echo "- \`ghcr.io/$OWNER/renderer:$TAG\`（\`$digest\`）" >> "$RUNNER_TEMP/release-notes.md"
+            echo "pushed ghcr.io/$OWNER/renderer:$TAG ($digest)"
+          else
+            echo "::warning::renderer GHCR 推送失败，Release 继续；renderer 镜像仍在 Release 资产中"
+            echo "- \`renderer\`：GHCR 推送未完成，使用 Release 中的镜像 tar" >> "$RUNNER_TEMP/release-notes.md"
+          fi
+          for name in api worker; do
             src="guiwei/$name:$TAG"
             dst="ghcr.io/$OWNER/$name:$TAG"
             docker tag "$src" "$dst"

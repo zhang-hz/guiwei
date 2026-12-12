@@ -21,13 +21,13 @@
 |---|---|---|---|---|---|
 | `.github/workflows/ci.yml` | `pull_request`、`push` 到 `master` | `contents: read` | 同 ref 可取消旧运行（ci 与 docs 两个 job 共享） | 20 / 25 分钟 | 检查报告（非部署资产） |
 | `.github/workflows/db-pr.yml` | `pull_request` 且改动数据库面路径 | `contents: read` | 同 ref 可取消旧运行 | 35 分钟 | 数据库检查报告（非部署资产） |
-| `.github/workflows/release-light.yml` | `push` tag `v*.*.*` 且通道判定为 light | 顶层 `contents: read`；发布 job `contents: write` + `packages: write` | 同一 tag 串行，不取消 | detect 5 / 发布 75 分钟 | GitHub Release 资产 + GHCR 镜像 |
-| `.github/workflows/release-heavy.yml` | `push` tag `v*.*.*` 且通道判定为 heavy | 顶层 `contents: read`；发布 job `contents: write` + `packages: write` | 同一 tag 串行，不取消 | detect 5 / 发布 90 分钟 | GitHub Release 资产 + GHCR 镜像 |
+| `.github/workflows/release-light.yml` | `push` tag `v*.*.*` 且通道判定为 light | 顶层 `contents: read`；发布 job `contents: write` + `packages: write` + `attestations: write` | 同一 tag 串行，不取消 | detect 5 / 发布 75 分钟 | GitHub Release 资产 + GHCR 镜像 |
+| `.github/workflows/release-heavy.yml` | `push` tag `v*.*.*` 且通道判定为 heavy | 顶层 `contents: read`；发布 job `contents: write` + `packages: write` + `attestations: write` | 同一 tag 串行，不取消 | detect 5 / 发布 90 分钟 | GitHub Release 资产 + GHCR 镜像 |
 | `.github/workflows/warm.yml` | 每日定时、`workflow_dispatch` | `contents: read` | 可取消 | 20 分钟 | 无（只写 pnpm 缓存） |
 
 Runner 统一为 GitHub 托管 Linux，不使用自托管 Runner；Node 与 pnpm 版本由仓库声明（`.nvmrc`、`packageManager`），依赖安装只使用锁文件。第三方 Action 固定到完整 commit，基础镜像固定 digest，不使用浮动 tag。workflow 直接以 `bash infra/prod/scripts/ops.sh` 调用仓库入口，不安装宿主控制面、不接触 `/srv/example-prod`、不执行 `deploy`/`rollback`/`restore` 等变更命令。
 
-`:ci`、`:db-pr`、`warm` 为只读 workflow；发布 workflow 的写权限只落在包含 `gh release create` 的发布 job（`contents: write` + `packages: write`），detect job 与其余 job 继承顶层只读权限。所有 workflow 都声明 `concurrency.group`：CI 与 PR 检查按 ref 取消旧运行，发布按 tag 串行且不取消进行中的上传。
+`:ci`、`:db-pr`、`warm` 为只读 workflow；发布 workflow 的写权限只落在包含 `gh release create` 的发布 job（`contents: write` + `packages: write` + `attestations: write`），detect job 与其余 job 继承顶层只读权限。所有 workflow 都声明 `concurrency.group`：CI 与 PR 检查按 ref 取消旧运行，发布按 tag 串行且不取消进行中的上传。
 
 ## 3. `ci.yml`
 
@@ -147,7 +147,7 @@ detect（heavy）
 
 ### 5.4 公共发布行为
 
-- 发布 job 的 `contents: write` 只用于创建/上传/发布 Release 与按保留策略删除旧 Release；`packages: write` 只用于把同一批镜像推送到 GHCR；不申请 `id-token` 或其他作用域。
+- 发布 job 的 `contents: write` 只用于创建/上传/发布 Release 与按保留策略删除旧 Release；`packages: write` 与 `attestations: write` 只用于把同一批镜像（含 provenance）推送到 GHCR；不申请 `id-token` 或其他作用域。
 - 发布不使用 Environment 人工审批：tag 由 tag 保护规则限制创建、禁止更新与删除，发布准入由规则与 workflow 前置校验承担。
 - 站点构建必须显式传生产 CDN 基址：workflow 从 `vars.PRODUCTION_CDN_BASE_URL` 注入 `OPS_ASSET_BASE_URL` 并设置 `OPS_REQUIRE_ASSET_BASE_URL=1`；缺失或非 `https://` 时在构建前失败。
 - 资产上传前先做构建预算检查与磁盘清理，构建后 `df`/目录大小写入日志，避免 Runner 磁盘耗尽导致半成品。
@@ -164,7 +164,7 @@ detect（heavy）
 | `control-plane-<tag>.tar.gz` | 宿主 `ops` 脚本、systemd 单元、compose 文件、非密钥 env 模板、SQL、安装清单与 revision/能力标记；不含入口配置 | `infra/prod/` 白名单 | `ops deploy`/`ops rollback --with-control-plane` 安装与恢复控制面 |
 | `seed-<tag>.tar.gz` | minimal seed 数据包 | seed 构建 | `--fresh-db` 初始化 |
 | `SHA256SUMS` | 上述六个可部署资产的 SHA-256 | 构建后生成 | 下载完整性校验 |
-| GHCR 镜像 | `ghcr.io/<owner>/<repo>/{api,worker,renderer}:<tag>` | 与 Release 同一批镜像重新打标 | 外部分发；不参与部署校验 |
+| GHCR 镜像 | `ghcr.io/<owner>/<repo>/{api,worker}:<tag>` 必需；`renderer:<tag>` best-effort | 与 Release 同一批镜像重新打标 | 外部分发；renderer 失败时仍以 Release 镜像 tar 提供；不参与部署校验 |
 | `build-info.json` | release-id/tag、commit、构建来源、工作树状态、构建时间、Node/pnpm/Docker、资产摘要 | 构建后生成 | 来源与工具链核对 |
 | `release.json` | bundle 清单、manifest 摘要与独立校验结果 | 构建后生成 | 部署侧读取与审计 |
 
