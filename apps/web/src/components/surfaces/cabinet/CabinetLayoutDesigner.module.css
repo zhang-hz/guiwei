@@ -1,0 +1,438 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 柜体正视图布局编辑器的私有视觉（手机、平板与 PC 共用；平台只改变高度与控件密度）。
+ *
+ * 职责：视觉值自原页面样式原样迁移（取值未改），由 `CabinetLayoutDesigner`
+ * 独占消费；页面/功能样式不再声明这些视觉。
+ *
+ * 边界：不承担柜体结构计算与拖拽数据（纯函数在 `features/cabinet/model`），也不定义共享控件。
+ *
+ * 状态语义：选中态读组件输出的 `aria-pressed`，拖拽态读 `data-dragging`，不再使用 `.is-active`。
+ * 宽度适配：组件内部手机档用 `@container app`（应用内容容器），不按设备档属性反推宽度。
+ */
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolbarLabel {
+  margin-right: auto;
+  color: var(--label-2);
+  font: var(--type-table-header);
+}
+
+.presets {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.preset,
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--label-2);
+  background: var(--surface);
+  border: 1px solid transparent;
+  font: var(--t-caption-2);
+  line-height: 1;
+}
+
+.preset[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+.tool:disabled {
+  opacity: 0.4;
+}
+
+.columns {
+  display: flex;
+  gap: 4px;
+}
+
+.columnTab {
+  min-width: 0;
+  overflow: hidden;
+  height: 25px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--label-3);
+  background: transparent;
+  font: var(--t-tab);
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.columnTab[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.stage {
+  position: relative;
+  height: 250px;
+  padding: 8px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, #f7f0e4 0%, #ede3d2 100%);
+  box-shadow: inset 0 0 0 1px rgba(92, 74, 55, 0.12);
+  touch-action: none;
+  user-select: none;
+}
+
+.desktop .stage {
+  height: 320px;
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--wood-frame);
+  box-shadow:
+    0 18px 28px -24px rgba(56, 40, 24, 0.7),
+    inset 0 0 0 5px var(--wood-edge),
+    inset 0 0 0 6px rgba(83, 62, 40, 0.2);
+}
+
+.section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 5px solid var(--wood-edge);
+}
+
+.section:last-child {
+  border-right: 0;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 24px;
+  border: 0;
+  border-bottom: 3px solid var(--wood-edge);
+  background: linear-gradient(180deg, rgba(255, 253, 248, 0.78), rgba(244, 235, 220, 0.55));
+  color: var(--label-3);
+  overflow: hidden;
+}
+
+.section > .row:last-of-type {
+  border-bottom: 0;
+}
+
+.row[data-kind="drawer"] {
+  background: linear-gradient(180deg, #f4ece0, #e8dccb);
+}
+
+.row[data-kind="hanging"] {
+  background: linear-gradient(180deg, rgba(247, 243, 234, 0.8), rgba(232, 220, 201, 0.5));
+}
+
+.row[aria-pressed="true"] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--clay) 18%, transparent), color-mix(in srgb, var(--clay) 8%, transparent));
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.rowLabel {
+  position: relative;
+  z-index: var(--z-local-1);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 251, 244, 0.7);
+  font: var(--t-tab);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.drawer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32%;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--wood-handle);
+}
+
+.rod {
+  position: absolute;
+  top: 18%;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--wood-rod);
+}
+
+.slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(126, 104, 78, 0.25);
+  pointer-events: none;
+}
+
+.shelfHandle,
+.columnHandle {
+  position: absolute;
+  z-index: var(--z-local-4);
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.shelfHandle {
+  left: 4px;
+  right: 4px;
+  height: 14px;
+  transform: translateY(-50%);
+  cursor: row-resize;
+}
+
+.shelfHandle::after {
+  content: "";
+  position: absolute;
+  left: 35%;
+  right: 35%;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  background: rgba(255, 252, 245, 0.1);
+  transition: background 120ms ease;
+}
+
+.shelfHandle:hover::after,
+.shelfHandle:focus-visible::after,
+.shelfHandle[data-dragging="1"]::after {
+  background: var(--accent);
+}
+
+.columnHandle {
+  top: 4px;
+  bottom: 4px;
+  width: 18px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+}
+
+.columnHandle::after {
+  content: "";
+  position: absolute;
+  top: 30%;
+  bottom: 30%;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.columnHandle:hover::after,
+.columnHandle:focus-visible::after,
+.columnHandle[data-dragging="1"]::after {
+  background: var(--accent);
+}
+
+.editbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.selection {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 118px;
+}
+
+.selection b {
+  color: var(--label);
+  font: var(--t-caption-2);
+}
+
+.selection span {
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+
+.kinds {
+  display: flex;
+  gap: 3px;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  color: var(--label-2);
+  background: var(--surface);
+  border: 1px solid transparent;
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+.kind[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 30%, transparent);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--label-2);
+  background: transparent;
+}
+
+.stepper b {
+  color: var(--label);
+  font-size: var(--text-badge);
+}
+
+.capacityInput {
+  width: 46px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--t-caption-2);
+  text-align: center;
+}
+
+.capacityInput::placeholder {
+  color: var(--label-3);
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--separator);
+  color: var(--label-2);
+  background: transparent;
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+.action:disabled {
+  opacity: 0.35;
+}
+
+.hint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+
+@container app (max-width: 759px) {
+  .root {
+    padding: 10px;
+  }
+
+  .stage {
+    height: 280px;
+  }
+
+  .toolbarLabel {
+    width: 100%;
+  }
+
+  .editbar {
+    align-items: flex-start;
+  }
+
+  .actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .action {
+    flex: 1;
+    justify-content: center;
+    height: 32px;
+  }
+
+  .kind {
+    height: 30px;
+  }
+
+  .columnTab {
+    font-size: var(--text-tab);
+  }
+}
+
+/* 拖拽手柄用 accent 焦点环，避免浏览器默认黑色描边破坏视觉。 */
+.row:focus-visible,
+.shelfHandle:focus-visible,
+.columnHandle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+}

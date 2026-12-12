@@ -1,0 +1,67 @@
+/* 层：components（已收层）｜owner：共享桌面组件（ToastHost）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：轻提示栈的定位、逐条提示的排版与 tone 图标色。
+ * 材质由共享 `.glass` / `.glass--thick` / `.glass--flat` 提供；ToastHost 只在管理台壳层
+ * 挂载，栈底位置按管理台状态栏高度让位（`--adm-statusbar-h`），避免遮挡状态栏。
+ */
+
+
+@layer components {
+.stack {
+  position: absolute;
+  left: 50%;
+  /* 管理台状态栏固定占用底部 30pt；提示栈在其上方 16pt，不压住状态栏文字。 */
+  bottom: calc(var(--adm-statusbar-h) + 16px);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(92%, 480px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  color: var(--label);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+  text-align: left;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 1px;
+}
+
+.toastSuccess .icon {
+  color: var(--success);
+}
+
+.toastError .icon {
+  color: var(--danger);
+}
+
+.toastInfo .icon {
+  color: var(--slate);
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin-top: 2px;
+  color: var(--label-2);
+  font: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+}

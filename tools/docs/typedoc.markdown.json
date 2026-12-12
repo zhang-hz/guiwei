@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/typedoc/typedoc-config.schema.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "entryPointStrategy": "resolve",
+  "readme": "none",
+  "entryFileName": "index",
+  "outputFileStrategy": "members",
+  "hideBreadcrumbs": true,
+  "hidePageHeader": true,
+  "hidePageTitle": false,
+  "useCodeBlocks": true,
+  "expandObjects": true,
+  "expandParameters": true,
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "skipErrorChecking": true,
+  "disableGit": true,
+  "disableSources": true,
+  "validation": {
+    "invalidLink": true,
+    "notExported": true,
+    "notDocumented": false
+  }
+}

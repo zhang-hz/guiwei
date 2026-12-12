@@ -1,0 +1,25 @@
+# 公开导出脱敏映射模板（TSV）。
+#
+# 每行两个字段：原文<TAB>替换值；`#` 开头为注释。文件必须放在源仓库之外，
+# 且不得提交到任何仓库。public-export.sh 只回显替换文件数/次数，不回显原文或替换值。
+#
+# 建议的公开替换值（按类别，仅示例，不写真实值）：
+#   生产 VPS/私网 IPv4       RFC 5737 文档地址（203.0.113.10 / 198.51.100.10）
+#   内部域名                 example 域名
+#   开发/测试主机            RFC 5737 文档地址
+#   主机路径                 /srv/example（示例根，非真实目录）
+#   OSS bucket / endpoint    example-bucket / oss-cn-example.invalid
+#   SSH 别名                 jump-host / prod-host
+#   个人邮箱                 ops@example.com
+#   证书/主机指纹            <FINGERPRINT>
+#   个人账号                 maintainer
+#
+# 注意：
+# - 原文至少 3 字符；脚本按长度从长到短替换，避免短串先破坏长串；
+# - 不要替换公开产品域名、公开 CDN 域名、公开文档 URL 与代码标识符；
+# - 替换后必须重跑门禁；critical/high 清零才允许 --apply；
+# - 代码/测试夹具的替换可能改变断言，需在公开仓运行 ci profile 验证（由 Lead 执行）。
+#
+# 示例行（取消注释前替换为仓库外的真实值；不要提交真实值）：
+# <PROD_IP>	203.0.113.10
+# <TEST_DOMAIN>	guiwei.example.com

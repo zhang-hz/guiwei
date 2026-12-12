@@ -1,0 +1,28 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 待归位页面多选入口的组件私有视觉。
+ *
+ * 职责：多选入口胶囊的主/禁用/按下三态颜色、圆角与字级。
+ *
+ * 边界：不承担多选状态机与批量动作（见 features/batch）；页面根留白在页面布局文件。
+ */
+
+@layer components {
+.selectMode {
+  border-radius: 17px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: var(--t-caption);
+}
+
+.selectMode:disabled {
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.selectMode[aria-pressed="true"] {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+}

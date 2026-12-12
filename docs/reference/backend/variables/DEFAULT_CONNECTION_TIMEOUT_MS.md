@@ -1,0 +1,7 @@
+# Variable: DEFAULT\_CONNECTION\_TIMEOUT\_MS
+
+```ts
+const DEFAULT_CONNECTION_TIMEOUT_MS: 5000 = 5_000;
+```
+
+默认建连超时（毫秒）。

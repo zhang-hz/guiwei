@@ -1,0 +1,60 @@
+# 职责：只对改动数据库面的 PR 执行唯一测试入口 `ops test --profile db`，在隔离 Runner 上验证空库迁移与后端集成。
+# 边界：只由 PR 触发、只读仓库内容；不构建发布产物、不创建 Release、不部署、不持有生产凭据。
+# 依赖方向：workflow 只调用仓库公开入口 `infra/prod/scripts/ops.sh`，不直接调用迁移运行器、数据库客户端或测试 runner。
+# 关键不变量：触发路径仅限迁移、对账 SQL 与宿主 SQL 三个目录；权限仅 contents: read；db 适配器使用一次性 PostgreSQL。
+name: db-pr
+
+on:
+  pull_request:
+    paths:
+      - packages/backend/migrations/**
+      - scripts/db/reconcile/**
+      - infra/prod/sql/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-pr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  db:
+    name: ops test (db)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      # Runner 使用国际源；db 适配器在一次性 PostgreSQL 上执行空库迁移与后端集成测试。
+      npm_config_registry: https://registry.npmjs.org
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 安装固定 pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+          run_install: false
+
+      - name: 安装固定 Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖（锁定文件）
+        run: pnpm install --frozen-lockfile
+
+      - name: 运行 db profile
+        run: bash infra/prod/scripts/ops.sh test --profile db
+
+      - name: 上传检查报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-report
+          path: .artifacts/ci/
+          if-no-files-found: warn
+          retention-days: 14

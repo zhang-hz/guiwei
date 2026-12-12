@@ -1,0 +1,20 @@
+// API 测试工程类型检查：包含 src 与 test（不产出 JS），与 build 工程分离。
+// 解析模式用 bundler/preserve（Vitest 由 Vite 解析模块），测试可直接复用仓库 tests/helpers。
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  // vitest globalSetup 仅在测试运行时由 Vite 加载，且导入仓库根 tests/helpers；由根 tsconfig.test 统一类型检查。
+  "exclude": ["test/support/global-setup.ts"]
+}

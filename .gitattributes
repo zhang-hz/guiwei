@@ -1,0 +1,9 @@
+# Git 换行策略。
+#
+# 提交钩子由 Git 交给 sh 解释 shebang 执行；若检出为 CRLF，`#!/usr/bin/env node` 会把 CR 当作
+# 解释器名的一部分而失败。因此钩子脚本与 Node 脚本在版本库与检出中固定为 LF。
+scripts/hooks/pre-commit text eol=lf
+*.mjs text eol=lf
+
+# Windows PowerShell 脚本按 CRLF 检出，避免旧版 PowerShell 解析异常。
+*.ps1 text eol=crlf

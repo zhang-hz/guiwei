@@ -1,0 +1,339 @@
+/* 层：components｜owner：标签码组件私有视觉（码胶囊/扫码结果/转移确认）。 */
+@layer components {
+
+.codeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 100%;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.codeText {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  user-select: all;
+  color: var(--label);
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  min-width: var(--touch-target);
+  margin: -10px;
+  border-radius: var(--r-pill);
+  color: var(--label-2);
+}
+
+.copyButton:active {
+  color: var(--accent);
+}
+
+/* ---------- 扫码结果 ---------- */
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4) 0 var(--sp-6);
+}
+
+.resultNotice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  color: var(--label-2);
+}
+
+.resultTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-3);
+}
+
+.resultText {
+  margin: 0;
+  max-width: 34em;
+  color: var(--label-2);
+  font: var(--t-body);
+}
+
+.diagnostic {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  word-break: break-all;
+}
+
+.resultActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.secondaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.permissionNote {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* 行内失败说明：复制失败/加入待归位失败等只在这里出现，不用全局 Toast。 */
+.inlineNoteError {
+  margin: 0;
+  color: var(--danger);
+  font: var(--t-caption);
+}
+
+/* 行内成功确认：动作成功后原地给结果，不弹浮层。 */
+.inboxNote {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.hitHero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.hitPhoto,
+.hitIcon {
+  width: 84px;
+  height: 84px;
+  flex: 0 0 84px;
+  border-radius: var(--r-md);
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.hitIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--label-2);
+}
+
+.hitBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hitTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-3);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 结果标题是程序化焦点目标（tabIndex=-1，供读屏先读「找到了什么」），不是交互控件：
+ * 保留焦点语义但去掉可见焦点环，避免标题读起来像输入框。
+ */
+.hitTitle:focus,
+.hitTitle:focus-visible {
+  outline: none;
+}
+
+.hitMeta {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.hitCode {
+  margin: 0;
+  color: var(--label-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.location {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--t-subhead);
+  overflow-wrap: anywhere;
+}
+
+/* 更多动作面板：一种主操作形态 + 破坏性动作独占一行。 */
+.moreActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+}
+
+/* ---------- 转移 ---------- */
+
+.transferPicker,
+.transferConfirm,
+.transferResult {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.targetRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) var(--sp-1);
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+
+.targetRow:active {
+  background: var(--surface-2);
+}
+
+.targetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.targetTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.targetCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.transferPair,
+.timeline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.transferEffects {
+  margin: 0;
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.dangerText {
+  color: var(--danger);
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-target);
+  font: var(--t-body);
+  color: var(--label);
+}
+
+.checkRow input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.warnNote,
+.errorNote,
+.mutedNote {
+  margin: 0;
+  font: var(--t-footnote);
+}
+
+.warnNote {
+  color: var(--warning);
+}
+
+.errorNote {
+  color: var(--danger);
+}
+
+.mutedNote {
+  color: var(--label-3);
+}
+
+/* ---------- 停用换码 ---------- */
+
+.retireBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  font: var(--t-body);
+  color: var(--label-2);
+}
+
+.reasonGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reasonGroup legend {
+  padding: 0 0 var(--sp-1);
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.reasonOption {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-target);
+  color: var(--label);
+}
+
+.reasonOption input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+}

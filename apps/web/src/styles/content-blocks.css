@@ -1,0 +1,631 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   共享内容块（L1）
+   -------------------------------------------------------------------------
+   页面里反复出现的「可点信息卡 / 媒体卡 / 行动瓦片 / 统计块 / 提醒行 / 步骤引导 / 页脚」
+   在这里拥有唯一视觉实现。页面 CSS 只负责这些块的排布（网格、顺序、宽度），
+   不再声明字体、颜色、背景、圆角、阴影。
+
+   命名按领域含义：EntryCard、MediaCard、ReminderRow、RoomCard、ActionTile、StatBlock、
+   SetupGuide；每个块至少有 Home + Spaces / Notifications 两个真实消费页，
+   组件归属 `components/layout`，视觉只在这里实现一次。
+   ========================================================================= */
+
+/* ---- 应用内扫码取景（相机画面 + 中央框 + 状态文案） ----
+   认证页扫码与条码页共用同一种「相机画面 + 中央取景框」表面；布局与视觉都归 L1，
+   页面 CSS 不再声明屏幕尺寸、边框与字体，避免功能层复制视觉。 */
+
+@layer components {
+.pair-scan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--auth-measure);
+  margin: 0 auto;
+}
+
+.pair-scan__stage {
+  position: relative;
+  width: 100%;
+  max-height: 46dvh;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: #111;
+  box-shadow: var(--shadow-sm);
+}
+
+.pair-scan__stage[hidden] {
+  display: none;
+}
+
+.pair-scan__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pair-scan__frame {
+  position: absolute;
+  inset: 14% 18%;
+  border: 2px solid rgb(255 255 255 / 0.92);
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.28);
+  pointer-events: none;
+}
+
+.pair-scan__message {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  text-align: center;
+}
+
+.pair-scan__message--error {
+  color: var(--danger);
+}
+
+.pair-scan__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pair-scan__actions .btn {
+  flex: 1;
+}
+
+/* ---- EntryCard：图标 + 标题/说明 + 尾部动作 ---- */
+.entry-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 0;
+  padding: 12px 14px;
+  border-radius: 22px;
+  text-align: left;
+  background: linear-gradient(
+    118deg,
+    color-mix(in oklab, var(--accent) 15%, var(--surface)) 0%,
+    color-mix(in oklab, var(--accent) 5%, var(--surface)) 58%,
+    var(--surface) 100%
+  );
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.entry-card:active {
+  transform: scale(0.99);
+}
+
+.entry-card__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface));
+}
+
+.entry-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.entry-card__title {
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+}
+
+.entry-card__hint {
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  color: var(--label-2);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry-card__arrow {
+  color: var(--label-3);
+  flex: none;
+}
+
+/* ---- MediaCard：服务端缩略图 + 名称 + 位置 ----
+ * 首页横向条与空间页柜体网格共用；卡片宽度由容器决定（手机横向条 124，
+ * 网格列内 100%），视觉（缩略图/名称/说明/徽标）只有这一份。
+ */
+.media-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 124px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  text-align: left;
+  scroll-snap-align: start;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* 网格容器：柜体卡等多列媒体卡；列宽与间距属于布局，视觉仍由 media-card 提供。 */
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.media-grid > * {
+  min-width: 0;
+}
+
+.media-grid .media-card {
+  width: auto;
+}
+
+/* 网格列内的缩略图填满列宽；横向条（Home）仍保持 124 方块。 */
+.media-grid .media-card__thumb,
+.media-grid .media-card__thumb-fallback {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.media-grid .media-card__meta {
+  width: auto;
+}
+
+.media-card:active {
+  transform: scale(0.98);
+}
+
+.media-card__thumb {
+  width: 124px;
+  height: 124px;
+  border-radius: var(--r-md);
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.media-card__thumb-fallback {
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label-3);
+}
+
+/* 等距柜子插画占位：SVG 填满缩略图，调用方不再写尺寸。 */
+.media-card__glyph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.media-card__glyph > svg {
+  width: 92%;
+  height: 92%;
+}
+
+/* 缩略图语义徽标（例如柜体「3D」）：浮在缩略图右上角。 */
+.media-card__badge {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  font: var(--t-badge);
+  letter-spacing: var(--tracking-badge);
+  pointer-events: none;
+}
+
+.media-card__name {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.media-card__meta {
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--label-2);
+  width: 124px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- ActionTile：图标 + 标签的行动瓦片 ---- */
+.tile {
+  flex: 1 0 82px;
+  min-width: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 6px 11px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font: var(--t-label);
+  letter-spacing: var(--tracking-label);
+  color: var(--label);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.tile:active {
+  transform: scale(0.97);
+}
+
+.tile:disabled {
+  opacity: 0.55;
+}
+
+.tile__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.tile__icon--accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tile__icon--sage {
+  background: color-mix(in oklab, var(--sage) 16%, transparent);
+  color: var(--sage);
+}
+
+.tile__icon--ochre {
+  background: color-mix(in oklab, var(--ochre) 18%, transparent);
+  color: var(--ochre);
+}
+
+.tile__icon--slate {
+  background: color-mix(in oklab, var(--slate) 16%, transparent);
+  color: var(--slate);
+}
+
+/* ---- StatBlock：数值 + 标签（四列、顶部细分隔线） ---- */
+.stat-block {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3) 0 0;
+  min-width: 0;
+  border-top: 1px solid var(--separator);
+}
+
+.stat-block__item {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-block__value {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-2);
+  letter-spacing: var(--tracking-title-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-block__label {
+  color: var(--label-3);
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+/* ---- ReminderRow：色点 + 标题/说明 ---- */
+.reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+
+.reminder-row + .reminder-row {
+  margin-top: 6px;
+}
+
+/* 只有整行可点的提醒行才有按压反馈；规则/偏好行由尾部开关反馈。 */
+button.reminder-row:active {
+  background: var(--surface-2);
+}
+
+.reminder-row__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.reminder-row__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 尾部槽：提醒规则/偏好的开关；整行不可点时由它提供唯一操作。 */
+.reminder-row__trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.reminder-row__title {
+  overflow: hidden;
+  color: var(--label);
+  font: var(--t-headline);
+  letter-spacing: var(--tracking-headline);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-row__caption {
+  overflow: hidden;
+  color: var(--label-2);
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 长说明（提醒偏好/规则）允许两行：覆盖默认单行 nowrap，由 .u-clamp-2 负责截断。 */
+.reminder-row__caption.u-clamp-2 {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---- 房间卡：等距插画 + 名称 + 柜子数 ---- */
+.room-card {
+  position: relative;
+  height: 148px;
+  border-radius: 24px;
+  padding: 14px;
+  overflow: hidden;
+  text-align: left;
+  background: linear-gradient(
+    152deg,
+    var(--surface) 30%,
+    color-mix(in oklab, var(--tint-soft) 72%, var(--surface))
+  );
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.room-card:active {
+  transform: scale(0.985);
+}
+
+.room-card__name {
+  display: -webkit-box;
+  position: relative;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: var(--t-title-3);
+  letter-spacing: var(--tracking-title-3);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.room-card__meta {
+  display: block;
+  position: relative;
+  margin-top: 3px;
+  padding-right: 26px;
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-card__glyph {
+  position: absolute;
+  right: -18px;
+  bottom: -14px;
+  width: 132px;
+  height: 132px;
+  opacity: 0.96;
+  pointer-events: none;
+}
+
+/* ---- 步骤引导 ---- */
+.setup-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--card-tint);
+  box-shadow: var(--shadow-sm);
+}
+
+.setup-guide__step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setup-guide__index {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: var(--weight-semibold) var(--text-footnote)/var(--leading-footnote) var(--font-ui);
+  letter-spacing: var(--tracking-footnote);
+}
+
+.setup-guide__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setup-guide__title {
+  color: var(--label);
+  font: var(--t-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+.setup-guide__caption {
+  color: var(--label-2);
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.stock-empty {
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--label-3);
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+  text-align: center;
+}
+
+/* ---- 家庭页：角色徽标、关于卡、页脚 ---- */
+.role-badge {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font: var(--t-badge);
+  letter-spacing: var(--tracking-badge);
+  color: var(--label-2);
+  background: var(--surface-2);
+  flex: none;
+}
+
+.role-badge--owner,
+.role-badge--admin {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.about-card__title {
+  font: var(--t-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+/* ---- 表单分组：多个字段组之间的分隔 ---- */
+.field-group + .field-group {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--separator);
+}
+
+/* ---- AI 用量 ---- */
+.usage-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.usage-row__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+/* ---- 长链接/安全码：等宽字体的可复制块 ---- */
+.code-link {
+  display: block;
+  padding: var(--sp-3);
+  overflow-wrap: anywhere;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  letter-spacing: var(--tracking-caption);
+  word-break: break-all;
+}
+
+.security-warning {
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  font: var(--t-footnote);
+}
+
+.security-codes__title {
+  color: var(--label);
+  font: var(--t-title-3);
+  letter-spacing: var(--tracking-title-3);
+}
+
+.security-code {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+}
+
+@layer components {
+
+/* 深色方向：房间与柜子插画纸片般沉下去，房间卡表面改用低对比渐变。 */
+:root[data-mood="dusk"] .room-card__glyph {
+  filter: brightness(0.78) saturate(0.88);
+}
+
+:root[data-mood="dusk"] .room-card {
+  background: linear-gradient(
+    152deg,
+    color-mix(in oklab, var(--surface) 88%, var(--tint-soft)),
+    var(--surface)
+  );
+}
+}

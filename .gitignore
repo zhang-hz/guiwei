@@ -1,0 +1,64 @@
+# 依赖
+node_modules/
+.pnp.*
+.yarn/
+pnpm-store/
+
+# 构建产物
+dist/
+build/
+coverage/
+apps/*/dist/
+
+# 文档站缓存与构建
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+.vitepress/cache/
+.vitepress/dist/
+
+# 环境与密钥
+.env
+.env.*
+!.env.example
+*.pem
+
+# 包管理器锁文件：工作区统一使用 pnpm，仅提交 pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
+# 测试与运行产物
+playwright-report/
+test-results/
+.artifacts/
+*.log
+.tmp*
+tmp/
+
+# 本机性能遥测（采集于真实设备/隔离浏览器，作为本机证据保留，不进入版本库）
+apps/web/perf-logs/
+
+# TypeScript 增量构建信息
+*.tsbuildinfo
+
+# Python 缓存（宿主运维脚本测试运行产生）
+__pycache__/
+*.pyc
+
+# 编辑器/系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 进度型历史截图：仅作本机证据，不进入版本库（设计定稿截图 docs/design/shots 纳入版本库）
+docs/progress/shots/
+/docs/progress/evidence/
+.dsh-stratch/
+
+# 独立控制平面与临时候选 Git 仓库（均不属于应用仓库）
+/tools/guiwei-ops/
+/tools/guiwei-app-*/
+/tools/guiwei-ops-*/
+
+# 字体生成缓存（源字体/词频原始数据，不入库；产物入库，见 tools/fonts/README.md）
+tools/fonts/.cache/

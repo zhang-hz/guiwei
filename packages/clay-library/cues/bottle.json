@@ -1,0 +1,62 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "bottle",
+  "family": "container.revolve",
+  "displayName": "水瓶",
+  "categoryHints": [
+    "食品与干货",
+    "洗漱与个护"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "tall",
+    "symmetry": "axial"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "瓶肩收口",
+      "geometric": "Lathe 封口轮廓在 0.7–0.9 高度收窄"
+    },
+    {
+      "id": "CU2",
+      "text": "顶部瓶盖",
+      "geometric": "盖沿与瓶颈对齐的短 Cyl"
+    },
+    {
+      "id": "CU3",
+      "text": "正面环标",
+      "geometric": "贴在瓶身 +Z 面的环状薄标签"
+    }
+  ],
+  "negative": [
+    "不是直筒罐",
+    "不是软包"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.65,
+      0.85
+    ],
+    "neckRatio": [
+      0.3,
+      0.55
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Cyl",
+    "Lathe"
+  ],
+  "fewShotRefs": [
+    "thermos",
+    "jar"
+  ]
+}

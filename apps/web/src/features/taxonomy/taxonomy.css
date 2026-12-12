@@ -1,0 +1,116 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+@layer pages {
+/**
+ * 分类/标签选择与管理面板的样式。
+ *
+ * 责任单一：只负责目录选择器与管理列表的排版（层级缩进、行内动作、状态行）；
+ * 不覆盖全局 chip / form-input / btn 的视觉。
+ */
+
+.taxonomy-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.taxonomy-status {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.taxonomy-status--error {
+  color: var(--danger);
+}
+
+.taxonomy-selected {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.taxonomy-tag-count {
+  margin-left: 4px;
+  font-size: var(--text-tab);
+  color: var(--label-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.taxonomy-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.taxonomy-manager__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.taxonomy-manager__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.taxonomy-manager__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--label-1) 10%, transparent));
+}
+
+.taxonomy-manager__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-body);
+  color: var(--label-1);
+}
+
+.taxonomy-manager__tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: var(--text-badge);
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label-1) 8%, transparent);
+}
+
+.taxonomy-manager__count {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.taxonomy-manager__readonly {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.taxonomy-manager__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.taxonomy-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm, 10px);
+  background: color-mix(in srgb, var(--label-1) 5%, transparent);
+}
+
+.taxonomy-editor__actions {
+  display: flex;
+  gap: 8px;
+}
+}

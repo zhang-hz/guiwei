@@ -1,0 +1,92 @@
+# Clay 渲染服务（renderer）生产 compose override。
+#
+# 用法（与基础 compose 叠加）：
+#   docker compose --env-file /srv/example-prod/deploy.env \
+#     -p example-prod \
+#     -f /srv/example-prod/app/infra/prod/docker-compose.yml \
+#     -f /srv/example-prod/app/infra/prod/docker-compose.renderer.yml up -d
+#
+# 边界：
+# - renderer 只在内部 render 网络暴露 3210，不发布宿主端口、不进入入口路由；
+#   render 网络 `internal: true`：没有默认网关，renderer 无法访问 DB、OSS、宿主或公网；
+# - token 由 secrets/renderer.env（600）提供，仓库不存值；生产启动要求 token 非空；
+# - renderer 不注入 prod-api.env/prod-db.env/ai.env，不挂载媒体目录或宿主目录；
+# - `RENDERER_TIMEOUT_MS` 为 worker 客户端单次渲染上限，生产软件 WebKit 6 视图需要更长预算；
+# - `CLAY_LIBRARY_ROOT` 指向 worker 镜像内 @guiwei/clay-library 的构建产物（reference provider 用）。
+services:
+  renderer:
+    image: guiwei/renderer:${GUIWEI_IMAGE_TAG:-p8-pending}
+    restart: unless-stopped
+    # 与镜像内 node 用户一致；WebKit 子进程以同一 uid 运行。
+    user: "1000:1000"
+    read_only: true
+    init: true
+    cap_drop:
+      - ALL
+    ulimits:
+      nofile: 4096
+    # WebKit 需要可写临时目录与共享内存；其余路径保持只读。
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    shm_size: 512m
+    env_file:
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example-prod/secrets}/renderer.env
+        required: true
+    environment:
+      NODE_ENV: production
+      TZ: UTC
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      RENDER_CONCURRENCY: "1"
+      RENDER_QUEUE_DEPTH: "8"
+      RENDER_TIMEOUT_MS: "240000"
+      # 只读根下为 WebKit/字体缓存提供可写的用户目录；不指向任何持久卷。
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      XDG_CONFIG_HOME: /tmp/.config
+    expose:
+      - "3210"
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3210/readyz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          # 2 vCPU 主机上给渲染 2C 上限；软件 WebKit 单次 6 视图约 80–120s。
+          cpus: "2.00"
+          memory: 1024M
+          pids: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    networks:
+      - render
+
+  worker:
+    env_file:
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example-prod/secrets}/renderer.env
+        required: true
+    environment:
+      RENDERER_URL: http://renderer:3210
+      CLAY_LIBRARY_ROOT: /app/node_modules/@guiwei/clay-library
+      RENDERER_TIMEOUT_MS: "240000"
+    # worker 同时接入 data（DB/AI 出站）与 render（仅到 renderer）；renderer 只接入 render。
+    networks:
+      - data
+      - render
+
+networks:
+  render:
+    # 无默认网关：renderer 不能访问 DB、OSS、宿主服务或公网。
+    driver: bridge
+    internal: true

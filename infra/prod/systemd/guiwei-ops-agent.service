@@ -1,0 +1,18 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ ops action agent (queue consumer)
+Documentation=file:@ENV_ROOT@/docs/architecture/operations/devops-platform.md
+After=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/ops agent run
+TimeoutStartSec=60min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=@ENV_ROOT@ /var/tmp -/etc/letsencrypt -/var/lib/letsencrypt -/var/log/letsencrypt
+StandardOutput=journal
+StandardError=journal

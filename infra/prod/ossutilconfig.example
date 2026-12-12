@@ -1,0 +1,7 @@
+# ossutil v2 配置文件模板（生产路径：/srv/example-prod/secrets/ossutilconfig，root 600）。
+# 该文件是 OSS 凭据的唯一落盘位置：不提交仓库、不写入文档/日志、不出现在进程参数里。
+# AccessKey 建议使用仅授予 example-backup bucket 读写/列举/删除权限的 RAM 用户，并定期轮换。
+[default]
+accessKeyID=<RAM 用户的 AccessKey ID>
+accessKeySecret=<RAM 用户的 AccessKey Secret>
+region=cn-shanghai

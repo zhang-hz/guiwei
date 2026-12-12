@@ -1,0 +1,58 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "passport",
+  "family": "flat.doc",
+  "displayName": "护照",
+  "categoryHints": [
+    "文具与办公",
+    "其他/杂项"
+  ],
+  "silhouette": {
+    "plan": "flat",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "封皮+paper 页块",
+      "geometric": "整幅圆角 Box 封皮与 paper 薄页"
+    },
+    {
+      "id": "CU2",
+      "text": "正面圆形徽记",
+      "geometric": "贴 +Z 面的 Circle 徽记"
+    },
+    {
+      "id": "CU3",
+      "text": "横线记号",
+      "geometric": "徽记下方的浅色细横条"
+    }
+  ],
+  "negative": [
+    "不是笔记本",
+    "不是卡包"
+  ],
+  "proportion": {
+    "minThicknessCm": 0.4,
+    "bodyHeightRatio": [
+      0.85,
+      1
+    ]
+  },
+  "componentHints": [
+    "Box",
+    "Circle"
+  ],
+  "fewShotRefs": [
+    "book",
+    "folder"
+  ]
+}

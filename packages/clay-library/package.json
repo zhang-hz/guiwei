@@ -1,0 +1,32 @@
+{
+  "name": "@guiwei/clay-library",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clay Library: canonical recipes, cues, shapes registry and build outputs",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "recipes",
+    "cues",
+    "shapes.json",
+    "system",
+    "golden"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "build:library": "node ./dist/build.js",
+    "build:golden-manifest": "node ./dist/golden-manifest.js",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@guiwei/clay-compiler": "workspace:*",
+    "@guiwei/clay-kit": "workspace:*"
+  }
+}

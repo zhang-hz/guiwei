@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-mood="porcelain" data-glass="full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    />
+    <!-- 首帧兜底色 = 亮色纸面「页面外底色」；运行期由 useSurfaceTheme 随页面表面
+         （paper/camera/scan）与主题更新。iOS 26+ 主屏 Web App 不读 theme-color（改由
+         WebKit 取壳层顶部取色元素的 computed 背景色），这里保留给旧 iOS/Safari/Android。
+         app-capable 与状态栏 style=default 是主屏 Web App 的前提：不能改成
+         black-translucent，edge-to-edge 会让系统顶部取色机制整体失效。 -->
+    <meta name="theme-color" content="#f7f2e9" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="归位" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- 首屏模型快照只在 /cabinets/:id 深链使用；对应海报由 boot-poster.js 按当前路由
+         按需注入单张 preload，首页不再预取任何海报。 -->
+    <title>归位 · 每件东西，都有位置</title>
+    <style>
+      #boot-poster {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        background: #f7f2e9 center / cover no-repeat;
+        pointer-events: none;
+      }
+      #boot-poster[data-visible="1"] {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot-poster" aria-hidden="true"></div>
+    <script src="/boot-poster.js" defer></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

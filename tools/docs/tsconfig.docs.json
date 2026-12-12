@@ -1,0 +1,40 @@
+// 代码文档专用的 TypeScript 配置：由 tools/docs 包内的 TypeScript 6 解析，不参与应用构建。
+// 与根 tsconfig.base.json 的差异及原因：
+// - 不使用 composite/project references：文档工具只读取源码，不产出声明文件，也不写增量构建信息；
+// - 用 paths 把全部 workspace 包名（含子路径）映射到源码：干净检出没有构建产物 dist，
+//   映射不完整会让 TypeDoc 回退到 node_modules 的 dist，同一提交在不同环境生成不同文档；
+//   NodeNext 下映射目标需带扩展名；
+// - include 只登记代码文档目标的入口文件：TypeDoc 以入口为根构建 Program，入口 import 到的模块会被
+//   模块解析自动纳入；不把全部源码当根，避免其它成员未完成的文件把文档门禁卷进无关的类型错误；
+//   CLI 与 API 采用多入口（命令模块 / 插件与路由模块），因此登记其源码目录；
+// - noEmit：TypeDoc 自行管理内存中的 Program，文档流程不得产生任何编译产物。
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "noEmit": true,
+    "paths": {
+      "@guiwei/shared": ["../../packages/shared/src/index.ts"],
+      "@guiwei/shared/schemas/*": ["../../packages/shared/src/schemas/*.ts"],
+      "@guiwei/backend": ["../../packages/backend/src/index.ts"],
+      "@guiwei/harness": ["../../packages/harness/src/index.ts"],
+      "@guiwei/clay-compiler": ["../../packages/clay-compiler/src/index.ts"],
+      "@guiwei/clay-kit": ["../../packages/clay-kit/src/index.ts"],
+      "@guiwei/clay-library": ["../../packages/clay-library/src/index.ts"],
+      "@guiwei/clay-render": ["../../packages/clay-render/src/index.ts"]
+    }
+  },
+  "include": [
+    "../../packages/*/src/index.ts",
+    "../../apps/api/src/**/*.ts",
+    "../../apps/cli/src/**/*.ts"
+  ]
+}

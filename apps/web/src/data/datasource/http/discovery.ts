@@ -1,0 +1,131 @@
+/**
+ * 发现域 HTTP 实现：商品目录、检索、AI 能力、媒体上传会话、模型。
+ *
+ * 构造约束：AI 与模型相关的写请求按 §7.17 使用幂等键；AI 降级由服务端在响应中
+ * 表达（`mode`/`fallback`），本层不把降级当错误；模型生成只返回任务，进度由 SSE 消费。
+ */
+import type {
+  AiSearchRequest,
+  AiSearchResponse,
+  AiUsageResponse,
+  CatalogProductListResponse,
+  CatalogProductResponse,
+  CatalogProductsQuery,
+  CompleteUploadRequest,
+  CompleteUploadResponse,
+  CreateUploadRequest,
+  CreateUploadResponse,
+  ExportJobResponse,
+  FamilyProductPatchRequest,
+  FamilyProductRequest,
+  RecognizeRequest,
+  RecognizeResponse,
+  ResolveResponse,
+  SearchQuery,
+  SearchResponse,
+  SuggestQuery,
+  SuggestResponse,
+  UploadStatusResponse,
+} from "@guiwei/shared";
+
+import type { ReadOptions, WriteOptions } from "../../http/types";
+import type { AiApi, CatalogApi, MediaApi, SearchApi } from "../types";
+import { HttpGroup, segment } from "./base";
+
+export class CatalogApiHttp extends HttpGroup implements CatalogApi {
+  resolve(barcode: string, options?: ReadOptions) {
+    return this.read<ResolveResponse>("/catalog/resolve", { barcode }, options);
+  }
+
+  listProducts(query?: CatalogProductsQuery, options?: ReadOptions) {
+    return this.read<CatalogProductListResponse>("/catalog/products", query, options);
+  }
+
+  createFamilyProduct(input: FamilyProductRequest, options?: WriteOptions) {
+    return this.write<CatalogProductResponse>(
+      "POST",
+      "/catalog/family-products",
+      input,
+      options,
+    );
+  }
+
+  patchFamilyProduct(productId: string, input: FamilyProductPatchRequest, options?: WriteOptions) {
+    return this.write<CatalogProductResponse>(
+      "PATCH",
+      `/catalog/family-products/${segment(productId)}`,
+      input,
+      options,
+    );
+  }
+
+  deprecateFamilyProduct(productId: string, options?: WriteOptions) {
+    return this.write<void>(
+      "DELETE",
+      `/catalog/family-products/${segment(productId)}`,
+      undefined,
+      options,
+    );
+  }
+
+  exportProducts(options?: ReadOptions) {
+    return this.read<ExportJobResponse>("/catalog/export", undefined, options);
+  }
+}
+
+export class SearchApiHttp extends HttpGroup implements SearchApi {
+  search(query: SearchQuery, options?: ReadOptions) {
+    return this.read<SearchResponse>("/search", query, options);
+  }
+
+  suggest(query: SuggestQuery, options?: ReadOptions) {
+    return this.read<SuggestResponse>("/search/suggest", query, options);
+  }
+}
+
+export class AiApiHttp extends HttpGroup implements AiApi {
+  search(input: AiSearchRequest, options?: WriteOptions) {
+    return this.write<AiSearchResponse>("POST", "/ai/search", input, options);
+  }
+
+  recognize(input: RecognizeRequest, options?: WriteOptions) {
+    return this.write<RecognizeResponse>("POST", "/ai/recognize", input, options);
+  }
+
+  usage(options?: ReadOptions) {
+    return this.read<AiUsageResponse>("/ai/usage", undefined, options);
+  }
+}
+
+export class MediaApiHttp extends HttpGroup implements MediaApi {
+  createUpload(input: CreateUploadRequest, options?: WriteOptions) {
+    // data-and-api §7.17：上传会话创建为幂等必填端点，缺 Idempotency-Key 会被 422。
+    return this.writeIdempotent<CreateUploadResponse>("POST", "/media/uploads", input, options);
+  }
+
+  getUploadStatus(uploadId: string, options?: ReadOptions) {
+    return this.read<UploadStatusResponse>(
+      `/media/uploads/${segment(uploadId)}`,
+      undefined,
+      options,
+    );
+  }
+
+  completeUpload(uploadId: string, input: CompleteUploadRequest, options?: WriteOptions) {
+    return this.writeIdempotent<CompleteUploadResponse>(
+      "POST",
+      `/media/uploads/${segment(uploadId)}/complete`,
+      input,
+      options,
+    );
+  }
+
+  abortUpload(uploadId: string, options?: WriteOptions) {
+    return this.write<void>(
+      "POST",
+      `/media/uploads/${segment(uploadId)}/abort`,
+      undefined,
+      options,
+    );
+  }
+}

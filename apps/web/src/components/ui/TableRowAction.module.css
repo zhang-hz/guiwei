@@ -1,0 +1,44 @@
+/* 层：components（已收层）｜owner：共享原语（TableRowAction）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：管理台行内动作唯一的 28px 视觉高度（--row-action-h）；命中区由组件
+ * 固定挂共享 `tap-target` 工具类扩到 44pt。除本组件外不得再出现行内 `.btn` 高度覆盖。
+ */
+
+
+
+@layer components {
+.root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  height: var(--row-action-h);
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  color: var(--label-2);
+  background: transparent;
+  font: var(--type-table-cell);
+  letter-spacing: var(--tracking-role-table-cell);
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.root[data-tone="primary"] {
+  color: var(--accent);
+}
+
+.root[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.root:not(:disabled):active {
+  background: var(--surface-2);
+}
+
+.root:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+}

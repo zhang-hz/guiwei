@@ -1,0 +1,12 @@
+{
+  "name": "@guiwei/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "代码文档工具链包：包内锁定 TypeScript 6 与 TypeDoc，与应用构建使用的 TypeScript 7 隔离",
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "~6.0.3"
+  }
+}

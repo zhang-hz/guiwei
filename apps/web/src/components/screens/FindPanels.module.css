@@ -1,0 +1,206 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：找物页展示型视觉块（徽标/主视觉/AI 卡/提示条/加载/权限说明）。
+ *
+ * 手机/宽屏差异只在内容容器查询内做「布局与呼吸」调整；装饰块不再使用按钮材质
+ * （渐变底/投影），避免看起来可点却不可交互，也避免低对比渐变在压缩后出现色块。
+ */
+
+/* ---------- 页头检索方式徽标 ---------- */
+@layer components {
+/*
+ * 基础态就是完整视觉：图标与文字同一基线（inline-flex），不再依赖宽屏容器查询
+ * 才出现视觉——旧实现基础态没有规则，全局 `svg { display: block }` 把图标挤到文字上方。
+ * 手机是否显示由页面页头（.find-page-head）按内容宽度决定，不由组件自己隐藏。
+ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: var(--t-caption-2);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.badge[data-tone="plain"] {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+/* ---------- 发现页主视觉 ---------- */
+/* 空态只保留「图标 + 标题 + 一句说明」；图标无底块/无投影（装饰不得使用按钮材质）。 */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--sp-6) 0 var(--sp-4);
+}
+
+.heroGlyph {
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--sp-3);
+  color: var(--accent);
+}
+
+.heroTitle {
+  font: var(--t-title-2);
+  letter-spacing: var(--tracking-title-2);
+}
+
+.heroCaption {
+  margin-top: var(--sp-2);
+  max-width: 292px;
+  font: var(--t-subhead);
+  color: var(--label-2);
+}
+
+/* ---------- AI 理解卡 / 关键词理解卡 ---------- */
+.aiCard {
+  position: relative;
+  border-radius: 24px;
+  padding: 15px 16px 13px;
+  margin: 2px 0 2px;
+  background: linear-gradient(
+    150deg,
+    color-mix(in oklab, var(--accent) 9%, var(--surface)),
+    var(--surface) 64%
+  );
+  box-shadow: var(--shadow-md);
+}
+
+.aiHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aiBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.aiBadge[data-off="1"] {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.aiConfidence {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.aiChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 11px 0 8px;
+}
+
+.aiChip {
+  font: var(--type-table-header);
+  line-height: 1;
+  color: var(--accent);
+}
+
+.aiChip::before {
+  content: "#";
+  opacity: 0.45;
+  margin-right: 1px;
+}
+
+.aiAnswer {
+  font: var(--t-subhead);
+  color: var(--label);
+}
+
+.aiAnswer + .aiAnswer {
+  margin-top: 8px;
+}
+
+/* ---------- 行内提示条 ---------- */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: var(--card-tint);
+  font: var(--t-caption);
+}
+
+.notice[data-tone="manual"] {
+  margin-top: 8px;
+  background: color-mix(in oklab, var(--warning) 10%, var(--surface));
+  color: var(--label-2);
+}
+
+/* ---------- 检索加载提示卡 ---------- */
+.loading {
+  padding: 28px 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--label-2);
+  font: var(--t-subhead);
+  text-align: center;
+}
+
+/* ---------- 只读权限说明 ---------- */
+.permission {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.permission svg {
+  flex: none;
+}
+
+/* =========================================================================
+   宽屏（内容容器达到 iPad 横屏 / PC 档）：只加呼吸与字号层级，
+   空态 hero 保持居中且不再变成「白色卡片」（装饰底块会造成色块与层级竞争）。
+   ========================================================================= */
+@container app (min-width: 900px) {
+  .hero {
+    padding: var(--sp-8) 0 var(--sp-5);
+  }
+
+  .heroTitle {
+    font: var(--t-title-1);
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .heroCaption {
+    max-width: none;
+  }
+
+  .aiCard {
+    margin-top: 0;
+    padding: 16px 18px 14px;
+  }
+
+  .aiAnswer {
+    font: var(--t-body);
+  }
+}
+}

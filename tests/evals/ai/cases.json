@@ -1,0 +1,557 @@
+{
+  "version": 1,
+  "description": "AI 离线评测固定夹具（REQ-0183）；不访问网络/数据库，由 scripts/ai-eval.mjs 计算指标与门禁。",
+  "thresholds": {
+    "generationFieldAvailability": 0.95,
+    "generationModelConsistency": 1,
+    "completionAcceptance": 0.8,
+    "findTop1": 0.75,
+    "findTop3": 0.9,
+    "answerFaithfulness": 0.95
+  },
+  "generation": {
+    "requiredPaths": [
+      "format",
+      "formatVersion",
+      "id",
+      "revision",
+      "meta.name",
+      "meta.category",
+      "meta.aliases",
+      "meta.tags",
+      "meta.defaultDimsCm",
+      "parameters",
+      "baseShapes",
+      "assembly",
+      "style",
+      "contract",
+      "provenance"
+    ],
+    "cases": [
+      {
+        "id": "gen-storage-box",
+        "prompt": "生成一个三层抽屉式收纳盒，米白，适合放文具",
+        "output": {
+          "format": "guiwei.model",
+          "formatVersion": 1,
+          "id": "11111111-1111-4111-8111-111111111111",
+          "revision": 1,
+          "meta": {
+            "name": "三层文具收纳盒",
+            "category": "storage",
+            "aliases": [
+              "文具盒",
+              "抽屉盒"
+            ],
+            "tags": [
+              "收纳",
+              "文具"
+            ],
+            "defaultDimsCm": [
+              30,
+              20,
+              15
+            ]
+          },
+          "parameters": [
+            {
+              "key": "layers",
+              "type": "number",
+              "default": 3,
+              "min": 1,
+              "max": 6
+            }
+          ],
+          "baseShapes": [
+            {
+              "id": "bs_box",
+              "version": 1,
+              "name": "长方体",
+              "category": "form.primitives",
+              "parameters": [],
+              "geometry": {
+                "kernel": "roundedBox",
+                "params": {
+                  "seed": 1
+                }
+              }
+            }
+          ],
+          "assembly": {
+            "type": "shape",
+            "shape": "bs_box"
+          },
+          "style": {
+            "shapeStyle": {
+              "roundness": 0.4,
+              "faceting": "smooth"
+            },
+            "surface": {
+              "material": "clay",
+              "roughness": 0.8,
+              "metalness": 0,
+              "vertexAO": true
+            },
+            "palette": [
+              {
+                "key": "primary",
+                "label": "主体",
+                "default": "#EDE7DA"
+              }
+            ]
+          },
+          "contract": {
+            "units": "cm",
+            "up": "y",
+            "front": "z",
+            "origin": "bottom-center",
+            "compiler": ">=1.0 <2.0",
+            "triangleBudget": 30000,
+            "maxNodes": 300,
+            "maxDepth": 12
+          },
+          "provenance": {
+            "source": "ai_generated",
+            "references": []
+          }
+        },
+        "repeatOf": "gen-storage-box",
+        "promptGroup": "gen-storage-box"
+      },
+      {
+        "id": "gen-pen-holder",
+        "prompt": "生成一个六边形笔筒，陶土材质，高 10cm",
+        "output": {
+          "format": "guiwei.model",
+          "formatVersion": 1,
+          "id": "22222222-2222-4222-8222-222222222222",
+          "revision": 1,
+          "meta": {
+            "name": "六边形笔筒",
+            "category": "storage",
+            "aliases": [
+              "笔筒"
+            ],
+            "tags": [
+              "文具"
+            ],
+            "defaultDimsCm": [
+              8,
+              10,
+              8
+            ]
+          },
+          "parameters": [],
+          "baseShapes": [
+            {
+              "id": "bs_hex",
+              "version": 1,
+              "name": "六棱柱",
+              "category": "form.primitives",
+              "parameters": [],
+              "geometry": {
+                "kernel": "extrude",
+                "params": {
+                  "profile": "hex",
+                  "height": 10
+                }
+              }
+            }
+          ],
+          "assembly": {
+            "type": "shape",
+            "shape": "bs_hex"
+          },
+          "style": {
+            "shapeStyle": {
+              "roundness": 0.2,
+              "faceting": "smooth"
+            },
+            "surface": {
+              "material": "clay",
+              "roughness": 0.86,
+              "metalness": 0,
+              "vertexAO": true
+            },
+            "palette": [
+              {
+                "key": "primary",
+                "label": "主体",
+                "default": "#C9B8A3"
+              }
+            ]
+          },
+          "contract": {
+            "units": "cm",
+            "up": "y",
+            "front": "z",
+            "origin": "bottom-center",
+            "compiler": ">=1.0 <2.0",
+            "triangleBudget": 30000,
+            "maxNodes": 300,
+            "maxDepth": 12
+          },
+          "provenance": {
+            "source": "ai_generated",
+            "references": []
+          }
+        },
+        "repeatOf": "gen-pen-holder",
+        "promptGroup": "gen-pen-holder"
+      },
+      {
+        "id": "gen-incomplete",
+        "prompt": "生成一个桌面置物架",
+        "output": {
+          "format": "guiwei.model",
+          "formatVersion": 1,
+          "id": "33333333-3333-4333-8333-333333333333",
+          "revision": 1,
+          "meta": {
+            "name": "桌面置物架",
+            "category": "storage"
+          },
+          "baseShapes": [],
+          "assembly": {
+            "type": "shape",
+            "shape": "missing"
+          },
+          "style": {},
+          "contract": {},
+          "provenance": {
+            "source": "ai_generated",
+            "references": []
+          }
+        },
+        "repeatOf": "gen-incomplete",
+        "expectedInvalid": true,
+        "promptGroup": "gen-incomplete"
+      },
+      {
+        "id": "gen-storage-box-repeat",
+        "prompt": "生成一个三层抽屉式收纳盒，米白，适合放文具",
+        "output": {
+          "format": "guiwei.model",
+          "formatVersion": 1,
+          "id": "11111111-1111-4111-8111-111111111111",
+          "revision": 1,
+          "meta": {
+            "name": "三层文具收纳盒",
+            "category": "storage",
+            "aliases": [
+              "文具盒",
+              "抽屉盒"
+            ],
+            "tags": [
+              "收纳",
+              "文具"
+            ],
+            "defaultDimsCm": [
+              30,
+              20,
+              15
+            ]
+          },
+          "parameters": [
+            {
+              "key": "layers",
+              "type": "number",
+              "default": 3,
+              "min": 1,
+              "max": 6
+            }
+          ],
+          "baseShapes": [
+            {
+              "id": "bs_box",
+              "version": 1,
+              "name": "长方体",
+              "category": "form.primitives",
+              "parameters": [],
+              "geometry": {
+                "kernel": "roundedBox",
+                "params": {
+                  "seed": 1
+                }
+              }
+            }
+          ],
+          "assembly": {
+            "type": "shape",
+            "shape": "bs_box"
+          },
+          "style": {
+            "shapeStyle": {
+              "roundness": 0.4,
+              "faceting": "smooth"
+            },
+            "surface": {
+              "material": "clay",
+              "roughness": 0.8,
+              "metalness": 0,
+              "vertexAO": true
+            },
+            "palette": [
+              {
+                "key": "primary",
+                "label": "主体",
+                "default": "#EDE7DA"
+              }
+            ]
+          },
+          "contract": {
+            "units": "cm",
+            "up": "y",
+            "front": "z",
+            "origin": "bottom-center",
+            "compiler": ">=1.0 <2.0",
+            "triangleBudget": 30000,
+            "maxNodes": 300,
+            "maxDepth": 12
+          },
+          "provenance": {
+            "source": "ai_generated",
+            "references": []
+          }
+        },
+        "repeatOf": "gen-storage-box",
+        "promptGroup": "gen-storage-box"
+      },
+      {
+        "id": "gen-pen-holder-repeat",
+        "prompt": "生成一个六边形笔筒，陶土材质，高 10cm",
+        "output": {
+          "format": "guiwei.model",
+          "formatVersion": 1,
+          "id": "22222222-2222-4222-8222-222222222222",
+          "revision": 1,
+          "meta": {
+            "name": "六边形笔筒",
+            "category": "storage",
+            "aliases": [
+              "笔筒"
+            ],
+            "tags": [
+              "文具"
+            ],
+            "defaultDimsCm": [
+              8,
+              10,
+              8
+            ]
+          },
+          "parameters": [],
+          "baseShapes": [
+            {
+              "id": "bs_hex",
+              "version": 1,
+              "name": "六棱柱",
+              "category": "form.primitives",
+              "parameters": [],
+              "geometry": {
+                "kernel": "extrude",
+                "params": {
+                  "profile": "hex",
+                  "height": 10
+                }
+              }
+            }
+          ],
+          "assembly": {
+            "type": "shape",
+            "shape": "bs_hex"
+          },
+          "style": {
+            "shapeStyle": {
+              "roundness": 0.2,
+              "faceting": "smooth"
+            },
+            "surface": {
+              "material": "clay",
+              "roughness": 0.86,
+              "metalness": 0,
+              "vertexAO": true
+            },
+            "palette": [
+              {
+                "key": "primary",
+                "label": "主体",
+                "default": "#C9B8A3"
+              }
+            ]
+          },
+          "contract": {
+            "units": "cm",
+            "up": "y",
+            "front": "z",
+            "origin": "bottom-center",
+            "compiler": ">=1.0 <2.0",
+            "triangleBudget": 30000,
+            "maxNodes": 300,
+            "maxDepth": 12
+          },
+          "provenance": {
+            "source": "ai_generated",
+            "references": []
+          }
+        },
+        "repeatOf": "gen-pen-holder",
+        "promptGroup": "gen-pen-holder"
+      }
+    ]
+  },
+  "completion": {
+    "cases": [
+      {
+        "id": "comp-color",
+        "item": {
+          "name": "陶瓷花盆",
+          "category": "家居",
+          "color": null
+        },
+        "suggestions": [
+          {
+            "field": "color",
+            "value": "米白",
+            "valid": true
+          },
+          {
+            "field": "material",
+            "value": "陶瓷",
+            "valid": true
+          }
+        ],
+        "userProvided": []
+      },
+      {
+        "id": "comp-material",
+        "item": {
+          "name": "铝合金收纳箱",
+          "category": "收纳",
+          "color": "银色",
+          "material": null
+        },
+        "suggestions": [
+          {
+            "field": "material",
+            "value": "铝合金",
+            "valid": true
+          },
+          {
+            "field": "color",
+            "value": "黑色",
+            "valid": false
+          }
+        ],
+        "userProvided": [
+          "color"
+        ]
+      },
+      {
+        "id": "comp-unit",
+        "item": {
+          "name": "厨房纸巾",
+          "category": "日用",
+          "unit": null
+        },
+        "suggestions": [
+          {
+            "field": "unit",
+            "value": "包",
+            "valid": true
+          }
+        ],
+        "userProvided": []
+      }
+    ]
+  },
+  "find": {
+    "cases": [
+      {
+        "id": "find-cable",
+        "query": "客厅电视柜第二层的充电线",
+        "results": [
+          "item-cable",
+          "item-charger",
+          "item-hdmi"
+        ],
+        "top1": "item-cable",
+        "top3": [
+          "item-cable",
+          "item-charger"
+        ]
+      },
+      {
+        "id": "find-screwdriver",
+        "query": "工具箱里的十字螺丝刀",
+        "results": [
+          "item-screwdriver",
+          "item-toolbox",
+          "item-wrench"
+        ],
+        "top1": "item-screwdriver",
+        "top3": [
+          "item-screwdriver"
+        ]
+      },
+      {
+        "id": "find-umbrella",
+        "query": "玄关的折叠伞",
+        "results": [
+          "item-umbrella",
+          "item-key",
+          "item-shoes"
+        ],
+        "top1": "item-umbrella",
+        "top3": [
+          "item-umbrella"
+        ]
+      },
+      {
+        "id": "find-missing",
+        "query": "阁楼的滑雪板",
+        "results": [],
+        "top1": null,
+        "top3": []
+      }
+    ]
+  },
+  "faithfulness": {
+    "cases": [
+      {
+        "id": "faithful-cable",
+        "answer": "充电线在客厅电视柜第二层的收纳盒里。",
+        "citations": [
+          "https://example.com/living-room",
+          "https://example.com/cable"
+        ],
+        "sources": [
+          "https://example.com/living-room",
+          "https://example.com/cable"
+        ]
+      },
+      {
+        "id": "faithful-pen",
+        "answer": "笔筒放在书桌右侧。",
+        "citations": [
+          "https://example.com/desk"
+        ],
+        "sources": [
+          "https://example.com/desk",
+          "https://example.com/pens"
+        ]
+      },
+      {
+        "id": "unfaithful-fabricated",
+        "answer": "滑雪板在地下室。",
+        "citations": [
+          "https://example.com/guess"
+        ],
+        "sources": [
+          "https://example.com/basement"
+        ],
+        "expectedUnsupported": true
+      }
+    ]
+  }
+}

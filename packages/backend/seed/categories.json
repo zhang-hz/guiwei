@@ -1,0 +1,11 @@
+[
+  { "name": "厨房", "icon": "utensils", "sortOrder": 0 },
+  { "name": "衣物", "icon": "shirt", "sortOrder": 1 },
+  { "name": "证件", "icon": "id-card", "sortOrder": 2 },
+  { "name": "数码", "icon": "laptop", "sortOrder": 3 },
+  { "name": "露营", "icon": "tent", "sortOrder": 4 },
+  { "name": "药品", "icon": "pill", "sortOrder": 5 },
+  { "name": "文具", "icon": "pencil", "sortOrder": 6 },
+  { "name": "家居", "icon": "house", "sortOrder": 7 },
+  { "name": "鞋包", "icon": "shopping-bag", "sortOrder": 8 }
+]

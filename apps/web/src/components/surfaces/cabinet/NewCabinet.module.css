@@ -1,0 +1,192 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 新建/编辑柜子页的页面专属视觉：预览卡、模板卡、尺寸卡、提醒条与材质 chip。
+ *
+ * 职责：视觉值自原页面样式原样迁移（取值未改；后加载文件的覆盖值按级联合并）；
+ * 页面布局（内容列、分组间距、区块顺序）仍在 `features/cabinet/definition.css`（L4）。
+ *
+ * 边界：不定义共享表单控件与按钮视觉；共享 `.settings-row`/`.slider`/`.chips-scroller`
+ * 的页面级差异化（尺寸行拉伸、chip 渐隐）以本页作用域内局部覆盖承接，登记在迁移残余。
+ *
+ * 状态语义：模板选中态读 `aria-pressed`，材质选中态读 `aria-pressed`，不再使用 `.is-active`。
+ */
+
+/* ---------- 预览卡 ---------- */
+
+@layer components {
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.preview > svg {
+  width: 132px;
+  height: 132px;
+  flex: none;
+}
+
+.previewMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+/* ---------- 模板卡 ---------- */
+.templateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px 9px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--label);
+  text-align: center;
+}
+
+.templateCard > svg {
+  width: 70px;
+  height: 70px;
+}
+
+.templateCard[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    var(--shadow-sm);
+}
+
+.templateName {
+  font: var(--t-caption);
+}
+
+.templateCaption {
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+/* ---------- 尺寸卡 ---------- */
+.dimensionsCard {
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.dimensionControl {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.dimensionValue {
+  width: 54px;
+  text-align: right;
+  font: var(--type-table-header);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+/* 尺寸行：滑杆占满剩余宽度，行间用分隔线分组（共享 SettingsRow 的本页差异化）。 */
+.dimensionsCard :global(.settings-row__content) {
+  justify-content: stretch;
+}
+
+.dimensionsCard :global(.settings-row__content) :global(.slider) {
+  flex: 1;
+}
+
+.dimensionsCard :global(.settings-row) + :global(.settings-row) {
+  border-top: 1px solid var(--separator);
+}
+
+/* ---------- 提醒条 ---------- */
+.note {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font: var(--t-caption-2);
+  color: var(--label-2);
+}
+
+.note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+/* ---------- 材质 chip ---------- */
+.materialChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  font: var(--type-table-header);
+  line-height: 1;
+  color: var(--label-2);
+}
+
+.materialChip[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--label);
+}
+
+.materialDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* ---------- 提示与文字动作 ---------- */
+.hint {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.hint[data-tone="error"] {
+  color: var(--danger);
+}
+
+.link {
+  font: var(--type-table-header);
+  color: var(--accent);
+  background: transparent;
+}
+
+.link svg {
+  opacity: 0.8;
+}
+
+/* 分组标题用页面语义字号（共享 form-label 只在本页表单分组内降一级）。 */
+.screen :global(.form-section) > :global(.form-label) {
+  font: var(--t-caption);
+}
+
+/* 页面背景是渐变，关闭装饰性渐隐，避免露出浅色方块。 */
+.screen :global(.chips-scroller) {
+  --chips-fade: transparent;
+}
+
+.screen :global(.chips-scroller)::before,
+.screen :global(.chips-scroller)::after {
+  display: none;
+}
+}

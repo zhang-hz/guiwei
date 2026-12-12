@@ -1,0 +1,254 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台总览（KPI 卡、房间/分类分布条、低库存/临期/最近入库迷你列表、
+ * 模型/存储定义表、空家庭引导步骤）。
+ *
+ * 职责：总览视图专属的图标底色、数值/标签排版、条形与圆点色调、行悬浮/焦点态、
+ * 分隔线与定义表文字的全部视觉声明。
+ * 边界：不写视图级栅格/列宽/间距/尺寸（在 `admin/styles/views/overview.css`）；
+ * 不复刻共享 `.adm-panel`/`EmptyState`/`.badge`/`.btn` 外观；不覆盖 L1 控件。
+ * 依赖方向：components 层 Module 只消费 token；被 `admin/views/overview/OverviewView.tsx` 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- KPI 卡 ---- */
+
+@layer components {
+.kpi {
+  border: 0;
+  cursor: pointer;
+  transition: box-shadow var(--dur-fast) ease;
+}
+
+.kpi:hover {
+  box-shadow:
+    var(--shadow-md),
+    inset 0 0 0 1px var(--separator-strong);
+}
+
+.kpi:focus-visible {
+  outline: none;
+  box-shadow:
+    var(--shadow-md),
+    inset 0 0 0 1px var(--accent),
+    0 0 0 2px var(--accent-soft);
+}
+
+.kpiLabel {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.kpiIcon {
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.kpiIconOk {
+  color: var(--success);
+  background: color-mix(in oklab, var(--success) 12%, transparent);
+}
+
+.kpiIconInfo {
+  color: var(--slate);
+  background: color-mix(in oklab, var(--slate) 12%, transparent);
+}
+
+.kpiIconWarn {
+  color: var(--warning);
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+}
+
+.kpiIconDanger {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+
+.kpiIconMuted {
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.kpiValue {
+  color: var(--label);
+  font: var(--t-title-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiValue em {
+  color: var(--label-3);
+  font: var(--t-badge);
+  font-style: normal;
+}
+
+.kpiHint {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+/* ---- 面板标题行脚注 ---- */
+.panelFoot {
+  color: var(--label-4);
+  font: var(--t-caption-2);
+}
+
+/* ---- 分布条 ---- */
+.barsRow {
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+}
+
+.barsRow:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.barsRow:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.barsRow:disabled {
+  cursor: default;
+}
+
+.barsLabel {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.barsDot {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.barsTrack {
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.barsFill {
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent) 55%, var(--surface)));
+}
+
+.barsValue {
+  font-variant-numeric: tabular-nums;
+}
+
+.barsValue b {
+  color: var(--label);
+  font: var(--t-badge);
+}
+
+.barsValue em {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+  font-style: normal;
+}
+
+/* 分类/房间行颜色按索引轮换，避免所有条形同色无法区分。 */
+.barsRow:nth-child(2) .barsDot,
+.barsRow:nth-child(2) .barsFill {
+  background: var(--warning);
+}
+
+.barsRow:nth-child(3) .barsDot,
+.barsRow:nth-child(3) .barsFill {
+  background: var(--success);
+}
+
+.barsRow:nth-child(4) .barsDot,
+.barsRow:nth-child(4) .barsFill {
+  background: var(--slate);
+}
+
+.barsRow:nth-child(5) .barsDot,
+.barsRow:nth-child(5) .barsFill {
+  background: color-mix(in oklab, var(--accent) 55%, var(--label-3));
+}
+
+.barsRow:nth-child(n + 6) .barsDot,
+.barsRow:nth-child(n + 6) .barsFill {
+  background: var(--label-3);
+}
+
+/* ---- 迷你列表（低库存/临期/最近入库） ---- */
+.minirow {
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+}
+
+.minirow + .minirow {
+  box-shadow: inset 0 1px 0 var(--separator);
+}
+
+.minirow:hover {
+  background: var(--surface-2);
+}
+
+.minirow:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.minirowTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.minirowSub {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.minirowMeta {
+  color: var(--label-2);
+  font: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.dotWarn {
+  background: var(--warning);
+}
+
+.dotDanger {
+  background: var(--danger);
+}
+
+/* ---- 定义表（模型/存储摘要） ---- */
+.defs > div {
+  border-top: 1px dashed var(--separator);
+}
+
+.defs > div:first-child {
+  border-top: 0;
+}
+
+.defs dt {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.defs dd {
+  color: var(--label);
+  font: var(--t-label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 空家庭引导步骤 ---- */
+.steps li {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.steps b {
+  font: var(--t-label);
+}
+}

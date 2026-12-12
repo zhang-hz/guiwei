@@ -1,0 +1,106 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：房间编辑 Sheet 内容（字段纵向节奏、色调色块、封面上传行、底部动作区）。
+ *底部的 `.chips-scroller` 覆盖保持
+ * 既有行为（Sheet 是压暗层上的玻璃面板，装饰性渐隐会露出浅色方块）。
+ */
+
+
+@layer components {
+.editor {
+  display: grid;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+/* Sheet 是渐变压暗层上的玻璃面板，关闭会露出浅色方块的装饰性渐隐。 */
+.editor :global(.chips-scroller) {
+  --chips-fade: transparent;
+}
+
+.editor :global(.chips-scroller)::before,
+.editor :global(.chips-scroller)::after {
+  display: none;
+}
+
+.editor > :global(.form-field),
+.editor > :global(.settings-row) {
+  min-width: 0;
+}
+
+/* ---------- 色调色块 ---------- */
+.color {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.color[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+/* ---------- 封面上传行 ---------- */
+.coverRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.coverPreview {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.coverCaption {
+  flex: 1;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.coverAction {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  /* 行内动作文案保持单行；不裁切，完整文本由按钮自身承载。 */
+  overflow: visible;
+  /* 这是实际 44pt 的封面操作，不是用 min-height 隐藏视觉再补热区。 */
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-2);
+  color: var(--accent);
+  font: var(--t-subhead);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* ---------- 底部动作区 ---------- */
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--separator);
+}
+
+.editorActionsSpacer {
+  flex: 1;
+  min-width: var(--sp-2);
+}
+
+/* Sheet 固定操作行：删除是文字动作，保存是唯一 filled primary。 */
+.editorFooter {
+  display: grid;
+  gap: var(--sp-1);
+  width: 100%;
+}
+}

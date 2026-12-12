@@ -1,0 +1,828 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   公共布局原语
+   -------------------------------------------------------------------------
+   只解决单一布局关系：设置行、表单字段、横向 chips、卡片区块、操作区、工具行。
+   页面禁止复制这些结构；间距与高度只用布局 token。
+   ========================================================================= */
+
+/* ---- SettingsRow：标签 + 值/控件 ---- */
+
+@layer components {
+.settings-row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-areas:
+    "label content"
+    ". description";
+  align-items: center;
+  column-gap: var(--sp-4);
+  row-gap: var(--sp-1);
+  min-width: 0;
+  min-height: var(--row-h);
+  padding: var(--sp-2) 0;
+}
+
+.settings-row__label {
+  grid-area: label;
+  /* 关键：中文标签绝不被压成单字竖排；标签过长时缩短文案，而不是允许折行。 */
+  white-space: nowrap;
+  color: var(--label-2);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.settings-row__content {
+  display: flex;
+  grid-area: content;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.settings-row__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+  text-align: right;
+}
+
+/* compact：只收紧行高与上下内边距，不改变标签/值层级。 */
+.settings-row[data-density="compact"] {
+  min-height: 44px;
+  padding: var(--sp-1) 0;
+  row-gap: 0;
+}
+
+.settings-row__description {
+  grid-area: description;
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.settings-row[data-invalid="1"] .settings-row__description {
+  color: var(--danger);
+}
+
+/* 行内数值输入：统一 inline 宽度，避免把标签挤到 min-content。 */
+.settings-row__input {
+  width: var(--field-inline-w);
+  max-width: 100%;
+  min-width: 0;
+  text-align: right;
+}
+
+/* ---- SettingsRow dependent 变体：父开关下的子参数行 ----
+ * 缩进 + 引导线表达父子关系；inline 是 label/control/unit 三列，stack 是整行控件。
+ * 说明/错误占整行；禁用时控件与单位降透明度，但原因文本仍保持可读。
+ * 该变体仍属于共享行体系，视觉只消费 token，不新增组件私有 Module。 */
+.settings-row[data-variant="dependent"] {
+  position: relative;
+  min-height: 0;
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-4);
+}
+
+.settings-row[data-variant="dependent"]::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--sp-4) / 4);
+  top: var(--sp-2);
+  bottom: var(--sp-2);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--separator);
+}
+
+.settings-row[data-variant="dependent"][data-layout="inline"] {
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-areas:
+    "label content unit"
+    "description description description";
+  align-items: center;
+  column-gap: var(--sp-3);
+}
+
+.settings-row[data-variant="dependent"][data-layout="stack"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "label"
+    "content"
+    "description";
+}
+
+.settings-row[data-variant="dependent"] .settings-row__content {
+  justify-content: flex-end;
+}
+
+.settings-row[data-variant="dependent"][data-layout="stack"] .settings-row__content {
+  justify-content: flex-start;
+}
+
+/* 步进器默认 width:100%（表单整行字段）；inline 子参数行里它应与标签同排、靠右固定宽度。 */
+.settings-row[data-variant="dependent"][data-layout="inline"] .settings-row__content > * {
+  width: auto;
+  min-width: 132px;
+}
+
+.settings-row__unit {
+  grid-area: unit;
+  color: var(--label-2);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+  white-space: nowrap;
+}
+
+.settings-row[data-variant="dependent"] .settings-row__description[data-tone="disabled"] {
+  color: var(--label-2);
+}
+
+.settings-row[data-variant="dependent"] .settings-row__description[data-tone="error"] {
+  color: var(--danger);
+}
+
+.settings-row[data-variant="dependent"][data-disabled="1"] .settings-row__content,
+.settings-row[data-variant="dependent"][data-disabled="1"] .settings-row__unit {
+  opacity: 0.55;
+}
+
+/* ---- FormField：标签 + 控件 + 提示/错误 ----
+ * 标签→控件固定 8；控件→提示/错误也落在同一 8 的垂直韵脚上。
+ * 页面只决定字段放在哪一列，不再给标签/控件各写间距。
+ *
+ * align-content: start 是行内对齐的硬约束：同一行里提示行数不同的字段会被最高的字段
+ * 撑高，若沿用网格默认的 stretch，多出来的高度会摊进较矮字段的标签行与控件行，把控件
+ * 向下推（实测同一行相差 22–25px）。字段被撑高时多余空间必须留在底部，控件顶边只由
+ * 标签行高与固定间距决定。 */
+.form-field {
+  display: grid;
+  align-content: start;
+  gap: var(--field-label-gap);
+  min-width: 0;
+}
+
+.form-field__label {
+  color: var(--label-2);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+  white-space: nowrap;
+}
+
+.form-field__control {
+  min-width: 0;
+}
+
+.form-field__control :where(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.form-field__hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.form-field__error {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--danger);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 必填标记与错误态标签：只改变同一标签行的颜色/后缀，不新增一行、不改变字段几何。
+ * 标签行高不变，因此同一行两个字段的控件顶边仍然对齐（错误不把控件向下推）。 */
+.form-field__required {
+  margin-left: var(--sp-1);
+  color: var(--danger);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.form-field[data-invalid="1"] .form-field__label {
+  color: var(--danger);
+}
+
+.form-field[data-layout="inline"] {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-3);
+}
+
+.form-field[data-layout="inline"] .form-field__hint,
+.form-field[data-layout="inline"] .form-field__error {
+  grid-column: 2;
+}
+
+/* ---- FormBlock：长表单内的语义分组 ----
+ * 分组标题是 card-title（17/600），低于右侧栏 section-title（18/600），
+ * 高于字段标签（14/500）；分隔线负责分组，不靠放大间距制造层级。
+ */
+.form-block {
+  display: grid;
+  gap: var(--form-row-gap);
+  min-width: 0;
+  padding-top: var(--form-group-gap);
+  border-top: 1px solid var(--separator);
+}
+
+.form-block:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.form-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+
+.form-block__title {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+}
+
+.form-block__aside {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.form-block__body {
+  display: grid;
+  gap: var(--form-row-gap);
+  min-width: 0;
+}
+
+/* ---- ChipsScroller：横向选项 ---- */
+.chips-scroller {
+  position: relative;
+  min-width: 0;
+  --chips-fade: var(--bg-0);
+}
+
+.chips-scroller[data-fade="card"] {
+  --chips-fade: var(--surface);
+}
+
+.chips-scroller__track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  gap: var(--sp-2);
+  align-items: center;
+  min-width: 0;
+  /*
+   * 上下各 6pt：chip 视觉 32 + 12 = 44，给居中伪元素命中区留出完整高度。
+   * 4pt 会让 overflow-x 容器裁掉伪元素，chip 的有效命中区只有 40pt。
+   */
+  padding: 6px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.chips-scroller__track::-webkit-scrollbar {
+  display: none;
+}
+
+.chips-scroller__track > * {
+  scroll-snap-align: start;
+}
+
+.chips-scroller::before,
+.chips-scroller::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: var(--z-local-1);
+  width: var(--sp-5);
+  pointer-events: none;
+}
+
+.chips-scroller::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--chips-fade), transparent);
+}
+
+.chips-scroller::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--chips-fade), transparent);
+}
+
+/* ---- 受控区间：SliderField（读数 + 滑杆 + 快捷档位） ---- */
+.slider-field {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.slider-field__head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.slider-field__value {
+  color: var(--label);
+  font: var(--t-control);
+  letter-spacing: var(--tracking-control);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-field__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding-top: var(--sp-1);
+}
+
+.slider-field[data-disabled="1"] {
+  opacity: 0.55;
+}
+
+/* ---- CardSection：标题 + 卡片区块 ----
+ * 标题到卡片用 --card-gap；相邻 CardSection 之间用 --section-gap。
+ */
+.card-section {
+  display: grid;
+  gap: var(--card-gap);
+  min-width: 0;
+}
+
+.card-section + .card-section {
+  margin-top: var(--section-gap);
+}
+
+.card-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.card-section__heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.card-section__title {
+  min-width: 0;
+  margin: 0;
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+/* compact：列表/详情型区块收紧标题到正文、正文内边距与相邻区块间距。 */
+.card-section[data-density="compact"] {
+  gap: var(--card-gap-compact);
+}
+
+.card-section[data-density="compact"] + .card-section {
+  margin-top: var(--section-gap-compact);
+}
+
+.card-section[data-density="compact"] .card-section__body {
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+}
+
+.card-section__hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.card-section__body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- 可折叠 CardSection：标题行是唯一的展开控件 ---- */
+.card-section__head--collapsible {
+  align-items: center;
+}
+
+.card-section__head--collapsible .card-section__title {
+  flex: 1;
+}
+
+.card-section__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0;
+  color: var(--label);
+  text-align: left;
+}
+
+.card-section__toggle-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.card-section__toggle-label {
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+.card-section__toggle-summary {
+  overflow-wrap: anywhere;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.card-section__chevron {
+  display: flex;
+  margin-left: auto;
+  color: var(--label-3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.card-section[data-open="1"] .card-section__chevron {
+  transform: rotate(180deg);
+}
+
+/* ---- 表单布局：字段网格 / 纵向表单 / 末端操作行 ---- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.form-stack {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.card-section[data-variant="plain"] .card-section__body {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* panel：整块（标题行 + 正文）共用一张卡片表面。
+ * 摘要卡把「概览」这类标题放进卡内，标题与统计/操作共享同一水平内边距，
+ * 不再出现「标题贴页面边、内容缩进 12pt」的错位观感；正文自身的卡片表面取消，
+ * 避免卡中卡。 */
+.card-section[data-variant="panel"] {
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-section[data-variant="panel"] .card-section__body {
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---- ActionBar：页面/Sheet 的操作区 ---- */
+.action-bar {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--gutter);
+}
+
+.action-bar[data-variant="inline"] {
+  margin-top: var(--sp-6);
+  padding-bottom: var(--sp-2);
+}
+
+/* 卡片内操作区不再叠加页面 gutter（卡片体已有内边距）。 */
+.card-section__body > .action-bar {
+  padding-inline: 0;
+}
+
+.action-bar[data-variant="pinned"] {
+  padding-bottom: var(--sp-2);
+  background: transparent;
+}
+
+/* ActionBar 次操作由 LinkButton 渲染（.btn--link）；这里只负责居中与左右留白，
+ * 颜色/字级/44pt 命中区在 controls.css 的 LinkButton 唯一实现里。 */
+.action-bar > .btn--link {
+  justify-self: center;
+  padding: 0 var(--sp-4);
+}
+
+.action-bar__notice {
+  overflow-wrap: anywhere;
+  color: var(--danger);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* ---- Toolbar：导航之下的筛选/搜索行 ---- */
+.toolbar {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  /* 左右留白唯一 owner 是脚手架 `.screen__toolbar`；组件只负责纵向节奏。 */
+  padding: var(--sp-2) 0;
+  background: transparent;
+}
+
+.toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.toolbar__row > * {
+  min-width: 0;
+}
+
+/* ---- Sheet 底部槽位：与 .sheet 的安全区只消费一次 ----
+ * 玻璃/材质层内部不得出现实色背景块：默认即透明，只保留 1px separator。
+ * `footerVariant="default"` 与 `"flush"` 视觉上合并（透明 + 分隔线）；
+ * `flush` 保留为语义档位，只收紧顶部留白，存量调用点无需改动。
+ * 若某个表单确实需要遮挡滚动内容，应把操作放进内容流，而不是恢复实色 footer。 */
+.sheet__foot {
+  padding: var(--sp-2) var(--sp-5) 0;
+  border-top: 1px solid var(--separator);
+  background: transparent;
+}
+
+.sheet__foot--flush {
+  padding-top: 10px;
+}
+
+.sheet__foot .action-bar {
+  /* footer 已提供顶部留白与分隔线：inline ActionBar 不再叠加内容流间距。 */
+  margin-top: 0;
+  padding: 0;
+}
+
+/* ---- SettingsTabs：设置页签组（手机横滚 / 桌面竖轨） ----
+ * 页签高度固定 44pt 命中区；同一套 DOM 在宽屏只换布局，不复制第二套页签组件。
+ * 选中态用文字色 + 下划线（宽屏改为左侧软底），未保存状态只以圆点表达。 */
+.settings-layout {
+  display: grid;
+  gap: var(--section-gap);
+  min-width: 0;
+}
+
+.settings-panels {
+  min-width: 0;
+}
+
+.settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-tabs__tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  color: var(--label-2);
+  font: var(--t-control);
+  letter-spacing: var(--tracking-role-field-label);
+  white-space: nowrap;
+}
+
+.settings-tabs__tab[aria-selected="true"] {
+  color: var(--label);
+}
+
+/* 手机：选中项下方 2px 下划线，宽度与文字对齐。 */
+.settings-tabs__tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: var(--sp-3);
+  right: var(--sp-3);
+  bottom: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.settings-tabs__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+/* 桌面：左侧 200px 竖向导轨，选中项改用软底整行高亮。 */
+@container app (min-width: 1024px) {
+  .settings-layout {
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .settings-tabs {
+    position: sticky;
+    top: var(--sp-4);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    overflow: visible;
+  }
+
+  .settings-tabs__tab {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 var(--sp-3);
+  }
+
+  .settings-tabs__tab[aria-selected="true"] {
+    background: var(--accent-soft);
+  }
+
+  .settings-tabs__tab[aria-selected="true"]::after {
+    display: none;
+  }
+}
+
+/* ---- 列表行尾部动作提示 ----
+ * 手机只显示 chevron；桌面显示「管理」文字动作，供鼠标用户识别可点。 */
+.list-row__manage-hint {
+  display: none;
+}
+
+@container app (min-width: 1024px) {
+  .list-row .list-row__manage-hint {
+    display: inline;
+    color: var(--accent);
+    font: var(--t-footnote);
+    font-weight: var(--weight-medium);
+  }
+
+  .list-row .list-row__chevron--compact-only {
+    display: none;
+  }
+}
+
+/* ============================== 共享表单分节 ============================== */
+/* 跨页复用的表单分节节奏与标签外观；字段控件外观唯一来源是 styles/fields.css。 */
+.form-section {
+  margin-top: var(--form-group-gap);
+}
+
+.form-label {
+  color: var(--label-2);
+  font: var(--type-field-label);
+  margin-bottom: var(--sp-2);
+}
+
+.form-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 标签是固定宽度内容：输入框/下拉带 width:100%，若标签可收缩会被压成
+ * 26px 宽的竖排（「搜/索」两行）。标签不参与收缩、不换行，宽度不足时让控件让步。 */
+.form-row .form-label {
+  margin-bottom: 0;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ========================= 柜体容器编辑器复用的原语 ======================= */
+/*
+ * `.stepper` 与 `.picker-list` 只被柜体收纳盒编辑器（ContainerEditorFields /
+ * CellMovePicker）消费；其他页面已改用共享 QuantityStepper，此处保留共享原语
+ * 以避免改动柜体编辑器视觉。
+ */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 5px;
+  border-radius: 19px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.stepper button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.stepper span {
+  min-width: 26px;
+  text-align: center;
+  font: var(--t-headline);
+}
+
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.picker-list .list-row {
+  border-radius: 14px;
+}
+
+/* ---- ActionDock：悬浮胶囊主操作 + 图标次操作 ----
+ * 只定义浮起形态（胶囊圆角、抬升阴影、右对齐与命中区），不承载安全区：
+ * 位置由壳层 .screen__dock 决定（绝对定位在安全区上方），页面不得再包 position:fixed。
+ * 容器自身透明：没有背景、边框或容器底色，视觉只来自坞内按钮本身。
+ * 主操作仍是 Button primary + lg（53pt），这里只覆盖 Dock 语境下的形状与留白。 */
+.action-dock {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  min-width: 0;
+  background: transparent;
+}
+
+.action-dock > .btn--primary {
+  min-width: 148px;
+  padding-inline: var(--sp-6);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-md);
+}
+
+.action-dock > .icon-button {
+  flex: none;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+}
+
+@layer components {
+
+/* 3D 场景不可用时的纯文本回退：居中说明，不占交互。 */
+.scene-fallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: var(--label-3);
+}
+}

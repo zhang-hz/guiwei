@@ -1,0 +1,348 @@
+/**
+ * 标签字段快照与显示宽度（服务端唯一实现）。
+ *
+ * 职责：把实体数据（名称/位置短路径/meta/footer/短码）按模板 spec 折算为
+ * `LabelFieldsSnapshot`（含逐槽位实际显示列数），供渲染/预览、「内容有更新」判定与
+ * `label_prints` 历史快照共用；同时产出不阻断警告（截断/隐藏/字号/隐私）。
+ *
+ * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（buildLabelFields 唯一函数）、
+ * §8.2（版式/字号/容量/文本规则）、§8.7（警告分级）。
+ *
+ * 边界：只做文本折算与显示宽度；不画像素、不做字体覆盖（缺字由渲染实现预检）、
+ * 不计算垂直坐标与自然高（版式由渲染实现的布局函数负责）。坐标/容量常量只用于截断判定。
+ *
+ * 关键不变量：
+ * - 单位固定 dots（203dpi = 8 dots/mm）；显示列宽：CJK=2 列、ASCII=1 列，1 列 = 1.40972×pt dots；
+ * - 截断只发生在「最后一行的可用列」，末行以 `…` 结束；不自动缩字号、不换用其它字号；
+ * - 同一 spec + 同一实体数据 → 同快照（内容有更新判定与 renderKey 稳定的前提）。
+ */
+import type { LabelFieldsSnapshot, LabelTemplateSpec } from '@guiwei/shared';
+
+import type { LabelRenderWarning } from './render-port.js';
+
+/** 单 dot 对应的 pt（203dpi：1pt = 203/72 dots）。 */
+export const DOTS_PER_PT = 203 / 72;
+
+/** 单个显示列（ASCII 半宽）对应的 pt：CJK 字宽 2.81944×pt，故列宽取半。 */
+export const COLUMN_UNIT_PT = DOTS_PER_PT / 2;
+
+/** 省略号在显示宽度中的列数（GB2312 全角省略号）。 */
+const ELLIPSIS_COLUMNS = 2;
+
+/** 标准版式右列几何：QR 左（16..196）→ 右列 x=204，宽 = W−220。 */
+const STANDARD_RIGHT_COLUMN_OFFSET = 220;
+
+/** minimal 名称区横向安全边（左右各 16 dots）。 */
+const MINIMAL_HORIZONTAL_MARGIN = 32;
+
+/** 短码槽宽 = W−32（底部通栏，左右各 16 dots）。 */
+const SHORT_CODE_HORIZONTAL_MARGIN = 32;
+
+/** 短码字号（pt）：standard 固定 7pt、minimal 固定 6pt（§8.2；不入 spec）。 */
+export const SHORT_CODE_SIZE_PT = Object.freeze({ standard: 7, minimal: 6 } as const);
+
+/** 展示状态槽位标识。 */
+export type LabelFieldSlot = 'name' | 'location' | 'meta' | 'footer' | 'shortCode';
+
+/** 槽位内容输入：已由实体投影得到（尚未截断）。 */
+export interface LabelFieldValues {
+  /** 实体名称（必填；空白由渲染前校验拦截）。 */
+  readonly name: string;
+  /** 位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）。 */
+  readonly location: string | null;
+  /** meta 文本（container=件数；item=家庭名；未启用为 null）。 */
+  readonly meta: string | null;
+  /** footer 静态文本（未启用或空为 null）。 */
+  readonly footer: string | null;
+  /** 17 字符 canonical 短码。 */
+  readonly shortCode: string;
+}
+
+/** 字段快照结果：快照 + 不阻断警告。 */
+export interface LabelFieldsResult {
+  /** 字段快照（唯一派生结构）。 */
+  readonly snapshot: LabelFieldsSnapshot;
+  /** 不阻断警告（顺序稳定：name→location→meta→footer→shortCode）。 */
+  readonly warnings: readonly LabelRenderWarning[];
+}
+
+/**
+ * 计算文本显示列数：CJK/全角=2 列，ASCII/半角=1 列。
+ *
+ * @param text 文本。
+ * @returns 显示列数；空串为 0。
+ * @remarks 用码点判定全角范围（CJK 统一表意、全角标点、韩文、假名、emoji 视作 2 列）；
+ * 字体覆盖与不可渲染字符由渲染实现预检，本函数只做宽度折算。
+ */
+export function displayWidth(text: string): number {
+  let columns = 0;
+  for (const character of text) {
+    columns += isWideCharacter(character) ? 2 : 1;
+  }
+  return columns;
+}
+
+/** 判断字符是否按全角（2 显示列）计宽。 */
+function isWideCharacter(character: string): boolean {
+  const code = character.codePointAt(0) ?? 0;
+  return (
+    (code >= 0x1100 && code <= 0x115f) ||
+    (code >= 0x2e80 && code <= 0x303e) ||
+    (code >= 0x3041 && code <= 0x33ff) ||
+    (code >= 0x3400 && code <= 0x4dbf) ||
+    (code >= 0x4e00 && code <= 0x9fff) ||
+    (code >= 0xa000 && code <= 0xa4cf) ||
+    (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe4f) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) ||
+    (code >= 0x1f300 && code <= 0x1faff) ||
+    (code >= 0x20000 && code <= 0x3fffd)
+  );
+}
+
+/** 槽位几何：可用宽度（dots）与单行容量（显示列）。 */
+export interface LabelSlotGeometry {
+  /** 槽位可用宽（dots）。 */
+  readonly widthDots: number;
+  /** 单行可容纳的显示列数。 */
+  readonly columnsPerLine: number;
+}
+
+/**
+ * 计算槽位几何。
+ *
+ * @param spec 规范化模板 spec。
+ * @param slot 槽位。
+ * @returns 可用宽（dots）与逐行显示列容量。
+ * @remarks 标准版式右列宽 = W−220（QR 占 204 起），minimal 名称宽 = W−32，短码通栏 = W−32。
+ */
+export function slotGeometry(spec: LabelTemplateSpec, slot: LabelFieldSlot): LabelSlotGeometry {
+  const widthDots = slot === 'shortCode' ? spec.size.widthDots - SHORT_CODE_HORIZONTAL_MARGIN : slot === 'name' && spec.layout === 'minimal' ? spec.size.widthDots - MINIMAL_HORIZONTAL_MARGIN : spec.size.widthDots - STANDARD_RIGHT_COLUMN_OFFSET;
+  const sizePt = slotSizePt(spec, slot);
+  const columnsPerLine = Math.max(0, Math.floor(widthDots / (COLUMN_UNIT_PT * sizePt)));
+  return { widthDots, columnsPerLine };
+}
+
+/**
+ * 槽位字号（pt）。
+ *
+ * @param spec 模板 spec。
+ * @param slot 槽位。
+ * @returns 字号；短码按版式固定（standard 7 / minimal 6）。
+ */
+export function slotSizePt(spec: LabelTemplateSpec, slot: LabelFieldSlot): number {
+  switch (slot) {
+    case 'name':
+      return spec.fields.name.sizePt;
+    case 'location':
+      return spec.fields.location.sizePt;
+    case 'meta':
+      return spec.fields.meta.sizePt;
+    case 'footer':
+      return spec.fields.footer.sizePt;
+    case 'shortCode':
+      return SHORT_CODE_SIZE_PT[spec.layout];
+  }
+}
+
+/** 槽位最大行数（短码固定 1 行）。 */
+function slotMaxLines(spec: LabelTemplateSpec, slot: LabelFieldSlot): number {
+  switch (slot) {
+    case 'name':
+      return spec.fields.name.maxLines;
+    case 'location':
+      return spec.fields.location.maxLines;
+    case 'meta':
+      return 1;
+    case 'footer':
+      return 1;
+    case 'shortCode':
+      return 1;
+  }
+}
+
+/** 槽位是否启用（短码恒启用）。 */
+function slotEnabled(spec: LabelTemplateSpec, slot: LabelFieldSlot): boolean {
+  switch (slot) {
+    case 'name':
+      return true;
+    case 'location':
+      return spec.fields.location.enabled;
+    case 'meta':
+      return spec.fields.meta.enabled;
+    case 'footer':
+      return spec.fields.footer.enabled;
+    case 'shortCode':
+      return true;
+  }
+}
+
+/**
+ * 按显示列截断文本。
+ *
+ * @param text 原文。
+ * @param columnsPerLine 单行容量（显示列）。
+ * @param maxLines 最大行数（1–3）。
+ * @returns 截断后的文本与是否截断；截断时把省略号计入最后一行的可用列。
+ * @remarks 仅截断不折行：返回值保持单行文本，折行由渲染实现按同一 `columnsPerLine` 处理；
+ * 截断保证「按列折行后不会超过 maxLines」。
+ */
+export function truncateToLines(
+  text: string,
+  columnsPerLine: number,
+  maxLines: number,
+): { text: string; truncated: boolean } {
+  if (columnsPerLine <= 0) {
+    return { text: '', truncated: text.length > 0 };
+  }
+  const total = columnsPerLine * maxLines;
+  if (displayWidth(text) <= total) {
+    return { text, truncated: false };
+  }
+  const budget = total - ELLIPSIS_COLUMNS;
+  let used = 0;
+  let output = '';
+  for (const character of text) {
+    const width = isWideCharacter(character) ? 2 : 1;
+    if (used + width > budget) break;
+    used += width;
+    output += character;
+  }
+  return { text: `${output}…`, truncated: true };
+}
+
+/** 字号可读阈值（§8.2：name/location <6pt 警告；meta/footer <5pt 警告；短码 <5.5pt 警告）。 */
+const FONT_TOO_SMALL_THRESHOLD = Object.freeze({ name: 6, location: 6, meta: 5, footer: 5, shortCode: 5.5 } as const);
+
+/**
+ * 生成字段快照与警告（服务端唯一入口）。
+ *
+ * @param spec 规范化模板 spec（已通过结构校验）。
+ * @param values 实体字段值（未截断）。
+ * @returns 快照与不阻断警告。
+ * @remarks 名称空白不在此判定（渲染前校验返回 422 `LABEL_FIELD_MISSING`），
+ * 本函数保持纯函数语义，供列表/记录/预览共用。
+ */
+export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValues): LabelFieldsResult {
+  const warnings: LabelRenderWarning[] = [];
+  const widths: { name: number; location: number; meta: number; footer: number } = {
+    name: 0,
+    location: 0,
+    meta: 0,
+    footer: 0,
+  };
+
+  const fit = (slot: Exclude<LabelFieldSlot, 'shortCode'>, raw: string | null): string | null => {
+    if (raw === null || raw.length === 0) {
+      if (slot !== 'name' && slotEnabled(spec, slot)) {
+        warnings.push({
+          code: 'LABEL_TEXT_HIDDEN',
+          field: slot,
+          message: `${slotLabel(slot)}为空，已隐藏该行`,
+        });
+      }
+      return null;
+    }
+    const geometry = slotGeometry(spec, slot);
+    const truncated = truncateToLines(raw, geometry.columnsPerLine, slotMaxLines(spec, slot));
+    widths[slot] = Math.min(
+      displayWidth(truncated.text),
+      geometry.columnsPerLine * slotMaxLines(spec, slot),
+    );
+    if (truncated.truncated) {
+      warnings.push({
+        code: 'LABEL_TEXT_TRUNCATED',
+        field: slot,
+        message: `${slotLabel(slot)}过长，已按标签宽度截断`,
+      });
+    }
+    return truncated.text;
+  };
+
+  const name = fit('name', values.name) ?? '';
+  const location = fit('location', values.location);
+  const meta = fit('meta', values.meta);
+  const footer = fit('footer', values.footer);
+
+  for (const slot of ['name', 'location', 'meta', 'footer'] as const) {
+    if (!slotEnabled(spec, slot) && slot !== 'name') continue;
+    if (slotSizePt(spec, slot) < FONT_TOO_SMALL_THRESHOLD[slot]) {
+      warnings.push({
+        code: 'LABEL_FONT_TOO_SMALL',
+        field: slot,
+        message: `${slotLabel(slot)}字号偏小，可能不易辨认`,
+      });
+    }
+  }
+  if (slotSizePt(spec, 'shortCode') < FONT_TOO_SMALL_THRESHOLD.shortCode) {
+    warnings.push({ code: 'LABEL_FONT_TOO_SMALL', field: 'shortCode', message: '短码字号偏小，可能不易辨认' });
+  }
+  if (spec.kind === 'item' && spec.fields.meta.enabled) {
+    warnings.push({
+      code: 'LABEL_FAMILY_NAME_VISIBLE',
+      field: 'meta',
+      message: '物品标签会显示家庭名称',
+    });
+  }
+
+  return {
+    snapshot: {
+      name,
+      location,
+      meta,
+      footer,
+      shortCode: values.shortCode,
+      displayWidths: {
+        name: widths.name,
+        location: widths.location,
+        meta: widths.meta,
+        footer: widths.footer,
+      },
+    },
+    warnings,
+  };
+}
+
+/** 槽位中文名（用于警告文案与字段定位）。 */
+function slotLabel(slot: Exclude<LabelFieldSlot, 'shortCode'>): string {
+  switch (slot) {
+    case 'name':
+      return '名称';
+    case 'location':
+      return '位置';
+    case 'meta':
+      return '附加信息';
+    case 'footer':
+      return '页脚';
+  }
+}
+
+/**
+ * 生成导出/分享记录需要的字段快照（渲染输入同源）。
+ *
+ * @param spec 生效模板 spec。
+ * @param values 实体字段值。
+ * @returns 快照（警告由预览/校验接口单独返回，记录不存警告）。
+ */
+export function fieldsSnapshotOf(spec: LabelTemplateSpec, values: LabelFieldValues): LabelFieldsSnapshot {
+  return buildLabelFields(spec, values).snapshot;
+}
+
+/**
+ * 判断两次字段快照内容是否一致（「内容有更新」判定）。
+ *
+ * @param previous 历史记录 `fields_snapshot`。
+ * @param current 当前字段快照。
+ * @returns 内容一致返回 true；比较名称/位置/meta/footer/短码，不比较显示宽度派生值。
+ */
+export function sameFieldContent(previous: LabelFieldsSnapshot, current: LabelFieldsSnapshot): boolean {
+  return (
+    previous.name === current.name &&
+    previous.location === current.location &&
+    previous.meta === current.meta &&
+    previous.footer === current.footer &&
+    previous.shortCode === current.shortCode
+  );
+}

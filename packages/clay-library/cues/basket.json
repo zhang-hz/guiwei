@@ -1,0 +1,57 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "basket",
+  "family": "container.box",
+  "displayName": "收纳篮",
+  "categoryHints": [
+    "家居装饰与收纳",
+    "清洁与家务"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "open_top",
+  "requiredCues": [
+    "handle"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "开口内腔可见",
+      "geometric": "底板+四壁围出可见内腔，顶部不封口"
+    },
+    {
+      "id": "CU2",
+      "text": "外壁水平箍带",
+      "geometric": "3–4 条略宽的 Box 箍带包在四壁外"
+    },
+    {
+      "id": "CU3",
+      "text": "顶部整环提手",
+      "geometric": "水平 Torus 压进篮口两侧"
+    }
+  ],
+  "negative": [
+    "不是封闭盒",
+    "提手不是茶壶把"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.6,
+      0.85
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "box",
+    "bag"
+  ]
+}

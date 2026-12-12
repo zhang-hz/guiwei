@@ -1,0 +1,18 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：房间列表行首色点（图标底色、圆角与尺寸）。
+ *排序图标动作的视觉在共享控件层
+ * `styles/controls.css` 的 `.room-order-btn`（房间与柜体格位详情共用）。
+ */
+
+
+@layer components {
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  color: var(--glass-specular);
+}
+}

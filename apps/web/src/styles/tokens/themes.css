@@ -1,0 +1,243 @@
+/* 层：tokens（已收层）｜owner：设计系统｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Design tokens · themes（视觉方向 / 材质降级 / 视口 / PC 上下文）
+   -------------------------------------------------------------------------
+   只覆盖 semantic 名：暖瓷（默认，semantic.css）/ 冷光 studio / 暮色 dusk 三套方向；
+        材质三档 data-glass=reduced/opaque 与系统 prefers-reduced-transparency 只改数值源；
+        视口高度（dvh/standalone）与 PC 应用上下文（.app--desktop，15px 基准）同属上下文覆盖。
+        管理台与客户端共用同一主题作用域（data-mood/data-glass 由外观桥写到 html）。
+        依赖方向：只引用 primitives。
+   ========================================================================= */
+
+@layer tokens {
+:root[data-mood="studio"] {
+  --bg-0: var(--p-st-bg-0);
+  --bg-1: var(--p-st-bg-1);
+  --bg-gradient: var(--p-st-bg-gradient);
+  --bg-tint: var(--p-st-bg-tint);
+  --surface-underpage: var(--p-st-bg-edge);
+  --surface: var(--p-st-surface);
+  --surface-2: var(--p-st-surface-2);
+  --surface-3: var(--p-st-surface-3);
+  --label: var(--p-st-label);
+  --label-2: var(--p-st-label-2);
+  --label-3: var(--p-st-label-3);
+  --label-4: var(--p-st-label-4);
+  --separator: var(--p-st-separator);
+  --separator-strong: var(--p-st-separator-strong);
+  --field-border: var(--p-st-field-border);
+  --field-border-hover: var(--p-st-field-border-hover);
+  --accent: var(--p-st-accent);
+  --accent-strong: var(--p-st-accent-strong);
+  --accent-soft: var(--p-st-accent-soft);
+  --accent-on: var(--p-st-accent-on);
+  --danger: var(--p-st-danger);
+  --glass-tint: var(--p-st-surface);
+  --glass-specular: var(--p-st-glass-specular);
+  --glass-rim: var(--p-st-glass-rim);
+  --glass-edge-dark: var(--p-st-glass-edge-dark);
+  --glass-drop-1: var(--p-st-glass-drop-1);
+  --glass-drop-2: var(--p-st-glass-drop-2);
+  --scrim: var(--p-st-scrim);
+  --scrim-strong: var(--p-st-scrim-strong);
+  --shadow-sm: var(--p-st-shadow-sm);
+  --shadow-md: var(--p-st-shadow-md);
+  --shadow-lg: var(--p-st-shadow-lg);
+  --card-tint: var(--p-st-card-tint);
+  --stage-bg: var(--p-st-stage-bg);
+  --scene-platform: var(--p-st-scene-platform);
+  --scene-platform-edge: var(--p-st-scene-platform-edge);
+  --scene-cabinet: var(--p-st-scene-cabinet);
+  --scene-cabinet-front: var(--p-st-scene-cabinet-front);
+  --scene-cabinet-inner: var(--p-st-scene-cabinet-inner);
+  --scene-wood: var(--p-st-scene-wood);
+  --scene-wood-dark: var(--p-st-scene-wood-dark);
+  --scene-metal: var(--p-st-scene-metal);
+  --scene-shadow: var(--p-st-scene-shadow);
+  --scene-glow: var(--p-st-scene-glow);
+}
+:root[data-mood="dusk"] {
+  --bg-0: var(--p-dk-bg-0);
+  --bg-1: var(--p-dk-bg-1);
+  --bg-gradient: var(--p-dk-bg-gradient);
+  --bg-tint: var(--p-dk-bg-tint);
+  --surface-underpage: var(--p-dk-bg-edge);
+  --surface: var(--p-dk-surface);
+  --surface-2: var(--p-dk-surface-2);
+  --surface-3: var(--p-dk-surface-3);
+  --label: var(--p-dk-label);
+  --label-2: var(--p-dk-label-2);
+  --label-3: var(--p-dk-label-3);
+  --label-4: var(--p-dk-label-4);
+  --separator: var(--p-dk-separator);
+  --separator-strong: var(--p-dk-separator-strong);
+  --field-border: var(--p-dk-field-border);
+  --field-border-hover: var(--p-dk-field-border-hover);
+  --accent: var(--p-dk-accent);
+  --accent-strong: var(--p-dk-accent-strong);
+  --accent-soft: var(--p-dk-accent-soft);
+  --accent-on: var(--p-dk-accent-on);
+  --link: var(--p-dk-link);
+  --success: var(--p-dk-success);
+  --warning: var(--p-dk-warning);
+  --danger: var(--p-dk-danger);
+  /* 暗色方向单独调参：填充更低、rim 更亮、阴影更深（设计系统 §2.2）。 */
+  --glass-tint: var(--p-dk-glass-tint);
+  --glass-fill-regular-1: var(--p-fill-62);
+  --glass-fill-regular-2: var(--p-fill-50);
+  --glass-fill-thick-1: var(--p-fill-90);
+  --glass-fill-thick-2: var(--p-fill-84);
+  --glass-specular: var(--p-dk-glass-specular);
+  --glass-rim: var(--p-dk-glass-rim);
+  --glass-edge-dark: var(--p-dk-glass-edge-dark);
+  --glass-noise: var(--p-dk-glass-noise);
+  --glass-drop-1: var(--p-dk-glass-drop-1);
+  --glass-drop-2: var(--p-dk-glass-drop-2);
+  --material-select-2: var(--p-fill-76);
+  --scrim: var(--p-dk-scrim);
+  --scrim-strong: var(--p-dk-scrim-strong);
+  --shadow-sm: var(--p-dk-shadow-sm);
+  --shadow-md: var(--p-dk-shadow-md);
+  --shadow-lg: var(--p-dk-shadow-lg);
+  --card-tint: var(--p-dk-card-tint);
+  --stage-bg: var(--p-dk-stage-bg);
+  --scene-platform: var(--p-dk-scene-platform);
+  --scene-platform-edge: var(--p-dk-scene-platform-edge);
+  --scene-cabinet: var(--p-dk-scene-cabinet);
+  --scene-cabinet-front: var(--p-dk-scene-cabinet-front);
+  --scene-cabinet-inner: var(--p-dk-scene-cabinet-inner);
+  --scene-wood: var(--p-dk-scene-wood);
+  --scene-wood-dark: var(--p-dk-scene-wood-dark);
+  --scene-metal: var(--p-dk-scene-metal);
+  --scene-shadow: var(--p-dk-scene-shadow);
+  --scene-glow: var(--p-dk-scene-glow);
+}
+:root[data-glass="reduced"] {
+  --glass-blur-thin: var(--p-blur-10);
+  --glass-blur-regular: var(--p-blur-14);
+  --glass-blur-thick: var(--p-blur-18);
+  --glass-fill-thin-1: var(--p-fill-74);
+  --glass-fill-thin-2: var(--p-fill-60);
+  --glass-fill-regular-1: var(--p-fill-86);
+  --glass-fill-regular-2: var(--p-fill-74);
+  --glass-fill-thick-1: var(--p-fill-94);
+  --glass-fill-thick-2: var(--p-fill-90);
+  --material-select-1: var(--p-fill-97);
+  --material-select-2: var(--p-fill-92);
+}
+:root[data-glass="opaque"] {
+  --glass-blur-thin: var(--p-blur-0);
+  --glass-blur-regular: var(--p-blur-0);
+  --glass-blur-thick: var(--p-blur-0);
+  --glass-fill-thin-1: var(--p-fill-100);
+  --glass-fill-thin-2: var(--p-fill-100);
+  --glass-fill-regular-1: var(--p-fill-100);
+  --glass-fill-regular-2: var(--p-fill-100);
+  --glass-fill-thick-1: var(--p-fill-100);
+  --glass-fill-thick-2: var(--p-fill-100);
+  --material-select-1: var(--p-fill-100);
+  --material-select-2: var(--p-fill-100);
+  --glass-noise: var(--p-opaque-glass-noise);
+}
+:root[data-mood="dusk"][data-glass="reduced"] {
+  --glass-fill-regular-1: var(--p-fill-78);
+  --glass-fill-regular-2: var(--p-fill-68);
+  --glass-fill-thick-1: var(--p-fill-90);
+  --glass-fill-thick-2: var(--p-fill-84);
+}
+/*
+ * 视口高度：只认动态视口（dvh）。
+ *
+ * 为什么不取 vh 与 dvh 的较大值：iOS 主屏 Web App 的 100vh 可能大于真实可视高度
+ * （系统把 Web 内容 letterbox 到状态栏之下时，vh 仍按整屏计算），取较大值会把壳层
+ * 撑出屏幕、裁掉底部 TabBar/FAB。dvh 跟随真实可视视口；首帧之后运行时会写入
+ * 实测像素值（app/providers/viewport-anchor.ts），覆盖仍不一致的平台实现。
+ */
+@supports (height: 100dvh) {
+  :root {
+    --app-h: var(--p-vp-100dvh);
+  }
+}
+/*
+ * 系统级「降低透明度」：只在应用未显式选择 full 时生效。
+ * 家庭设置里的 opaque 是更强的偏好，不需要在这里再改；
+ * reduce 时把三档统一推到接近实色，避免用户看到的仍是半透明浮层。
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-glass="opaque"]) {
+    --glass-blur-thin: var(--p-blur-6);
+    --glass-blur-regular: var(--p-blur-8);
+    --glass-blur-thick: var(--p-blur-10);
+    --glass-fill-thin-1: var(--p-fill-92);
+    --glass-fill-thin-2: var(--p-fill-86);
+    --glass-fill-regular-1: var(--p-fill-94);
+    --glass-fill-regular-2: var(--p-fill-90);
+    --glass-fill-thick-1: var(--p-fill-97);
+    --glass-fill-thick-2: var(--p-fill-95);
+    --material-select-1: var(--p-fill-98);
+    --material-select-2: var(--p-fill-95);
+  }
+}
+
+/*
+ * 对比度档：标准（默认，AA）/ 增强（AA 之上再深一档）。
+ *
+ * 为什么用 token 映射而不是给组件加 `data-contrast` 分支：对比度是跨页面、
+ * 跨主题的全局显示偏好，只允许改语义色源；组件和页面继续只消费 `--label-*`，
+ * 无需知道用户选了哪一档。增强档覆盖文字层级与动作/状态色，不改布局与材质。
+ *
+ * 选择器顺序：通用增强放在主题块之后，同特异度时后声明覆盖标准值；
+ * 带 `[data-mood]` 的组合选择器特异度更高，保证 cold/dusk 也取各自的增强源。
+ */
+:root[data-mood="studio"][data-contrast="enhanced"] {
+  --label-2: var(--p-st-label-2-strong);
+  --label-3: var(--p-st-label-3-strong);
+  --label-4: var(--p-st-label-4-strong);
+  --accent: var(--p-st-accent-strong-mode);
+  --accent-strong: var(--p-st-accent-stronger);
+}
+:root[data-mood="dusk"][data-contrast="enhanced"] {
+  --label-2: var(--p-dk-label-2-strong);
+  --label-3: var(--p-dk-label-3-strong);
+  --label-4: var(--p-dk-label-4-strong);
+  --accent: var(--p-dk-accent-strong);
+  --accent-strong: var(--p-dk-accent-strong);
+  /* 暗色档的状态色保持各自的高亮源，避免通用增强档的深色文字落到深底上。 */
+  --link: var(--p-dk-link);
+  --success: var(--p-dk-success);
+  --warning: var(--p-dk-warning);
+  --danger: var(--p-dk-danger);
+}
+:root[data-contrast="enhanced"] {
+  --label-2: var(--p-null-label-2-strong);
+  --label-3: var(--p-null-label-3-strong);
+  --label-4: var(--p-null-label-4-strong);
+  --accent: var(--p-null-accent-strong-mode);
+  --accent-strong: var(--p-null-accent-stronger);
+  --link: var(--p-null-link-strong);
+  --success: var(--p-null-success-strong);
+  --warning: var(--p-null-warning-strong);
+  --danger: var(--p-null-danger-strong);
+}
+
+/*
+ * 页面表面基调 → 页面外底色。
+ *
+ * `data-surface` 由壳层按「页面声明 / 路由默认」解析后写到根节点（`SurfaceTone`）：
+ * - paper：常规页面，页面外底色 = 当前主题的渐变顶边色；
+ * - camera / scan：整屏取景的深色表面，页面外底色 = 取景底色，保证系统顶部区域、
+ *   安全区与页面同色（不再出现「顶部固定浅色、下面深色」）。
+ * 该映射只覆盖 `--surface-underpage`；它是系统顶部取色的唯一颜色来源：iOS 26+ 由
+ * 壳层顶部取色元素（`styles/shell.css` 的 `.app-top-edge`）读取 computed 背景色，
+ * 旧系统/Safari/Android 由根背景与 theme-color 消费。页面背景本身仍由壳层 `.app-bg`
+ * 唯一承担，页面不得自行消费本组 token 绘制背景。
+ *
+ * 顺序约束：必须位于主题（data-mood）映射之后，同特异度时表面基调覆盖主题色。
+ */
+:root[data-surface="camera"] {
+  --surface-underpage: var(--surface-camera-bg);
+}
+:root[data-surface="scan"] {
+  --surface-underpage: var(--surface-scan-bg);
+}
+}

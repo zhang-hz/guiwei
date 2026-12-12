@@ -1,0 +1,61 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "box",
+  "family": "container.box",
+  "displayName": "收纳盒",
+  "categoryHints": [
+    "家居装饰与收纳",
+    "清洁与家务"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "semi_open",
+  "requiredCues": [
+    "closed",
+    "lid"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "顶部盒盖",
+      "geometric": "整幅略亮 Box 压在盒体顶部并外露盖沿"
+    },
+    {
+      "id": "CU2",
+      "text": "正面标签",
+      "geometric": "贴在 +Z 面的深色薄 Box"
+    },
+    {
+      "id": "CU3",
+      "text": "盒体略内缩",
+      "geometric": "主体 Box 比盖窄 6%，形成清晰分件"
+    }
+  ],
+  "negative": [
+    "不是完全开放托盘",
+    "不是软包"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.7,
+      0.9
+    ],
+    "lidHeightRatio": [
+      0.12,
+      0.2
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box"
+  ],
+  "fewShotRefs": [
+    "jar",
+    "basket"
+  ]
+}

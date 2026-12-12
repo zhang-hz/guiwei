@@ -1,0 +1,57 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "can",
+  "family": "container.revolve",
+  "displayName": "易拉罐",
+  "categoryHints": [
+    "食品与干货"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "low",
+    "symmetry": "axial"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "圆柱罐身",
+      "geometric": "等径 Cyl 主体"
+    },
+    {
+      "id": "CU2",
+      "text": "顶沿深色环",
+      "geometric": "顶部细 Torus 压边"
+    },
+    {
+      "id": "CU3",
+      "text": "正面标签",
+      "geometric": "贴在 +Z 面的亮色薄 Box"
+    }
+  ],
+  "negative": [
+    "不是玻璃瓶",
+    "不是方盒"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.8,
+      0.95
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Cyl",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "bottle",
+    "jar"
+  ]
+}

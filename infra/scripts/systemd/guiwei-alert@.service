@@ -1,0 +1,19 @@
+# 归位 GUIWEI 失败告警模板单元（P8 安装；本阶段只做骨架，不安装/不启用）
+#
+# 配合方式：在需要告警的单元加一行 `OnFailure=guiwei-alert@%n.service`（备份/探测单元已包含）。
+# 触发时实例名即失败单元名，%i 传入 notify.sh 的 --unit。
+# 启用前必须就位：/srv/example/secrets/alert.env（600，含 ALERT_WEBHOOK_URL/ALERT_KIND），否则告警单元会失败。
+[Unit]
+Description=归位 GUIWEI 单元失败告警（%i）
+Documentation=file:///srv/example/infra/scripts/README.md
+
+[Service]
+Type=oneshot
+User=gmw
+Group=gmw
+Environment=GUIWEI_ALERT_ENV_FILE=/srv/example/secrets/alert.env
+Environment=GUIWEI_ALERT_TIMEOUT_SECONDS=10
+ExecStart=/bin/bash /srv/example/infra/scripts/notify.sh --unit %i --subject "GUIWEI 单元失败: %i" --message "systemd 单元 %i 进入 failed 状态；请检查 journalctl -u %i、最近备份与探测状态。"
+TimeoutStartSec=60s
+StandardOutput=journal
+StandardError=journal

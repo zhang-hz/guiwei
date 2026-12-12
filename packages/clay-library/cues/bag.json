@@ -1,0 +1,61 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "bag",
+  "family": "soft.textile",
+  "displayName": "手提包",
+  "categoryHints": [
+    "衣物与配饰"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "medium",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "handle",
+    "closed"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "竖直包体+压扁翻盖",
+      "geometric": "大圆角 Box 主体 + 更亮压扁盖"
+    },
+    {
+      "id": "CU2",
+      "text": "水平半环提手",
+      "geometric": "arc=π 的 Torus 压进盖顶"
+    },
+    {
+      "id": "CU3",
+      "text": "正面亮色锁扣",
+      "geometric": "贴 +Z 面的亮色薄 Box"
+    }
+  ],
+  "negative": [
+    "不是双肩背包带",
+    "不是软袋"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.6,
+      0.8
+    ],
+    "lidHeightRatio": [
+      0.1,
+      0.22
+    ],
+    "minThicknessCm": 0.3
+  },
+  "componentHints": [
+    "Box",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "basket",
+    "hangerShirt"
+  ]
+}

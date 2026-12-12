@@ -1,0 +1,258 @@
+/* 层：components（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 导航与搜索入口：底部 TabBar、搜索启动器与搜索字段。
+ *
+ * 材质：TabBar 与搜索都是功能层，背景只能来自 `.glass`（tokens 三档数值源）；
+ * 这里只写几何、排版与状态，不写 background/backdrop-filter，避免绕开降级。
+ */
+
+
+/* =========================================================================
+   Tab Bar：浮动玻璃胶囊
+   ========================================================================= */
+
+@layer components {
+.tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 与壳层共用同一公式；安全区/无安全区回退都只在 tokens.css 定义。 */
+  bottom: var(--tabbar-bottom);
+  display: flex;
+  justify-content: center;
+  z-index: var(--z-tabbar);
+  pointer-events: none;
+}
+
+/* 外胶囊 30 / 内胶囊 24（设计系统 §3.1 同心圆角公式：30 − 6 padding）。 */
+.tabbar__glass {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  width: calc(100% - 32px);
+  max-width: 380px;
+  border-radius: 30px;
+}
+
+.tab {
+  position: relative;
+  flex: 1;
+  height: var(--tab-strip-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 24px;
+  color: var(--label-2);
+  font: var(--t-tab);
+  letter-spacing: 0.01em;
+  /*
+   * Tab 选中态只在背景/文字上做 160ms 过渡，不再叠 :active 缩放与图标过冲：
+   * 弹簧曲线 + 缩放 + pop 三层叠加是“点击弹跳”的来源。命中区与手势仍由
+   * 底栏/链接承担，视觉反馈交给选中胶囊。
+   */
+  transition:
+    color 160ms ease-out,
+    background 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab[aria-current="page"] {
+  color: var(--label);
+}
+
+.tab__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 25px;
+}
+
+/*
+ * 选中胶囊是「玻璃层内的选中片」：与分段控件共用 --material-select-*，
+ * 而不是写死 92% surface（那会让胶囊看起来是实心白块，失去悬浮感）。
+ */
+.tab__pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) var(--material-select-1), transparent),
+    color-mix(in srgb, var(--surface) var(--material-select-2), transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    inset 0 0 0 1px var(--glass-rim),
+    0 6px 16px -6px color-mix(in oklab, var(--label) 30%, transparent);
+  z-index: var(--z-local-neg);
+}
+
+:root[data-mood="dusk"] .tab__pill {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--glass-tint) 26%, transparent),
+    color-mix(in srgb, var(--glass-tint) 12%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px color-mix(in srgb, var(--glass-rim) 60%, transparent),
+    0 8px 20px -8px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- 搜索启动器 ---------- */
+.search-launcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 50px;
+  padding: 0 10px 0 16px;
+  border-radius: var(--r-pill);
+  font: var(--t-body);
+  color: var(--label-2);
+  text-align: left;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* 搜索行是整块入口：按压只做轻微收缩，不弹跳（过冲曲线会让玻璃层“弹一下”）。 */
+.search-launcher:active {
+  transform: scale(0.99);
+}
+
+.search-launcher__glyph {
+  color: var(--label-2);
+  display: flex;
+}
+
+.search-launcher__hint {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-launcher__mic {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label) 6%, transparent);
+}
+
+/* ---------- 搜索字段 ---------- */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 5px 0 14px;
+  border-radius: var(--r-pill);
+  --r-glass: 999px;
+  transition: box-shadow var(--dur-fast) ease;
+}
+
+.search__glyph {
+  color: var(--label-2);
+  display: flex;
+  flex: none;
+}
+
+.search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font: var(--t-control);
+  letter-spacing: -0.01em;
+  color: var(--label);
+  background: transparent;
+}
+
+.search__input::placeholder {
+  color: var(--label-3);
+}
+
+/*
+ * 输入框自身不画焦点环：它是个直角盒，套在胶囊里会露出方框（网页感）。
+ * 焦点语义由 .search:focus-within 的 accent 内环承担。
+ */
+.search__input:focus,
+.search__input:focus-visible {
+  outline: none;
+}
+
+.search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search__clear {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--label) 9%, transparent);
+  flex: none;
+}
+
+/*
+ * 搜索框内提交动作（「重新检索」）：只在检索词已变更时出现。
+ * 放在输入框内而不是行尾，避免搜索行出现第三个外部动作挤压输入宽度。
+ */
+.search__submit {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: var(--t-caption);
+  line-height: 1;
+  flex: none;
+}
+
+.search__mic {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label);
+  background: color-mix(in srgb, var(--label) 6%, transparent);
+  flex: none;
+}
+
+/* 聚焦：accent 1.5px 环 + 保留受光与投影，不换成实色底。 */
+.search:focus-within {
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent),
+    inset 0 -1px 0 var(--glass-edge-dark),
+    var(--glass-drop-1),
+    var(--glass-drop-2);
+}
+
+.search.is-listening .search__mic {
+  color: var(--accent-on);
+  background: var(--accent);
+  animation: mic-pulse 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in oklab, var(--accent) 0%, transparent);
+  }
+}
+}

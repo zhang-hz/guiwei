@@ -1,0 +1,72 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：找物命中卡（缩略图/分类胶囊/位置行/行内唯一动作）。
+ *
+ * 行骨架来自共享 ListRow（`.list-row`），整行点击由页面语义承担；
+ * 行内只保留「带我去」，不再堆叠查看/生成模型三个动作。
+ */
+
+/* ---------- 缩略图 ---------- */
+@layer components {
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.thumbFallback {
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+}
+
+/* ---------- 命中主体 ---------- */
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--t-body);
+  letter-spacing: -0.01em;
+}
+
+.category {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: var(--t-tab);
+  line-height: 1;
+  color: var(--label-2);
+  background: var(--surface-2);
+  flex: none;
+}
+
+.loc {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font: var(--type-table-header);
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  margin-top: 3px;
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+/* ---------- 行内唯一动作 ---------- */
+/* 「带我去」沿用共享 .btn--tint/.btn--sm 材质，仅收紧紧凑尺寸（共享 Button 暂无
+   紧凑 tint 变体；改共享 API 会改变其他页面视觉，故在此以组件私有类承接）。 */
+.go {
+  flex: none;
+  gap: 4px;
+  font-size: var(--text-caption);
+  height: 32px;
+  padding: 0 11px;
+}
+}

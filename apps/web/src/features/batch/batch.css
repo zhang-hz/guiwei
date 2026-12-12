@@ -1,0 +1,133 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 批量多选与结果面板的页面布局。
+ *
+ * 职责：选择控件盒模型、底部操作条的 sticky 定位与间距、结果面板内外间距；视觉（选择
+ * 圈三态、操作条胶囊材质、按钮文字色、结果卡/逐项结果）在
+ * `components/screens/BatchSelection.module.css`。
+ */
+
+@layer pages {
+.batch-select {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.inbox-screen[data-selecting="true"] .item-lists-body, .trash-screen[data-selecting="true"] .item-lists-body {
+  padding-bottom: 96px;
+}
+
+.batch-action-bar {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-local-3);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 10px 12px;
+}
+
+.batch-action-bar__count {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex: none;
+}
+
+.batch-action-bar__actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.batch-action-bar__button {
+  min-height: 34px;
+  padding: 0 14px;
+}
+
+.batch-action-bar__cancel {
+  flex: none;
+  min-height: 30px;
+  padding: 0 6px;
+}
+
+.batch-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 12px;
+}
+
+.batch-result__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.batch-result__close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+
+.batch-result__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.batch-result__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.batch-result__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.batch-result__row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+.batch-result__row-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.batch-result__row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-result__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+}

@@ -1,0 +1,56 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "tool",
+  "family": "tool.rod",
+  "displayName": "螺丝刀",
+  "categoryHints": [
+    "工具与五金"
+  ],
+  "silhouette": {
+    "plan": "irregular",
+    "height": "tall",
+    "symmetry": "axial"
+  },
+  "open": "semi_open",
+  "requiredCues": [
+    "handle"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "粗握柄+细杆",
+      "geometric": "粗 Cyl 握柄接细 Cyl 杆"
+    },
+    {
+      "id": "CU2",
+      "text": "头部方块",
+      "geometric": "杆顶的深色薄 Box 头"
+    },
+    {
+      "id": "CU3",
+      "text": "底端亮色圆盘",
+      "geometric": "握柄底部的亮色薄 Cyl"
+    }
+  ],
+  "negative": [
+    "不是锤子",
+    "不是钥匙"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.35,
+      0.5
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Cyl"
+  ],
+  "fewShotRefs": [
+    "thermos",
+    "hangerShirt"
+  ]
+}

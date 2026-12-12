@@ -1,0 +1,63 @@
+/* 层：components（已收层）｜owner：共享组件｜层与所有权矩阵见 styles/layers.css。 */
+@layer components {
+/* ChipButton：胶囊切换按钮的唯一视觉实现（筛选项 / 视图选择 / 预检项）。 */
+
+.root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  border: 0;
+  border-radius: var(--r-pill);
+  font: var(--t-caption);
+  white-space: nowrap;
+  transition: background var(--dur-fast) ease;
+}
+
+.root:disabled {
+  opacity: 0.45;
+}
+
+/* 列表筛选：36px 视觉高度 + 描边，未选中为中性表面。 */
+.filter {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  background: var(--surface);
+  color: var(--label-2);
+}
+
+.filter[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* 视图/模板选择：44pt 视觉高度，按选中态整颗换色。 */
+.choice {
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  background: var(--surface);
+  color: var(--label);
+}
+
+.choice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* 预检操作：更轻的实色底，用于批量页内联动作。 */
+.preflight {
+  padding: 4px 10px;
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.preflight[aria-pressed="true"],
+.preflight[data-selected="1"] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+}

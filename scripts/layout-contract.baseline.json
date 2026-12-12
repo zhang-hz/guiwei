@@ -1,0 +1,1309 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-10T11:08:38.106Z",
+  "description": "L1 布局契约棘轮基线：只允许删除条目；新增违规会使 layout-contract 退出码为 1。",
+  "entries": [
+    {
+      "key": "LAYOUT-012|app/states/states.css|padding: 40px 24px;",
+      "rule": "LAYOUT-012",
+      "file": "app/states/states.css",
+      "line": 15,
+      "snippet": "padding: 40px 24px;"
+    },
+    {
+      "key": "LAYOUT-003|app/states/states.css|padding: calc(var(--status-h) + 18px) var(--gutter) calc(28px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "app/states/states.css",
+      "line": 134,
+      "snippet": "padding: calc(var(--status-h) + 18px) var(--gutter) calc(28px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-012|app/states/states.css|padding: 34px;",
+      "rule": "LAYOUT-012",
+      "file": "app/states/states.css",
+      "line": 138,
+      "snippet": "padding: 34px;"
+    },
+    {
+      "key": "LAYOUT-008|components/HomeFab.tsx|<button className=\"home-fab\" onClick={() => navigate(\"/add\")} aria-label=\"添加物品\">",
+      "rule": "LAYOUT-008",
+      "file": "components/HomeFab.tsx",
+      "line": 7,
+      "snippet": "<button className=\"home-fab\" onClick={() => navigate(\"/add\")} aria-label=\"添加物品\">"
+    },
+    {
+      "key": "LAYOUT-009|components/Overlays.tsx|style={{",
+      "rule": "LAYOUT-009",
+      "file": "components/Overlays.tsx",
+      "line": 274,
+      "snippet": "style={{"
+    },
+    {
+      "key": "LAYOUT-009|components/Overlays.tsx|style={{",
+      "rule": "LAYOUT-009",
+      "file": "components/Overlays.tsx",
+      "line": 296,
+      "snippet": "style={{"
+    },
+    {
+      "key": "LAYOUT-002|features/batch/batch.css|padding-bottom: 96px;",
+      "rule": "LAYOUT-002",
+      "file": "features/batch/batch.css",
+      "line": 41,
+      "snippet": "padding-bottom: 96px;"
+    },
+    {
+      "key": "LAYOUT-012|features/batch/batch.css|padding-bottom: 96px;",
+      "rule": "LAYOUT-012",
+      "file": "features/batch/batch.css",
+      "line": 41,
+      "snippet": "padding-bottom: 96px;"
+    },
+    {
+      "key": "LAYOUT-003|features/batch/batch.css|bottom: calc(12px + env(safe-area-inset-bottom, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "features/batch/batch.css",
+      "line": 46,
+      "snippet": "bottom: calc(12px + env(safe-area-inset-bottom, 0px));"
+    },
+    {
+      "key": "LAYOUT-005|features/batch/batch.css|z-index: 3;",
+      "rule": "LAYOUT-005",
+      "file": "features/batch/batch.css",
+      "line": 47,
+      "snippet": "z-index: 3;"
+    },
+    {
+      "key": "LAYOUT-007|features/batch/batch.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "features/batch/batch.css",
+      "line": 166,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-009|features/cabinet/CabinetLayoutDesigner.tsx|style={{ left: `${((slot + 1) / row.slots) * 100}%` }}",
+      "rule": "LAYOUT-009",
+      "file": "features/cabinet/CabinetLayoutDesigner.tsx",
+      "line": 320,
+      "snippet": "style={{ left: `${((slot + 1) / row.slots) * 100}%` }}"
+    },
+    {
+      "key": "LAYOUT-009|features/cabinet/CabinetLayoutDesigner.tsx|style={{ top: `${top * 100}%` }}",
+      "rule": "LAYOUT-009",
+      "file": "features/cabinet/CabinetLayoutDesigner.tsx",
+      "line": 346,
+      "snippet": "style={{ top: `${top * 100}%` }}"
+    },
+    {
+      "key": "LAYOUT-009|features/cabinet/CabinetLayoutDesigner.tsx|style={{ left: `${edge.left * 100}%` }}",
+      "rule": "LAYOUT-009",
+      "file": "features/cabinet/CabinetLayoutDesigner.tsx",
+      "line": 374,
+      "snippet": "style={{ left: `${edge.left * 100}%` }}"
+    },
+    {
+      "key": "LAYOUT-003|features/catalog/catalog.css|padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "features/catalog/catalog.css",
+      "line": 11,
+      "snippet": "padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));"
+    },
+    {
+      "key": "LAYOUT-009|features/container/ContainerLayoutDesigner.tsx|style={{ top: `${top * 100}%` }}",
+      "rule": "LAYOUT-009",
+      "file": "features/container/ContainerLayoutDesigner.tsx",
+      "line": 221,
+      "snippet": "style={{ top: `${top * 100}%` }}"
+    },
+    {
+      "key": "LAYOUT-009|features/container/ContainerLayoutDesigner.tsx|style={{ left: `${edge.left * 100}%` }}",
+      "rule": "LAYOUT-009",
+      "file": "features/container/ContainerLayoutDesigner.tsx",
+      "line": 239,
+      "snippet": "style={{ left: `${edge.left * 100}%` }}"
+    },
+    {
+      "key": "LAYOUT-001|features/item/item-actions.css|position: fixed;",
+      "rule": "LAYOUT-001",
+      "file": "features/item/item-actions.css",
+      "line": 8,
+      "snippet": "position: fixed;"
+    },
+    {
+      "key": "LAYOUT-005|features/item/item-actions.css|z-index: 90;",
+      "rule": "LAYOUT-005",
+      "file": "features/item/item-actions.css",
+      "line": 10,
+      "snippet": "z-index: 90;"
+    },
+    {
+      "key": "LAYOUT-001|features/item/item-actions.css|position: fixed;",
+      "rule": "LAYOUT-001",
+      "file": "features/item/item-actions.css",
+      "line": 22,
+      "snippet": "position: fixed;"
+    },
+    {
+      "key": "LAYOUT-005|features/item/item-actions.css|z-index: 1;",
+      "rule": "LAYOUT-005",
+      "file": "features/item/item-actions.css",
+      "line": 23,
+      "snippet": "z-index: 1;"
+    },
+    {
+      "key": "LAYOUT-007|features/item/item-actions.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "features/item/item-actions.css",
+      "line": 27,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-002|features/item/item-lists.css|padding-top: 64px;",
+      "rule": "LAYOUT-002",
+      "file": "features/item/item-lists.css",
+      "line": 10,
+      "snippet": "padding-top: 64px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/item-lists.css|padding-top: 64px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/item-lists.css",
+      "line": 10,
+      "snippet": "padding-top: 64px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/model-panel.css|left: 10px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/model-panel.css",
+      "line": 74,
+      "snippet": "left: 10px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/model-panel.css|bottom: 10px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/model-panel.css",
+      "line": 75,
+      "snippet": "bottom: 10px;"
+    },
+    {
+      "key": "LAYOUT-007|features/item/model-panel.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "features/item/model-panel.css",
+      "line": 183,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|right: 10px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 51,
+      "snippet": "right: 10px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|bottom: 10px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 52,
+      "snippet": "bottom: 10px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|left: 10px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 62,
+      "snippet": "left: 10px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|top: 10px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 63,
+      "snippet": "top: 10px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|left: 3px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 115,
+      "snippet": "left: 3px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|bottom: 3px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 116,
+      "snippet": "bottom: 3px;"
+    },
+    {
+      "key": "LAYOUT-001|features/item/photo-gallery.css|position: fixed;",
+      "rule": "LAYOUT-001",
+      "file": "features/item/photo-gallery.css",
+      "line": 173,
+      "snippet": "position: fixed;"
+    },
+    {
+      "key": "LAYOUT-005|features/item/photo-gallery.css|z-index: 80;",
+      "rule": "LAYOUT-005",
+      "file": "features/item/photo-gallery.css",
+      "line": 175,
+      "snippet": "z-index: 80;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|top: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 192,
+      "snippet": "top: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|right: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 193,
+      "snippet": "right: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|bottom: 24px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 205,
+      "snippet": "bottom: 24px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|left: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 262,
+      "snippet": "left: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|features/item/photo-gallery.css|bottom: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "features/item/photo-gallery.css",
+      "line": 263,
+      "snippet": "bottom: 4px;"
+    },
+    {
+      "key": "LAYOUT-003|features/model/model.css|padding: 92px 20px calc(140px + env(safe-area-inset-bottom, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "features/model/model.css",
+      "line": 13,
+      "snippet": "padding: 92px 20px calc(140px + env(safe-area-inset-bottom, 0px));"
+    },
+    {
+      "key": "LAYOUT-012|features/model/model.css|padding: 92px 20px calc(140px + env(safe-area-inset-bottom, 0px));",
+      "rule": "LAYOUT-012",
+      "file": "features/model/model.css",
+      "line": 13,
+      "snippet": "padding: 92px 20px calc(140px + env(safe-area-inset-bottom, 0px));"
+    },
+    {
+      "key": "LAYOUT-001|features/model/model.css|position: fixed;",
+      "rule": "LAYOUT-001",
+      "file": "features/model/model.css",
+      "line": 444,
+      "snippet": "position: fixed;"
+    },
+    {
+      "key": "LAYOUT-005|features/model/model.css|z-index: 90;",
+      "rule": "LAYOUT-005",
+      "file": "features/model/model.css",
+      "line": 446,
+      "snippet": "z-index: 90;"
+    },
+    {
+      "key": "LAYOUT-007|features/model/model.css|overflow: auto;",
+      "rule": "LAYOUT-007",
+      "file": "features/model/model.css",
+      "line": 457,
+      "snippet": "overflow: auto;"
+    },
+    {
+      "key": "LAYOUT-003|features/model/model.css|padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "features/model/model.css",
+      "line": 458,
+      "snippet": "padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));"
+    },
+    {
+      "key": "LAYOUT-007|features/model/model.css|overflow: auto;",
+      "rule": "LAYOUT-007",
+      "file": "features/model/model.css",
+      "line": 517,
+      "snippet": "overflow: auto;"
+    },
+    {
+      "key": "LAYOUT-009|features/rooms/components/RoomEditorSheet.tsx|<div className=\"family-savebar\" style={{ padding: \"6px 0\", background: \"transparent\", boxShadow: \"none\" }}>",
+      "rule": "LAYOUT-009",
+      "file": "features/rooms/components/RoomEditorSheet.tsx",
+      "line": 334,
+      "snippet": "<div className=\"family-savebar\" style={{ padding: \"6px 0\", background: \"transparent\", boxShadow: \"none\" }}>"
+    },
+    {
+      "key": "LAYOUT-008|platform/shells/PhoneTabBar.tsx|<nav className=\"tabbar\" aria-label=\"主导航\">",
+      "rule": "LAYOUT-008",
+      "file": "platform/shells/PhoneTabBar.tsx",
+      "line": 18,
+      "snippet": "<nav className=\"tabbar\" aria-label=\"主导航\">"
+    },
+    {
+      "key": "LAYOUT-008|platform/shells/TabletTopBar.tsx|<nav className=\"tablet-tabbar glass\" aria-label=\"主导航\">",
+      "rule": "LAYOUT-008",
+      "file": "platform/shells/TabletTopBar.tsx",
+      "line": 25,
+      "snippet": "<nav className=\"tablet-tabbar glass\" aria-label=\"主导航\">"
+    },
+    {
+      "key": "LAYOUT-007|styles/add.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "styles/add.css",
+      "line": 11,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|padding: 92px 20px 140px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 16,
+      "snippet": "padding: 92px 20px 140px;"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 60px);",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 36,
+      "snippet": "scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 60px);"
+    },
+    {
+      "key": "LAYOUT-004|styles/add.css|.add-screen .navbar {",
+      "rule": "LAYOUT-004",
+      "file": "styles/add.css",
+      "line": 39,
+      "snippet": ".add-screen .navbar {"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|top: calc(env(safe-area-inset-top, 0px) + 4px);",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 41,
+      "snippet": "top: calc(env(safe-area-inset-top, 0px) + 4px);"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|margin: calc(env(safe-area-inset-top, 0px) + 4px) 16px",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 44,
+      "snippet": "margin: calc(env(safe-area-inset-top, 0px) + 4px) 16px"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|calc(-52px - env(safe-area-inset-top, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 45,
+      "snippet": "calc(-52px - env(safe-area-inset-top, 0px));"
+    },
+    {
+      "key": "LAYOUT-004|styles/add.css|.add-screen .navbar::before {",
+      "rule": "LAYOUT-004",
+      "file": "styles/add.css",
+      "line": 52,
+      "snippet": ".add-screen .navbar::before {"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|left: -16px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 55,
+      "snippet": "left: -16px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|right: -16px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 56,
+      "snippet": "right: -16px;"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|top: calc(-4px - env(safe-area-inset-top, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 57,
+      "snippet": "top: calc(-4px - env(safe-area-inset-top, 0px));"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|bottom: -30px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 58,
+      "snippet": "bottom: -30px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/add.css|z-index: -1;",
+      "rule": "LAYOUT-005",
+      "file": "styles/add.css",
+      "line": 59,
+      "snippet": "z-index: -1;"
+    },
+    {
+      "key": "LAYOUT-004|styles/add.css|.add-screen[data-scrolled=\"1\"] .navbar::before {",
+      "rule": "LAYOUT-004",
+      "file": "styles/add.css",
+      "line": 72,
+      "snippet": ".add-screen[data-scrolled=\"1\"] .navbar::before {"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|padding-top: calc(92px + env(safe-area-inset-top, 0px));",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 77,
+      "snippet": "padding-top: calc(92px + env(safe-area-inset-top, 0px));"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|padding-top: calc(92px + env(safe-area-inset-top, 0px));",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 77,
+      "snippet": "padding-top: calc(92px + env(safe-area-inset-top, 0px));"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|left: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 261,
+      "snippet": "left: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|top: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 262,
+      "snippet": "top: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|right: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 268,
+      "snippet": "right: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|top: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 269,
+      "snippet": "top: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|left: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 275,
+      "snippet": "left: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|bottom: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 276,
+      "snippet": "bottom: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|right: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 282,
+      "snippet": "right: 2px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/add.css|bottom: 2px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/add.css",
+      "line": 283,
+      "snippet": "bottom: 2px;"
+    },
+    {
+      "key": "LAYOUT-003|styles/add.css|padding: 14px 20px calc(18px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/add.css",
+      "line": 497,
+      "snippet": "padding: 14px 20px calc(18px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-005|styles/cabinet-designer.css|z-index: 1;",
+      "rule": "LAYOUT-005",
+      "file": "styles/cabinet-designer.css",
+      "line": 154,
+      "snippet": "z-index: 1;"
+    },
+    {
+      "key": "LAYOUT-010|styles/cabinet-designer.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/cabinet-designer.css",
+      "line": 160,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-005|styles/cabinet-designer.css|z-index: 4;",
+      "rule": "LAYOUT-005",
+      "file": "styles/cabinet-designer.css",
+      "line": 196,
+      "snippet": "z-index: 4;"
+    },
+    {
+      "key": "LAYOUT-012|styles/cabinet-designer.css|left: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/cabinet-designer.css",
+      "line": 203,
+      "snippet": "left: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/cabinet-designer.css|right: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/cabinet-designer.css",
+      "line": 204,
+      "snippet": "right: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/cabinet-designer.css|top: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/cabinet-designer.css",
+      "line": 230,
+      "snippet": "top: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/cabinet-designer.css|bottom: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/cabinet-designer.css",
+      "line": 231,
+      "snippet": "bottom: 4px;"
+    },
+    {
+      "key": "LAYOUT-013|styles/cabinet-designer.css|@media (max-width: 759px) {",
+      "rule": "LAYOUT-013",
+      "file": "styles/cabinet-designer.css",
+      "line": 377,
+      "snippet": "@media (max-width: 759px) {"
+    },
+    {
+      "key": "LAYOUT-003|styles/cabinet.css|bottom: calc(16px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/cabinet.css",
+      "line": 55,
+      "snippet": "bottom: calc(16px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-005|styles/cabinet.css|z-index: 40;",
+      "rule": "LAYOUT-005",
+      "file": "styles/cabinet.css",
+      "line": 57,
+      "snippet": "z-index: 40;"
+    },
+    {
+      "key": "LAYOUT-012|styles/cabinet.css|top: 58px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/cabinet.css",
+      "line": 135,
+      "snippet": "top: 58px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/cabinet.css|z-index: 45;",
+      "rule": "LAYOUT-005",
+      "file": "styles/cabinet.css",
+      "line": 138,
+      "snippet": "z-index: 45;"
+    },
+    {
+      "key": "LAYOUT-005|styles/capture-add.css|z-index: 5;",
+      "rule": "LAYOUT-005",
+      "file": "styles/capture-add.css",
+      "line": 40,
+      "snippet": "z-index: 5;"
+    },
+    {
+      "key": "LAYOUT-005|styles/capture-add.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/capture-add.css",
+      "line": 52,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-005|styles/capture-add.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/capture-add.css",
+      "line": 76,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|left: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 99,
+      "snippet": "left: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|top: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 100,
+      "snippet": "top: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|right: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 106,
+      "snippet": "right: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|top: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 107,
+      "snippet": "top: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|left: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 113,
+      "snippet": "left: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|bottom: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 114,
+      "snippet": "bottom: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|right: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 120,
+      "snippet": "right: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|bottom: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 121,
+      "snippet": "bottom: 18px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|bottom: 24px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 128,
+      "snippet": "bottom: 24px;"
+    },
+    {
+      "key": "LAYOUT-010|styles/capture-add.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/capture-add.css",
+      "line": 131,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-005|styles/capture-add.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/capture-add.css",
+      "line": 137,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|padding: 40px 24px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 176,
+      "snippet": "padding: 40px 24px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/capture-add.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/capture-add.css",
+      "line": 180,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-012|styles/capture-add.css|padding: calc(var(--status-h) + 46px) 26px 30px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/capture-add.css",
+      "line": 296,
+      "snippet": "padding: calc(var(--status-h) + 46px) 26px 30px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/container-designer.css|z-index: 4;",
+      "rule": "LAYOUT-005",
+      "file": "styles/container-designer.css",
+      "line": 126,
+      "snippet": "z-index: 4;"
+    },
+    {
+      "key": "LAYOUT-012|styles/container-designer.css|top: 6px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/container-designer.css",
+      "line": 133,
+      "snippet": "top: 6px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/container-designer.css|bottom: 6px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/container-designer.css",
+      "line": 134,
+      "snippet": "bottom: 6px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/container-designer.css|left: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/container-designer.css",
+      "line": 141,
+      "snippet": "left: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/container-designer.css|right: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/container-designer.css",
+      "line": 142,
+      "snippet": "right: 4px;"
+    },
+    {
+      "key": "LAYOUT-013|styles/container-designer.css|@media (max-width: 759px) {",
+      "rule": "LAYOUT-013",
+      "file": "styles/container-designer.css",
+      "line": 200,
+      "snippet": "@media (max-width: 759px) {"
+    },
+    {
+      "key": "LAYOUT-012|styles/find.css|padding: 32px 18px 28px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/find.css",
+      "line": 63,
+      "snippet": "padding: 32px 18px 28px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/find.css|margin: 30px 0 6px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/find.css",
+      "line": 305,
+      "snippet": "margin: 30px 0 6px;"
+    },
+    {
+      "key": "LAYOUT-010|styles/find.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/find.css",
+      "line": 452,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-004|styles/home-fab.css|.home-fab {",
+      "rule": "LAYOUT-004",
+      "file": "styles/home-fab.css",
+      "line": 11,
+      "snippet": ".home-fab {"
+    },
+    {
+      "key": "LAYOUT-012|styles/home-fab.css|right: 18px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/home-fab.css",
+      "line": 13,
+      "snippet": "right: 18px;"
+    },
+    {
+      "key": "LAYOUT-003|styles/home-fab.css|bottom: calc(102px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/home-fab.css",
+      "line": 14,
+      "snippet": "bottom: calc(102px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-005|styles/home-fab.css|z-index: 90;",
+      "rule": "LAYOUT-005",
+      "file": "styles/home-fab.css",
+      "line": 15,
+      "snippet": "z-index: 90;"
+    },
+    {
+      "key": "LAYOUT-004|styles/home-fab.css|.home-fab:active {",
+      "rule": "LAYOUT-004",
+      "file": "styles/home-fab.css",
+      "line": 31,
+      "snippet": ".home-fab:active {"
+    },
+    {
+      "key": "LAYOUT-012|styles/install.css|padding: 92px 20px 40px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/install.css",
+      "line": 12,
+      "snippet": "padding: 92px 20px 40px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/install.css|top: 14px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/install.css",
+      "line": 26,
+      "snippet": "top: 14px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/install.css|padding: 44px 12px 10px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/install.css",
+      "line": 43,
+      "snippet": "padding: 44px 12px 10px;"
+    },
+    {
+      "key": "LAYOUT-003|styles/install.css|padding: 8px 20px calc(20px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/install.css",
+      "line": 180,
+      "snippet": "padding: 8px 20px calc(20px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-007|styles/item.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "styles/item.css",
+      "line": 10,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-012|styles/item.css|padding: 88px 0 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/item.css",
+      "line": 18,
+      "snippet": "padding: 88px 0 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/item.css|right: 20px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/item.css",
+      "line": 23,
+      "snippet": "right: 20px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/item.css|top: 94px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/item.css",
+      "line": 24,
+      "snippet": "top: 94px;"
+    },
+    {
+      "key": "LAYOUT-003|styles/item.css|padding: 16px 20px calc(44px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/item.css",
+      "line": 85,
+      "snippet": "padding: 16px 20px calc(44px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-012|styles/item.css|inset: -4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/item.css",
+      "line": 201,
+      "snippet": "inset: -4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/item.css|padding: 88px 20px 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/item.css",
+      "line": 304,
+      "snippet": "padding: 88px 20px 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/new-cabinet.css|padding: 92px 20px 140px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/new-cabinet.css",
+      "line": 12,
+      "snippet": "padding: 92px 20px 140px;"
+    },
+    {
+      "key": "LAYOUT-010|styles/page-head.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/page-head.css",
+      "line": 64,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-012|styles/page-head.css|top: 9px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/page-head.css",
+      "line": 108,
+      "snippet": "top: 9px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/page-head.css|right: 9px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/page-head.css",
+      "line": 109,
+      "snippet": "right: 9px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/primitives.css|padding: 44px 24px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/primitives.css",
+      "line": 12,
+      "snippet": "padding: 44px 24px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/pull-refresh.css|z-index: 24;",
+      "rule": "LAYOUT-005",
+      "file": "styles/pull-refresh.css",
+      "line": 62,
+      "snippet": "z-index: 24;"
+    },
+    {
+      "key": "LAYOUT-013|styles/pull-refresh.css|@media (prefers-reduced-motion: reduce) {",
+      "rule": "LAYOUT-013",
+      "file": "styles/pull-refresh.css",
+      "line": 126,
+      "snippet": "@media (prefers-reduced-motion: reduce) {"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/manual-entry.css|z-index: 28;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/manual-entry.css",
+      "line": 11,
+      "snippet": "z-index: 28;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/manual-entry.css|z-index: 30;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/manual-entry.css",
+      "line": 23,
+      "snippet": "z-index: 30;"
+    },
+    {
+      "key": "LAYOUT-007|styles/scan/manual-entry.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "styles/scan/manual-entry.css",
+      "line": 27,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-003|styles/scan/manual-entry.css|padding-bottom: calc(8px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/scan/manual-entry.css",
+      "line": 34,
+      "snippet": "padding-bottom: calc(8px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/recognizing.css|z-index: 3;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/recognizing.css",
+      "line": 10,
+      "snippet": "z-index: 3;"
+    },
+    {
+      "key": "LAYOUT-003|styles/scan/recognizing.css|padding: 4px 24px calc(20px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/scan/recognizing.css",
+      "line": 16,
+      "snippet": "padding: 4px 24px calc(20px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/recognizing.css|z-index: 12;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/recognizing.css",
+      "line": 59,
+      "snippet": "z-index: 12;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/result.css|z-index: 18;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/result.css",
+      "line": 11,
+      "snippet": "z-index: 18;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/result.css|z-index: 20;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/result.css",
+      "line": 26,
+      "snippet": "z-index: 20;"
+    },
+    {
+      "key": "LAYOUT-007|styles/scan/result.css|overflow-y: auto;",
+      "rule": "LAYOUT-007",
+      "file": "styles/scan/result.css",
+      "line": 69,
+      "snippet": "overflow-y: auto;"
+    },
+    {
+      "key": "LAYOUT-003|styles/scan/result.css|padding: 10px 20px calc(16px + env(safe-area-inset-bottom));",
+      "rule": "LAYOUT-003",
+      "file": "styles/scan/result.css",
+      "line": 290,
+      "snippet": "padding: 10px 20px calc(16px + env(safe-area-inset-bottom));"
+    },
+    {
+      "key": "LAYOUT-010|styles/scan/result.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/scan/result.css",
+      "line": 307,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-013|styles/scan/states.css|@media (max-height: 720px) {",
+      "rule": "LAYOUT-013",
+      "file": "styles/scan/states.css",
+      "line": 67,
+      "snippet": "@media (max-height: 720px) {"
+    },
+    {
+      "key": "LAYOUT-003|styles/scan/viewfinder.css|安全区：顶部由状态栏占位，底部操作区叠加 env(safe-area-inset-bottom)。",
+      "rule": "LAYOUT-003",
+      "file": "styles/scan/viewfinder.css",
+      "line": 9,
+      "snippet": "安全区：顶部由状态栏占位，底部操作区叠加 env(safe-area-inset-bottom)。"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .app-bg {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 34,
+      "snippet": ".app:has(.scan-screen) .app-bg {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .app-bg {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 34,
+      "snippet": ".app:has(.scan-screen) .app-bg {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .app-glow {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 37,
+      "snippet": ".app:has(.scan-screen) .app-glow {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .app-glow {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 37,
+      "snippet": ".app:has(.scan-screen) .app-glow {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .status-bar {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 40,
+      "snippet": ".app:has(.scan-screen) .status-bar {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .status-bar {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 40,
+      "snippet": ".app:has(.scan-screen) .status-bar {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .home-indicator {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 43,
+      "snippet": ".app:has(.scan-screen) .home-indicator {"
+    },
+    {
+      "key": "LAYOUT-004|styles/scan/viewfinder.css|.app:has(.scan-screen) .home-indicator {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scan/viewfinder.css",
+      "line": 43,
+      "snippet": ".app:has(.scan-screen) .home-indicator {"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 3;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 92,
+      "snippet": "z-index: 3;"
+    },
+    {
+      "key": "LAYOUT-003|styles/scan/viewfinder.css|padding: calc(10px + env(safe-area-inset-top)) 18px 4px;",
+      "rule": "LAYOUT-003",
+      "file": "styles/scan/viewfinder.css",
+      "line": 98,
+      "snippet": "padding: calc(10px + env(safe-area-inset-top)) 18px 4px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 152,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 3;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 180,
+      "snippet": "z-index: 3;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|left: 22px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 183,
+      "snippet": "left: 22px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|top: 20px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 184,
+      "snippet": "top: 20px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|right: 22px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 190,
+      "snippet": "right: 22px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|top: 20px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 191,
+      "snippet": "top: 20px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|left: 22px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 197,
+      "snippet": "left: 22px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|bottom: 20px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 198,
+      "snippet": "bottom: 20px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|right: 22px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 204,
+      "snippet": "right: 22px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|bottom: 20px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 205,
+      "snippet": "bottom: 20px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 235,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 4;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 338,
+      "snippet": "z-index: 4;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|top: 14px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 364,
+      "snippet": "top: 14px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 4;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 367,
+      "snippet": "z-index: 4;"
+    },
+    {
+      "key": "LAYOUT-010|styles/scan/viewfinder.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/scan/viewfinder.css",
+      "line": 377,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-012|styles/scan/viewfinder.css|bottom: 14px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/scan/viewfinder.css",
+      "line": 410,
+      "snippet": "bottom: 14px;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 4;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 413,
+      "snippet": "z-index: 4;"
+    },
+    {
+      "key": "LAYOUT-010|styles/scan/viewfinder.css|white-space: nowrap;",
+      "rule": "LAYOUT-010",
+      "file": "styles/scan/viewfinder.css",
+      "line": 417,
+      "snippet": "white-space: nowrap;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scan/viewfinder.css|z-index: 3;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scan/viewfinder.css",
+      "line": 440,
+      "snippet": "z-index: 3;"
+    },
+    {
+      "key": "LAYOUT-005|styles/scene-poster.css|z-index: 2;",
+      "rule": "LAYOUT-005",
+      "file": "styles/scene-poster.css",
+      "line": 5,
+      "snippet": "z-index: 2;"
+    },
+    {
+      "key": "LAYOUT-004|styles/scene-poster.css|body:has(.cabinet-poster) .perf-hud {",
+      "rule": "LAYOUT-004",
+      "file": "styles/scene-poster.css",
+      "line": 17,
+      "snippet": "body:has(.cabinet-poster) .perf-hud {"
+    },
+    {
+      "key": "LAYOUT-012|styles/stack-designer.css|top: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/stack-designer.css",
+      "line": 129,
+      "snippet": "top: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/stack-designer.css|bottom: 4px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/stack-designer.css",
+      "line": 131,
+      "snippet": "bottom: 4px;"
+    },
+    {
+      "key": "LAYOUT-012|styles/stack-designer.css|right: 3px;",
+      "rule": "LAYOUT-012",
+      "file": "styles/stack-designer.css",
+      "line": 142,
+      "snippet": "right: 3px;"
+    },
+    {
+      "key": "LAYOUT-013|styles/stack-designer.css|@media (max-width: 759px) {",
+      "rule": "LAYOUT-013",
+      "file": "styles/stack-designer.css",
+      "line": 167,
+      "snippet": "@media (max-width: 759px) {"
+    },
+    {
+      "key": "LAYOUT-009|three/Scene.tsx|style={{ position: \"absolute\", inset: 0, touchAction: \"none\" }}",
+      "rule": "LAYOUT-009",
+      "file": "three/Scene.tsx",
+      "line": 157,
+      "snippet": "style={{ position: \"absolute\", inset: 0, touchAction: \"none\" }}"
+    }
+  ]
+}

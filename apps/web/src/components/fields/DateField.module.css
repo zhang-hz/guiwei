@@ -1,0 +1,42 @@
+/* 层：components（已收层）｜owner：共享控件（DateField）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责日期输入在外壳内的排布与空态动作；外壳高度/边框/焦点环来自 styles/fields.css
+ * 的 .field-affix，本 module 不重复定义控件外观。
+ */
+
+@layer components {
+.root {
+  gap: 0;
+}
+
+.input {
+  /* 原生日期控件在 WebKit 下有内建最小宽度；允许在双列栅格里收缩。 */
+  min-width: 0;
+  padding-right: var(--sp-1);
+}
+
+.action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin-right: calc(-1 * var(--sp-2));
+  border-radius: var(--r-sm);
+  color: var(--label-3);
+}
+
+.action:active {
+  background: var(--surface-2);
+}
+
+.action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+}

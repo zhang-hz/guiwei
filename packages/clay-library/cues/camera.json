@@ -1,0 +1,56 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "camera",
+  "family": "device.mech",
+  "displayName": "相机",
+  "categoryHints": [
+    "电子与数码"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "扁机身",
+      "geometric": "宽而薄的圆角 Box 主体"
+    },
+    {
+      "id": "CU2",
+      "text": "凸出镜筒+深色镜片",
+      "geometric": "+Z 向 Cyl 镜筒与 ink 语义色镜片"
+    },
+    {
+      "id": "CU3",
+      "text": "顶部快门凸块",
+      "geometric": "机背上方的小 Box 凸台"
+    }
+  ],
+  "negative": [
+    "不是手机",
+    "不是音箱"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.6,
+      0.8
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Cyl"
+  ],
+  "fewShotRefs": [
+    "battery",
+    "headlamp"
+  ]
+}

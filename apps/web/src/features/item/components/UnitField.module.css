@@ -1,0 +1,13 @@
+/* 层：pages（已收层）｜owner：物品表单字段（UnitField）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 单位字段的排布：常用单位下拉与「其它单位」输入同一列垂直堆叠；控件外观仍由
+ * styles/fields.css 的 .form-input 唯一提供，本 module 只负责间距。
+ */
+
+@layer pages {
+.root {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+}

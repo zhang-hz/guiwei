@@ -1,0 +1,58 @@
+/* 层：components（已收层）｜owner：表单原语（Checkbox / Radio）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：恢复被全局 reset 清掉的原生勾选外观（appearance: auto），
+ * 统一尺寸/焦点环/禁用透明度，标签与错误说明沿用 FormField 的排版来源。
+ * 说明：页面既有勾选框走各自 CSS；本原语为后续表单迁移提供唯一入口，不改变存量视觉。
+ */
+
+
+
+@layer components {
+.root {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.control {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  -webkit-appearance: auto;
+  appearance: auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.control:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--label);
+  font: var(--t-body);
+  letter-spacing: var(--tracking-body);
+}
+
+.hint {
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.error {
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+}

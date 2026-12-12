@@ -1,0 +1,60 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "headlamp",
+  "family": "device.mech",
+  "displayName": "头灯",
+  "categoryHints": [
+    "运动与户外",
+    "电子与数码"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "水平头带圆环",
+      "geometric": "水平 Torus 环（rotation X=π/2）"
+    },
+    {
+      "id": "CU2",
+      "text": "灯体+镜圈",
+      "geometric": "压进头带环的薄 Box 与浅色镜圈"
+    },
+    {
+      "id": "CU3",
+      "text": "自发光镜片",
+      "geometric": "+Z 面 Circle，emissive glow"
+    }
+  ],
+  "negative": [
+    "不是手电筒长筒",
+    "不是头盔"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.4,
+      0.6
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Circle",
+    "Cyl",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "camera",
+    "battery"
+  ]
+}

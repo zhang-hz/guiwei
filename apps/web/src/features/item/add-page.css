@@ -1,0 +1,46 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 添加/编辑物品页的页面骨架（唯一 owner：本文件）。
+ *
+ * 职责：只保留内容列的垂直节奏与相机阶段的滚动锁：
+ * - 身份块 → 吸顶分组大纲 → 分组栈之间 16；
+ * - 分组栈内部组间 24（由 `add-form-groups` 承担）；
+ * - 每个分组内部的字段节奏由共享 FieldGroup/FormField 承担，本文件不重复；
+ * - 导航行、左右内容列、底部安全区与 actionDock 的 `safe+8` 由 ScreenScaffold 承担。
+ *
+ * 边界：不写页面级 margin 链、不写 `env(safe-area-inset-*)`、不覆盖共享组件视觉；
+ * 相机/识别/成功阶段的整屏视觉在 `components/screens/` 的组件 Module。
+ */
+
+@layer pages {
+/* 相机阶段整屏取景：页面滚动必须锁住，取景壳层自己承担滚动与安全区。 */
+.add-screen--camera {
+  overflow: hidden;
+}
+
+/* 内容列到导航行 16pt，内容末端到操作行 12pt（操作行自身再让出 safe+8）。 */
+.add-screen[data-scaffold] .add-body {
+  padding: var(--sp-4) 0 var(--sp-3);
+}
+
+/* 表单阶段：身份块 / 大纲 / 分组栈三段之间的固定节奏。 */
+.add-screen[data-scaffold] .add-body--form {
+  display: grid;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+  padding-bottom: var(--sp-3);
+}
+
+/* 分组栈：组间 24（与设计系统的 section-gap 一致），组内字段节奏由 FieldGroup 承担。 */
+.add-form-groups {
+  display: grid;
+  /* 表单分组已是卡片：组间距与卡片内边距同一节奏（16）。 */
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* 照片管理区自带上/下留白，取消其在分组内的重复 margin，使组内节奏统一由 gap 决定。 */
+.add-form-groups .photo-manager {
+  margin-bottom: 0;
+}
+}

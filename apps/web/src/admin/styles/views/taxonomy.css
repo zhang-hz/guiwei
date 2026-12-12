@@ -1,0 +1,82 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+@layer pages {
+/**
+ * 分类与标签管理视图的样式（管理台）。
+ *
+ * 责任单一：两栏目录卡、层级缩进行、行内动作与内联编辑器排版；复用 `.adm-panel`/
+ * `.badge`/`.btn`/`.adm-input` 基类，不覆盖全局控件视觉。
+ */
+
+.adm-taxonomy__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+}
+
+@media (max-width: 1100px) {
+@layer pages {
+  .adm-taxonomy__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+}
+
+@layer pages {
+
+.adm-taxonomy__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-taxonomy__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--label-1) 10%, transparent));
+}
+
+.adm-taxonomy__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  color: var(--label-1);
+}
+
+.adm-taxonomy__meta {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.adm-taxonomy__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.adm-taxonomy__readonly {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.adm-taxonomy__editor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0 12px;
+}
+
+.adm-taxonomy__editor .adm-input {
+  flex: 1;
+  min-width: 0;
+}
+}

@@ -1,0 +1,27 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：找物页工具栏（检索方式分段、搜索行尾部扫码、建议词 chip 附加说明）。
+ *
+ * 分段控件视觉来自共享 `.segmented*`（L1），本文件不再复制容器/选中片样式；
+ * 「重新检索」由共享 SearchField 的框内提交动作承担（navigation.css）。
+ */
+
+/* ---------- 扫码入口（搜索行尾部 44×44，不换行） ---------- */
+@layer components {
+.scanSlot {
+  flex: 0 0 var(--touch-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- 建议词 ---------- */
+.suggestion {
+  gap: 6px;
+  min-height: 34px;
+}
+
+.suggestionType {
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+}

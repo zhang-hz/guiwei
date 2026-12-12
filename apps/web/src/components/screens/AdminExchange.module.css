@@ -1,0 +1,125 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台导入导出数据视图的面板标题、提示、任务卡与导入结果。
+ *
+ * 职责：导出面板/任务卡/进度条/本地文件卡/导入结果与差异列表的表面、字体与色调。
+ * 边界：不写页签、面板与任务网格（在 `admin/styles/views/exchange.css`）；进度条几何
+ * 与宽度动画由视图布局 + 内联百分比驱动，Module 只负责轨道/填充的视觉；不覆盖共享
+ * `.btn`/`.badge`/`.chip` 等 L1 控件外观。
+ * 依赖方向：components 层 Module 只消费 token；被 admin/views/exchange 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 面板标题与说明 ---- */
+
+@layer components {
+.panelTitle {
+  margin: 0;
+  font: var(--t-headline);
+  color: var(--label);
+}
+
+.hint {
+  margin: 0;
+  font: var(--t-caption);
+  line-height: 1.65;
+  color: var(--label-3);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-badge);
+  overflow-wrap: anywhere;
+}
+
+.dangerText {
+  color: var(--danger);
+  margin: 0;
+  font: var(--t-footnote);
+  line-height: 1.6;
+}
+
+/* ---- 复选框行标签（布局在视图网格，字号/颜色在此） ---- */
+.checkLabel {
+  font: var(--t-footnote);
+  color: var(--label-2);
+}
+
+/* ---- 进度轨（几何在视图布局；轨道/填充视觉与色调在此） ---- */
+.progress {
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--label) 10%, transparent);
+}
+
+.progressBar {
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 240ms var(--ease-out);
+}
+
+.progress[data-tone="warn"] .progressBar {
+  background: var(--warning);
+}
+
+.progress[data-tone="danger"] .progressBar {
+  background: var(--danger);
+}
+
+.percent {
+  font-size: var(--text-caption);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 导出任务卡 ---- */
+.taskTitle {
+  font-weight: 600;
+  color: var(--label);
+}
+
+.taskMeta {
+  font: var(--t-caption);
+  font-weight: 400;
+  color: var(--label-3);
+}
+
+.taskMetaRow {
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+/* ---- 本地文件卡 ---- */
+.file {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.fileName {
+  font-weight: 600;
+  color: var(--label);
+}
+
+/* ---- 导入预览/应用结果 ---- */
+.result {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.issues {
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+.resultRow {
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font: var(--t-caption);
+}
+
+.resultReason {
+  color: var(--label-2);
+}
+
+.failed {
+  border-top: 1px solid var(--separator);
+}
+}

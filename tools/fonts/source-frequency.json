@@ -1,0 +1,10 @@
+{
+  "name": "jieba 词表 dict.txt",
+  "url": "https://raw.githubusercontent.com/fxsjy/jieba/master/jieba/dict.txt",
+  "license": "MIT",
+  "licenseUrl": "https://github.com/fxsjy/jieba/blob/master/LICENSE",
+  "bytes": 5071852,
+  "sha256": "7197c3211ddd98962b036cdf40324d1ea2bfaa12bd028e68faa70111a88e12a8",
+  "topN": 1500,
+  "derivation": "对词表每一行的 `词 频次` 按该词中每个汉字的出现次数累加频次（同一汉字在不同词中累加），按累计值降序排列，取前 1500 个汉字写入 frequency.txt；数字与拉丁字符不参与统计。该排名用于选择常用汉字集合，不对外宣称语料覆盖率。"
+}

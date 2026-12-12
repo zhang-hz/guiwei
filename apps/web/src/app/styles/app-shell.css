@@ -1,0 +1,104 @@
+/* 层：layout（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   应用壳层（入口装配层）样式
+   -------------------------------------------------------------------------
+   只放「壳层装配」相关的少量覆盖：生产全幅应用的容器规则、路由错误层、
+   路由转场层首屏骨架（Suspense fallback）。
+   页面与组件样式仍在既有模块中，不在此重复。
+   ========================================================================= */
+
+@layer layout {
+/*
+ * 生产运行：不渲染设备外框，应用直接铺满视口。
+ * 开发预览仍由 .stage/.device 提供外框与模拟状态栏，两者共用 .app 内部结构。
+ * 高度统一走 --app-h（tokens.css 定义为 dvh，运行期写入实测可视高度），不再混用 100vh/100dvh。
+ */
+.app--standalone {
+  width: 100%;
+  height: var(--app-h);
+  min-height: var(--app-h);
+  border-radius: 0;
+  /* 生产无模拟器状态栏：页面顶部占位改用脚手架安全区行。 */
+  --status-h: var(--safe-top);
+}
+
+/* 路由级错误边界：异常页面独立铺满视口，不依赖壳层是否渲染成功。 */
+.route-error-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-system);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: var(--bg-gradient);
+  color: var(--label);
+}
+
+/* ---- 路由转场层首屏骨架（RouteView 的 Suspense fallback） ----
+ * 只出现在「还没有上一屏」的首次加载：转场层已持有上一屏时，chunk 未就绪由
+ * React Router 的 transition 保留旧页面，不会渲染这里。
+ *
+ * 约束：
+ * - 与壳层同色：不画自定义底色，复用 .app-bg 的渐变色系与 --surface-* 中性块；
+ * - 不出现任何加载文案（避免整页「正在加载页面资源」观感）；
+ * - 纯装饰：RouteView 中标记 aria-hidden，不参与可访问性树。
+ */
+.route-skeleton {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(var(--sp-4) + var(--safe-top)) var(--gutter) calc(var(--tab-h) + var(--sp-8));
+  overflow: hidden;
+}
+
+.route-skeleton__heading {
+  display: block;
+  width: 46%;
+  height: 26px;
+  border-radius: 12px;
+  background: var(--surface-3);
+  opacity: 0.55;
+}
+
+.route-skeleton__line {
+  display: block;
+  height: 13px;
+  border-radius: 7px;
+  background: var(--surface-3);
+  opacity: 0.42;
+}
+
+.route-skeleton__line--short {
+  width: 58%;
+}
+
+.route-skeleton__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.route-skeleton__card {
+  display: block;
+  height: 108px;
+  border-radius: var(--r-lg);
+  background: var(--surface-3);
+  opacity: 0.38;
+}
+
+/*
+ * 生产壳层（无设备外框）：跟随 #root 的可见视口高度铺满（#root 高度 = html 的 --app-h，
+ * 由视口锚定写入实测值）。宽度 100% 避免 100vw 引起横向溢出。
+ */
+.app.app--standalone {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  /* 背景只由 `.app-bg` 画一次；壳层容器保持透明，避免同一渐变被重复绘制。 */
+  background: transparent;
+}
+}

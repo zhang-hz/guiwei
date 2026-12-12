@@ -1,0 +1,263 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   成员视图布局
+   -------------------------------------------------------------------------
+   只写视图布局：成员行/账号列/邀请分区/账号对话框的 flex/grid 排布、列宽、间距与
+   命中区高度。说明文字、头像底色、成员名/自己标记、用户名复制控件、邀请行表面与
+   对话框标签的视觉在 `components/screens/AdminMembers.module.css`；表格/筛选/对话框/
+   徽章/按钮/输入来自共享组件与 `admin/styles/primitives.css`。
+   ========================================================================= */
+
+/* ---- 成员行 ---- */
+
+@layer pages {
+.adm-members__member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-members__avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.adm-members__member-name {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-members__self {
+  flex: none;
+}
+
+.adm-members__actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-members__actions > .btn {
+  flex: none;
+}
+
+/* 详情内的角色选择与徽标同排：宽度随「调整角色…」文案收敛，不挤占其他事实行。 */
+.adm-members__role-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-members__role-select {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 116px;
+  max-width: 148px;
+}
+
+/* ---- 账号列 ---- */
+
+/* 用户名是登录名而不是代码：点击整块复制（行高内 44 命中区）。 */
+.adm-members__username {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 2px;
+}
+
+/* 密码输入 + 显示/隐藏文字按钮同排；按钮不挤压输入框。 */
+.adm-members__password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-members__password-row > .adm-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.adm-members__password-row > .btn {
+  flex: none;
+}
+
+/* ---- 邀请记录 ---- */
+.adm-members__invitations {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-members__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adm-members__section-title {
+  margin: 0;
+}
+
+.adm-members__invitation-list {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-members__invitation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+
+.adm-members__invitation-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ---- 邀请/确认对话框 ---- */
+.adm-members__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.adm-members__form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 16px;
+}
+
+.adm-members__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-members__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.adm-members__invite-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.adm-members__confirm-lines {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+}
+
+/* ---- 成员详情抽屉（账号/登录安全/治理动作） ---- */
+
+@layer pages {
+/* 抽屉底部动作区允许换行：1280 常驻列与 <1280 覆盖抽屉都不挤压按钮命中区。 */
+.adm-members__detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-members__security-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--separator);
+}
+
+.adm-members__security-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adm-members__security-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-members__security-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-members__security-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.adm-members__inline-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 登录名已存在时的可恢复分支：内联提示 + 改用邀请入口，不另起模态层。 */
+.adm-members__invite-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+}
+
+.adm-members__reason {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+}
+}
+
+/* ---- 状态列：状态徽标 + 停用/恢复快捷入口 ---- */
+@layer pages {
+.adm-members__status-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+}

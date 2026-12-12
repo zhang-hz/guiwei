@@ -1,0 +1,15 @@
+/* 层：tokens（已收层）｜owner：设计系统｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Design tokens 兼容入口
+   -------------------------------------------------------------------------
+   调用方继续 import 本文件（main.tsx 与既有契约测试路径不变），内部按四层拆分：
+     primitives → semantic → themes → components
+   四层依赖方向固定，语义名与拆分前逐值一致；本文件只做 @import，不写任何声明与规则。
+   ========================================================================= */
+/* 说明：@import 必须在最外层；四个子文件内部各自包裹 `@layer tokens`，因此声明仍落在 tokens 层。 */
+@import "./layers.css";
+@import "./tokens/primitives.css";
+@import "./tokens/semantic.css";
+@import "./tokens/themes.css";
+@import "./tokens/components.css";
+@import "../admin/app/tokens.css";

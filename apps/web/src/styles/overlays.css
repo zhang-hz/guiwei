@@ -1,0 +1,358 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 浮层与输入控件：Sheet 骨架、Toast、分段控件、滑杆、开关。
+ *
+ * 自 components.css 拆分（原第 567–791 行）；选择器与 token 未改动。
+ */
+/* ---------- Sheet ---------- */
+/*
+ * 遮罩不做实时模糊：Sheet 常覆盖在实时 3D canvas 上，Safari 会持续做全屏离屏合成，
+ * 点击物品/格位时明显卡顿。压暗由 --scrim 承担，浮起感由 Sheet 自身材质承担。
+ */
+
+@layer components {
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--scrim);
+}
+
+/*
+ * Sheet 是功能层：材质来自 .glass--thick + .glass--sheet（tokens 三档数值源），
+ * 这里只写几何与布局。禁止在此写 background/backdrop-filter，否则会绕开三档降级。
+ */
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sheet);
+  /* 底部安全区只在这里消费一次；圆角来自 --r-sheet，与宽屏居中态一致。 */
+  padding: 8px 0 calc(var(--sp-4) + var(--safe-bottom));
+  max-height: 82%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sheet--medium {
+  max-height: 68%;
+}
+
+.sheet__grabber {
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--label-4);
+  margin: 2px auto 8px;
+  flex: none;
+}
+
+.sheet__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 20px 12px;
+  flex: none;
+}
+
+.sheet__title {
+  font: var(--type-dialog-title);
+  letter-spacing: var(--tracking-role-dialog-title);
+}
+
+/* 页头动作组：附加动作与关闭钮同一行，间距只在这里定义。 */
+.sheet__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+/*
+ * 标题列允许收缩：名称是用户输入的自由文本，长名称/长英文词不能把关闭钮挤出屏幕。
+ * 收缩权交给标题列，换行由 `overflow-wrap` 承担（不截断标题，标题必须完整可读）。
+ */
+.sheet__header > div:first-child {
+  min-width: 0;
+}
+
+.sheet__title,
+.sheet__subtitle {
+  overflow-wrap: anywhere;
+}
+
+.sheet__subtitle {
+  margin-top: var(--sp-1);
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 关闭钮：视觉 34pt，命中区由 ::after 扩到 --touch-target（HIG 44pt）。 */
+.sheet__close {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label) 7%, transparent);
+  flex: none;
+}
+
+
+.sheet__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------- Toast ---------- */
+/*
+ * 容器/内容分层：`.toast-host` 唯一负责定位（水平居中用 flex，不用 transform）与层级，
+ * `.toast` 只负责外观。动画库会写内联 transform，任何「CSS transform 居中 + 动画 transform」
+ * 的组合都会在动画结束后永久丢失居中位移（历史缺陷：提示从屏幕中线向右溢出）。
+ *
+ * 底部偏移由壳层提供：默认让开 TabBar/FAB；后台任务胶囊可见时由 `.app` 抬高，
+ * 避免两条浮层提示叠在一起。`--toast-bottom-offset` 已含底部安全区。
+ */
+.toast-host {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--toast-bottom-offset, calc(96px + var(--safe-bottom)));
+  z-index: var(--z-toast);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 max(var(--sp-4), var(--safe-left)) 0 max(var(--sp-4), var(--safe-right));
+  pointer-events: none;
+}
+
+/*
+ * 模态打开期间：即使提示进入退出动画也不得压在 Sheet/Dialog 上（规格 §6.1）。
+ * 数据/计时仍由组件层处理，这里只兜底视觉。
+ */
+.toast-host[data-suppressed="1"] {
+  visibility: hidden;
+}
+
+/* 警告堆叠：同一容器纵向排列，避免每条各自定位。 */
+.toast-host--stack {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.toast-host[data-fixed="1"] {
+  position: fixed;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 16px 11px 12px;
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  max-width: min(92%, 520px);
+  width: max-content;
+}
+
+/*
+ * 失败轻提示：只作短提示，可处理的原因与下一步由通知中心/任务卡持久承载。
+ * 图标底与文字用 danger 语义，形状不变，避免动画/布局在成功与失败之间跳动。
+ */
+.toast[data-tone="error"] {
+  color: var(--danger);
+}
+
+.toast[data-tone="error"] .toast__check {
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
+.toast__check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-on);
+  flex: none;
+}
+
+
+/* ---------- Segmented ---------- */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  --r-glass: 999px;
+  height: var(--segment-h);
+}
+
+/*
+ * 选中块是「玻璃层内的实心片」：用 --material-select-* 统一控制不透明度，
+ * 随 data-glass 三档与暗色方向一起变，不在页面里写死白色。
+ */
+.segmented__item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: var(--segment-item-h);
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  font: var(--type-chip);
+  letter-spacing: var(--tracking-role-chip);
+  color: var(--label-2);
+  transition: color var(--dur-fast) ease;
+  white-space: nowrap;
+}
+
+.segmented__item[aria-selected="true"] {
+  color: var(--label);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) var(--material-select-1), transparent),
+    color-mix(in srgb, var(--surface) var(--material-select-2), transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 1px 2px var(--separator),
+    0 4px 12px -6px color-mix(in oklab, var(--label) 26%, transparent);
+}
+
+/*
+ * 宽度策略：默认收在内容宽，不被 flex/grid 容器拉成整行空药丸；
+ * stretch 才占满容器并均分项宽（偶数项长文案时使用）。
+ */
+.segmented[data-align="start"] {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+}
+
+.segmented[data-align="stretch"] {
+  display: flex;
+  width: 100%;
+}
+
+.segmented[data-align="stretch"] .segmented__item {
+  flex: 1 1 0;
+}
+
+/* ---------- Slider ---------- */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 34px;
+  /* 轨道与滑块视觉不变；range 本身的可点盒补到 44pt（输入控件不支持伪元素）。 */
+  min-height: var(--touch-target);
+  background: transparent;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0 var(--pct),
+    color-mix(in oklab, var(--label) 14%, transparent) var(--pct) 100%
+  );
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--label-on-solid);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--label) 14%, transparent);
+}
+
+.slider::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--label-on-solid);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------- Switch ---------- */
+.switch {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  border-radius: 16px;
+  /* 关闭态轨道属于可操作控件边界，按非文本对比度 ≥3:1 取 42%（此前 16% 仅 1.38:1）。 */
+  background: color-mix(in oklab, var(--label) 42%, transparent);
+  transition: background var(--dur-base) var(--ease-out);
+  flex: none;
+}
+
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--label-on-solid);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.18);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.switch[aria-checked="true"] {
+  background: var(--success);
+}
+
+.switch[aria-checked="true"] .switch__thumb {
+  transform: translateX(20px);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 邀请弹层底部按钮不被 Home 指示条压住：通栏按钮在 Sheet 内留 2px。 */
+.sheet .btn--block {
+  margin-bottom: 2px;
+}
+}

@@ -1,0 +1,318 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 库存操作区的页面布局（视觉在 `components/screens/InventoryPanel.module.css`）。
+ *
+ * 职责：库存卡/批次区/流水区/批次行的盒模型、对齐、间距与滚动；颜色/圆角/阴影/字体/
+ * 进度条与徽标底色由组件 Module 承担。物品详情的历史流水与扫码带入卡在各自组件 Module。
+ */
+
+@layer pages {
+.inventory-card {
+  margin: 14px 0 6px;
+  padding: 14px 16px;
+}
+
+.inventory-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inventory-card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-card__warn {
+  padding: 3px 7px;
+}
+
+.inventory-card__bar {
+  height: 6px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+}
+
+.inventory-card__fill {
+  display: block;
+  height: 100%;
+  transition: width var(--dur-base) var(--spring);
+}
+
+.inventory-card__actions {
+  display: flex;
+  gap: 7px;
+}
+
+.inventory-btn {
+  flex: 1;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.inventory-card__meta {
+  margin-top: 9px;
+}
+
+.inv-panel {
+  margin: 6px 0 8px;
+}
+
+.inv-level {
+  padding: 3px 7px;
+}
+
+.inv-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.inv-lots {
+  margin-top: 10px;
+  padding: 12px 14px;
+}
+
+.inv-lots__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.inv-lots__meta {
+  text-align: right;
+}
+
+.inv-lots__empty {
+  margin: 4px 0;
+}
+
+.inv-lot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 0;
+}
+
+.inv-lot__mark {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.inv-lot__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inv-lot__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-lot__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-lot__status {
+  flex: none;
+  padding: 2px 6px;
+}
+
+.inv-lot__qty {
+  flex: none;
+  min-width: 28px;
+  text-align: right;
+}
+
+.inv-fefo {
+  margin: 6px 0 12px;
+  padding: 10px 12px;
+}
+
+.inv-fefo__hint {
+  margin: 5px 0 0;
+}
+
+.inv-fefo__list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+
+.inv-fefo__list li {
+  margin-bottom: 4px;
+}
+
+.inv-fefo__list strong {
+  margin-right: 5px;
+}
+
+.inv-adjust__hint {
+  margin: 4px 0 8px;
+}
+
+.inv-logs {
+  margin-top: 10px;
+  padding: 12px 14px;
+}
+
+.inv-logs__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.inv-logs__meta {
+  text-align: right;
+}
+
+.inv-logs__hint {
+  margin: 4px 0;
+}
+
+.inv-logs__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.inv-logs__more {
+  margin-top: 6px;
+}
+
+.inv-log {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+}
+
+.inv-log__mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+
+.inv-log__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.inv-log__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inv-log__qty {
+  flex: none;
+}
+
+.inv-log__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+}
+
+@layer pages {
+
+/* 批次维护面板：行内只读信息 + 展开编辑表单；删除为破坏性动作走确认层。 */
+.lot-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.lot-manage__hint {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.lot-manage__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.lot-manage__row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--label-1) 10%, transparent));
+}
+
+.lot-manage__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lot-manage__title {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--label-1);
+}
+
+.lot-manage__meta {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.lot-manage__editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm, 10px);
+  background: color-mix(in srgb, var(--label-1) 5%, transparent);
+}
+
+.lot-manage__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.lot-manage__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lot-manage__error {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--danger);
+}
+}

@@ -1,0 +1,17 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ ops doctor (daily self-check)
+Documentation=file:@ENV_ROOT@/docs/architecture/operations/devops-platform.md
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/ops doctor
+TimeoutStartSec=5min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=@ENV_ROOT@ /var/tmp
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,134 @@
+/* 层：tokens（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台 token（--adm-*、暖瓷上下文色板与密度档）
+   -------------------------------------------------------------------------
+   管理台专属变量唯一来源：尺寸/行高/密度写在 :root，密度档用
+   :root[data-admin-density] 覆盖；暖瓷内容区与深色侧栏的色板用 [data-admin-console]
+   上下文覆盖，只在管理台根元素及其子树内生效，与客户端主题隔离。
+   .adm-console 内部只消费变量，密度切换不需要重建组件树。
+   依赖方向：只被 admin/styles/** 与 components/desktop/** 消费；不覆盖客户端语义 token。
+   ========================================================================= */
+
+@layer tokens {
+/* ---- 管理台专用 token（设计系统 06 §9.2） ---- */
+  :root {
+    --adm-sidebar-w: 248px;
+    --adm-inspector-w: 360px;
+    --adm-header-h: 64px;
+    --adm-filterbar-h: 48px;
+    --adm-statusbar-h: 30px;
+    --adm-row-h: 44px;
+    --adm-table-head-h: 36px;
+    --adm-cell-pad-x: 12px;
+    /* 同一工具行内联控件（标签页 chip / 操作按钮）的统一高度；密度档同步缩放。 */
+    --adm-inline-control-h: 36px;
+    /* 表格行内动作的 28px 视觉高度只由共享 TableRowAction 消费；
+     * 视图 CSS 不得再各自写 `.btn { height: 28px }` 覆盖。 */
+    --adm-row-action-h: var(--row-action-h);
+    /* DataTable 行内变量默认值：组件运行时按列定义改写，视图不直接设置。 */
+    --adm-table-cols: 1fr;
+    --adm-table-min-w: 720px;
+  }
+
+  :root[data-admin-density="compact"] {
+    --adm-row-h: 36px;
+    --adm-table-head-h: 32px;
+    --adm-inline-control-h: 32px;
+  }
+
+  :root[data-admin-density="standard"] {
+    --adm-row-h: 44px;
+    --adm-table-head-h: 36px;
+  }
+
+  :root[data-admin-density="comfortable"] {
+    --adm-row-h: 52px;
+    --adm-table-head-h: 40px;
+    --adm-inline-control-h: 40px;
+  }
+
+  /* ---- 暖瓷上下文色板（管理台根元素作用域） ----
+     深色侧栏、暖瓷内容区与细滚动条的原始取值只在这里定义；admin/styles/** 与共享桌面
+     组件只消费变量。管理台固定暖瓷配色，不跟随客户端 data-mood 切换。 */
+  [data-admin-console] {
+    --adm-sidebar-bg: #1c1b19;
+    --adm-sidebar-bg-soft: color-mix(in srgb, var(--label-on-warm) 6%, transparent);
+    --adm-sidebar-line: color-mix(in srgb, var(--label-on-warm) 8%, transparent);
+    --adm-sidebar-text: color-mix(in srgb, var(--label-on-warm) 86%, transparent);
+    --adm-sidebar-muted: color-mix(in srgb, var(--label-on-warm) 52%, transparent);
+    --adm-sidebar-label: color-mix(in srgb, var(--label-on-warm) 48%, transparent);
+    --adm-accent-select: color-mix(in srgb, var(--clay) 30%, transparent);
+    --adm-content-bg: linear-gradient(160deg, #faf6ee 0%, #f4ede1 56%, #efe6d7 100%);
+    --adm-hairline: rgba(70, 57, 40, 0.12);
+    --adm-hairline-strong: rgba(70, 57, 40, 0.2);
+    --adm-row-hover: #fbf6ec;
+    --adm-mono: var(--font-mono);
+
+    /* 侧栏底图与描边：暖陶土光晕 + 冷灰暗角 + 深色纵向渐变。 */
+    --adm-sidebar-glow: radial-gradient(
+      90% 55% at 0% 0%,
+      color-mix(in srgb, var(--clay) 18%, transparent),
+      transparent 62%
+    );
+    --adm-sidebar-veil: radial-gradient(
+      120% 85% at 100% 100%,
+      rgba(111, 129, 153, 0.1),
+      transparent 58%
+    );
+    --adm-sidebar-bg-image: linear-gradient(180deg, #27231d 0%, #201c17 48%, #181510 100%);
+    --adm-sidebar-border: rgba(0, 0, 0, 0.55);
+    --adm-sidebar-inset-line: rgba(255, 255, 255, 0.04);
+    --adm-sidebar-mark-shadow: rgba(0, 0, 0, 0.35);
+
+    /* 侧栏内的半透明表面（工作区卡 / 账号卡 / 退出悬停）。 */
+    --adm-sidebar-card-bg: rgba(255, 255, 255, 0.05);
+    --adm-sidebar-card-line: rgba(255, 255, 255, 0.07);
+    --adm-sidebar-card-bg-hover: rgba(255, 255, 255, 0.08);
+    --adm-account-bg: rgba(255, 255, 255, 0.045);
+    --adm-account-line: rgba(255, 255, 255, 0.06);
+    --adm-account-exit-hover: rgba(255, 255, 255, 0.08);
+    --adm-avatar-gradient: linear-gradient(150deg, var(--clay), #8c4620);
+
+    /* 侧栏导航：默认/悬停/选中文字、选中底、活动边条与焦点环。 */
+    --adm-nav-item: color-mix(in srgb, var(--label-on-warm) 66%, transparent);
+    --adm-nav-item-hover: color-mix(in srgb, var(--label-on-warm) 94%, transparent);
+    --adm-nav-item-active: #fff3e4;
+    --adm-nav-active-inset: rgba(255, 255, 255, 0.06);
+    --adm-nav-active-bg: linear-gradient(
+      90deg,
+      var(--adm-accent-select),
+      color-mix(in srgb, var(--clay) 8%, transparent)
+    );
+    --adm-nav-active-line: #e8a273;
+    --adm-nav-focus-ring: rgba(232, 162, 115, 0.7);
+    --adm-nav-badge: color-mix(in srgb, var(--label-on-warm) 72%, transparent);
+    --adm-nav-badge-bg: color-mix(in srgb, var(--label-on-warm) 10%, transparent);
+    --adm-nav-badge-warn: #ffd9a3;
+    --adm-nav-badge-warn-bg: color-mix(in oklab, var(--warning) 26%, transparent);
+
+    /* 侧栏底部快捷键键帽与版本说明。 */
+    --adm-keycap-text: color-mix(in srgb, var(--label-on-warm) 70%, transparent);
+    --adm-keycap-line: rgba(255, 255, 255, 0.08);
+    --adm-keycap-shadow: rgba(0, 0, 0, 0.25);
+    --adm-version-text: color-mix(in srgb, var(--label-on-warm) 48%, transparent);
+
+    /* 暖瓷内容区的加载骨架与细滚动条。 */
+    /* 柜内 3D 只读检视舞台的暖瓷底衬（与暖瓷内容区同色温，属管理台场景表面）。 */
+    --adm-3d-stage-bg: radial-gradient(120% 90% at 50% 0%, #fbf7ee 0%, #f3ecdf 60%, #ece2d2 100%);
+    --adm-skeleton-bg: linear-gradient(90deg, #efe7da 25%, #f7f2e8 45%, #efe7da 65%);
+    --adm-scrollbar-color: rgba(70, 57, 40, 0.28);
+    --adm-scrollbar-thumb: rgba(70, 57, 40, 0.26);
+    --adm-scrollbar-thumb-hover: rgba(70, 57, 40, 0.4);
+  }
+
+  /* 增强对比度档：管理台深色侧栏的次级文字与版本说明再提一档，
+   * 内容区沿用全局 semantic 增强映射（data-contrast 挂在 html 上）。 */
+  :root[data-contrast="enhanced"] [data-admin-console] {
+    --adm-sidebar-text: color-mix(in srgb, var(--label-on-warm) 96%, transparent);
+    --adm-sidebar-muted: color-mix(in srgb, var(--label-on-warm) 64%, transparent);
+    --adm-sidebar-label: color-mix(in srgb, var(--label-on-warm) 58%, transparent);
+    --adm-nav-item: color-mix(in srgb, var(--label-on-warm) 78%, transparent);
+    --adm-version-text: color-mix(in srgb, var(--label-on-warm) 62%, transparent);
+    --adm-keycap-text: color-mix(in srgb, var(--label-on-warm) 82%, transparent);
+  }
+}

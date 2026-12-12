@@ -1,0 +1,57 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "hangerShirt",
+  "family": "soft.textile",
+  "displayName": "衣架衬衫",
+  "categoryHints": [
+    "衣物与配饰"
+  ],
+  "silhouette": {
+    "plan": "flat",
+    "height": "tall",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "handle"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "半圆挂钩+挂杆",
+      "geometric": "竖直平面上半圆 Torus + 细 Cyl"
+    },
+    {
+      "id": "CU2",
+      "text": "衣身+双袖外张",
+      "geometric": "竖向 Box 衣身与 ±0.16rad 外张袖"
+    },
+    {
+      "id": "CU3",
+      "text": "正面门襟线",
+      "geometric": "贴 +Z 面的细竖条"
+    }
+  ],
+  "negative": [
+    "不是抽屉",
+    "不是连衣裙"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.55,
+      0.75
+    ],
+    "minThicknessCm": 0.3
+  },
+  "componentHints": [
+    "Box",
+    "Cyl",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "bag",
+    "clothes"
+  ]
+}

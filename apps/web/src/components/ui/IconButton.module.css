@@ -1,0 +1,59 @@
+/* 层：components（已收层）｜owner：共享原语（IconButton）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：28/34/40 三档视觉盒与 tone 底色；命中区由组件固定挂共享 `tap-target`
+ * 工具类扩到 44pt。页面不得再写 width/height/padding 或伪元素补命中区。
+ */
+
+
+
+@layer components {
+.root {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-button-size-md);
+  height: var(--icon-button-size-md);
+  border-radius: var(--r-pill);
+  color: var(--label);
+  background: var(--surface-2);
+  transition:
+    transform var(--dur-fast) var(--spring),
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.root[data-size="sm"] {
+  width: var(--icon-button-size-sm);
+  height: var(--icon-button-size-sm);
+}
+
+.root[data-size="lg"] {
+  width: var(--icon-button-size-lg);
+  height: var(--icon-button-size-lg);
+}
+
+.root[data-tone="ghost"] {
+  background: transparent;
+  color: var(--label-2);
+}
+
+.root[data-tone="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.root[data-tone="danger"] {
+  background: transparent;
+  color: var(--danger);
+}
+
+.root:active {
+  transform: scale(0.94);
+}
+
+.root:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+}

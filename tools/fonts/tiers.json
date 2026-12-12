@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "fontFamily": "Noto Sans SC",
+  "fontStyle": "normal",
+  "weightRange": "400 700",
+  "variationAxes": {
+    "wght": { "min": 400, "max": 700 }
+  },
+  "subsetOptions": {
+    "noHinting": true,
+    "keepFeatures": ["ccmp", "locl", "kern"],
+    "preserveNameIds": [0, 1, 2, 3, 4, 5, 6, 13, 14]
+  },
+  "latin": {
+    "file": "latin.txt",
+    "note": "ASCII 可打印字符 + 产品文案实际使用的标点/箭头/货币/圈号。排除 emoji、私用区/特殊区（源字体无字形）、Latin-1 重音字母（来自第三方库表，产品不渲染）。"
+  },
+  "frequency": {
+    "file": "frequency.txt",
+    "coreTop": 300,
+    "extTop": 1500
+  },
+  "firstScreen": {
+    "note": "首屏壳层与首页渲染源的字符：进入任一路由首帧所需的导航/壳层/首页文案。逐文件去注释后提取汉字，不含第三方库字符串。",
+    "entries": [
+      "apps/web/src/screens/Home.tsx",
+      "apps/web/src/features/home",
+      "apps/web/src/components/layout",
+      "apps/web/src/app/shell",
+      "apps/web/src/platform/navigation.ts",
+      "apps/web/src/app/states/PageState.tsx"
+    ]
+  },
+  "seed": {
+    "dirs": ["packages/backend/src/seed"],
+    "extensions": [".ts"]
+  },
+  "productText": {
+    "distDir": "apps/web/dist",
+    "extensions": [".js", ".css", ".html"],
+    "note": "产品静态文案以生产构建产物为准：dist 内字符串是唯一能证明“真实发到浏览器的文案”的来源，也是 drift 门禁的比对基准。"
+  },
+  "layers": {
+    "core": {
+      "file": "noto-sans-sc-core.woff2",
+      "fontDisplay": "swap",
+      "preload": true,
+      "purpose": "首屏壳层与首页：preload，首屏 1 请求"
+    },
+    "ui": {
+      "file": "noto-sans-sc-ui.woff2",
+      "fontDisplay": "swap",
+      "preload": false,
+      "purpose": "产品静态文案与 seed 数据：命中 unicode-range 时按需加载"
+    },
+    "ext": {
+      "file": "noto-sans-sc-ext.woff2",
+      "fontDisplay": "optional",
+      "preload": false,
+      "purpose": "常用字扩展层：用户数据出现 core/ui 未覆盖字符时按需加载，加载失败不重排"
+    }
+  },
+  "budgets": {
+    "maxFiles": 3,
+    "maxTotalBytes": 491520,
+    "maxCoreBytes": 122880,
+    "maxFirstScreenFontRequests": 1,
+    "maxCssRawBytes": 409600,
+    "maxCssBrotliBytes": 81920,
+    "maxUnicodeRangeSegments": 2500
+  }
+}

@@ -1,0 +1,87 @@
+/* 层：layout（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* iPad 竖屏：顶部标签栏替代侧边栏。横屏仍用宽屏侧边栏（WideSidebar）。 */
+
+
+@layer layout {
+.app--tablet-portrait .app-sidebar {
+  display: none;
+}
+
+/*
+ * 顶部标签栏是功能层：材质由组件挂的 `.glass` 类提供（tokens 三档数值源），
+ * 这里只写几何。不要在这里再写 background/backdrop-filter，否则会绕开降级。
+ */
+.tablet-tabbar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: var(--z-nav);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(720px, calc(100% - 40px));
+  padding: 6px 7px;
+  border-radius: 22px;
+}
+
+.tablet-tabbar__links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.tablet-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 14px;
+  color: var(--label-2);
+  font: var(--t-caption);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tablet-tab[aria-current="page"] {
+  color: var(--accent);
+}
+
+.tablet-tab__pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  z-index: var(--z-local-neg);
+}
+
+.tablet-tab__icon {
+  display: grid;
+  place-items: center;
+}
+
+.tablet-tabbar__add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: var(--label-on-warm);
+  box-shadow: 0 6px 14px -8px color-mix(in oklab, var(--accent) 80%, transparent);
+}
+
+/* 标签根页需要给顶部标签栏留出空间；推入页面用自身导航栏。 */
+.app--tablet-portrait .screen--tab {
+  padding-top: 92px;
+}
+
+.app--tablet-portrait .app-main {
+  width: 100%;
+}
+}

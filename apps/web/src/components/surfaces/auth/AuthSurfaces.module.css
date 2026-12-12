@@ -1,0 +1,391 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 认证/引导场景组件私有视觉（视觉例外域，登记见 ui-diy-exceptions.md）。
+ *
+ * 职责：欢迎/登录/邀请/扫码页的品牌区、漂浮微缩柜体、表单反馈、恢复码、
+ * 邀请预览、扫码登录面板与扫码取景入口的视觉。页面布局（脚手架内容流、操作区
+ * 限宽与分组节奏）仍在 `features/auth/auth.css`。
+ *
+ * 边界：不写页面容器与内容列布局（仅承载紧凑表单操作区的垂直节奏），不覆盖共享 `.btn` 按钮几何（按钮由
+ * `components/ui` 渲染；仅保留 auth 专属的紧凑文字动作与含自绘表面的控件）。
+ *
+ * 依赖方向：components 层 Module 只消费 token 与共享元素类（`.item-preview`、
+ * `.btn`），不导入 feature/screens/数据层；级联位于 `@layer components` 层。
+ *
+ * 关键不变量：`compact` 修饰由 `AuthLayout` 输出；表单模式只收紧标题/说明间距，
+ * 不改变欢迎页品牌区；恢复码与邀请预览的排版按内容宽度自适应。
+ */
+
+/* ---------- 欢迎页品牌与舞台 ---------- */
+
+@layer components {
+.compact .slogan {
+  margin-top: 18px;
+  font: var(--t-title-1);
+  font-family: var(--font-display);
+}
+
+.compact .sub {
+  margin-top: 6px;
+  max-width: 320px;
+}
+
+/* 紧凑表单页：操作区紧随品牌标题，不压到视口底部；默认底对齐由 auth.css 的页面规则承担，
+   但页面层受属性白名单约束，紧凑态的垂直节奏放在认证视觉例外域。 */
+.compact :global(.auth__bottom) {
+  margin-top: var(--sp-6);
+  margin-bottom: 0;
+}
+
+.name {
+  margin-top: 4px;
+  font: var(--t-display-wide);
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
+
+.en {
+  font: var(--t-tab);
+  letter-spacing: 0.4em;
+  color: var(--label-3);
+  text-indent: 0.4em;
+}
+
+.slogan {
+  margin-top: 26px;
+  font: var(--t-display);
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.sub {
+  margin: 10px auto 0;
+  max-width: 300px;
+  font: var(--t-subhead);
+  color: var(--label-2);
+}
+
+.halo {
+  position: absolute;
+  width: 250px;
+  height: 250px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--accent) 20%, transparent),
+    transparent 64%
+  );
+  filter: blur(6px);
+}
+
+.item {
+  filter: drop-shadow(0 16px 20px rgba(60, 40, 20, 0.16));
+}
+
+.item :global(.item-preview) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.shadow {
+  position: absolute;
+  bottom: 22px;
+  width: 230px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--label) 16%, transparent),
+    transparent
+  );
+  filter: blur(7px);
+}
+
+.legal {
+  margin-top: 4px;
+  font: var(--t-tab);
+  color: var(--label-3);
+  text-align: center;
+}
+
+/* 欢迎页主 CTA 的幽灵档加高投影（自定义表面材质；primary 档使用共享按钮自身投影，不叠加）。 */
+:global(.onboarding__passkey):not(.btn--primary) {
+  box-shadow: 0 12px 30px -14px color-mix(in oklab, var(--label) 60%, transparent);
+}
+
+/* 欢迎页备选入口：浅底胶囊（不走共享 Button 的 md/sm 尺寸档）。 */
+.join {
+  width: 100%;
+  height: 50px;
+  border-radius: 25px;
+  font: var(--t-body);
+  line-height: 1;
+  color: var(--label);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---------- 表单级反馈 ---------- */
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--auth-measure);
+  margin: 0 auto;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  font: var(--t-footnote);
+}
+
+.error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.errorBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 错误码/请求 ID：等宽可读、允许换行，便于用户复制反馈。 */
+.errorMeta summary {
+  cursor: pointer;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.errorMetaRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-top: 4px;
+}
+
+.errorMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--label-2);
+  font: var(--t-caption);
+  word-break: break-all;
+}
+
+.errorCopy {
+  padding: 2px 0;
+  color: var(--accent);
+  font: var(--type-table-header);
+}
+
+.error.errorInline {
+  margin: 0;
+  max-width: none;
+}
+
+.notice {
+  width: 100%;
+  max-width: var(--auth-measure);
+  margin: 0 auto;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  font: var(--t-footnote);
+}
+
+/* 紧凑文字动作：行高贴着文字，不套共享 LinkButton 的 44pt 行高（表单内多行入口）。 */
+.link {
+  color: var(--accent);
+  font: var(--type-table-cell);
+  background: none;
+}
+
+.linkSubtle {
+  padding: 4px 6px;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.link:disabled {
+  color: var(--label-3);
+}
+
+/* 邀请预览卡：家庭名 + 角色 + 邀请人。 */
+.invitePreview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--card-tint);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.inviteEyebrow {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+  letter-spacing: 0.08em;
+}
+
+.inviteName {
+  color: var(--label);
+  font: var(--t-title-3);
+}
+
+.inviteMeta {
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* 恢复码一次性展示：等宽两列，便于抄写。 */
+.codesTitle {
+  color: var(--label);
+  font: var(--t-headline);
+  text-align: center;
+}
+
+.codesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.code {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+/* ---------- 手机扫码登录：PC 二维码面板与手机批准页 ---------- */
+.pairLogin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--auth-measure);
+  margin: 0 auto;
+}
+
+.pairQr {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--label-on-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.pairQr img {
+  display: block;
+  width: 232px;
+  height: 232px;
+}
+
+.pairInstruction {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  text-align: center;
+}
+
+.pairCode {
+  color: var(--label);
+  font: var(--t-title-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.pairWarning {
+  max-width: 360px;
+}
+
+.pairContext {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--card-tint);
+  box-shadow: var(--shadow-sm);
+}
+
+.pairContextRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--label);
+  font: var(--t-footnote);
+}
+
+.pairContextLabel {
+  flex: none;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.pairContextCode {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+/* 用户码输入：与 PC 屏幕同字宽，避免输入时逐位跳动。 */
+.userCodeInput {
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* 用户码兜底表单：字段、错误与两个文字动作纵向排列。 */
+.pairCodeForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+}
+
+/* 登录页内联密码主路径与 Passkey 分隔。 */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  color: var(--label-3);
+  font-size: var(--text-caption);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--separator);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-footnote);
+  line-height: 1.5;
+}
+
+.check input {
+  margin-top: 3px;
+}
+}

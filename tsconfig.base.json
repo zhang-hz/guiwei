@@ -1,0 +1,34 @@
+// 工作区 TypeScript 基础配置：所有 packages/* 与 apps/{api,worker,cli} 的 tsconfig 均继承本文件。
+// 设计取舍：
+// - moduleResolution=NodeNext：产物由 tsc 直接输出为 Node ESM，相对导入必须写 `.js` 扩展名（源码仍写 .ts）；
+// - composite+references：`pnpm -w typecheck` 用 `tsc -b` 按依赖顺序增量构建，包间类型来自声明文件；
+// - 严格性：strict + noUncheckedIndexedAccess，避免数组/索引访问在领域算法中静默产生 undefined；
+// - 注释与文档：公开导出必须带中文 TSDoc（职责/约束/单位/错误语义），供 TypeDoc 生成代码文档。
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "incremental": true,
+    "newLine": "lf",
+    "types": ["node"]
+  }
+}

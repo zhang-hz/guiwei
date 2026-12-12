@@ -1,0 +1,32 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台工作区设置（外观/账号/会话/版本分区的标题、说明与等宽值）。
+ *
+ * 职责：设置视图分区块标题、说明文字与只读等宽值的字号/字重/颜色声明。
+ * 边界：不写视图级分区排布/间距（在 `admin/styles/views/settings.css`）；不复刻
+ * 共享 `.card`/`.badge`/`.btn`/`.state-banner`/表单控件外观；不覆盖 L1 控件。
+ * 依赖方向：components 层 Module 只消费 token；被
+ * `admin/views/settings/SettingsView.tsx` 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 分区标题 ---- */
+
+@layer components {
+.panelTitle {
+  color: var(--label);
+  font: var(--type-section-title);
+}
+
+/* ---- 说明文字（普通设置视图，保留既有 14px 上下文角色） ---- */
+.hint {
+  color: var(--label-3);
+  font: var(--type-caption);
+}
+
+/* ---- 只读等宽值（API 地址/构建时间/会话标识） ---- */
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-badge);
+  overflow-wrap: anywhere;
+}
+}

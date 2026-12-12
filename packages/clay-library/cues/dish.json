@@ -1,0 +1,54 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "dish",
+  "family": "container.revolve",
+  "displayName": "浅盘",
+  "categoryHints": [
+    "厨房与餐具"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "low",
+    "symmetry": "radial"
+  },
+  "open": "open_top",
+  "requiredCues": [],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "矮圆柱盘体",
+      "geometric": "低矮 Cyl 主体"
+    },
+    {
+      "id": "CU2",
+      "text": "外扩口沿",
+      "geometric": "radiusTop > radius 的短 Cyl 口沿"
+    },
+    {
+      "id": "CU3",
+      "text": "两侧半环把手",
+      "geometric": "±X 各一个垂直半环 Torus"
+    }
+  ],
+  "negative": [
+    "不是碗状深盘",
+    "不是方形托盘"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.5,
+      0.7
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Cyl",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "jar",
+    "basket"
+  ]
+}

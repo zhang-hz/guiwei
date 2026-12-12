@@ -1,0 +1,238 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildStackPreset > 五种预设的生成结果快照 1`] = `
+{
+  "placements": [
+    {
+      "containerId": "c0",
+      "placement": {
+        "column": 0,
+        "layer": 0,
+        "preset": "side_by_side",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c1",
+      "placement": {
+        "column": 1,
+        "layer": 0,
+        "preset": "side_by_side",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c2",
+      "placement": {
+        "column": 2,
+        "layer": 0,
+        "preset": "side_by_side",
+        "units": 1,
+      },
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`buildStackPreset > 五种预设的生成结果快照 2`] = `
+{
+  "placements": [
+    {
+      "containerId": "c0",
+      "placement": {
+        "column": 0,
+        "layer": 0,
+        "preset": "one_over_two",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c1",
+      "placement": {
+        "column": 0,
+        "layer": 1,
+        "preset": "one_over_two",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c2",
+      "placement": {
+        "column": 1,
+        "layer": 1,
+        "preset": "one_over_two",
+        "units": 1,
+      },
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`buildStackPreset > 五种预设的生成结果快照 3`] = `
+{
+  "placements": [
+    {
+      "containerId": "c0",
+      "placement": {
+        "column": 0,
+        "layer": 0,
+        "preset": "two_over_one",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c1",
+      "placement": {
+        "column": 1,
+        "layer": 0,
+        "preset": "two_over_one",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c2",
+      "placement": {
+        "column": 0,
+        "layer": 1,
+        "preset": "two_over_one",
+        "units": 2,
+      },
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`buildStackPreset > 五种预设的生成结果快照 4`] = `
+{
+  "placements": [
+    {
+      "containerId": "c0",
+      "placement": {
+        "column": 0,
+        "layer": 0,
+        "preset": "one_over_four",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c1",
+      "placement": {
+        "column": 0,
+        "layer": 1,
+        "preset": "one_over_four",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c2",
+      "placement": {
+        "column": 1,
+        "layer": 1,
+        "preset": "one_over_four",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c3",
+      "placement": {
+        "column": 2,
+        "layer": 1,
+        "preset": "one_over_four",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c4",
+      "placement": {
+        "column": 3,
+        "layer": 1,
+        "preset": "one_over_four",
+        "units": 1,
+      },
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`buildStackPreset > 五种预设的生成结果快照 5`] = `
+{
+  "placements": [
+    {
+      "containerId": "c0",
+      "placement": {
+        "column": 0,
+        "layer": 0,
+        "preset": "two_by_two",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c1",
+      "placement": {
+        "column": 1,
+        "layer": 0,
+        "preset": "two_by_two",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c2",
+      "placement": {
+        "column": 0,
+        "layer": 1,
+        "preset": "two_by_two",
+        "units": 1,
+      },
+    },
+    {
+      "containerId": "c3",
+      "placement": {
+        "column": 1,
+        "layer": 1,
+        "preset": "two_by_two",
+        "units": 1,
+      },
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`layoutContainerStack > 归一化坐标快照 1`] = `
+{
+  "layerCount": 2,
+  "slots": [
+    {
+      "column": 0,
+      "containerId": "a",
+      "layer": 0,
+      "layerHeightRatio": 0.43,
+      "units": 1,
+      "widthRatio": 0.5,
+      "xRatio": 0.25,
+    },
+    {
+      "column": 1,
+      "containerId": "b",
+      "layer": 0,
+      "layerHeightRatio": 0.43,
+      "units": 1,
+      "widthRatio": 0.5,
+      "xRatio": 0.75,
+    },
+    {
+      "column": 0,
+      "containerId": "c",
+      "layer": 1,
+      "layerHeightRatio": 0.43,
+      "units": 2,
+      "widthRatio": 1,
+      "xRatio": 0.5,
+    },
+  ],
+}
+`;

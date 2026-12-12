@@ -1,0 +1,63 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "keyboard",
+  "family": "device.keyboard",
+  "displayName": "40% 机械键盘",
+  "categoryHints": [
+    "电子与数码"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "layers"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "紧凑外壳",
+      "geometric": "约 30×11×3.5 cm 的圆角 Box 外壳，前低后高"
+    },
+    {
+      "id": "CU2",
+      "text": "键帽网格",
+      "geometric": "5 行×7–8 列的 Box 键帽，行列等距对齐，键帽上表面略小于底面"
+    },
+    {
+      "id": "CU3",
+      "text": "空格键",
+      "geometric": "底行居中的 Capsule/Box 空格键，长度约为标准键宽的 4 倍"
+    },
+    {
+      "id": "CU4",
+      "text": "定位板夹层",
+      "geometric": "外壳内一层 Plate 定位板，键帽下方露出短 Cyl 轴体"
+    }
+  ],
+  "negative": [
+    "不是全尺寸键盘",
+    "不是计算器"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.6,
+      0.8
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Plate",
+    "Capsule",
+    "Cyl"
+  ],
+  "fewShotRefs": [
+    "book",
+    "battery"
+  ]
+}

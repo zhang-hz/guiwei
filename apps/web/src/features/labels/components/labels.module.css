@@ -1,0 +1,1041 @@
+/* 层：components｜owner：标签域组件私有视觉（纸面/校验清单/指引/模板编辑器/批量/中心）。 */
+@layer components {
+
+/* ---------- 纸面预览（纸恒纯白、码恒纯黑；不叠加 App 装饰） ---------- */
+
+.paperFrame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.paper {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  background: var(--label-paper);
+  color: var(--label-ink);
+  border: 1px solid var(--separator);
+  border-radius: 3px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.paperImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: var(--label-paper);
+}
+
+.paperPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--sp-4);
+  color: #666;
+  font: var(--t-caption);
+  text-align: center;
+  background: var(--label-paper);
+}
+
+.paperSkeleton {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(100deg, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.04));
+  animation: paperPulse 1.2s ease-in-out infinite;
+}
+}
+
+@keyframes paperPulse {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+@layer components {
+  .paperSkeleton {
+    animation: none;
+  }
+}
+}
+
+@layer components {
+
+.paperCaption {
+  color: var(--label-3);
+  font: var(--t-caption);
+  text-align: center;
+}
+
+.paperError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  color: var(--label-2);
+  text-align: center;
+  background: var(--label-paper);
+}
+
+.paperErrorText {
+  margin: 0;
+  color: #444;
+  font: var(--t-caption);
+}
+
+.compactPaper {
+  max-width: 100%;
+}
+
+/* ---------- 校验清单 ---------- */
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.checkSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.checkTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.checkTitleError {
+  color: var(--danger);
+}
+
+.checkTitleWarn {
+  color: var(--warning);
+}
+
+.checkItems {
+  margin: 0;
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.checkField {
+  color: var(--label-3);
+}
+
+/* ---------- 打印指引 ---------- */
+
+.guideBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.guideSize {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.guideSteps {
+  margin: 0;
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-body);
+}
+
+.guideList {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+  list-style: none;
+}
+
+.guideHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.guideFaq summary {
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  color: var(--label);
+  font: var(--t-label);
+  cursor: pointer;
+}
+
+.guideFaq p {
+  margin: 0;
+  padding: 0 0 var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* ---------- 标签行（物品/收纳盒详情 E2/E3） ---------- */
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  text-align: left;
+}
+
+.labelRow:active {
+  background: var(--surface-2);
+}
+
+.labelRowIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.labelRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.labelRowTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.labelRowCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+
+.labelRowAction {
+  color: var(--accent);
+  font: var(--t-caption);
+  font-weight: var(--weight-semibold);
+}
+
+/* 行内码容器：拦截复制点击冒泡，避免复制时打开 Sheet。 */
+.labelRowCode {
+  align-self: flex-start;
+}
+
+/* 行尾「打开标签操作」使用共享 IconButton（键盘/读屏进入 Sheet 的显式入口，
+ * 几何与命中区由组件拥有；整行点击只服务触屏）。 */
+
+/* 行内写/复制反馈：本组件可能在 Sheet 内，失败/成功都不能用全局 Toast 压浮层。 */
+.labelRowFeedback {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.labelRowFeedback[data-tone="error"] {
+  color: var(--danger);
+}
+
+/* ---------- LabelsSheet ---------- */
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.sheetSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sheetLabel {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.templateSelect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.templateChoice {
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-pill);
+  color: var(--label);
+  font: var(--t-caption);
+  background: var(--surface);
+}
+
+.templateChoice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.sheetStatus {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.inlineNote {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.inlineNoteError {
+  color: var(--danger);
+}
+
+/* 离线细条：只提示降级范围，不遮挡内容；与「缓存列表」同一视觉层级。 */
+.offlineStrip {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* 页级/区段级加载失败：错误文字 + 重试动作，避免把失败渲染成空态。 */
+.inlineErrorBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+.inlineErrorBox p {
+  margin: 0;
+}
+
+.offlineBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  color: var(--label-2);
+  font: var(--t-body);
+}
+
+.moreList {
+  display: flex;
+  flex-direction: column;
+}
+
+.moreRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+  color: var(--label);
+  font: var(--t-label);
+  text-align: left;
+}
+
+.moreRow:last-child {
+  border-bottom: 0;
+}
+
+.moreRowCaption {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* ---------- 只读模板 Sheet ---------- */
+
+.readOnlyBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.specSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* ---------- 标签中心 ---------- */
+
+.centerBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.centerSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.centerSummaryText {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.centerLink {
+  min-height: var(--touch-target);
+  color: var(--accent);
+  font: var(--t-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-top: var(--sp-2);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-3);
+}
+
+.sectionNote {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.templateRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) var(--sp-1);
+  text-align: left;
+}
+
+.templateRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.templateRowTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.templateRowCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.badge {
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: var(--t-caption-2);
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.recordRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+  text-align: left;
+}
+
+.recordBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.recordTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.recordCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.recordActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.recordAction {
+  min-height: var(--touch-target);
+  color: var(--accent);
+  font: var(--t-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.recordActionDisabled {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.filterChip {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.filterChip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* ---------- 模板编辑器 ---------- */
+
+.editorLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+}
+
+@media (min-width: 720px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr);
+  }
+}
+}
+
+@media (min-width: 1100px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(200px, 1fr) minmax(300px, 2fr) minmax(280px, 2fr);
+  }
+}
+}
+
+@container app (min-width: 720px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr);
+  }
+}
+}
+
+@container app (min-width: 1100px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(200px, 1fr) minmax(300px, 2fr) minmax(280px, 2fr);
+  }
+}
+}
+
+@layer components {
+
+.editorPreviewCol,
+.editorFormCol,
+.editorListCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.editorListCol {
+  order: 3;
+}
+
+.editorPreviewCol {
+  order: 1;
+}
+
+.editorFormCol {
+  order: 2;
+}
+}
+
+@media (max-width: 719px) {
+@layer components {
+  .editorListCol {
+    display: none;
+  }
+}
+}
+
+@layer components {
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.formGroupTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-section-title);
+}
+
+.formHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.fieldRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--touch-target);
+}
+
+.fieldRowLabel {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.fieldRowControls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.inlineSelect {
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--label);
+  font: var(--t-caption);
+}
+
+.inlineInput {
+  width: 84px;
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--label);
+  font: var(--t-caption);
+}
+
+/* ---------- 批量页 ---------- */
+
+.batchBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.batchFilters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.filterLabel {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.batchChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.preflightChip {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.preflightChipActive {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.entityGroupTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.batchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+  text-align: left;
+}
+
+.batchRowDisabled {
+  opacity: 0.62;
+}
+
+.batchCheck {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  accent-color: var(--accent);
+}
+
+.batchThumb {
+  width: 64px;
+  height: 48px;
+  flex: 0 0 64px;
+  border: 1px solid var(--separator);
+  border-radius: 2px;
+  object-fit: contain;
+  background: var(--label-paper);
+}
+
+.batchThumbPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 48px;
+  flex: 0 0 64px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  color: var(--label-3);
+}
+
+.batchRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.batchRowTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.batchRowCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.batchRowReason {
+  color: var(--warning);
+  font: var(--t-caption);
+}
+
+.progressText {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.batchEmpty {
+  padding: var(--sp-6) var(--sp-3);
+  text-align: center;
+  color: var(--label-2);
+  font: var(--t-body);
+}
+
+.batchFooterNote {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* ---------- 快照 Sheet ---------- */
+
+.snapshotBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.snapshotList {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.snapshotList dt {
+  color: var(--label-3);
+}
+
+.snapshotList dd {
+  margin: 0;
+  color: var(--label);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 标签扫码页（/scan/code） ---------- */
+
+.scanStage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.scanVideoWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 62vh;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: #17140f;
+}
+
+.scanVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scanVideoHidden {
+  visibility: hidden;
+}
+
+.scanViewfinder {
+  position: absolute;
+  inset: 18% 14%;
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 100vmax rgba(18, 15, 11, 0.36);
+  pointer-events: none;
+}
+
+.scanViewfinder::before,
+.scanViewfinder::after {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+}
+
+.scanViewfinder::before {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.scanViewfinder::after {
+  right: 0;
+  bottom: 0;
+  border-left: 0;
+  border-top: 0;
+}
+
+.scanStatus {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sp-4);
+  transform: translateX(-50%);
+  max-width: 86%;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(20, 17, 13, 0.72);
+  color: rgba(250, 245, 236, 0.92);
+  font: var(--t-caption);
+  text-align: center;
+}
+
+.scanActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.manualForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.manualInput {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.scanAllowance {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.resultPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.scanNotice {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.deepLinkBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+}
+
+.deepLinkTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-2);
+}
+
+.deepLinkText {
+  margin: 0;
+  max-width: 30em;
+  color: var(--label-2);
+  font: var(--t-body);
+}
+}

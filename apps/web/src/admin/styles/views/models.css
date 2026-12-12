@@ -1,0 +1,252 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   模型工作室视图布局
+   -------------------------------------------------------------------------
+   只写视图布局：页签行、任务列/进度、详情与审查证据分区、模型网格卡、Clay 视口
+   与详情对话框内区块的网格/尺寸/间距/定位。页签副文案、任务列文本、审查证据表面、
+   网格卡表面、视口空错态与导出反馈的视觉在
+   `components/screens/AdminModels.module.css`；表格/筛选/对话框/徽章/按钮来自共享组件。
+   Clay 卡片/视口的布局类保留在本文件，视觉一并由该 Module 承担。
+   ========================================================================= */
+
+
+@layer pages {
+.mod-view {
+  gap: var(--sp-3);
+}
+
+/* ---- 页签行 ---- */
+.mod-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.mod-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- 模型任务列表 ---- */
+.mod-job-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mod-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.mod-progress__bar {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+}
+
+.mod-progress__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.mod-progress__text {
+  min-width: 36px;
+  text-align: right;
+}
+
+.mod-job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.mod-table__footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- 详情对话框 ---- */
+.mod-detail {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.mod-detail__title {
+  margin: 0 0 var(--sp-2);
+}
+
+.mod-detail__hint {
+  margin: 0;
+}
+
+.mod-detail__evidence {
+  display: grid;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+}
+
+.mod-review-list {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.mod-review {
+  display: grid;
+  gap: 4px;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.mod-review__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.mod-review__meta,
+.mod-review__notes {
+  margin: 0;
+}
+
+/* ---- 模型网格画廊 ---- */
+.mod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--sp-4);
+}
+
+.mod-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mod-card__preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+}
+
+.mod-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  text-align: left;
+}
+
+.mod-card__meta,
+.mod-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.mod-grid__footer {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding-top: var(--sp-2);
+}
+
+/* ---- Clay 视口 ---- */
+.mod-viewer {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.mod-viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mod-viewer__hint,
+.mod-viewer__reset-hint {
+  position: absolute;
+  right: var(--sp-2);
+  bottom: var(--sp-2);
+  padding: 2px var(--sp-2);
+}
+
+/* 重置按钮必须叠在 canvas 内，不能进入普通流：canvas 占满固定高度，
+ * 若按钮排在 canvas 后面会溢出容器并压住下方「导出 PNG」操作区（点击不可达）。 */
+.mod-viewer__reset {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: var(--z-local-2);
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+}
+
+.mod-detail__viewer {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.mod-detail__viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.mod-detail__viewer-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mod-viewer--error,
+.mod-viewer--empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+}
+
+/* ---- Clay 卡片（clay/ClayModelGridCard） ---- */
+.clay-card__thumb-wrap {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.clay-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.clay-card__no-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Clay 测试兜底占位（clay-features 的兼容出口，仅测试渲染） ---- */
+.clay-scene-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- 详情 PNG 导出反馈 ---- */
+.clay-detail__export-feedback {
+  margin: 0;
+}
+}

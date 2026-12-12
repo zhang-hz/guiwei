@@ -1,0 +1,142 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   收纳盒视图布局
+   -------------------------------------------------------------------------
+   只写收纳盒视图与布局/移动/新建/删除对话框的网格、列宽与顺序；容量标记、
+   说明/错误文本、容量卡与删除策略选项的表面/字体在
+   `components/screens/AdminContainers.module.css`；共享控件视觉不在此复刻。
+   ========================================================================= */
+
+
+@layer pages {
+.con-view {
+  gap: var(--sp-3);
+}
+
+.con-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ---- 布局对话框 ---- */
+.con-layout {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.con-layout__tabs {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.con-layout__section {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.con-layout__coords {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 160px));
+  gap: var(--sp-3);
+}
+
+.con-layout__field {
+  display: grid;
+  gap: 4px;
+}
+
+/* 输入框外观统一在 styles/fields.css。 */
+
+/* ---- 移动对话框 ---- */
+.con-move {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.con-move__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.con-move__field {
+  display: grid;
+  gap: 4px;
+}
+
+.con-move__capacity {
+  display: grid;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* 选择框外观统一在 styles/fields.css。 */
+
+/* ---- 新建对话框 ---- */
+.con-create {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.con-create__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.con-create__empty {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+  padding: var(--sp-4);
+}
+
+.con-create__empty p {
+  margin: 0;
+}
+
+.con-create__capacity {
+  display: grid;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.con-create__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.con-create__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* ---- 删除策略 ---- */
+.con-delete {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+}
+
+.con-delete legend {
+  margin-bottom: var(--sp-1);
+}
+
+.con-delete__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+}
+
+.con-delete__option input {
+  margin-top: 2px;
+}
+}

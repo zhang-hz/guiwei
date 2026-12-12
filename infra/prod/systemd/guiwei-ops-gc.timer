@@ -1,0 +1,10 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ ops gc timer (daily 04:15, after backup and before doctor)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

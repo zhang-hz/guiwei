@@ -1,0 +1,7 @@
+# Variable: PG\_SERIALIZATION\_FAILURE
+
+```ts
+const PG_SERIALIZATION_FAILURE: "40001" = '40001';
+```
+
+序列化失败（PostgreSQL `40001`）：REPEATABLE READ 下的可重试冲突。

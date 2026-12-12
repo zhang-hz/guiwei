@@ -1,0 +1,79 @@
+# 标签交互 Pattern 规格
+
+> 本文件登记标签域两条 Pattern：`PAT-CODE-PRINT-01`（单件标签：生成→校验→渠道→分享/导出→记录→贴好确认）与
+> `PAT-CODE-SCAN-01`（取景→本地识别→resolve→结果/异常/手输）。两条均以 Draft 登记，按 Registry
+> 「首个使用页引用 Draft」规则被首个使用页的 Page Spec 引用；首个页面实现并通过状态矩阵/可访问性走查后转 Preview。
+
+## 1. PAT-CODE-PRINT-01：标签生成与打印
+
+### 1.1 适用与使用点
+
+| 使用点 | 页面 | 说明 |
+|---|---|---|
+| 物品详情标签行 → 标签 Sheet | [label-sheet.md](../pages/label-sheet.md) | 首个使用页（转 Preview 的判定点） |
+| 收纳盒详情标签行 → 标签 Sheet | [label-sheet.md](../pages/label-sheet.md) | 同源组件实例 |
+| 扫码结果「打印标签」 | [code-scan-result.md](../pages/code-scan-result.md) | 同源组件实例 |
+| 标签中心记录重打 | [labels-center.md](../pages/labels-center.md) | 复用标签 Sheet |
+| 批量打印 | [label-batch.md](../pages/label-batch.md) | 多页 PDF/分批照片路径 |
+| 模板编辑器预览 | [label-template-editor.md](../pages/label-template-editor.md) | 共用 preview 入口（0 写） |
+
+### 1.2 结构（唯一主路径）
+
+1. **生成**：`POST /label-templates/preview`（0 写）→ 纸面预览 + 校验清单；编辑器与 Sheet 共用同一 preview 调度（300ms 防抖、单在途、550ms 最小间隔、100 次/分、429 暂停）。
+2. **校验**：阻断项聚合展示（服务端 422 `errors[]`），警告可继续；阻断时主操作禁用并解释。
+3. **选渠道**：平台矩阵——iOS/iPadOS 主「分享标签图片」（两步手势）、次「导出 PDF/保存 PNG」；桌面主「下载打印 PDF」、次「下载 PNG」。
+4. **分享/导出**：渲染端点纯读（0 写）；分享取消（AbortError）不写记录不弹错；`NotAllowedError` 给可见降级；下载字节返回并完成保存才写 `exported`。
+5. **记录**：`POST /label-prints`（唯一写入口）在真实动作成功后写 `exported`/`shared`；失败明示「已生成，但记录失败」并可重试。
+6. **贴好确认**：仅在有导出/分享记录时出现；确认写 `stuck`（服务端克隆最近记录快照）；文案「标签贴好了吗？[已贴好] [还没]」。
+
+### 1.3 状态与失败
+
+- 页面/Sheet 七态：loading（纸面骨架）、error（纸面内联 + 重试）、offline（不请求 preview、不伪造纸面、写禁用）、permission-denied（动作禁用 + 解释）、conflict（模板解析失败 → 系统模板 + 提示；`LABEL_RENDER_KEY_STALE` → 重新生成）。
+- 记录语义：界面只出现「导出/分享/已贴好」，不出现「打印成功/打印过 N 次」。
+- 批量差异：预检为显式动作；照片路径每批 ≤9 张、每批一次手势；PDF 批量用 batch renderKey；任一不可打印整体 422、不产出。
+
+### 1.4 可访问性
+
+二维码容器 `role="img"` + `aria-label="标签二维码，可用归位 App 扫描"`；状态 `aria-live="polite"`；错误 `role="alert"`；生成/分享按钮 `aria-busy`；命中区 ≥44×44；对比度 ≥4.5:1；三主题纸面恒白、码恒黑；reduced-motion 静态替代。
+
+## 2. PAT-CODE-SCAN-01：标签扫码找物
+
+### 2.1 适用与使用点
+
+- 首个/当前唯一使用点：`/scan/code`。
+- 下一批扩用页：`/scan`（既有商品条码扫描）——抽取共享取景/权限/失败外壳；resolve 业务分支不复用。
+
+### 2.2 结构
+
+1. **取景**：BarcodeDetector 优先、ZXing 回退，仅 `qr_code`；单帧在途、同文本 1.5s 去重、成功即停相机；离开释放轨道。
+2. **本地预检（0 请求）**：trim + 可打印字符 → URL origin 严格等于部署 origin、pathname `/s/CODE`、无 query/hash/userinfo → CODE 正则 + 校验位；失败只提示「不是归位标签」，不发请求、不跳转、不打开外链、不记录原文。
+3. **resolve**：`POST /codes/resolve`（服务端重新解析；扫码 120/分、手输 20/分）；结果 union：hit item / hit container / target_deleted / retired / unknown。
+4. **结果页**：第一屏回答「是什么、在哪、怎么去」；位置路径完整；主操作底部；写动作只在 editor 显示；同样结果 UI 不复制第二套。
+5. **手输兜底**：常驻「输入标签码」；六种失败态（权限拒绝/不支持/非 HTTPS/网络失败/本地预检拒绝/桌面无相机）都可达；结果与扫码同源。
+
+### 2.3 状态与失败
+
+- 九态：相机准备/取景中/识别中/权限拒绝/不支持/非 HTTPS/本地预检拒绝/网络失败/桌面无相机；全部保留手输出口。
+- 离线：允许相机 + 本地预检；`codes.resolve` 唯一允许持久化的标签查询键 → 有缓存只读结果 + 横幅；无缓存「需要联网才能识别标签」；不做离线队列。
+- 异常：`CODE_INCONSISTENT` → 提示刷新 + 问题编号，不猜修复；`CODE_NOT_FOUND` 统一「标签无效或不可用」，不泄露存在性。
+- 公开壳 `/s/:code`：未登录不请求家庭数据；已登录有家庭 replace 到结果页。
+
+### 2.4 可访问性
+
+相机状态可读；手输输入字号 ≥16px；结果标题层级与动作命中区达标；键盘可完成手输与结果操作；对比度 ≥4.5:1。
+
+## 3. 组件模式（Pattern 内复用组件）
+
+| 组件 | 结构 | 真实使用点 |
+|---|---|---|
+| `LabelPaperPreview` | 纸面容器（比例 = 模板 dots）+ 图/骨架/错误三态；纸恒纯白、码恒纯黑、不叠加 App 装饰 | 标签 Sheet、批量缩略图、模板编辑器、记录快照、只读模板 |
+| `PrintGuideSheet` | 步骤清单（动态宽高 mm）+ 介质提示 + 复制清单 + 常见问题折叠 | 标签 Sheet、批量页、记录空态引导 |
+| `CodeChip` | 17 字符等宽码 + 复制（44pt 命中）；复制反馈由调用方走 Toast | 标签行、标签 Sheet、扫码结果 |
+| `PrintCheckList` | 阻断/警告聚合（422 `errors[]` + 200 `warnings[]`）+ 字段定位 | 标签 Sheet、模板编辑器、批量预检 |
+| `ScanResultView` | 六类结果卡 + 主/次动作 + 位置路径 | `/scan/code`（扫码与手输同源） |
+
+## 4. 偏离与例外
+
+- 分享手势在部分浏览器不可用：登记为降级，不算偏离（保存图片/导出 PDF）。
+- 相机 UI 沿用既有扫码视觉例外域（HUD 材质/动效），不新增第二套取景样式。
+- 模板预览 dataURL 只用于显示，不进入分享/导出路径（防止“预览当输出”）。

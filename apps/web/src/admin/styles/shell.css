@@ -1,0 +1,486 @@
+/* 层：components（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台壳层布局（单 SPA 内的独立入口路由表面）
+   -------------------------------------------------------------------------
+   契约（docs/architecture/implementation/admin-console.md §4/§8）：
+   - `.adm-console` 根容器规则（根网格/表面/上下文排版）唯一归属 base.css，
+     `--adm-*` 与暖瓷色板唯一归属 admin/app/tokens.css；本文件只写子区域
+     （`.adm-header/.adm-main/.adm-content/.adm-statusbar/Inspector 列`）布局
+     与 `.adm-header` 组件。
+   - 文档与 body 不滚动；`.adm-content[data-scroll-root]` 是唯一纵向滚动根；
+   - 标题行与状态栏固定，侧栏自身可滚动；Inspector 挂载在第三列（空时收起）；
+   - 命令面板/帮助/对话框由共享桌面组件绝对定位覆盖 `[data-admin-console]`；
+   - 只写布局与壳层专属表面，不复制共享控件视觉（按钮/输入/徽标/分段来自共享样式），
+     也不使用后代选择器改写桌面组件内部类（组件 Module 自持视觉与滚动条）。
+   ========================================================================= */
+@import "./sidebar.css";
+@import "./primitives.css";
+
+
+/* ---------- 主区：固定标题行 / 唯一滚动根 / 固定状态栏 ---------- */
+
+@layer components {
+.adm-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+/*
+ * 顶栏只做 74% surface 的静态半透明压层，不叠实时模糊：
+ * 内容滚动根是标题行下方的独立行（`.adm-content`），没有任何内容从顶栏下方滚过，
+ * backdrop blur 只会对静态渐变做一次无收益的离屏合成，并让“顶部多一层模糊”再次出现。
+ */
+.adm-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-6);
+  /* 桌面端 header 上留白 24：它与客户端桌面档同口径，避免管理台标题贴住窗口顶。 */
+  padding: var(--sp-6) var(--sp-6) var(--sp-3);
+  border-bottom: 1px solid var(--adm-hairline);
+  background: color-mix(in oklab, var(--surface) 74%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.adm-header__lead {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.adm-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.adm-breadcrumb__link {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--label-2);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.adm-breadcrumb__link:hover {
+  color: var(--accent);
+}
+
+.adm-breadcrumb__sep {
+  color: var(--label-4);
+}
+
+.adm-header__titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-header__title {
+  margin: 0;
+  border-radius: 6px;
+  color: var(--label);
+  font: var(--type-page-title);
+  letter-spacing: var(--tracking-role-page-title);
+}
+
+/* 视图标题是程序化焦点目标（tabindex=-1），不需要可见焦点环。 */
+.adm-header__title:focus {
+  outline: none;
+}
+
+.adm-header__caption {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 视图说明较长时单行省略，完整文案在 title 提示与命令面板里可读，避免两行断字。 */
+
+.adm-header__count {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* G 序列等待态：把前缀键状态显式化，避免用户不知道键盘在等第二个键。 */
+.adm-sequence-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: var(--t-badge);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.adm-sequence-hint .desk-keycap {
+  min-width: 18px;
+  height: 18px;
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+}
+
+.adm-sequence-hint__keys {
+  color: var(--label-3);
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.adm-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  max-width: 62%;
+}
+
+.adm-header__action,
+.adm-header__actions > .btn {
+  flex: none;
+}
+
+.adm-header__actions .desk-keycap {
+  color: var(--label-3);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.adm-header__help-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--label-2);
+  background: var(--surface-2);
+  font: var(--t-badge);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* 密度三档：共享 Segmented 控件，仅调整工具栏内的尺寸与实体底（浮层玻璃不适合常驻工具条）。 */
+.adm-density {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.adm-density__label {
+  color: var(--label-3);
+  font: var(--t-caption);
+  white-space: nowrap;
+}
+
+.adm-density .segmented {
+  height: 32px;
+  padding: 2px;
+  background: var(--surface-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.adm-density .segmented::before,
+.adm-density .segmented::after {
+  display: none;
+}
+
+.adm-density .segmented__item {
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--text-caption);
+}
+
+/* 唯一纵向滚动根：内容区自身滚动，滚动条占位避免横向跳动。 */
+.adm-content {
+  min-height: 0;
+  padding: var(--sp-5) var(--sp-6) var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 内容列最大宽度 1440，超出留白而不是拉伸表格列。 */
+.adm-content > * {
+  width: 100%;
+  max-width: var(--measure-admin);
+  margin-inline: auto;
+}
+
+/* ---------- 状态栏 ---------- */
+.adm-statusbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  height: var(--adm-statusbar-h);
+  padding: 0 16px;
+  border-top: 1px solid var(--adm-hairline);
+  color: var(--label-3);
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  font: var(--t-caption);
+}
+
+.adm-statusbar__hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.adm-statusbar__hints .desk-keycap {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: var(--text-tab);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.adm-statusbar__dot {
+  color: var(--label-4);
+}
+
+.adm-statusbar__count {
+  justify-self: center;
+  overflow: hidden;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-statusbar__meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.adm-statusbar__sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.adm-statusbar__sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.adm-statusbar__sync[data-state="syncing"] .adm-statusbar__sync-dot {
+  background: var(--warning);
+}
+
+.adm-statusbar__sync[data-state="failed"] .adm-statusbar__sync-dot {
+  background: var(--danger);
+}
+
+.adm-statusbar__sync[data-state="offline"] .adm-statusbar__sync-dot {
+  background: var(--label-4);
+}
+
+.adm-statusbar__member {
+  overflow: hidden;
+  max-width: 220px;
+  color: var(--label-2);
+  text-overflow: ellipsis;
+}
+
+.adm-statusbar__clock {
+  color: var(--label-3);
+  font: var(--t-badge);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-statusbar[data-state="offline"] {
+  color: var(--warning);
+  background: color-mix(in oklab, var(--warning) 12%, var(--surface));
+}
+
+.adm-statusbar[data-state="failed"] {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 9%, var(--surface));
+}
+
+/* ---------- Inspector 挂载列 ---------- */
+.adm-inspector-slot {
+  display: none;
+  grid-column: 3;
+  grid-row: 1;
+  width: var(--adm-inspector-w);
+  min-height: 0;
+  background: var(--surface);
+}
+
+/* 只有 portal 进来内容时才占据第三列；空列由 :empty 收起，不挤压表格。 */
+.adm-inspector-slot:not(:empty) {
+  display: block;
+}
+
+/* ---------- 粗指针窄窗口提示页 ----------
+   管理台按 PC 键鼠设计，不提供移动布局：手机/平板（粗指针）且窗口 <1024 时用
+   不透明遮罩页覆盖工作台，说明当前窗口宽度并提供返回客户端入口。
+   PC 浏览器窗口缩放（细指针 + 窄视口，如 200% ≈720 CSS）不触发：此时走正常的
+   4 列布局 + 表格容器内横滚（spec §13.4/§13.6）。
+   DOM 始终渲染（便于 SSR/E2E 检查），不满足条件时 display:none 不进入可访问树。 */
+.adm-width-gate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-local-120);
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: var(--adm-content-bg);
+}
+
+.adm-width-gate__card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 30px 28px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.adm-width-gate__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  color: var(--label-on-warm);
+  background: var(--adm-sidebar-bg);
+  font: var(--t-title-2);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.adm-width-gate__title {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-2);
+}
+
+.adm-width-gate__description {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-subhead);
+  line-height: 1.65;
+}
+
+.adm-width-gate__width {
+  color: var(--label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-width-gate__actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 1279px) {
+  /* Inspector 改为覆盖式抽屉：槽位铺满整台，面板与遮罩由共享桌面组件定位。 */
+  .adm-inspector-slot {
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-local-25);
+    width: auto;
+    pointer-events: none;
+    background: transparent;
+  }
+
+  .adm-header__actions {
+    max-width: none;
+  }
+}
+
+@media (max-width: 1200px) {
+  .adm-statusbar__hints {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 1023px) {
+  /* 手机/平板：不渲染可操作的紧凑布局，用提示页覆盖工作台（内容仍在 DOM 内不卸载）。 */
+  .adm-width-gate {
+    display: grid;
+  }
+}
+
+/* ---------- 窄窗口（细指针窗口缩放 / 200%）----------
+   页面整体不横向溢出；列策略由 DataTable 的 priority 断点负责，表体在容器内横滚。
+   侧栏与头部留白收紧，状态栏只保留计数与同步状态，避免 720 CSS 下三列挤爆。 */
+@media (max-width: 1023px) {
+  .adm-header {
+    padding-inline: 16px;
+  }
+
+  .adm-content {
+    padding-inline: 16px;
+  }
+
+  /* 只收紧侧栏变量（根网格模板消费同一变量），不复制第二套列定义。 */
+  .adm-console {
+    --adm-sidebar-w: 216px;
+  }
+}
+
+@media (max-width: 840px) {
+  .adm-statusbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .adm-statusbar__member {
+    display: none;
+  }
+}
+}

@@ -1,0 +1,168 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   运维视图共享布局（运维中心 / 任务 / 审计 / 存储）。
+   约束：只写视图专属布局与进度条几何；按钮/输入/徽标/状态条视觉一律来自共享
+   styles（.btn/.badge/.state-banner）；任务单元文本、错误摘要、进度条轨道与色调、
+   存储指标文字、运维说明/脚注/等宽文本的视觉在
+   `components/screens/AdminOps.module.css`。运维中心值班台的专属布局在
+   `ops-center.css`，本文件不再维护资料卡样式。
+   ========================================================================= */
+
+/* ---- 视图通用 ----
+   根容器与标题行复用壳层 base.css 的 `.adm-view` / `.adm-view-head`，这里只补本组视图布局。 */
+
+@layer pages {
+.adm-ops__hint {
+  margin: 8px 0 0;
+}
+
+/* 任务/审计列表区：筛选栏、提示条、表格在同一区域内纵向排列。 */
+.adm-jobs,
+.adm-audit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-ops__footnote {
+  margin: 0;
+  padding: 0 2px;
+}
+
+/* ---- 进度条（任务进度 / 存储水位共用本视图内几何；轨道/填充视觉在 AdminOps Module） ---- */
+.adm-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-progress-wrap--inspector {
+  margin-top: 6px;
+}
+
+/* ---- 任务 ---- */
+.adm-jobs__type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-jobs__percent {
+  flex: none;
+  min-width: 38px;
+  text-align: right;
+}
+
+.adm-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+/* ---- 审计 ---- */
+.adm-audit__action,
+.adm-audit__entity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-audit__summary {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-audit__summary li {
+  padding: 6px 8px;
+}
+
+/* ---- 存储 ---- */
+.adm-storage__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 12px;
+}
+
+.adm-storage__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-storage__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.adm-storage__row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-storage__row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adm-storage__alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---- 运维面板容器（存储用量 / 运维中心共用） ---- */
+.adm-ops-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+}
+
+@layer pages {
+
+/* ---- 存储页：作用域与清理/诊断交接（只复制不执行） ---- */
+.adm-storage__handoff {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-storage__handoff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.adm-storage__handoff-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-storage__handoff-main code {
+  overflow-wrap: anywhere;
+}
+}

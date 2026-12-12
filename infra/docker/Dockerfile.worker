@@ -1,0 +1,54 @@
+# 归位 GUIWEI Worker 镜像骨架（P8 构建方案）
+#
+# 阶段定位：本文件只用于 `docker build --check` 静态校验与 P8 构建流程准备；本阶段不实际构建/推送产品镜像。
+# 构建上下文：仓库根目录；上下文裁剪见同目录 `Dockerfile.worker.dockerignore`。
+# 非 root：运行时使用 node 用户（uid/gid 1000），与主机部署用户 gmw(1000) 一致，媒体/渲染临时目录可直接写。
+# 无监听端口：worker 不接外部流量；健康与积压由任务指标/日志判断（运维设计 §9.6），因此不声明 EXPOSE/HEALTHCHECK。
+# 后续扩展：模型渲染子进程与隔离目录在 P5 接入，镜像需要相应系统依赖时在此阶段的 runtime 中补充。
+ARG NODE_IMAGE=node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0
+# 本镜像不安装系统包，因此没有 apt 源配置；若未来引入 apt，复用 apps/renderer/Dockerfile 的
+# APT_MIRROR 重写与 Acquire::* 超时片段，并用 timeout 包裹 apt-get。
+
+FROM ${NODE_IMAGE} AS base
+# 本地/.51 默认 npmmirror；GitHub Actions 用 --build-arg NPM_REGISTRY 覆盖为国际源。
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+ARG PNPM_VERSION=12.5.1
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+ENV PNPM_CONFIG_CACHE_DIR=/pnpm/cache
+# npm_config_* 优先于仓库 .npmrc，保证构建参数能切换源；下载时限与重试上限避免无界等待。
+ENV npm_config_registry=${NPM_REGISTRY} \
+	npm_config_fetch_timeout=60000 \
+	npm_config_fetch_retries=2 \
+	npm_config_fetch_retry_maxtimeout=60000
+RUN timeout --kill-after=10s 300 npm install --global "pnpm@${PNPM_VERSION}" --registry "${NPM_REGISTRY}"
+WORKDIR /repo
+
+FROM base AS fetch
+# ARG 按构建阶段隔离：父阶段声明的 NPM_REGISTRY 不会自动进入本阶段，必须重新声明。
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+COPY pnpm-lock.yaml .npmrc pnpm-workspace.yaml ./
+RUN timeout --kill-after=10s 900 pnpm fetch --store-dir /pnpm/store --registry "${NPM_REGISTRY}" \
+	&& mkdir -p /pnpm/cache
+
+FROM base AS build
+COPY --from=fetch /pnpm/store /pnpm/store
+COPY --from=fetch /pnpm/cache /pnpm/cache
+COPY . .
+# --prefer-offline：优先命中 fetch 阶段的 store/cache，缺失元数据再走 registry（见 infra/docker/README.md）
+RUN timeout --kill-after=10s 900 pnpm install --prefer-offline --frozen-lockfile --store-dir /pnpm/store
+# 只构建 worker 及其工作区依赖（backend/shared，后续含 harness/model-runtime）
+RUN timeout --kill-after=10s 900 pnpm --filter "@guiwei/worker..." run build
+# Clay Library 构建产物（manifest + recipes + IR），供 worker 的 reference provider 使用。
+RUN timeout --kill-after=10s 600 pnpm --filter @guiwei/clay-library build:library
+# 生产依赖隔离目录；pnpm deploy 语义需在 P8 首次实构建验证（见 infra/docker/README.md）。
+# 该步骤会请求 registry metadata；网络无响应时可能长时间阻塞，限制 600s，超时即构建失败。
+RUN timeout --kill-after=10s 600 pnpm --filter @guiwei/worker deploy --prod /out
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /out/ ./
+USER node
+# 组合根入口：apps/worker 的 package.json main = ./dist/main.js
+CMD ["node", "dist/main.js"]

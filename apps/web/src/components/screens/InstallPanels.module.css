@@ -1,0 +1,152 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 安装引导页组件私有视觉（Safari 分享示意手机、安装收益块、已安装确认卡）。
+ *
+ * 职责：安装页的装饰性手机示意、收益块浅底卡与已安装确认卡视觉；页面布局
+ * （脚手架内容流与 SetupGuide 间距）仍在 `styles/install.css`。
+ *
+ * 边界：不写页面根背景（推入页背景由壳层 `.app-bg` 唯一承担）；不覆盖共享
+ * `.setup-guide`/`.btn` 视觉。
+ *
+ * 依赖方向：components 层 Module 只消费 token，不导入 feature/screens/数据层；
+ * 级联位于 `@layer components` 层。
+ */
+
+/* Safari 分享示意：设备外框与屏幕内容为装饰性 Mock，几何与配色沿用原型。 */
+
+@layer components {
+.phone {
+  position: relative;
+  width: 168px;
+  height: 258px;
+  margin: 4px auto 24px;
+  border-radius: 32px;
+  background: var(--device-frame);
+  padding: 8px;
+  box-shadow: var(--shadow-lg);
+}
+
+.phoneBar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 52px;
+  height: 14px;
+  border-radius: 8px;
+  background: var(--device-island);
+}
+
+.phoneScreen {
+  position: relative;
+  height: 100%;
+  border-radius: 25px;
+  overflow: hidden;
+  background: var(--bg-gradient);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 12px 10px;
+  gap: 4px;
+}
+
+.phoneApp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font: var(--t-caption);
+  color: var(--label);
+}
+
+.phoneIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, #d98a54, #8c4620);
+  color: var(--label-on-warm);
+  font: var(--t-title-3);
+  font-family: var(--font-display);
+  line-height: 1;
+}
+
+.phoneShare {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+
+.phoneTooltip {
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+/* 安装收益块：浅底卡 + 图标 accent。 */
+.benefits {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 22px;
+}
+
+.benefit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+.benefit svg {
+  color: var(--accent);
+  flex: none;
+}
+
+.note {
+  margin-top: 14px;
+  font: var(--t-tab);
+  color: var(--label-3);
+  text-align: center;
+}
+
+/* 已安装态：把安装引导替换为一次性确认，不再要求用户重复走分享流程。 */
+.installed {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 4px 0 22px;
+  padding: 18px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.installedGlyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.installedTitle {
+  font: var(--t-headline);
+  letter-spacing: -0.01em;
+}
+
+.installedCaption {
+  margin-top: 4px;
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+}

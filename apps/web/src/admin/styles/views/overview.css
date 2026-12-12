@@ -1,0 +1,230 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   总览视图布局
+   -------------------------------------------------------------------------
+   只写总览的信息密度与卡片布局：KPI 卡/分布条/迷你列表/定义表/空家庭引导的
+   网格、尺寸、间距与定位。卡片材质用共享 .adm-panel，图标底色、数值排版、条形
+   色调、行悬浮/焦点态与分隔线视觉在
+   `components/screens/AdminOverview.module.css`；表格/徽章/空态/按钮来自共享层。
+   ========================================================================= */
+
+
+@layer pages {
+.adm-overview {
+  align-content: start;
+}
+
+/* ---- KPI 卡 ---- */
+.adm-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1439px) {
+  .adm-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.adm-kpi {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.adm-kpi__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adm-kpi__icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+
+.adm-kpi__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+/* ---- 卡片行与面板标题 ---- */
+.adm-overview__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adm-overview__row:last-of-type {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1439px) {
+  .adm-overview__row,
+  .adm-overview__row:last-of-type {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.adm-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.adm-panel__head .adm-panel__title {
+  margin: 0;
+}
+
+.adm-panel__foot {
+  margin: 10px 0 0;
+}
+
+/* ---- 分布条 ---- */
+.adm-bars {
+  display: grid;
+  gap: 2px;
+}
+
+.adm-bars__row {
+  display: grid;
+  grid-template-columns: minmax(72px, 128px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 6px;
+  text-align: left;
+}
+
+.adm-bars__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.adm-bars__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+}
+
+.adm-bars__track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+}
+
+.adm-bars__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+
+.adm-bars__value {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* ---- 迷你列表（低库存/临期/最近入库） ---- */
+.adm-minirows {
+  display: grid;
+  gap: 1px;
+}
+
+.adm-minirow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 6px;
+  text-align: left;
+}
+
+.adm-minirow__main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.adm-minirow__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.adm-minirow__meta {
+  flex: none;
+  white-space: nowrap;
+}
+
+.adm-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+}
+
+/* ---- 定义表（模型/存储摘要） ---- */
+.adm-defs {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.adm-defs > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+}
+
+.adm-defs > div:first-child {
+  padding-top: 0;
+}
+
+.adm-defs dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* ---- 空家庭引导 ---- */
+.adm-overview__empty {
+  display: grid;
+  gap: 4px;
+  padding: 8px 8px 20px;
+}
+
+.adm-overview__steps {
+  display: grid;
+  gap: 10px;
+  width: min(560px, 100%);
+  margin: 8px auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-overview__steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+}
+}

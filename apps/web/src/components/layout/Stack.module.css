@@ -1,0 +1,81 @@
+/* 层：components（已收层）｜owner：共享布局原语（Stack）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责方向、换行、对齐与四档语义 gap；不声明颜色/圆角/字号/材质。
+ * 间距只读语义 token，页面与组件不得在本 Module 之外复制这些数值。
+ */
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.root[data-direction="horizontal"] {
+  flex-direction: row;
+}
+
+.root[data-wrap="1"] {
+  flex-wrap: wrap;
+}
+
+/* 四档节奏：24 / 16 / 8 / 4，单调递增，组件不得新增第五档。 */
+.root[data-gap="section"] {
+  gap: var(--section-gap);
+}
+
+.root[data-gap="group"] {
+  gap: var(--form-row-gap);
+}
+
+.root[data-gap="field"] {
+  gap: var(--field-label-gap);
+}
+
+.root[data-gap="tight"] {
+  gap: var(--sp-1);
+}
+
+.root[data-align="start"] {
+  align-items: flex-start;
+}
+
+.root[data-align="center"] {
+  align-items: center;
+}
+
+.root[data-align="end"] {
+  align-items: flex-end;
+}
+
+.root[data-align="baseline"] {
+  align-items: baseline;
+}
+
+.root[data-justify="center"] {
+  justify-content: center;
+}
+
+.root[data-justify="end"] {
+  justify-content: flex-end;
+}
+
+.root[data-justify="between"] {
+  justify-content: space-between;
+}
+
+/* 操作行等分：子项只按主轴分剩余空间，交叉轴仍由 align 决定。 */
+.root[data-grow="1"] > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/*
+ * Stack 是间距的唯一来源：直接子项归零外边距，避免共享块自带的文档流 margin
+ * （`.container-tip` 的 margin-top、`.form-section` 的 margin-top、浏览器默认
+ * 段落 margin）与 gap 叠加。双属性选择器用于稳定压过 L1 共享规则。
+ */
+.root[data-gap][data-direction] > * {
+  margin: 0;
+}
+}

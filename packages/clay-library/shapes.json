@@ -1,0 +1,191 @@
+{
+  "format": "guiwei.clay.shapes",
+  "version": 1,
+  "cuesVersion": 1,
+  "shapes": {
+    "box": {
+      "family": "container.box",
+      "requiredCues": [
+        "closed",
+        "lid"
+      ],
+      "cue": "cues/box.json"
+    },
+    "basket": {
+      "family": "container.box",
+      "requiredCues": [
+        "handle"
+      ],
+      "cue": "cues/basket.json"
+    },
+    "jar": {
+      "family": "container.box",
+      "requiredCues": [
+        "closed",
+        "lid"
+      ],
+      "cue": "cues/jar.json"
+    },
+    "bottle": {
+      "family": "container.revolve",
+      "requiredCues": [
+        "closed"
+      ],
+      "cue": "cues/bottle.json"
+    },
+    "can": {
+      "family": "container.revolve",
+      "requiredCues": [
+        "closed"
+      ],
+      "cue": "cues/can.json"
+    },
+    "book": {
+      "family": "flat.paper",
+      "requiredCues": [
+        "closed",
+        "label"
+      ],
+      "cue": "cues/book.json"
+    },
+    "books": {
+      "family": "flat.paper",
+      "requiredCues": [],
+      "cue": "cues/books.json"
+    },
+    "clothes": {
+      "family": "soft.textile",
+      "requiredCues": [],
+      "cue": "cues/clothes.json"
+    },
+    "hangerShirt": {
+      "family": "soft.textile",
+      "requiredCues": [
+        "handle"
+      ],
+      "cue": "cues/hangerShirt.json"
+    },
+    "shoe": {
+      "family": "soft.textile",
+      "requiredCues": [
+        "closed",
+        "label"
+      ],
+      "cue": "cues/shoe.json"
+    },
+    "bag": {
+      "family": "soft.textile",
+      "requiredCues": [
+        "handle",
+        "closed"
+      ],
+      "cue": "cues/bag.json"
+    },
+    "plant": {
+      "family": "organic.plant",
+      "requiredCues": [],
+      "cue": "cues/plant.json"
+    },
+    "camera": {
+      "family": "device.mech",
+      "requiredCues": [
+        "label"
+      ],
+      "cue": "cues/camera.json"
+    },
+    "headlamp": {
+      "family": "device.mech",
+      "requiredCues": [
+        "closed",
+        "label"
+      ],
+      "cue": "cues/headlamp.json"
+    },
+    "battery": {
+      "family": "device.mech",
+      "requiredCues": [
+        "closed",
+        "label"
+      ],
+      "cue": "cues/battery.json"
+    },
+    "thermos": {
+      "family": "container.revolve",
+      "requiredCues": [
+        "closed",
+        "lid"
+      ],
+      "cue": "cues/thermos.json"
+    },
+    "dish": {
+      "family": "container.revolve",
+      "requiredCues": [],
+      "cue": "cues/dish.json"
+    },
+    "toy": {
+      "family": "device.mech",
+      "requiredCues": [],
+      "cue": "cues/toy.json"
+    },
+    "tool": {
+      "family": "tool.rod",
+      "requiredCues": [
+        "handle"
+      ],
+      "cue": "cues/tool.json"
+    },
+    "folder": {
+      "family": "flat.paper",
+      "requiredCues": [
+        "closed",
+        "label"
+      ],
+      "cue": "cues/folder.json"
+    },
+    "passport": {
+      "family": "flat.doc",
+      "requiredCues": [
+        "closed",
+        "label"
+      ],
+      "cue": "cues/passport.json"
+    },
+    "cable": {
+      "family": "soft.cable",
+      "requiredCues": [
+        "articulation_hint"
+      ],
+      "cue": "cues/cable.json"
+    },
+    "kettle": {
+      "family": "appliance.kettle",
+      "requiredCues": [
+        "handle",
+        "lid",
+        "spout"
+      ],
+      "cue": "cues/kettle.json"
+    },
+    "lamp": {
+      "family": "fixture.lamp",
+      "requiredCues": [
+        "articulation_hint"
+      ],
+      "cue": "cues/lamp.json"
+    },
+    "keyboard": {
+      "family": "device.keyboard",
+      "requiredCues": [
+        "layers"
+      ],
+      "cue": "cues/keyboard.json"
+    },
+    "glasses": {
+      "family": "wearable.eyewear",
+      "requiredCues": [
+        "front_marker"
+      ],
+      "cue": "cues/glasses.json"
+    }
+  }
+}

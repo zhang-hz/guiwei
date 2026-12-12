@@ -1,0 +1,62 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 柜子定义页布局（L4）：内容流与分组间距。
+ *
+ * 视觉（预览卡、模板卡、尺寸卡、材质 chip、提示文字与文字动作颜色）由
+ * `components/surfaces/cabinet/NewCabinet.module.css` 与 `CabinetPreview.module.css`
+ * 承担；页面根材质边界由壳层 `.screen[data-scaffold]` 契约统一承担，本文件只写布局。
+ */
+
+@layer pages {
+.new-cabinet-screen {
+  padding: 0;
+}
+
+/* 推入页材质边界：页面根显式透明，背景由壳层 `.app-bg` 承担。 */
+.new-cabinet-screen[data-scaffold] .new-cabinet-body {
+  padding: var(--sp-4) 0 0;
+}
+
+.new-cabinet-body > .new-cabinet-preview {
+  margin-bottom: var(--sp-6);
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+}
+
+/* 分组栈：FieldGroup 只负责组内节奏，组间 24 由页面承担（与物品编辑表单同一契约）。
+ * 页面不得再依赖 `.form-section` 直接子选择器——FieldGroup 已替代旧 form-section。 */
+.new-cabinet-groups {
+  display: grid;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.new-cabinet-body > .new-cabinet-note {
+  margin-top: var(--sp-6);
+}
+
+.new-cabinet-body .inline-feedback {
+  margin-top: 14px;
+}
+
+.new-cabinet-body .permission-notice {
+  margin-top: 14px;
+}
+
+.definition-hint {
+  margin: 6px 2px 0;
+}
+
+/* 「管理房间」是行级文字动作：视觉由 Module 提供，命中区由通用 .tap-target 补到 44pt。 */
+.definition-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 10px;
+  padding: 0;
+}
+}

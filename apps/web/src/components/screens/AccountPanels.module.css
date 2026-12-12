@@ -1,0 +1,371 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 账号页专属视觉：身份摘要、风险条、方法行、设备分组、空态与警示说明。
+ *
+ * 职责：只消费 token 与页面作用域变量（`--account-muted` 由 `features/account/account.css` 提供，
+ * 用于在暖色渐变底上达到 AA）；定义账号页的卡内结构与信息层级。
+ *
+ * 边界：不覆盖共享 `.btn`/`.list-row`/`.inline-feedback`/`.card-section` 的视觉；
+ * 不写页面级容器与固定定位；不引入新组件。
+ *
+ * 依赖方向：components 层 Module 只消费 token 与全局类；不导入 feature/screens/数据层。
+ * 关键不变量：
+ * - 信息性文字一律 ≥4.5:1（页面底用 `--account-muted`，卡内沿用 `--label`/`--label-2`）；
+ * - 风险条只用一条事实句 + 一个动作；警示底色不改变文字色（避免低对比彩字）；
+ * - 设备组头与列表行分层：组头表达「哪台设备」，行表达「哪个会话」。
+ */
+
+@layer components {
+/* ---------- 页面级状态条 ---------- */
+.offline,
+.notice,
+.risk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--section-gap);
+  padding: var(--sp-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.offline,
+.notice {
+  flex-direction: row;
+  align-items: flex-start;
+  color: var(--label);
+}
+
+.offline {
+  border-color: color-mix(in srgb, var(--warning) 46%, transparent);
+}
+
+.notice[data-tone="danger"],
+.risk[data-tone="danger"] {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+.notice[data-tone="warning"],
+.risk[data-tone="warning"] {
+  border-color: color-mix(in srgb, var(--warning) 46%, transparent);
+}
+
+.riskHead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--label);
+}
+
+.riskTitle {
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+}
+
+.riskText {
+  margin: 0;
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.risk > button {
+  align-self: flex-start;
+}
+
+/* ---------- 身份摘要 ---------- */
+.identity {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.identityHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  color: var(--label);
+}
+
+.identityNames {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.displayName {
+  font: var(--type-nav-title);
+  letter-spacing: var(--tracking-role-nav-title);
+  overflow-wrap: anywhere;
+}
+
+.loginIdRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.loginId {
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+  overflow-wrap: anywhere;
+  color: var(--label);
+}
+
+.hint {
+  margin: 0;
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: grid;
+  /* 2 列在 390 宽足够；200% 缩放/长文本时自动落到单列，避免「创建时/间」竖排断字。 */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  margin: 0;
+}
+
+.meta div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta dt {
+  color: var(--account-muted);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.meta dd {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 登录方式 ---------- */
+.methodBlock {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.methodBlock + .methodBlock {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--separator);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.rowIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label);
+}
+
+.rowBody {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle {
+  color: var(--label);
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+  overflow-wrap: anywhere;
+}
+
+.rowCaption {
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+}
+
+.subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.subTitle {
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+  color: var(--label);
+}
+
+.subHint {
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.subhead > button {
+  margin-left: auto;
+}
+
+/* ---------- 空态（卡内） ---------- */
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.emptyTitle {
+  color: var(--label);
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+}
+
+.emptyText {
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  overflow-wrap: anywhere;
+}
+
+/* 卡片内嵌行列表：不再叠一层 list-group 卡面，行分隔线与卡内边距对齐。 */
+.rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rows > :global(.list-row) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.rows > :global(.list-row + .list-row)::before {
+  left: 0;
+}
+
+/* ---------- 恢复码 ---------- */
+.recoveryRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.warning {
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  color: var(--label);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.warning[data-tone="danger"] {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* ---------- 登录设备 ---------- */
+.deviceSection {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.sectionCaption {
+  margin: 0;
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.deviceGroup {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.deviceGroupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1);
+}
+
+.deviceIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--account-muted);
+}
+
+.deviceName {
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+  overflow-wrap: anywhere;
+}
+
+.deviceCurrent {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.deviceMeta {
+  margin-left: auto;
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.sectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.sectionHint {
+  margin: 0;
+  color: var(--account-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  overflow-wrap: anywhere;
+}
+}

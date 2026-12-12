@@ -1,0 +1,347 @@
+# 职责：重型发布通道：tag 为 `vX.0.0`，或自上一发布 tag 以来数据库面（迁移/对账 SQL/宿主 SQL）发生变化时，
+#       执行全量 `release` profile（ci+db+render+e2e+docs+供应链扫描+构建），再草稿校验后上传并发布 GitHub Release。
+# 边界：不部署、不连接 VPS、不持有生产 SSH/数据库/OSS/应用 secrets；不移动或复用已发布 tag；不引入第三方发布 Action。
+# 依赖方向：只调用 `infra/prod/scripts/ops.sh test --profile release`；bundle 由 release 适配器内的 `ops ci` 构建，workflow 只校验与上传。
+# 关键不变量：发布通道判定为 heavy 才执行；tag 必须指向 master 历史且格式为 vMAJOR.MINOR.PATCH；
+#              站点产物必须显式使用生产 CDN 基址；资产先进入草稿 Release，校验通过后才发布；失败不产生可部署 Release。
+name: release-heavy
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.ref_name }}
+  REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  OPS_RELEASE_ID: ${{ github.ref_name }}
+  OPS_ASSET_BASE_URL: ${{ vars.PRODUCTION_CDN_BASE_URL }}
+  OPS_REQUIRE_ASSET_BASE_URL: '1'
+  OPS_BUILD_SOURCE: github-release
+  RELEASE_RETENTION: '5'
+  # Runner 使用国际源与官方浏览器 CDN：环境变量覆盖仓库 .npmrc；NPM_REGISTRY/APT_MIRROR
+  # 由 release 构建入口透传为镜像 build-arg，保证 GitHub 上构建的镜像不依赖国内镜像站。
+  npm_config_registry: https://registry.npmjs.org
+  NPM_REGISTRY: https://registry.npmjs.org
+  APT_MIRROR: deb.debian.org
+  PLAYWRIGHT_DOWNLOAD_HOST: https://cdn.playwright.dev
+
+jobs:
+  detect:
+    name: 发布前置校验与通道判定
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.channel.outputs.mode }}
+      reason: ${{ steps.channel.outputs.reason }}
+    steps:
+      - name: 检出完整历史与 tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 计算发布通道（light/heavy）
+        id: channel
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "tag 必须是 vMAJOR.MINOR.PATCH：$TAG" >&2
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          patch="${BASH_REMATCH[3]}"
+          test "$(git rev-parse "$TAG^{commit}")" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+          test -z "$(git status --porcelain)"
+          if gh api "repos/$REPO/releases/tags/$TAG" >/dev/null 2>&1; then
+            echo "Release 已存在，禁止覆盖：$TAG" >&2
+            exit 1
+          fi
+          if [[ -z "${OPS_ASSET_BASE_URL:-}" || "$OPS_ASSET_BASE_URL" != https://* ]]; then
+            echo "仓库变量 PRODUCTION_CDN_BASE_URL 必须显式设置为生产 CDN 的 https 基址" >&2
+            exit 1
+          fi
+          mode=light
+          reason="普通补丁发布"
+          if [ "$minor" -eq 0 ] && [ "$patch" -eq 0 ]; then
+            mode=heavy
+            reason="major 版本 v${major}.0.0"
+          else
+            prev_tag=$(git tag --merged "${TAG}^" --list 'v*.*.*' --sort=-v:refname | head -n1 || true)
+            if [ -z "$prev_tag" ]; then
+              mode=heavy
+              reason="首个发布（无上一发布 tag 基线）"
+            elif git diff --name-only "$prev_tag" "$TAG" -- packages/backend/migrations scripts/db/reconcile infra/prod/sql | grep -q .; then
+              mode=heavy
+              reason="数据库面自 $prev_tag 起发生变化"
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 发布通道判定"
+            echo
+            echo "- tag: \`$TAG\`"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- CDN base: \`$OPS_ASSET_BASE_URL\`"
+            echo "- mode: \`$mode\`"
+            echo "- reason: $reason"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "tag=$TAG commit=$GITHUB_SHA mode=$mode reason=$reason"
+
+  heavy:
+    name: heavy 发布（release profile + Release）
+    needs: detect
+    if: needs.detect.outputs.mode == 'heavy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      packages: write
+    env:
+      CHANNEL_REASON: ${{ needs.detect.outputs.reason }}
+    steps:
+      - name: 检出完整历史与 tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 清理 Runner 磁盘并校验构建预算
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy || true
+          docker system prune -af --volumes || true
+          df -h /
+          available_gb=$(( $(df --output=avail / | tail -n1) / 1024 / 1024 ))
+          echo "构建前可用磁盘：${available_gb}GiB"
+          if [ "$available_gb" -lt 15 ]; then
+            echo "Runner 可用磁盘低于 15GiB 构建预算" >&2
+            exit 1
+          fi
+
+      - name: 安装固定 pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+          run_install: false
+
+      - name: 安装固定 Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖（锁定文件）
+        run: pnpm install --frozen-lockfile
+
+      - name: 安装 Playwright WebKit（render/e2e 门禁前置）
+        run: pnpm --filter web exec playwright install --with-deps webkit
+
+      - name: 运行 release profile
+        run: bash infra/prod/scripts/ops.sh test --profile release
+
+      - name: 上传检查报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-heavy-${{ github.ref_name }}-checks
+          path: .artifacts/ci/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 校验 bundle、CDN 基址与发布元数据
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE=".artifacts/releases/$TAG"
+          test -d "$BUNDLE"
+          for name in app renderer site migrations control-plane seed; do
+            test -s "$BUNDLE/$name-$TAG.tar.gz"
+          done
+          test -s "$BUNDLE/SHA256SUMS"
+          test -s "$BUNDLE/build-info.json"
+          test -s "$BUNDLE/release.json"
+          test "$(wc -l < "$BUNDLE/SHA256SUMS")" -eq 6
+          (cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+          jq -e --arg tag "$TAG" --arg commit "$GITHUB_SHA" --arg base "$OPS_ASSET_BASE_URL" '
+            .releaseId == $tag and
+            .tag == $tag and
+            .commit == $commit and
+            .dirty == false and
+            .assetBaseUrl == $base and
+            (.artifacts | length) == 6 and
+            ([.artifacts[].name] | sort) == (["app", "renderer", "site", "migrations", "control-plane", "seed"] | map(. + "-" + $tag + ".tar.gz") | sort) and
+            .migrations.latestVersion >= "0022" and
+            .seed.counts.catalogProducts > 0 and
+            .seed.counts.barcodes > 0 and
+            .controlPlane.revision >= 5 and
+            (.controlPlane.capabilities | index("bundle-db-sql") != null) and
+            (.controlPlane.capabilities | index("bundle-data-repair") != null)
+          ' "$BUNDLE/build-info.json"
+          jq -e '.verification.status == "passed"' "$BUNDLE/release.json"
+
+          SITE_DIR=$(mktemp -d)
+          tar -xzf "$BUNDLE/site-$TAG.tar.gz" -C "$SITE_DIR"
+          CDN_HOST=${OPS_ASSET_BASE_URL#https://}
+          CDN_HOST=${CDN_HOST%%/*}
+          grep -q "https://$CDN_HOST/assets/" "$SITE_DIR/index.html"
+          if grep -qE '(src|href)="/assets/' "$SITE_DIR/index.html"; then
+            echo "站点入口仍含同源 /assets 引用，拒绝发布" >&2
+            exit 1
+          fi
+          rm -rf "$SITE_DIR"
+
+          {
+            echo "## $TAG（heavy）"
+            echo
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- 通道判定: \`heavy\`（$CHANNEL_REASON）"
+            echo "- builtAt: \`$(jq -r .builtAt "$BUNDLE/build-info.json")\`"
+            echo "- CDN base: \`$OPS_ASSET_BASE_URL\`"
+            echo
+            echo "| 资产 | SHA-256 | 字节 |"
+            echo "|---|---|---|"
+            jq -r '.artifacts[] | "| `\(.name)` | `\(.sha256)` | \(.sizeBytes) |"' "$BUNDLE/build-info.json"
+          } > "$RUNNER_TEMP/release-notes.md"
+
+      - name: 登录 GHCR
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: 推送公共镜像到 GHCR
+        shell: bash
+        run: |
+          set -euo pipefail
+          OWNER="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo
+            echo "## 公共容器镜像"
+            echo
+          } >> "$RUNNER_TEMP/release-notes.md"
+          for name in api worker renderer; do
+            src="guiwei/$name:$TAG"
+            dst="ghcr.io/$OWNER/$name:$TAG"
+            docker tag "$src" "$dst"
+            docker push "$dst"
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$dst")
+            echo "- \`$dst\`（\`$digest\`）" >> "$RUNNER_TEMP/release-notes.md"
+            echo "pushed $dst ($digest)"
+          done
+
+      - name: 创建草稿 Release
+        run: gh release create "$TAG" --draft --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: 上传全部资产与校验文件
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE=".artifacts/releases/$TAG"
+          assets=()
+          for name in app renderer site migrations control-plane seed; do
+            assets+=("$BUNDLE/$name-$TAG.tar.gz")
+          done
+          assets+=("$BUNDLE/SHA256SUMS" "$BUNDLE/build-info.json" "$BUNDLE/release.json")
+          gh release upload "$TAG" "${assets[@]}"
+
+      - name: 校验已上传资产后再发布
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE=".artifacts/releases/$TAG"
+          mapfile -t remote_names < <(gh release view "$TAG" --json assets --jq '.assets[].name' | sort)
+          mapfile -t expected_names < <({
+            for name in app renderer site migrations control-plane seed; do
+              echo "$name-$TAG.tar.gz"
+            done
+            echo SHA256SUMS
+            echo build-info.json
+            echo release.json
+          } | sort)
+          if [ "${#remote_names[@]}" -ne "${#expected_names[@]}" ] || [ "${remote_names[*]}" != "${expected_names[*]}" ]; then
+            echo "草稿 Release 资产清单与本地 bundle 不一致" >&2
+            printf 'remote: %s\n' "${remote_names[*]}" >&2
+            exit 1
+          fi
+          while IFS=$'\t' read -r name size; do
+            remote_size=$(gh release view "$TAG" --json assets --jq ".assets[] | select(.name == \"$name\") | .size")
+            if [ "$remote_size" != "$size" ]; then
+              echo "资产大小不一致：$name local=$size remote=$remote_size" >&2
+              exit 1
+            fi
+          done < <(jq -r '.artifacts[] | "\(.name)\t\(.sizeBytes)"' "$BUNDLE/build-info.json")
+          REMOTE_DIR=$(mktemp -d)
+          gh release download "$TAG" --pattern SHA256SUMS --dir "$REMOTE_DIR" --clobber
+          cmp "$BUNDLE/SHA256SUMS" "$REMOTE_DIR/SHA256SUMS"
+          rm -rf "$REMOTE_DIR"
+          echo "草稿 Release 资产校验通过：$((${#remote_names[@]})) 个"
+
+      - name: 发布 Release
+        run: gh release edit "$TAG" --draft=false --latest
+
+      - name: 失败时删除未完成草稿
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          is_draft=$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null || true)
+          if [ "$is_draft" = "true" ]; then
+            gh release delete "$TAG" --yes
+          fi
+
+      - name: 清理超出保留数量的 Release
+        if: success()
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          retention="${RELEASE_RETENTION:-5}"
+          mapfile -t old_releases < <(
+            gh release list --limit 100 --json tagName,isDraft,createdAt \
+              --jq "[.[] | select(.isDraft == false)] | sort_by(.createdAt) | reverse | .[${retention}:] | .[].tagName"
+          )
+          for old in "${old_releases[@]}"; do
+            [ -n "$old" ] || continue
+            [ "$old" = "$TAG" ] && continue
+            echo "删除超出保留数量的 Release：$old"
+            gh release delete "$old" --yes || echo "WARN 删除失败：$old"
+          done
+
+      - name: 输出发布摘要
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Release $TAG（heavy）"
+            echo
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- release profile: ci + db + render + e2e + docs + 供应链扫描 + 构建"
+            echo "- assets:"
+            jq -r '.artifacts[] | "- `\(.name)` `\(.sha256)`"' ".artifacts/releases/$TAG/build-info.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传发布日志
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-heavy-${{ github.ref_name }}-logs
+          path: .artifacts/releases/${{ github.ref_name }}/logs/
+          if-no-files-found: warn
+          retention-days: 14

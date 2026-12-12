@@ -1,0 +1,77 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品详情「状态 / 位置 / 归位主操作」摘要卡视觉。
+ *
+ * 职责：卡片表面（圆角/材质/描边）、状态徽标与 `data-tone` 五档语义色调、位置行与
+ * 图钉、主操作按钮的组件私有调整。
+ *
+ * 边界：不判定归位状态或按钮可用性；不承担位置选择与移动逻辑（见 MoveItemSheet）。
+ * 依赖只向下：不导入页面或数据层。
+ */
+
+@layer components {
+.card {
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--separator), 0 10px 30px color-mix(in oklab, var(--label) 5%, transparent);
+}
+
+.badge {
+  border-radius: var(--r-pill);
+  font: var(--type-badge);
+}
+
+.card[data-tone="warn"] .badge {
+  color: color-mix(in oklab, var(--warning) 82%, var(--label));
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 34%, transparent);
+}
+
+.card[data-tone="ok"] .badge {
+  color: color-mix(in oklab, var(--success) 82%, var(--label));
+  background: color-mix(in oklab, var(--success) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--success) 30%, transparent);
+}
+
+.card[data-tone="danger"] .badge {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 30%, transparent);
+}
+
+.card[data-tone="accent"] .badge {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.card[data-tone="muted"] .badge {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.location {
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--label);
+}
+
+.pin {
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.locationCaption {
+  color: var(--label-3);
+  font: var(--type-badge);
+}
+
+.locationText {
+  font: var(--t-caption);
+}
+
+.chevron {
+  color: var(--label-3);
+}
+
+}

@@ -1,0 +1,146 @@
+/* 层：components（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 下拉刷新与顶部同步细条。
+ *
+ * 两者都属于「页面可用但正在更新」的轻量提示：
+ * - 下拉指示区跟随手指位移高度增长，不覆盖内容；
+ * - 同步细条 sticky 在滚动容器顶部，除「重试」外不接管指针事件。
+ */
+
+@layer pages {
+.pull-refresh {
+  /* 手势由 touch 事件驱动；保留原生纵向滚动。 */
+  touch-action: pan-y;
+}
+
+.pull-refresh__indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  height: 0;
+  margin: 0 auto;
+  color: var(--label-3);
+  font: var(--t-caption-2);
+  line-height: 1;
+  transition: opacity 140ms ease;
+}
+
+.pull-refresh[data-pull-phase="idle"] .pull-refresh__indicator {
+  opacity: 0;
+}
+
+.pull-refresh[data-pull-phase="pulling"] .pull-refresh__indicator,
+.pull-refresh[data-pull-phase="ready"] .pull-refresh__indicator,
+.pull-refresh[data-pull-phase="refreshing"] .pull-refresh__indicator {
+  opacity: 1;
+}
+
+.pull-refresh__spinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in oklab, var(--accent) 32%, transparent);
+  border-top-color: var(--accent);
+}
+
+.pull-refresh[data-pull-phase="ready"] .pull-refresh__spinner {
+  transform: rotate(180deg);
+}
+
+.pull-refresh__spinner.is-spinning {
+  animation: pull-refresh-spin 900ms linear infinite;
+}
+
+@keyframes pull-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*
+ * 同步条是内容流第一块的静态行（不吸顶、不进入顶部 170px 氛围区）：
+ * 出现/消失只改变内容区一行状态，不改变顶部观感。
+ */
+.sync-indicator {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  margin: 0 0 var(--sp-2);
+  padding: 0 var(--gutter);
+  /*
+   * 同步细条是「更多一层顶部模糊」的最后一个条件来源：它只在同步中出现，
+   * 用户会读成顶部氛围时有时无。改为实色 tint（不实时模糊），出现/消失只影响
+   * 一行状态文字，不影响顶部材质。它位于滚动区内部，不会顶到状态栏。
+   */
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-sm);
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+  color: var(--label-2);
+  font: var(--t-caption-2);
+  line-height: 1;
+  /* 细条本身不拦截页面操作；只有重试按钮恢复指针事件。 */
+  pointer-events: none;
+}
+
+.sync-indicator__glyph {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+.sync-indicator--syncing .sync-indicator__glyph {
+  animation: sync-indicator-pulse 1.1s ease-in-out infinite;
+}
+
+.sync-indicator--failed {
+  color: color-mix(in oklab, var(--danger) 76%, var(--label));
+}
+
+.sync-indicator--failed .sync-indicator__glyph {
+  background: var(--danger);
+  box-shadow: none;
+}
+
+.sync-indicator__label {
+  min-width: 0;
+}
+
+.sync-indicator__retry {
+  pointer-events: auto;
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--accent) 28%, transparent);
+  background: var(--surface);
+  color: var(--accent);
+  font: var(--t-caption-2);
+  line-height: 1;
+}
+
+@keyframes sync-indicator-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pull-refresh__spinner.is-spinning,
+  .sync-indicator--syncing .sync-indicator__glyph {
+    animation: none;
+  }
+}
+}

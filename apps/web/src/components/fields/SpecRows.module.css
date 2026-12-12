@@ -1,0 +1,45 @@
+/* 层：components（已收层）｜owner：共享原语（SpecRows）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：规格表头、可增删行列与删除按钮命中区；输入外观来自 `.form-input`。
+ */
+
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+}
+
+.head {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.empty {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  border-radius: var(--r-sm);
+  color: var(--label-2);
+}
+
+.remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+}

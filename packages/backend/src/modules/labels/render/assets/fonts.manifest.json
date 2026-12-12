@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "generator": "tools/labels/build-font.mjs",
+  "dpi": 203,
+  "cjk": {
+    "file": "label-cjk-gb2312.ttf",
+    "family": "Guiwei Label CJK",
+    "bytes": 2431192,
+    "sha256": "b3e1baa8846a9a9eab3ae6739f3a2bd58f83bd70dc4031fd54117865d1c3cf27",
+    "variationWeight": 400,
+    "coverage": {
+      "gb2312": 7445,
+      "asciiPrintable": 95,
+      "totalCodePoints": 7540,
+      "missing": []
+    },
+    "source": {
+      "name": "Noto Sans SC Variable",
+      "version": "2.004-H2",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "bytes": 17772300,
+      "license": "OFL-1.1",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/OFL.txt"
+    }
+  },
+  "mono": {
+    "file": "label-mono-regular.ttf",
+    "family": "Guiwei Label Mono",
+    "bytes": 510612,
+    "sha256": "6b692c4b6d15ccf59f1c1fe8d11cb8a92f51960f3e9f1f523781755a3af7e29f",
+    "version": "Version 2.006; ttfautohint (v1.8.3)",
+    "coverage": {
+      "asciiPrintable": 95,
+      "missing": []
+    },
+    "source": {
+      "name": "Noto Sans Mono Regular",
+      "version": "Version 2.006; ttfautohint (v1.8.3)",
+      "sha256": "6b692c4b6d15ccf59f1c1fe8d11cb8a92f51960f3e9f1f523781755a3af7e29f",
+      "bytes": 510612,
+      "license": "OFL-1.1",
+      "provenance": "Debian fonts-noto-mono 20201225-2build1 中的静态 Regular TTF（上游 google/fonts ofl/notosansmono，OFL-1.1）；归档入库以保证逐字节可复现。"
+    }
+  },
+  "license": {
+    "spdx": "OFL-1.1",
+    "files": [
+      {
+        "file": "OFL-NotoSansSC.txt",
+        "bytes": 4388,
+        "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
+      },
+      {
+        "file": "OFL-NotoSansMono.txt",
+        "bytes": 4353,
+        "sha256": "33798c90d3fc56ee9c1d9e06c78fc41249556056f3af477e990114e89200d44e"
+      }
+    ]
+  },
+  "fontSha256": "e7a6d71b342615416822a3bc2600a56459d34df86e3061798865a4688b63e0b4"
+}

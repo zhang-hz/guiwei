@@ -1,0 +1,57 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "battery",
+  "family": "device.mech",
+  "displayName": "电池",
+  "categoryHints": [
+    "电子与数码"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "方盒主体",
+      "geometric": "圆角 Box 主体，底面坐地"
+    },
+    {
+      "id": "CU2",
+      "text": "正负极标记",
+      "geometric": "正面一亮一暗两条薄 Box"
+    },
+    {
+      "id": "CU3",
+      "text": "暖色端子",
+      "geometric": "正面角落的暖色小圆片"
+    }
+  ],
+  "negative": [
+    "不是充电宝大块",
+    "不是圆柱电池"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.9,
+      1
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Circle"
+  ],
+  "fewShotRefs": [
+    "camera",
+    "toy"
+  ]
+}

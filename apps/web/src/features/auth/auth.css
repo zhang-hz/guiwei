@@ -1,0 +1,134 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   认证页布局
+   -------------------------------------------------------------------------
+   只负责内容列限宽、操作区节奏与入口分组方向（页面/功能布局）。
+   品牌区、漂浮微缩柜体、表单反馈、恢复码、邀请预览、扫码面板等视觉全部在
+   `components/surfaces/auth/AuthSurfaces.module.css`（认证/引导视觉例外域）。
+   安全区由 ScreenScaffold 的 auth 变体统一消费，页面不直接读取安全区环境变量。
+   ========================================================================= */
+
+/*
+ * 认证页内容宽度：表单、提示与主按钮共用同一个单列上限。
+ * 内容列（page-column--read）在宽屏最高 640px，认证操作区再收窄到 420px，
+ * 保证 PC 上按钮不会被拉成整屏宽；窄屏由 width: 100% 自然铺满 gutter 内的可用宽度。
+ */
+
+/*
+ * 同页唯一 owner：认证/引导页的布局规则都在本文件（欢迎页在前、认证表单在后）；
+ * 视觉在 components/surfaces/auth/ 认证引导例外域 Module。
+ */
+
+@layer pages {
+/* ---- 欢迎/登录页布局 ---- */
+/* ============================ Onboarding ============================= */
+.onboarding {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+  padding: var(--sp-3) 0 0;
+}
+
+.onboarding__top {
+  position: relative;
+  text-align: center;
+}
+
+.onboarding__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.onboarding__stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 210px;
+}
+
+.onboarding__items {
+  position: relative;
+  width: 260px;
+  height: 230px;
+}
+
+.onboarding__item {
+  position: absolute;
+}
+
+.onboarding__item--0 {
+  left: 60px;
+  top: 20px;
+  transform: rotate(-7deg);
+}
+.onboarding__item--1 {
+  left: 132px;
+  top: 62px;
+  transform: rotate(8deg) scale(0.92);
+}
+.onboarding__item--2 {
+  left: 16px;
+  top: 106px;
+  transform: rotate(6deg) scale(0.82);
+}
+.onboarding__item--3 {
+  left: 152px;
+  top: 128px;
+  transform: rotate(-5deg) scale(0.74);
+}
+
+.onboarding__bottom {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.auth {
+  --auth-measure: 420px;
+}
+
+/* 表单模式：纵向滚动由 ScreenScaffold 的 scroll root 承担，这里只调内容节奏。 */
+.auth--form .onboarding__top {
+  margin-bottom: 6px;
+}
+
+.auth__bottom {
+  gap: 12px;
+  margin: auto auto 0;
+  width: 100%;
+  max-width: var(--auth-measure);
+  /* 安全区由脚手架第 6 行统一承担，这里只保留操作区内边距。 */
+  padding-bottom: var(--sp-4);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--auth-measure);
+  margin: 0 auto;
+}
+
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 4px;
+}
+
+/* 竖排登录入口：欢迎页主按钮下方的备选方式，逐行铺满宽度。 */
+.auth-links--vertical {
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+}
+}

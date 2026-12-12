@@ -1,0 +1,84 @@
+/* 层：components（已收层）｜owner：复合控件（NumberStepper）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：− / 值 / + 三段受控数值控件；按钮与输入框命中区都是 44pt，
+ * 数字与表单输入共用 `--t-control`。整组一个焦点态，输入框本身不画焦点环。
+ */
+
+
+
+@layer components {
+.root {
+  display: grid;
+  grid-template-columns: var(--touch-target) minmax(0, 1fr) var(--touch-target);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  overflow: hidden;
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--control-h);
+  color: var(--accent);
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.button:active:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.button:disabled {
+  color: var(--label-4);
+  cursor: not-allowed;
+}
+
+/* 输入框本身不画焦点环：整组一个焦点态，避免双重描边。 */
+.root .input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--label);
+  font: var(--t-control);
+  letter-spacing: var(--tracking-control);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.root .input:focus,
+.root .input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.root:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-soft);
+}
+
+.root[data-disabled="1"] {
+  opacity: 0.55;
+}
+
+/* 禁用时不要叠加第二层透明度（fields.css 会给 input:disabled 再加 0.55）。 */
+.root .input:disabled {
+  opacity: 1;
+}
+
+.root[data-invalid="1"] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+}

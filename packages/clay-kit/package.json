@@ -1,0 +1,21 @@
+{
+  "name": "@guiwei/clay-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clay Kit: framework-agnostic Clay Scene IR, parametric components and JSX runtime",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./jsx-runtime": { "types": "./dist/jsx-runtime.d.ts", "default": "./dist/jsx-runtime.js" },
+    "./jsx-dev-runtime": { "types": "./dist/jsx-dev-runtime.d.ts", "default": "./dist/jsx-dev-runtime.js" },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {}
+}

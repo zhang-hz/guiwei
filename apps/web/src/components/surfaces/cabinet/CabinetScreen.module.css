@@ -1,0 +1,325 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 柜体页（3D 沉浸页）私有视觉：舞台首帧占位、底部 HUD、细条、加载/冻结层。
+ *
+ * 职责：视觉值自原页面/功能样式（柜体页 HUD、3D 舞台、首帧海报与冻结层）
+ * 原样迁移（取值未改），由柜体页与 3D 舞台独占消费。
+ *
+ * 边界：不做场景/格位/容量计算（共享 adapter 与纯函数层），不定义共享控件；
+ * 页面布局（舞台铺满、HUD 定位、安全区让位）仍在 `styles/cabinet.css`（L3）。
+ *
+ * 状态语义：3D 拖动态读 `data-3d-interacting`，静态帧可见态由 Module 类表达；
+ * 宽屏几何用 `@container app`（应用内容容器），不按设备档属性反推宽度。
+ *
+ * 依赖方向：只消费 token 与共享 `.glass` 材质；`three/Scene.tsx` 只引用本 Module 的
+ * 静态帧遮罩类（纯样式依赖，无组件依赖）。
+ */
+
+/* ---------- 舞台 ---------- */
+
+@layer components {
+/* 首帧前的静态占位：避免进入柜体页后长时间空白。 */
+.poster {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-local-2);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+:global([data-poster-visible="1"]) :global(.perf-hud) {
+  visibility: hidden;
+}
+
+/* ---------- 浮层细条（离线/只读/反馈） ---------- */
+.banner {
+  border-bottom: 0;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.feedback {
+  border-radius: var(--r-md);
+}
+
+/* ---------- 底部 HUD ---------- */
+.hudGlass {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 26px;
+  --r-glass: 26px;
+}
+
+.hudMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-left: 6px;
+}
+
+.hudCount {
+  font: var(--t-title-2);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.hudLabel {
+  margin-top: 2px;
+  overflow: hidden;
+  font: var(--t-tab);
+  color: var(--label-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hudActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hudAction {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 19px;
+  font: var(--type-table-header);
+  line-height: 1;
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.hudAction[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.hudAdd {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--accent-on);
+  background: var(--accent);
+  box-shadow: 0 8px 22px -8px color-mix(in oklab, var(--accent) 75%, transparent);
+}
+
+.quickCreate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  pointer-events: auto;
+  color: var(--label);
+  font: var(--type-table-header);
+  line-height: 1;
+}
+
+.quickCreate:active {
+  transform: scale(0.97);
+}
+
+.hint {
+  margin-top: 8px;
+  text-align: center;
+  font: var(--t-tab);
+  letter-spacing: 0.03em;
+  color: var(--label-3);
+  text-shadow: 0 1px 8px var(--bg-0);
+}
+
+/* 待归位入口是 HUD 文案里的按钮：只保留文字语义，不渲染成独立控件。 */
+.inboxEntry {
+  padding: 0;
+  border: 0;
+  color: var(--label-2);
+  background: transparent;
+  font: var(--t-caption);
+  text-align: left;
+}
+
+.inboxEntry:disabled {
+  color: var(--label-3);
+  text-decoration: none;
+  cursor: default;
+}
+
+.inboxEntry:not(:disabled) {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- 找物聚焦浮层 ---------- */
+.foundHud {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  top: var(--sp-3);
+  width: calc(100% - 2 * var(--gutter));
+  max-width: 360px;
+  padding: 9px 11px;
+  border-radius: 20px;
+  --r-glass: 20px;
+}
+
+.foundIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent-on);
+  background: var(--accent);
+}
+
+.foundBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.foundLabel {
+  font: var(--t-tab);
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+.foundName {
+  font: var(--t-subhead);
+  letter-spacing: -0.01em;
+}
+
+.foundLoc {
+  font: var(--t-caption-2);
+  color: var(--label-2);
+}
+
+.foundGo {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 15px;
+  font: var(--type-table-header);
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* 宽屏（内容容器 ≥700）：HUD 与聚焦条随内容列收窄；宽屏设备档再加高聚焦条位置。 */
+@container app (min-width: 700px) {
+  .foundHud {
+    max-width: 520px;
+  }
+}
+
+/* ---------- 3D 合成预算：HUD 用 hud 档（无实时模糊） ---------- */
+.screen :global(.nav-circle.glass),
+.screen .foundHud,
+.screen .hudGlass {
+  --glass-fill-1: 78%;
+  --glass-fill-2: 66%;
+  --glass-top: color-mix(in srgb, var(--glass-tint) 78%, transparent);
+  --glass-bottom: color-mix(in srgb, var(--glass-tint) 66%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/*
+ * 交互中的 HUD 与冻结帧同属「暂停实时合成」的表面（保持既有策略：收掉填充与指针）。
+ * Sheet 打开时冻结 3D 画面：Safari 会因 live WebGL canvas 被大面板覆盖而读回像素，
+ * 拖慢弹层；静态帧保留视觉连续性，同时让 canvas 退出合成层。
+ */
+.screen[data-3d-interacting="1"] .hudGlass,
+.freeze {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-local-1);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.freezeVisible {
+  opacity: 1;
+}
+
+/* ---------- 首帧加载占位 ---------- */
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-local-2);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 250, 242, 0.7), transparent 58%),
+    var(--bg-gradient);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.loadingIso {
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 176px;
+  opacity: 0.9;
+  filter: drop-shadow(0 18px 20px rgba(80, 55, 28, 0.12));
+}
+
+.loadingIso > * {
+  width: 100%;
+  height: 100%;
+}
+
+.loadingText {
+  color: var(--label-3);
+  font: var(--type-table-header);
+  letter-spacing: 0.04em;
+  animation: loadingPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes loadingPulse {
+  0%,
+  100% {
+    opacity: 0.48;
+  }
+  50% {
+    opacity: 0.86;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingText {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+}

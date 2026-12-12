@@ -1,0 +1,58 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/*
+ * 提醒行动作菜单的私有视觉。
+ *
+ * 只负责触发器与浮层的位置/材质；按钮外观复用共享 LinkButton，命中区由 L1 保证。
+ * 浮层相对行尾绝对定位，列表滚动时随行移动（菜单只服务当前行，不做全局 portal）。
+ */
+
+@layer components {
+.root {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--r-pill);
+  color: var(--label-2);
+}
+
+.trigger[aria-expanded="true"] {
+  color: var(--label);
+  background: var(--surface-2);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: var(--sp-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.menu [class*="btn--link"] {
+  justify-content: flex-start;
+}
+
+.hint {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+}

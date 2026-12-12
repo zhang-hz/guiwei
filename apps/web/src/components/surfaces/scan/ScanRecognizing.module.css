@@ -1,0 +1,153 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：扫码识别中覆盖层（视觉例外域：识别状态）。
+ *
+ * 职责：目录解析中的深色玻璃卡、条码图形、扫描光束、步骤与进度条。
+ * 边界：不判断识别阶段与条码内容（数据来自 `features/catalog`），
+ * 不渲染命中/未收录结果 Sheet。
+ * 依赖方向：components → lib/icons；不导入 features 或数据层。
+ * 关键不变量：识别进度动画在 `?still=1` 截图模式下冻结在可见位置。
+ */
+
+
+@layer components {
+.recognizing {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-local-12);
+  display: grid;
+  place-items: center;
+  padding: 0 26px;
+  background: radial-gradient(60% 50% at 50% 42%, rgba(10, 8, 6, 0.35), rgba(8, 6, 5, 0.72) 78%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: scan-fade var(--dur-base) ease both;
+}
+
+@keyframes scan-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.card {
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 18px;
+  border-radius: 26px;
+  background: rgba(38, 31, 24, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 226, 0.14),
+    0 30px 70px -30px rgba(0, 0, 0, 0.9);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+
+.barcode {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #2b2118;
+  background: rgba(255, 247, 235, 0.94);
+}
+
+/* 条形码 SVG：宽度拉伸到容器，高度由内联样式控制 */
+.barcodeGraphic {
+  display: block;
+  width: 100%;
+  fill: currentColor;
+}
+
+.beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 62%;
+  background: linear-gradient(180deg, transparent, rgba(240, 183, 122, 0.55) 78%, rgba(240, 183, 122, 0.85));
+  animation: scan-beam 1.5s var(--ease-in-out) infinite;
+  pointer-events: none;
+}
+
+@keyframes scan-beam {
+  0% {
+    transform: translateY(-112%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(188%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(188%);
+    opacity: 0;
+  }
+}
+
+.title {
+  font: var(--t-headline);
+  letter-spacing: -0.01em;
+  color: var(--scan-ink);
+}
+
+.steps {
+  display: flex;
+  gap: 12px;
+  font: var(--t-tab);
+  color: var(--scan-ink-3);
+}
+.steps [data-state="done"] {
+  color: var(--scan-green);
+}
+.steps [data-state="active"] {
+  color: var(--scan-accent);
+  font-weight: 600;
+}
+
+.bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 246, 232, 0.12);
+}
+.bar span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #eeb271, #ffd9a8);
+  animation: scan-progress 900ms linear both;
+}
+
+@keyframes scan-progress {
+  from {
+    width: 6%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* 截图模式（?still=1）下冻结识别动画，进度停在可见位置、光束隐藏 */
+:root[data-still="1"] .bar span {
+  animation: none;
+}
+:root[data-still="1"] .beam {
+  display: none;
+}
+}

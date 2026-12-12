@@ -1,0 +1,22 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 收纳盒移动目标选择器的私有视觉：房间 → 柜子 → 格位面包屑。
+ *
+ * 职责：视觉值自原页面样式原样迁移（取值未改）。
+ *
+ * 边界：位置树数据与容量提示由服务端与共享纯函数提供；列表行视觉来自共享 `.list-row`，
+ * 本 Module 只承载面包屑与步骤层级。
+ */
+
+
+@layer components {
+.breadcrumb {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.breadcrumb span:last-child {
+  color: var(--label);
+  font-weight: 600;
+}
+}

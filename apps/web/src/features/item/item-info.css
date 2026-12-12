@@ -1,0 +1,127 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品信息填写与详情展示的局部布局。
+ *
+ * 职责：核心信息双列字段、价格前后缀、详情信息区的色块/标签/批次排版与信息区分组；
+ * 复用全局 `.form-input` / `.form-field` / `.card-section` / `.settings-row`。
+ * 视觉（文字色/字级/圆角/底色）在 `components/screens/ItemInfo.module.css`。
+ */
+
+@layer pages {
+.item-info-group + .item-info-group {
+  margin-top: var(--sp-6);
+}
+
+.item-info-group__title {
+  margin: 0 0 var(--sp-3);
+}
+
+.item-info-group__label {
+  margin-top: var(--sp-4);
+}
+
+.item-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: var(--sp-3);
+}
+
+.item-info-grid .form-field {
+  margin-bottom: 0;
+}
+
+.item-info-price {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.item-info-price__symbol {
+  position: absolute;
+  left: var(--sp-4);
+  pointer-events: none;
+}
+
+.item-info-price__input {
+  flex: 1;
+  padding-left: calc(var(--sp-8) + 2px);
+}
+
+.item-info-price__suffix {
+  flex: none;
+}
+
+.item-info-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.item-info-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-info-color__swatch {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.item-info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-top: var(--sp-1);
+}
+
+/* 标签行的标签名与空值：与 SettingsRow 的 label/值层级对齐，不引入第三套字号。 */
+.item-info-tags__label {
+  color: var(--label-2);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.item-info-tags__empty {
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+}
+
+.item-info-lots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.item-info-lot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-2) 0;
+}
+
+.item-info-lot__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.item-info-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+}
+
+@layer pages {
+
+.item-info-lots__action {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: 6px;
+}
+}

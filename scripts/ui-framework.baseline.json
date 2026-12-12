@@ -1,0 +1,526 @@
+{
+  "version": 1,
+  "tool": "scripts/ui-framework-check.mjs",
+  "note": "UI 框架硬门禁存量违规基线：按文件/规则计数冻结；默认只降不升。新增违规不在基线内，门禁直接失败。",
+  "totals": {
+    "rules": {
+      "CSS-05": 1111,
+      "CSS-06": 52,
+      "CSS-07": 2,
+      "CSS-09": 9,
+      "TSX-01": 9,
+      "TSX-02": 6,
+      "TSX-03": 12,
+      "TSX-04": 398,
+      "TSX-05": 38,
+      "TSX-06": 24
+    },
+    "violations": 1661,
+    "files": 143
+  },
+  "files": {
+    "admin/styles/views/cabinets.css": {
+      "CSS-05": 22
+    },
+    "admin/styles/views/catalog.css": {
+      "CSS-05": 10
+    },
+    "admin/styles/views/containers.css": {
+      "CSS-05": 30
+    },
+    "admin/styles/views/exchange.css": {
+      "CSS-05": 80,
+      "CSS-06": 5
+    },
+    "admin/styles/views/items.css": {
+      "CSS-05": 35,
+      "CSS-06": 2
+    },
+    "admin/styles/views/members.css": {
+      "CSS-05": 38
+    },
+    "admin/styles/views/models.css": {
+      "CSS-05": 31
+    },
+    "admin/styles/views/ops-center.css": {
+      "CSS-05": 93,
+      "CSS-06": 12
+    },
+    "admin/styles/views/ops-detail.css": {
+      "CSS-05": 12,
+      "CSS-06": 5
+    },
+    "admin/styles/views/ops.css": {
+      "CSS-05": 28,
+      "CSS-06": 1
+    },
+    "admin/styles/views/overview.css": {
+      "CSS-05": 33,
+      "CSS-06": 2
+    },
+    "admin/styles/views/settings.css": {
+      "CSS-05": 7
+    },
+    "admin/styles/views/taxonomy.css": {
+      "CSS-05": 16,
+      "CSS-06": 1
+    },
+    "features/account/account.css": {
+      "CSS-06": 2
+    },
+    "features/account/components/AccountSecuritySheets.tsx": {
+      "TSX-04": 7
+    },
+    "features/auth/auth.css": {
+      "CSS-05": 12,
+      "CSS-06": 4
+    },
+    "features/auth/components/AuthForms.tsx": {
+      "TSX-04": 23,
+      "TSX-06": 1
+    },
+    "features/auth/components/AuthLayout.tsx": {
+      "TSX-05": 1
+    },
+    "features/auth/pair.tsx": {
+      "TSX-04": 1,
+      "TSX-06": 1
+    },
+    "features/batch/batch.css": {
+      "CSS-05": 22,
+      "CSS-06": 2,
+      "CSS-07": 1
+    },
+    "features/batch/components/BatchActionBar.tsx": {
+      "TSX-04": 3
+    },
+    "features/batch/components/BatchResultPanel.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 3
+    },
+    "features/borrow/borrow.css": {
+      "CSS-05": 77,
+      "CSS-06": 1,
+      "CSS-09": 3
+    },
+    "features/borrow/components/BorrowPanel.tsx": {
+      "TSX-03": 1,
+      "TSX-05": 1,
+      "TSX-06": 1
+    },
+    "features/borrow/components/BorrowSheet.tsx": {
+      "TSX-04": 5
+    },
+    "features/cabinet/CabinetLayoutDesigner.tsx": {
+      "TSX-04": 12
+    },
+    "features/cabinet/components/CabinetActionsSheet.tsx": {
+      "TSX-04": 3
+    },
+    "features/cabinet/components/CellDetailSheet.tsx": {
+      "TSX-01": 1,
+      "TSX-04": 5
+    },
+    "features/cabinet/components/CellMovePicker.tsx": {
+      "TSX-04": 3
+    },
+    "features/cabinet/components/ContainerDetailSheet.tsx": {
+      "TSX-01": 1,
+      "TSX-04": 5
+    },
+    "features/cabinet/components/ContainerEditorFields.tsx": {
+      "TSX-01": 1,
+      "TSX-04": 8
+    },
+    "features/cabinet/components/ContainerMoveSheet.tsx": {
+      "TSX-04": 5
+    },
+    "features/cabinet/components/CreateContainerSheet.tsx": {
+      "TSX-04": 2
+    },
+    "features/cabinet/components/FocusOverlay.tsx": {
+      "TSX-04": 6
+    },
+    "features/cabinet/components/ItemGroupSheet.tsx": {
+      "TSX-04": 1
+    },
+    "features/cabinet/definition.css": {
+      "CSS-05": 12
+    },
+    "features/cabinets/spaces-page.css": {
+      "CSS-05": 7,
+      "CSS-06": 1
+    },
+    "features/catalog/components/FamilyCatalogSheet.tsx": {
+      "TSX-04": 30
+    },
+    "features/clay/ClayScene.tsx": {
+      "TSX-04": 1
+    },
+    "features/codes/components/RetireCodeDialog.tsx": {
+      "TSX-04": 2
+    },
+    "features/codes/components/ScanResultView.tsx": {
+      "TSX-05": 2,
+      "TSX-06": 1
+    },
+    "features/codes/components/TransferSheet.tsx": {
+      "TSX-04": 4
+    },
+    "features/container/ContainerLayoutDesigner.tsx": {
+      "TSX-04": 6
+    },
+    "features/family/components/AccountSecurityForms.tsx": {
+      "TSX-04": 7,
+      "TSX-05": 1,
+      "TSX-06": 2
+    },
+    "features/family/components/FamilyIdentityCard.tsx": {
+      "TSX-06": 1
+    },
+    "features/family/components/MembersInvitationsSection.tsx": {
+      "TSX-04": 2,
+      "TSX-05": 1
+    },
+    "features/family/components/OwnershipTransferSection.tsx": {
+      "TSX-04": 2
+    },
+    "features/family/components/SettingsAiPanel.tsx": {
+      "TSX-05": 2
+    },
+    "features/family/components/SettingsBasicFields.tsx": {
+      "TSX-04": 1
+    },
+    "features/family/components/SettingsEntryCard.tsx": {
+      "TSX-06": 1
+    },
+    "features/home/components/EntryCard.tsx": {
+      "TSX-04": 1,
+      "TSX-06": 1
+    },
+    "features/inbox/inbox.css": {
+      "CSS-05": 3
+    },
+    "features/inventory/components/InventoryPanel.tsx": {
+      "TSX-04": 29,
+      "TSX-06": 1
+    },
+    "features/inventory/components/LotManageSheet.tsx": {
+      "TSX-04": 3
+    },
+    "features/inventory/components/StockLogList.tsx": {
+      "TSX-04": 2
+    },
+    "features/inventory/inventory.css": {
+      "CSS-05": 69,
+      "CSS-06": 4,
+      "CSS-09": 1
+    },
+    "features/item-center/components/ItemCenterFilterSheet.tsx": {
+      "TSX-04": 6
+    },
+    "features/item-center/components/ItemCenterRow.tsx": {
+      "TSX-05": 1,
+      "TSX-06": 1
+    },
+    "features/item-center/item-center.css": {
+      "CSS-05": 85,
+      "CSS-06": 1,
+      "CSS-09": 3
+    },
+    "features/item/add-page.css": {
+      "CSS-05": 6
+    },
+    "features/item/components/AddItemActionDock.tsx": {
+      "TSX-06": 1
+    },
+    "features/item/components/AddItemForm.tsx": {
+      "TSX-04": 1
+    },
+    "features/item/components/AddItemFormFields.tsx": {
+      "TSX-04": 2
+    },
+    "features/item/components/AddItemLots.tsx": {
+      "TSX-04": 11
+    },
+    "features/item/components/AddStages.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 6,
+      "TSX-05": 1
+    },
+    "features/item/components/ItemActionsSection.tsx": {
+      "TSX-04": 3
+    },
+    "features/item/components/ItemContextMenu.tsx": {
+      "TSX-04": 5
+    },
+    "features/item/components/ItemEditSheet.tsx": {
+      "TSX-04": 10
+    },
+    "features/item/components/ItemIdentity.tsx": {
+      "TSX-05": 1
+    },
+    "features/item/components/ItemInfoFields.tsx": {
+      "TSX-04": 5
+    },
+    "features/item/components/ItemInfoSection.tsx": {
+      "TSX-01": 1
+    },
+    "features/item/components/ItemMediaSwitch.tsx": {
+      "TSX-06": 1
+    },
+    "features/item/components/ItemModelSummary.tsx": {
+      "TSX-01": 1
+    },
+    "features/item/components/ItemPhotoGallery.tsx": {
+      "TSX-04": 9
+    },
+    "features/item/components/ItemPlacementSummary.tsx": {
+      "TSX-04": 1
+    },
+    "features/item/components/ItemStatusControl.tsx": {
+      "TSX-04": 4
+    },
+    "features/item/components/ModelEditSheet.tsx": {
+      "TSX-01": 1,
+      "TSX-04": 1
+    },
+    "features/item/components/ModelPickerSheet.tsx": {
+      "TSX-04": 5
+    },
+    "features/item/components/ModelSuggestion.tsx": {
+      "TSX-04": 1
+    },
+    "features/item/components/UnitField.tsx": {
+      "TSX-04": 3
+    },
+    "features/item/item-actions.css": {
+      "CSS-05": 72,
+      "CSS-06": 2,
+      "CSS-09": 1
+    },
+    "features/item/item-info.css": {
+      "CSS-05": 22
+    },
+    "features/item/item-lists.css": {
+      "CSS-05": 24
+    },
+    "features/item/item-placement.css": {
+      "CSS-05": 25,
+      "CSS-06": 1
+    },
+    "features/item/model-panel.css": {
+      "CSS-05": 48
+    },
+    "features/item/photo-gallery.css": {
+      "CSS-05": 25,
+      "CSS-06": 1
+    },
+    "features/labels/components/BatchEntityList.tsx": {
+      "TSX-04": 1
+    },
+    "features/labels/components/BatchFilters.tsx": {
+      "TSX-04": 8
+    },
+    "features/labels/components/LabelStatusRow.tsx": {
+      "TSX-06": 1
+    },
+    "features/labels/components/LabelTemplateEditor.tsx": {
+      "TSX-04": 20,
+      "TSX-05": 3,
+      "TSX-06": 1
+    },
+    "features/labels/components/LabelsCenter.tsx": {
+      "TSX-03": 1,
+      "TSX-05": 2
+    },
+    "features/labels/components/PrintCheckList.tsx": {
+      "TSX-05": 2
+    },
+    "features/media/CameraCapture.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 5
+    },
+    "features/model/clay-library.css": {
+      "CSS-05": 6,
+      "CSS-06": 1
+    },
+    "features/model/components/ClayModelLibrary.tsx": {
+      "TSX-04": 4,
+      "TSX-05": 1,
+      "TSX-06": 3
+    },
+    "features/model/components/ModelBindSheet.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 3,
+      "TSX-06": 1
+    },
+    "features/model/components/ModelCreateItemSheet.tsx": {
+      "TSX-04": 2
+    },
+    "features/model/components/ModelDetailPanel.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 4,
+      "TSX-05": 3
+    },
+    "features/model/components/ModelJobCancelButton.tsx": {
+      "TSX-06": 1
+    },
+    "features/model/components/ModelPreviewPanel.tsx": {
+      "TSX-03": 1,
+      "TSX-05": 1
+    },
+    "features/model/components/ModelReferenceUploader.tsx": {
+      "TSX-04": 2
+    },
+    "features/model/components/ModelReviewForm.tsx": {
+      "TSX-04": 10
+    },
+    "features/model/components/ModelRollbackForm.tsx": {
+      "TSX-04": 2
+    },
+    "features/model/components/ModelRunSheet.tsx": {
+      "TSX-04": 4,
+      "TSX-05": 6
+    },
+    "features/model/components/ModelRunSheetParts.tsx": {
+      "TSX-04": 3,
+      "TSX-05": 2
+    },
+    "features/model/components/ModelStage.tsx": {
+      "TSX-04": 2
+    },
+    "features/model/components/ModelStudio.tsx": {
+      "TSX-04": 3,
+      "TSX-05": 1
+    },
+    "features/model/model.css": {
+      "CSS-05": 7,
+      "CSS-07": 1
+    },
+    "features/notify/components/NotificationPreferencesSheet.tsx": {
+      "TSX-04": 1
+    },
+    "features/notify/notify.css": {
+      "CSS-05": 15
+    },
+    "features/placement/components/PlacementPicker.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 9,
+      "TSX-06": 1
+    },
+    "features/placement/components/PlacementTargetList.tsx": {
+      "TSX-04": 2
+    },
+    "features/rooms/components/RoomEditorSheet.tsx": {
+      "TSX-01": 1,
+      "TSX-04": 6
+    },
+    "features/rooms/rooms.css": {
+      "CSS-05": 2
+    },
+    "features/scan/scan-page.css": {
+      "CSS-05": 13,
+      "CSS-06": 2
+    },
+    "features/taxonomy/components/TaxonomyFields.tsx": {
+      "TSX-04": 1,
+      "TSX-06": 1
+    },
+    "features/taxonomy/components/TaxonomyManagerSheet.tsx": {
+      "TSX-01": 1,
+      "TSX-04": 1
+    },
+    "features/taxonomy/taxonomy.css": {
+      "CSS-05": 38,
+      "CSS-09": 1
+    },
+    "features/trash/components/TrashAssetRow.tsx": {
+      "TSX-04": 7,
+      "TSX-06": 1
+    },
+    "features/trash/components/TrashBatchConfirm.tsx": {
+      "TSX-04": 4
+    },
+    "features/trash/components/TrashItemRow.tsx": {
+      "TSX-04": 7,
+      "TSX-06": 1
+    },
+    "features/trash/trash.css": {
+      "CSS-05": 13
+    },
+    "screens/AddItem.tsx": {
+      "TSX-02": 2
+    },
+    "screens/Home.tsx": {
+      "TSX-04": 1
+    },
+    "screens/ImportScreen.tsx": {
+      "TSX-03": 1,
+      "TSX-05": 1
+    },
+    "screens/Inbox.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 6
+    },
+    "screens/ItemDetail.tsx": {
+      "TSX-02": 2,
+      "TSX-04": 3
+    },
+    "screens/Items.tsx": {
+      "TSX-04": 1
+    },
+    "screens/Join.tsx": {
+      "TSX-04": 1
+    },
+    "screens/ModelsScreen.tsx": {
+      "TSX-04": 3,
+      "TSX-05": 1
+    },
+    "screens/NewCabinet.tsx": {
+      "TSX-01": 1,
+      "TSX-02": 2,
+      "TSX-04": 7
+    },
+    "screens/Notifications.tsx": {
+      "TSX-04": 1
+    },
+    "screens/Onboarding.tsx": {
+      "TSX-04": 2
+    },
+    "screens/Scan.tsx": {
+      "TSX-04": 2,
+      "TSX-05": 1
+    },
+    "screens/ScanCode.tsx": {
+      "TSX-04": 2
+    },
+    "screens/ScanDeepLink.tsx": {
+      "TSX-05": 3
+    },
+    "screens/Trash.tsx": {
+      "TSX-03": 1,
+      "TSX-04": 3
+    },
+    "styles/cabinet.css": {
+      "CSS-05": 8,
+      "CSS-06": 1
+    },
+    "styles/family.css": {
+      "CSS-05": 17
+    },
+    "styles/find.css": {
+      "CSS-05": 8
+    },
+    "styles/home.css": {
+      "CSS-05": 22,
+      "CSS-06": 1
+    },
+    "styles/install.css": {
+      "CSS-05": 1
+    },
+    "styles/item.css": {
+      "CSS-05": 17
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "cable",
+  "family": "soft.cable",
+  "displayName": "USB-C 数据线",
+  "categoryHints": [
+    "电子与数码"
+  ],
+  "silhouette": {
+    "plan": "irregular",
+    "height": "low",
+    "symmetry": "none"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "articulation_hint"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "单圈盘绕线缆",
+      "geometric": "8–12 段短 Cyl 首尾相接绕成单圈，每段绕 Y 轴递进旋转约 30°"
+    },
+    {
+      "id": "CU2",
+      "text": "两端 USB-C 接头",
+      "geometric": "线缆两端各接一个轴向沿末端切线的圆角 Box/Capsule 接头"
+    },
+    {
+      "id": "CU3",
+      "text": "接头护套",
+      "geometric": "接头与线缆之间套一段略粗的短 Tube/Cyl 护套"
+    },
+    {
+      "id": "CU4",
+      "text": "细线径",
+      "geometric": "线缆半径约 0.2 cm，明显细于两端约 1.2 cm 宽的接头"
+    }
+  ],
+  "negative": [
+    "不是一条直线",
+    "不是带分叉的耳机线"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.8,
+      1
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Cyl",
+    "Capsule",
+    "Box",
+    "Tube"
+  ],
+  "fewShotRefs": [
+    "tool",
+    "battery"
+  ]
+}

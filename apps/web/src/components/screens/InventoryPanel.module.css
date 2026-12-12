@@ -1,0 +1,260 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 库存操作区（概览卡/批次/FEFO 建议/盘点/流水）的组件私有视觉。
+ *
+ * 职责：库存卡表面与低库存描边、进度条、快捷动作胶囊五态、库存等级徽标、批次行、
+ * FEFO 建议块与盘点提示、库存流水行与刷新动作的视觉。
+ *
+ * 边界：不承担库存扣减/补货/盘点逻辑（core/stock 与 features/inventory mutations）；
+ * 不定义物品详情历史流水（见 ItemDetail Module）。
+ */
+
+@layer components {
+.cardRoot {
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.cardRoot:global(.is-low) {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 45%, transparent), var(--shadow-sm);
+}
+
+.cardLabel {
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.cardWarn {
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--warning);
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+.cardValue {
+  font: var(--t-title-1);
+  font-family: var(--font-display);
+  color: var(--label);
+}
+
+.cardOf {
+  font: var(--type-table-header);
+  color: var(--label-3);
+}
+
+.cardBar {
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+
+.cardFill {
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.cardRoot:global(.is-low) .cardFill {
+  background: var(--warning);
+}
+
+:global(.inventory-btn) {
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--type-table-header);
+  line-height: 1;
+}
+
+.btnTake {
+  background: var(--accent);
+  color: var(--label-on-warm);
+}
+
+.btnIn {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cardMeta {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.level {
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+.level:global(.is-low) {
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+.level:global(.is-out) {
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.notice {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.lotsRoot {
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.lotsTitle {
+  font: var(--t-caption);
+  color: var(--label);
+}
+
+.lotsMeta {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.lotsEmpty {
+  color: var(--label-3);
+  font: var(--type-table-header);
+}
+
+.lotRoot + .lotRoot {
+  border-top: 1px solid var(--separator);
+}
+
+.lotMark {
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.lotTitle {
+  font: var(--type-table-header);
+  color: var(--label);
+}
+
+.lotMeta {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.lotStatus {
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-tab);
+}
+
+.lotStatus:global(.is-expired) {
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.lotStatus:global(.is-expiring) {
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+.lotQty {
+  font: var(--t-subhead);
+  font-family: var(--font-display);
+  color: var(--label);
+}
+
+.fefoRoot {
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.fefoTitle {
+  font: var(--type-table-header);
+  color: var(--label);
+}
+
+.fefoHint {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.fefoList {
+  color: var(--label-2);
+  font: var(--t-caption-2);
+}
+
+.fefoList strong {
+  color: var(--label);
+}
+
+.adjustHint {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+:global(.inv-logs) {
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+:global(.inv-logs__title) {
+  font: var(--t-caption);
+  color: var(--label);
+}
+
+.logsMeta {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.logsHint {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.logsError {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.logRoot + .logRoot {
+  border-top: 1px solid var(--separator);
+}
+
+.logMark {
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.logMark:global(.is-out) {
+  color: var(--danger);
+}
+
+.logMark:global(.is-in) {
+  color: var(--success);
+}
+
+.logTitle {
+  font: var(--type-table-header);
+  color: var(--label);
+}
+
+.logQty {
+  font: var(--t-caption);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.logMeta {
+  font: var(--t-tab);
+  color: var(--label-3);
+}
+
+}

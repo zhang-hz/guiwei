@@ -1,0 +1,233 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：位置选择器（待归位 / 最近位置 / 四级层级 / 搜索 / 空态）。
+ *
+ * 职责：位置树行的材质与选中态、层级面包屑、已选路径、加载/错误/空态提示。
+ * 边界：不读取位置树、不裁决容量（ADR-131，只展示）；提交按钮与错误反馈由
+ * 调用方 Sheet 承担；`.flush` 变体只给添加页位置 Sheet 去掉底部留白。
+ * 依赖方向：components → lib/icons；不导入 features 或数据层。
+ *
+ * 关键不变量：选中态只读原生 `aria-pressed`，禁用只读原生 `disabled`；
+ * 内容层只用实色 surface，Sheet 材质与安全区由公共浮层承担。
+ */
+
+
+@layer components {
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+/* 添加页位置 Sheet 的内容紧贴底部操作区：组件显式变体，不依赖调用方的上下文选择器。 */
+.pickerFlush {
+  padding-bottom: 0;
+}
+
+.loading {
+  margin: 4px 0 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--warning) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 28%, transparent);
+  font: var(--t-caption);
+  line-height: 1.5;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--card-tint);
+}
+
+.emptyInline {
+  margin-top: 2px;
+  padding: 10px 12px;
+  gap: 6px;
+}
+
+.emptyInline .emptyText {
+  font: var(--t-caption);
+}
+
+.emptyText {
+  color: var(--label-2);
+  font: var(--t-body);
+  line-height: 1.5;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emptyHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.5;
+}
+
+.sectionTitle {
+  margin: 8px 2px 2px;
+  color: var(--label-2);
+  font: var(--t-caption-2);
+}
+
+.results,
+.recent,
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.selected {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--label);
+}
+
+.selectedLabel {
+  color: var(--accent);
+  font: var(--t-caption-2);
+}
+
+.selectedPath {
+  font: var(--type-table-header);
+  overflow-wrap: anywhere;
+}
+
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 0 0;
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.trail button {
+  min-height: 28px;
+  padding: 0 2px;
+  color: var(--label-2);
+  font: var(--t-caption-2);
+}
+
+.trailCurrent {
+  color: var(--label);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  color: var(--label);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.row[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.row:disabled {
+  opacity: 0.5;
+}
+
+.rowInbox {
+  margin-top: 2px;
+  background: color-mix(in oklab, var(--warning) 8%, var(--surface-2));
+}
+
+.rowInbox[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+.rowIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--label-2);
+  background: var(--surface-3);
+}
+
+.rowBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.rowTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--t-caption);
+}
+
+.rowCaption {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+  overflow-wrap: anywhere;
+}
+
+.rowCurrent {
+  padding: 1px 6px;
+  border-radius: 8px;
+  color: var(--label-2);
+  background: var(--surface-2);
+  font: var(--t-tab);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  min-height: 32px;
+  color: var(--accent);
+  font: var(--type-table-header);
+}
+
+/* 调用方 Sheet 底部操作区的说明行（添加页位置 / 物品移动共用）。 */
+.notice {
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.notice[data-blocked="1"] {
+  color: var(--danger);
+}
+}

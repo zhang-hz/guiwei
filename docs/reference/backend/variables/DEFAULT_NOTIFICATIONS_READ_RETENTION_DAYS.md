@@ -1,0 +1,7 @@
+# Variable: DEFAULT\_NOTIFICATIONS\_READ\_RETENTION\_DAYS
+
+```ts
+const DEFAULT_NOTIFICATIONS_READ_RETENTION_DAYS: 90 = 90;
+```
+
+已读/忽略/已处理通知默认保留期（天）。

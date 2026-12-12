@@ -1,0 +1,7 @@
+# Variable: RELEASE\_PACKAGE\_SUMS\_FILE
+
+```ts
+const RELEASE_PACKAGE_SUMS_FILE: "SHA256SUMS" = 'SHA256SUMS';
+```
+
+发行物 ZIP 内校验和文件名。

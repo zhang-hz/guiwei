@@ -1,0 +1,177 @@
+/* 层：components（已收层）｜owner：复合控件（SelectField）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：触发器 + 可搜索选项面板。自由文本不进入表单值；
+ * 展开/选中态用 `data-open` / `aria-selected` 语义，不新增全局状态类。
+ */
+
+
+
+@layer components {
+.root {
+  position: relative;
+  min-width: 0;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--control-pad-x);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--label);
+  font: var(--t-control);
+  letter-spacing: var(--tracking-control);
+  text-align: left;
+  box-shadow: inset 0 0 0 1px var(--separator);
+  transition:
+    box-shadow var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.trigger:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--separator-strong);
+}
+
+.trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.root[data-open="1"] .trigger {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-soft);
+}
+
+.root[data-invalid="1"] .trigger {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--label-3);
+}
+
+.chevron {
+  display: flex;
+  flex: none;
+  color: var(--label-3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.root[data-open="1"] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  left: 0;
+  right: 0;
+  z-index: var(--z-nav);
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-3);
+}
+
+.root .searchInput {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: var(--t-control);
+  letter-spacing: var(--tracking-control);
+}
+
+.root .searchInput::placeholder {
+  color: var(--label-3);
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  max-height: 264px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-sm);
+  color: var(--label);
+  cursor: pointer;
+}
+
+.option[data-active="1"] {
+  background: var(--surface-2);
+}
+
+.option[aria-selected="true"] {
+  color: var(--accent);
+}
+
+.optionText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionLabel {
+  overflow-wrap: anywhere;
+  font: var(--t-control);
+  letter-spacing: var(--tracking-control);
+}
+
+.optionHint {
+  color: var(--label-3);
+  font: var(--t-footnote);
+}
+
+.optionCheck {
+  display: flex;
+  margin-left: auto;
+  color: var(--accent);
+}
+
+.empty {
+  padding: var(--sp-3);
+  color: var(--label-3);
+  font: var(--t-footnote);
+  text-align: center;
+}
+}

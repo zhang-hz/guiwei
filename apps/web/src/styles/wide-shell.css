@@ -1,0 +1,74 @@
+/* 层：responsive（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 宽屏壳层·应用骨架：状态栏退场、宽屏内容留白与共享浮层的宽屏几何。
+ *
+ * 作用域：宽屏设备档是「iPad 横屏 / PC 应用」的交互范式，由媒体查询表达设备档
+ * （精细指针 ≥1100、粗指针横屏 ≥700、独立窗口横屏 ≥700），宽度收口再走
+ * `@container app`，因此设备预览在同一窗口里渲染不同宽度时也按实际应用宽度适配。
+ * 页面 CSS 不得按设备档反推宽度，也不得新增 `wide-<page>.css`。
+ *
+ * 所有权边界：
+ * - `.app` 基础盒模型/背景在 styles/base.css；壳层行、滚动、安全区、`.app-body`/`.app-main`
+ *   基础规则唯一在 styles/shell.css；本文件只写宽屏变体，不重复基础声明；
+ * - `.app` 命名容器（容器查询来源）唯一在 styles/responsive.css；`@media` 只用于输入能力/
+ *   显示模式/方向等设备档条件，宽度适配走 `@container app`；
+ * - 共享浮层（Sheet/Toast）与旧浮动导航（NavBar）的宽屏几何属于壳层，集中在本次收口处，
+ *   页面文件不再覆盖。
+ */
+@layer responsive {
+@media (min-width: 1100px) and (pointer: fine), (min-width: 700px) and (pointer: coarse) and (orientation: landscape), (min-width: 700px) and (display-mode: standalone) and (orientation: landscape) {
+  @container app (min-width: 700px) {
+    /* =========================================================================
+       1. 状态栏与 Home 指示条退场（宽屏由侧栏/内容自铺）
+       ========================================================================= */
+    .status-bar,
+    .home-indicator {
+      display: none;
+    }
+
+    /*
+     * `.app-body` 的布局已由 styles/shell.css 的 grid 规则接管（侧栏列只在 data-sidebar=1 时出现）；
+     * 这里保留方向声明，使该元素的计算样式与既有基线一致（避免宽屏下 flex-direction 缺省值变化），
+     * 不作为新的 flex 布局入口。
+     */
+    .app-body {
+      flex-direction: row;
+    }
+
+    /* =========================================================================
+       2. 内容区留白
+       ========================================================================= */
+
+    /* =========================================================================
+       3. 共享浮层与旧浮动导航的宽屏几何
+       -------------------------------------------------------------------------
+       Sheet/Toast/NavBar 是共享组件；宽屏几何只在这里写一次，页面文件不得覆盖。
+       ========================================================================= */
+
+    .page-head__caption {
+      margin-bottom: 5px;
+    }
+
+    .navbar {
+      left: 30px;
+      right: 30px;
+    }
+
+    .sheet {
+      left: max(0px, calc(50% - 340px));
+      right: max(0px, calc(50% - 340px));
+      border-radius: var(--r-sheet);
+    }
+
+    /* 宽屏 Toast 与内容区对齐：侧栏让出后仍在内容区居中（容器负责定位，内容不再偏移）。 */
+    .toast-host {
+      bottom: 28px;
+    }
+
+    .app[data-sidebar="1"] .toast-host {
+      left: var(--sidebar-w);
+    }
+
+  }
+}
+}

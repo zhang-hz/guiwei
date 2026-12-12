@@ -1,0 +1,326 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品上下文菜单、状态行与编辑冲突条的页面布局。
+ *
+ * 职责：菜单浮层坐标与夹取、菜单项行布局、状态选项列与确认面板、编辑表单字段节奏。
+ * 视觉（材质/颜色/圆角/字体/阴影）在 `components/screens/ItemActions.module.css`。
+ */
+
+@layer pages {
+.item-menu {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+}
+
+.item-menu__scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.item-menu__panel {
+  position: fixed;
+  z-index: var(--z-local-1);
+  min-width: 208px;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  transform: translate(8px, 8px);
+}
+
+.item-menu__title {
+  padding: 6px 10px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.item-menu__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+}
+
+.item-menu__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.item-menu__cancel {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+}
+
+.item-scene-link {
+  margin-top: 8px;
+}
+
+.item-status {
+  margin: 2px 0 8px;
+}
+
+.item-status__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.item-status__open {
+  margin-left: auto;
+}
+
+.item-status__reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 4px 0 0;
+}
+
+.item-status__feedback {
+  margin-top: 6px;
+}
+
+.item-status__options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item-status__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.item-status__option-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.item-status__empty {
+  margin: 4px 0;
+}
+
+.item-status__confirm {
+  margin-top: 10px;
+  padding: 10px 12px;
+}
+
+.item-status__confirm p {
+  margin: 0 0 8px;
+}
+
+.item-status__confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.item-status__confirm-actions .btn {
+  flex: 1;
+}
+
+.item-conflict {
+  margin: 10px 0;
+  padding: 12px;
+}
+
+.item-conflict__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-conflict__detail {
+  margin-top: 6px;
+}
+
+.item-conflict__fields {
+  margin-top: 4px;
+}
+
+.item-conflict__reload-only {
+  align-self: center;
+  margin: 0;
+}
+
+.item-conflict__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.item-edit {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.item-edit__error {
+  margin: 8px 0;
+}
+
+.item-edit__reason {
+  margin: 8px 0;
+}
+
+.item-menu__confirm {
+  padding: 4px 10px 8px;
+}
+
+.item-menu__confirm-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.item-menu__confirm-actions .btn {
+  flex: 1;
+}
+
+}
+
+@layer pages {
+
+/* 详情编辑弹层的补充字段：分类/标签/单位/日期成组出现，窄屏自动单列。 */
+.item-edit__extra {
+  display: grid;
+  gap: var(--sp-3, 12px);
+  padding: 12px 0;
+  border-top: 1px solid color-mix(in srgb, var(--label-1) 10%, transparent);
+}
+
+.item-edit__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.item-edit__hint {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--label-2);
+}
+}
+
+@media (max-width: 420px) {
+@layer pages {
+  .item-edit__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+/* ---- 操作/危险组、历史区（页面布局；视觉走共享 list-row / card-section） ---- */
+.item-actions .list-row {
+  min-height: var(--row-h);
+}
+
+.item-actions .list-row__icon {
+  color: var(--label-2);
+}
+
+/*
+ * 历史区：最底部、默认折叠。行结构是「图标 + 动作 + 时间/操作者」；
+ * 分隔线与左右缩进用共享行原语，不在页面另写一套卡片。
+ */
+.item-history {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-history__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  min-width: 0;
+}
+
+.item-history__row + .item-history__row {
+  border-top: 1px solid var(--separator);
+}
+
+.item-history__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.item-history__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.item-history__title {
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+}
+
+.item-history__meta {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.item-history__empty {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 加载更多是列内左对齐的次级动作：外层只负责对齐与上间距，视觉由共享 Button 承担。 */
+.item-history__more {
+  align-self: flex-start;
+  margin-top: var(--sp-2);
+}
+
+
+/* 编码与标签区被回收站阻断时的一行原因（事实 + 恢复路径由横幅承担）。 */
+.item-labels-blocked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+}
+
+}

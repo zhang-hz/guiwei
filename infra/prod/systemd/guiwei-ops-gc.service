@@ -1,0 +1,17 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ ops gc (daily retained artifact cleanup)
+Documentation=file:@ENV_ROOT@/docs/architecture/operations/devops-platform.md
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/ops gc --bundles --images
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=@ENV_ROOT@ /var/tmp
+StandardOutput=journal
+StandardError=journal

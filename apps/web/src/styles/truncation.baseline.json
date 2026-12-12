@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "description": "L3/L4 自写文本截断棘轮基线：只允许减少；新增文件或数量会使截断门禁失败。",
+  "total": 31,
+  "files": {
+    "admin/styles/views/cabinets.css": 1,
+    "admin/styles/views/catalog.css": 1,
+    "admin/styles/views/containers.css": 2,
+    "admin/styles/views/items.css": 6,
+    "admin/styles/views/members.css": 1,
+    "admin/styles/views/models.css": 2,
+    "admin/styles/views/ops.css": 3,
+    "features/batch/batch.css": 1,
+    "features/cabinet/cabinet-page.css": 3,
+    "features/cabinet/components/create-container.css": 1,
+    "features/inventory/inventory.css": 3,
+    "features/item/item-actions.css": 1,
+    "features/media/camera-capture.css": 1,
+    "features/model/model.css": 1,
+    "styles/cabinet-designer.css": 1,
+    "styles/capacity.css": 1,
+    "styles/stack-designer.css": 2
+  }
+}

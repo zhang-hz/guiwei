@@ -1,0 +1,20 @@
+{
+  "name": "@guiwei/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clay renderer service: Playwright WebKit offscreen rendering with the shared clay-render bundle",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -b --pretty false",
+    "test:integration": "node test/render.integration.mjs"
+  },
+  "dependencies": {
+    "@guiwei/clay-kit": "workspace:*",
+    "@guiwei/clay-render": "workspace:*",
+    "playwright": "^1.65.0",
+    "sharp": "^0.35.5"
+  }
+}

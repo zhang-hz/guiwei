@@ -1,0 +1,25 @@
+{
+  "id": "chatcmpl-recognize-27kb",
+  "object": "chat.completion",
+  "created": 1762700000,
+  "model": "deepseek-flash",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"name\":\"手电筒\",\"category\":\"照明工具\",\"color\":\"黑色\",\"shape\":\"圆柱体\",\"sizeCm\":[3,3,20],\"specs\":[{\"label\":\"材质\",\"value\":\"铝合金\"},{\"label\":\"供电\",\"value\":\"18650 锂电池\"}],\"packaging\":null,\"tags\":[\"照明\",\"应急\",\"户外\"],\"confidence\":0.86,\"modelSuggestion\":null,\"locationSuggestion\":null,\"warnings\":[]}",
+        "reasoning_content": "照片是木桌上的黑色圆柱形物体，有按键与灯头，判断为手电筒。"
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 592,
+    "completion_tokens": 268,
+    "total_tokens": 860,
+    "completion_tokens_details": {
+      "reasoning_tokens": 180
+    }
+  }
+}

@@ -1,0 +1,63 @@
+# 归位 GUIWEI 开发环境 Compose 定义：仅 dev PostgreSQL 17，不包含产品栈。
+#
+# 定位：Windows 开发机经 SSH 隧道访问主机回环 127.0.0.1:5432；数据库端口不对局域网暴露。
+#       api / worker / 部署数据库属于独立部署栈；入口由服务器 ops 的宿主 Caddy 承载，不在本文件内。
+# 凭据：密码只存于仓库外文件 /srv/example/secrets/dev-db.env（0600），由 env_file 注入；
+#       本文件不得出现任何密码或密钥。
+# 数据：命名卷 example-dev-pgdata 以 local 驱动的 bind 方式落在主机目录 /srv/example/data/dev-pg，
+#       使备份、迁移与容量检查可直接定位到文件系统路径；删除该卷等同删除开发库数据。
+# 文件用途与操作步骤见同目录 README.md；主机事实见 docs/progress/host-baseline.md。
+name: guiwei-dev
+
+services:
+  postgres:
+    # 镜像选型：pgvector/pgvector:pg17-trixie 是官方 postgres:17 的同主版本构建（Debian 13 / glibc 2.41）
+    # 并预装 pgvector；必须用 trixie 变体，默认 pg17 tag 基于 Debian 12（glibc 2.36），
+    # 与既有数据目录的 collation 版本不兼容，混用会导致数据库告警与建库失败。
+    # 原因：embedding=on 的条件迁移（0011）需要 CREATE EXTENSION vector；官方 postgres:17 不含该扩展。
+    # 默认部署仍 EMBEDDING_ENABLED=false，扩展只由条件迁移在显式开启时创建。
+    # 回滚：把本行改回 postgres:17 后重新 up -d；数据卷与 PG 主版本不变，可直接回退。
+    image: pgvector/pgvector:pg17-trixie
+    container_name: guiwei-dev-postgres
+    restart: unless-stopped
+    env_file:
+      - /srv/example/secrets/dev-db.env
+    # 按 4 vCPU / 7.2 GiB 主机取保守参数；连接上限与测试并发约定见 host-baseline 文档。
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - max_connections=100
+    ports:
+      # 只绑定回环地址：开发机必须经 SSH 隧道访问，禁止对局域网暴露数据库。
+      - 127.0.0.1:5432:5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 仅在数据目录为空的首次初始化时执行，用于创建与开发库隔离的测试库。
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    shm_size: 256m
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  pgdata:
+    # 卷语义由 Compose 管理，实际数据固定落在主机目录，避免数据藏于 /var/lib/docker 难以定位。
+    name: example-dev-pgdata
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/example/data/dev-pg

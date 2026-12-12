@@ -1,0 +1,43 @@
+/* 层：utilities（已收层）｜owner：设计系统｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Reduced motion / still 截图模式（utilities 层全局覆盖）
+   -------------------------------------------------------------------------
+   来源：拆分前 styles/base.css 末尾的全局动效降级块。
+   为什么能不用：本文件是 utilities 层唯一全局降级块，层顺序在所有组件层之后，
+   `*` 选择器即使特异度为 0 也胜过更早层的 `animation`/`transition` 简写；
+   只有行内样式仍可能越过层，但产品不使用行内动画声明。
+   边界：只改时长/延迟/滚动行为，不做视觉替换；不参与主题与设计值。
+   ========================================================================= */
+/* ---------- Reduced motion ---------- */
+
+@layer utilities {
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+
+  /* 按压反馈只保留颜色/透明度，不做缩放位移。 */
+  :where(.btn, .tab, .chip, .media-card, .room-card, .tile, .entry-card, .glass-interactive):active {
+    transform: none;
+  }
+}
+
+:root[data-still="1"] *,
+:root[data-still="1"] *::before,
+:root[data-still="1"] *::after {
+  animation-duration: 0.001ms;
+  animation-delay: 0ms;
+  transition-duration: 0.001ms;
+  transition-delay: 0ms;
+}
+
+:root[data-still="1"]
+  :where(.btn, .tab, .chip, .media-card, .room-card, .tile, .entry-card, .glass-interactive):active {
+  transform: none;
+}
+}

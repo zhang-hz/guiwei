@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "exporter": "public-export.sh",
+  "exporterVersion": 1,
+  "sourceRef": "HEAD",
+  "sourceCommit": "b835dc51ae7030a8e04213f585a9a306cdc93ccb",
+  "exportedAt": "2026-12-12T12:40:20Z",
+  "history": {
+    "plannedCommits": 1,
+    "branch": "master"
+  },
+  "files": 6127,
+  "excludeFileSha256": "9eca53651e68b996f514284fcc010bfbd50bbb2ab08dbc7ccbebc9bd105485fb",
+  "redactionMapSha256": "4997c522ccdcce1fa464614f6b491e4b85e68b9e25bcd4a2e4f7659afcf0996f",
+  "literalFileSha256": "8321b1e91f10dc5e6bd29ae8b147715697c1156e446122dd534d3e31a685107b",
+  "redactionFiles": 111,
+  "redactionReplacements": 560,
+  "privateLinkRewrites": 32,
+  "policy": {
+    "privateProgressExcluded": true,
+    "artifactsExcluded": true,
+    "leakGate": "critical,high"
+  },
+  "scan": {
+    "byRisk": {
+      "critical": 0,
+      "high": 0,
+      "medium": 9,
+      "low": 56
+    },
+    "byCategory": {
+      "personal_email": 6,
+      "internal_project": 59,
+      "ops_evidence": 4,
+      "connection_string_fixture": 1,
+      "ops_evidence_fixture": 11
+    }
+  },
+  "scanFiles": 6128
+}

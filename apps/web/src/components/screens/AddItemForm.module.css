@@ -1,0 +1,127 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：添加/编辑物品表单的身份块（预览/徽标/名称/元信息/内联错误）。
+ *
+ * 职责：只定义身份块内部排布与名称输入的视觉；字段控件外观仍由 `styles/fields.css`、
+ * 字段间距由共享 FieldGroup/FormField 提供。
+ * 边界：不持有草稿状态与校验——取值、错误文案与保存命令由 `AddItemForm` 传入。
+ */
+
+/* ---------- 身份块 ---------- */
+
+@layer components {
+/* ---- 表单分组卡片 ----
+ * 除首屏照片组外，每个 FieldGroup 是独立卡片：页面底色上的表面 + 1px 分隔描边 +
+ * 16 内边距；组间距由 add-page.css 的 16 承担。照片组与身份块保持首屏身份区，
+ * 不单独卡片化，避免同一屏出现两层容器。 */
+.cards :global(.add-form-groups) > :global([data-field-group]):not(:global(#add-step-photo)) {
+  padding: var(--sp-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.identity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 预览画布只改圆角，不重写 ItemPreview 内部视觉。 */
+.previewCanvas {
+  flex: none;
+  border-radius: var(--r-md);
+}
+
+.identityBody {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.identityBody :global(.badge) {
+  justify-self: start;
+}
+
+/* 名称行：主输入 + 必填标记。必填标记复用共享 `.form-field__required`，
+ * 这里只负责同一行的对齐；命中区仍由输入自身承担。 */
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font: var(--t-title-3);
+  letter-spacing: var(--tracking-title-3);
+  color: var(--label);
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  padding: 0;
+}
+
+.name:focus {
+  border-bottom-color: var(--accent);
+}
+
+.name[aria-invalid="true"] {
+  border-bottom-color: var(--danger);
+}
+
+.identityMeta {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.identityError {
+  margin: 0;
+  color: var(--danger);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 扫码带入条码后的商品摘要卡（原库存域共享视觉，随添加表单组件归位）。 */
+:global(.scan-product-card) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 18%, transparent);
+}
+
+:global(.scan-product-card__badge) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+:global(.scan-product-card__name) {
+  font: var(--t-body);
+  color: var(--label);
+}
+
+:global(.scan-product-card__barcode) {
+  font: var(--t-caption-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--label-3);
+}
+
+}

@@ -1,0 +1,163 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 收纳盒叠放编辑器的私有视觉。
+ *
+ * 职责：只承载视觉取值（材质、圆角、层/盒几何、拖拽态与容器查询），由
+ * `ContainerStackDesigner` 独占消费；每层一行、层内盒子按占位宽度增长。
+ *
+ * 边界：叠放坐标计算在 `@guiwei/shared/pure`，组件只渲染与拖拽；排列方向与间距由
+ * 共享 `Stack` 提供，本 Module 不声明 margin/gap；不定义共享控件。
+ *
+ * 状态语义：悬停层读 `data-hover`，拖动盒读 `data-dragging`；宽度适配用 `@container app`。
+ */
+
+@layer components {
+.root {
+  padding: 11px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+}
+
+.head b {
+  color: var(--label);
+  font: var(--type-table-header);
+}
+
+.head span,
+.hint {
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+
+.stage {
+  padding: 8px;
+  min-height: 160px;
+  border-radius: 11px;
+  background:
+    linear-gradient(180deg, rgba(247, 240, 228, 0.85), rgba(235, 224, 207, 0.9));
+  box-shadow: inset 0 0 0 1px rgba(92, 74, 55, 0.1);
+  touch-action: none;
+  user-select: none;
+}
+
+.layer {
+  min-height: 42px;
+  padding: 4px;
+  border: 1px dashed transparent;
+  border-radius: 8px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.layer[data-hover="1"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.layerNew {
+  min-height: 34px;
+  border: 1px dashed rgba(126, 104, 78, 0.35);
+}
+
+.layerLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  color: var(--label-3);
+  font: var(--t-tab);
+  text-align: center;
+}
+
+.boxes {
+  flex: 1;
+  min-width: 0;
+}
+
+.box {
+  position: relative;
+  min-width: 52px;
+  padding: 6px 14px 6px 9px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #c9b6a0, #b7a188);
+  color: #fffaf2;
+  box-shadow:
+    0 5px 8px -6px rgba(55, 38, 20, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  cursor: grab;
+  touch-action: none;
+}
+
+.box:active {
+  cursor: grabbing;
+}
+
+.box[data-dragging="1"] {
+  opacity: 0.5;
+  outline: 2px solid var(--accent);
+}
+
+.boxName {
+  overflow: hidden;
+  font: var(--t-tab);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boxMeta {
+  overflow: hidden;
+  opacity: 0.8;
+  font: var(--t-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resize {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  bottom: 4px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize::after {
+  content: "";
+  position: absolute;
+  top: 35%;
+  bottom: 35%;
+  right: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(255, 250, 242, 0.5);
+}
+
+.empty {
+  flex: 1;
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+
+.layerNew .empty {
+  color: var(--label-3);
+}
+
+/* 手机/平板：给拖拽手柄更大的触达区 */
+@container app (max-width: 759px) {
+  .stage {
+    min-height: 180px;
+  }
+
+  .box {
+    min-width: 58px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .resize {
+    width: 18px;
+  }
+}
+}

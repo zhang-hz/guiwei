@@ -1,0 +1,276 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+@layer pages {
+/**
+ * 物品中心页面与行样式。
+ *
+ * 责任单一：物品中心的搜索行、分段 chips、列表行三段信息（名称/分类+位置/数量+状态）、
+ * 分页与空态排版。复用全局 `list-row` / `chip` / `btn` 基类，不重定义按钮与表单控件。
+ */
+
+/*
+ * 横向 gutter 的单一 owner 是脚手架 `.page-column`（本容器已在其中）：
+ * 页面容器只写纵向节奏，不再叠第二份左右留白（双层 padding 会让整页右移 20px）。
+ */
+.item-center-pull {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0 28px;
+}
+
+.item-center-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  /* 搜索框提升为可见实色框：6% label 叠色在暖瓷背景上对比不足（图A）。 */
+  background: var(--surface-2);
+  border: 1px solid var(--separator);
+  color: var(--label-2);
+}
+
+.item-center-search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-body);
+  color: var(--label-1);
+  outline: none;
+}
+
+.item-center-search__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--label-1) 10%, transparent);
+  color: var(--label-2);
+}
+
+/*
+ * 快捷分段只有 3 个：允许换行，禁用横滚硬裁（历史缺陷：最后一个 chip 被屏幕右缘切成半字）。
+ * 若未来增加分段，必须改回带尾部 padding + 渐隐的 ChipsScroller，禁止直接 overflow-x。
+ */
+.item-center-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 内容头排序说明：只读文字，不与筛选按钮争夺动作。 */
+.item-center-sort-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.item-center-active-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.item-center-active-filters__count {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.item-center-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.item-center-row {
+  cursor: pointer;
+  align-items: flex-start;
+}
+
+.item-center-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.item-center-row__thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm, 10px);
+  object-fit: cover;
+  flex: none;
+}
+
+.item-center-row__thumb--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--label-1) 7%, transparent);
+  color: var(--label-2);
+}
+
+.item-center-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.item-center-row__title {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--label-1);
+}
+
+.item-center-row__caption {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.item-center-row__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.item-center-row__badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: var(--text-badge);
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label-1) 8%, transparent);
+}
+
+.item-center-row__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+
+.item-center-row__qty {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.item-center-offline {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 10px);
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+.item-center-inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 10px);
+  font-size: var(--text-footnote);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+.item-center-sentinel {
+  height: 1px;
+}
+
+.item-center-loading-more {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.item-center-more {
+  padding-top: 4px;
+}
+
+.item-center-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.item-center-pager__info {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.item-center-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.item-center-empty__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--label-1) 6%, transparent);
+  color: var(--label-2);
+}
+
+.item-center-empty__title {
+  margin: 0;
+  font-size: var(--text-title-3);
+  font-weight: 600;
+  color: var(--label-1);
+}
+
+.item-center-empty__caption {
+  margin: 0;
+  max-width: 30em;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.item-center-empty__actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.item-center-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 12px;
+}
+
+.item-center-filters__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.item-center-filters__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+}

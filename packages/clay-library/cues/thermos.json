@@ -1,0 +1,63 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "thermos",
+  "family": "container.revolve",
+  "displayName": "保温杯",
+  "categoryHints": [
+    "食品与干货",
+    "运动与户外"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "tall",
+    "symmetry": "axial"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "lid"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "腰收口回转体",
+      "geometric": "Lathe 封口轮廓 + 腰部收口"
+    },
+    {
+      "id": "CU2",
+      "text": "亮色杯盖",
+      "geometric": "顶部亮一档的短 Cyl 盖"
+    },
+    {
+      "id": "CU3",
+      "text": "深色束带+顶部小环",
+      "geometric": "中下部略粗 Cyl 束带与水平 Torus 小环"
+    }
+  ],
+  "negative": [
+    "不是细颈瓶",
+    "不是马克杯"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.7,
+      0.85
+    ],
+    "lidHeightRatio": [
+      0.08,
+      0.15
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Cyl",
+    "Lathe",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "bottle",
+    "jar"
+  ]
+}

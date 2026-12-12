@@ -1,0 +1,200 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：添加/编辑物品的库存批次区。
+ *
+ * 职责：批次合计行、说明、库存开关、逐行字段、错误/不一致提示与「添加批次」动作。
+ * 边界：不计算批次合计与校验——合计、错误键与上限由 `features/item/add-model` 纯函数
+ * 产出后传入；写权限与离线由调用方决定是否渲染/禁用。
+ *
+ * 不一致态只用 `data-state="mismatch"` 表达，不叠加状态类。
+ */
+
+
+@layer components {
+.addLots {
+  margin-top: 20px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.total {
+  font: var(--t-footnote);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+  text-align: right;
+}
+
+.total[data-state="mismatch"] {
+  color: var(--danger);
+}
+
+.hint {
+  margin: 6px 0 10px;
+  font: var(--t-footnote);
+  color: var(--label-3);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font: var(--t-footnote);
+  color: var(--label-2);
+}
+
+.noticeWarn {
+  color: var(--warning);
+}
+
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  font: var(--t-footnote);
+  color: var(--label-2);
+}
+
+.toggle input {
+  flex: none;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rowTitle {
+  font: var(--t-subhead);
+  font-weight: var(--weight-semibold);
+  color: var(--label-2);
+}
+
+.remove {
+  padding: 2px 4px;
+  font: var(--t-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--danger);
+}
+
+.remove:disabled {
+  color: var(--label-3);
+  opacity: 0.5;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font: var(--t-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--label-2);
+}
+
+.input {
+  width: 100%;
+}
+
+.input::placeholder {
+  color: var(--label-3);
+}
+
+.input:disabled {
+  opacity: 0.6;
+}
+
+.error {
+  font: var(--t-footnote);
+  color: var(--danger);
+}
+
+.errorSection {
+  margin: 0 0 10px;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  font: var(--t-label);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.add:disabled {
+  color: var(--label-3);
+  background: var(--surface-2);
+  opacity: 0.7;
+}
+
+.readRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.readBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.readTitle {
+  font: var(--t-subhead);
+  font-weight: var(--weight-semibold);
+  color: var(--label);
+}
+
+.readMeta {
+  font: var(--t-footnote);
+  color: var(--label-3);
+}
+
+.readQty {
+  flex: none;
+  font: var(--t-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+}

@@ -1,0 +1,53 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "books",
+  "family": "flat.paper",
+  "displayName": "一摞书",
+  "categoryHints": [
+    "文具与办公"
+  ],
+  "silhouette": {
+    "plan": "flat",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "stack",
+  "requiredCues": [],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "多层薄板堆叠",
+      "geometric": "≥3 层扁 Box 沿 Y 叠放"
+    },
+    {
+      "id": "CU2",
+      "text": "逐本微缩微转",
+      "geometric": "每层尺寸递减并绕 Y 微转"
+    },
+    {
+      "id": "CU3",
+      "text": "书脊错落",
+      "geometric": "层间水平偏移形成错落边缘"
+    }
+  ],
+  "negative": [
+    "不是单本书",
+    "不是收纳盒叠放"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.9,
+      1
+    ],
+    "minThicknessCm": 0.3
+  },
+  "componentHints": [
+    "Box"
+  ],
+  "fewShotRefs": [
+    "book",
+    "clothes"
+  ]
+}

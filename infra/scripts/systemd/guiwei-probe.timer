@@ -1,0 +1,11 @@
+# 归位 GUIWEI 外部健康探测定时器（每 5 分钟；P8 安装后 enable）
+[Unit]
+Description=归位 GUIWEI 外部探测定时器（每 5 分钟）
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=30s
+Unit=guiwei-probe.service
+
+[Install]
+WantedBy=timers.target

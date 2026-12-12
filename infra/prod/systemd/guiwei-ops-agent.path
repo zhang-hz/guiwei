@@ -1,0 +1,9 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ ops action path trigger
+
+[Path]
+PathExistsGlob=@ENV_ROOT@/ops/queue/requests/*.json
+Unit=@UNIT_PREFIX@-ops-agent.service
+
+[Install]
+WantedBy=paths.target

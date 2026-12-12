@@ -1,0 +1,168 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台柜子数据视图的表格单元、新建/编辑对话框内容块与检查器分区。
+ *
+ * 职责：柜子视图专属的说明文字、模板卡、结构/确认/预览面板、事实网格、3D 检视舞台
+ * 底衬与检查器结构分区的表面/字体声明。
+ * 边界：不写视图与对话框网格（在 `admin/styles/views/cabinets.css`）；不覆盖共享
+ * `.btn`/`.form-field`/`.adm-cell` 等 L1 控件外观；3D 舞台底衬取自 tokens 的
+ * `--adm-3d-stage-bg`，Module 内不引入原始色值。
+ * 依赖方向：components 层 Module 只消费 token；被 admin/views/cabinets 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 视图内说明文字（删除确认/表单脚注） ---- */
+
+@layer components {
+.note {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  line-height: 1.7;
+}
+
+/* ---- 模板选择卡：几何/间距在视图布局，表面与选中态在此 ---- */
+.template {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+
+.template[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.templateName {
+  font: var(--t-footnote);
+  font-weight: 600;
+}
+
+.templateCaption {
+  font: var(--t-caption);
+  color: var(--label-3);
+  text-align: center;
+}
+
+/* ---- 表单：结构编辑区 / 结构变更确认 / 右侧预览 ---- */
+.structure {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.structureTitle {
+  font: var(--t-subhead);
+  font-weight: 600;
+}
+
+.structureMeta {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.confirm {
+  border: 1px solid color-mix(in oklab, var(--warning) 40%, transparent);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--warning) 8%, var(--surface));
+}
+
+.confirmTitle {
+  margin: 0;
+  font: var(--t-headline);
+}
+
+.confirmText {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  line-height: 1.7;
+}
+
+.warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warning);
+  font: var(--t-footnote);
+  line-height: 1.7;
+}
+
+.preview {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.previewStage {
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.fact {
+  border-radius: var(--r-xs);
+  background: var(--surface);
+}
+
+.fact span {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.fact b {
+  font: var(--t-title-3);
+}
+
+.summary {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.65;
+}
+
+/* ---- 柜内只读 3D 检视舞台 ---- */
+.stage {
+  border-radius: var(--r-md);
+  background: var(--adm-3d-stage-bg);
+}
+
+.stageLoading {
+  color: var(--label-3);
+  font: var(--t-footnote);
+}
+
+.stageFootnote {
+  margin: var(--sp-2) 0 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* ---- 检查器结构分区 ---- */
+.section {
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+}
+
+.sectionTitle {
+  font: var(--t-footnote);
+  font-weight: 600;
+}
+
+.sectionMeta {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.sectionRows {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.inspectorNote {
+  margin: var(--sp-2) 0 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+}

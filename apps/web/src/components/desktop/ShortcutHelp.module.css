@@ -1,0 +1,103 @@
+/* 层：components（已收层）｜owner：桌面复合（ShortcutHelp）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：快捷键帮助浮层的两列分组与页脚；浮层定位/遮罩仍由共享
+ * `desk-overlay` 承担，材质由共享 `.glass` 承担，本文件只负责面板内部排布。
+ */
+
+
+
+@layer components {
+.root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(780px, 100%);
+  max-height: 76vh;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-dialog-title);
+  letter-spacing: var(--tracking-role-dialog-title);
+}
+
+.caption {
+  margin: 4px 0 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  padding: 18px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section {
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0 0 8px;
+  color: var(--label-3);
+  font: var(--t-caption-2);
+  letter-spacing: 0.12em;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-top: 1px dashed var(--separator);
+}
+
+.row:first-of-type {
+  border-top: 0;
+}
+
+.row dt {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.row dd {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  text-align: right;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 22px 14px;
+  border-top: 1px solid var(--separator);
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.esc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+}

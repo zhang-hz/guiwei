@@ -1,0 +1,41 @@
+/* 层：components（已收层）｜owner：共享原语（PackagingEditor）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：包装计量链的三列输入行、清空动作与说明；输入外观来自 `.form-input` / `.form-select`。
+ */
+
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 140px;
+  flex: 1 1 140px;
+}
+
+.label,
+.hint {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+}
