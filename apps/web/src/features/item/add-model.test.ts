@@ -6,6 +6,8 @@ import {
   appendLotDraft,
   applyRecognizedDraft,
   cabinetIdForLocation,
+  draftPhotoFileIds,
+  modelPreselectFromSuggestion,
   createdItemPaths,
   createAddItemDraft,
   isAddItemDraftDirty,
@@ -25,6 +27,7 @@ import {
   toCreateLotInputs,
   toPatchItemRequest,
   updateLotDraft,
+  withCatalogPhoto,
   validateAddItemDraft,
   validateLotsDraft,
   type AddItemLotDraft,
@@ -62,7 +65,6 @@ const recognized: RecognizedDraft = {
   packaging: null,
   tags: ["常备", "出门"],
   confidence: 0.88,
-  modelSuggestion: null,
   locationSuggestion: null,
   warnings: [],
 };
@@ -668,5 +670,99 @@ describe("手动扩展字段（厂家/型号/价格/尺寸/规格）", () => {
       isAddItemDraftDirty({ ...base, photoFileIds: ["file-1"] }, createAddItemDraft()),
     ).toBe(true);
     expect(isAddItemDraftDirty({ ...base, quantity: 3 }, createAddItemDraft())).toBe(true);
+    expect(
+      isAddItemDraftDirty({ ...base, catalogPhotoFileId: "file-product" }, createAddItemDraft()),
+    ).toBe(true);
+  });
+});
+
+describe("条码商品图在照片序列中的位置", () => {
+  it("商品图固定最后：用户照片在前，创建请求拼接后提交", () => {
+    const draft = createAddItemDraft({
+      name: "头灯",
+      photoFileIds: ["file-user-1", "file-user-2"],
+      catalogPhotoFileId: "file-product",
+    });
+
+    expect(draftPhotoFileIds(draft)).toEqual([
+      "file-user-1",
+      "file-user-2",
+      "file-product",
+    ]);
+    expect(toCreateItemRequest(draft).photoFileIds).toEqual([
+      "file-user-1",
+      "file-user-2",
+      "file-product",
+    ]);
+  });
+
+  it("商品图计入 10 张上限，用户已满 10 张时不加入", () => {
+    const full = createAddItemDraft({
+      name: "头灯",
+      photoFileIds: Array.from({ length: 10 }, (_, index) => `file-${index}`),
+    });
+    expect(withCatalogPhoto(full, "file-product").added).toBe(false);
+    expect(withCatalogPhoto(full, "file-product").draft.catalogPhotoFileId).toBeNull();
+
+    const nine = createAddItemDraft({
+      name: "头灯",
+      photoFileIds: Array.from({ length: 9 }, (_, index) => `file-${index}`),
+    });
+    const added = withCatalogPhoto(nine, "file-product");
+    expect(added.added).toBe(true);
+    expect(toCreateItemRequest(added.draft).photoFileIds).toHaveLength(10);
+  });
+
+  it("重复设置同一商品图不改变草稿", () => {
+    const draft = createAddItemDraft({
+      name: "头灯",
+      catalogPhotoFileId: "file-product",
+    });
+    const result = withCatalogPhoto(draft, "file-product");
+    expect(result.added).toBe(true);
+    expect(result.draft).toBe(draft);
+  });
+});
+
+describe("AI 识别保留用户已编辑字段", () => {
+  it("skipFields 中的字段保持当前值，其余字段继续填充", () => {
+    const base = createAddItemDraft({
+      name: "用户命名",
+      category: "用户分类",
+      color: "#123456",
+      sizeCm: [1, 2, 3],
+      tags: ["用户标签"],
+    });
+    const edited = new Set(["name", "category", "color", "sizeCm", "tags"] as const);
+    const merged = applyRecognizedDraft(base, recognized, { skipFields: edited });
+
+    expect(merged.name).toBe("用户命名");
+    expect(merged.category).toBe("用户分类");
+    expect(merged.color).toBe("#123456");
+    expect(merged.sizeCm).toEqual([1, 2, 3]);
+    expect(merged.tags).toEqual(["用户标签"]);
+    // 未编辑的规格仍由 AI 补全。
+    expect(merged.specs).toEqual(recognized.specs);
+  });
+});
+
+describe("模型建议转预选", () => {
+  it("保留服务端作用域与精确 revision", () => {
+    expect(
+      modelPreselectFromSuggestion({
+        modelId: "model-1",
+        modelName: "木盒",
+        scope: "family",
+        revisionDigest: "sha256:abc",
+        confidence: 0.8,
+        reason: "相近",
+      }),
+    ).toEqual({
+      modelId: "model-1",
+      modelName: "木盒",
+      scope: "family",
+      revisionDigest: "sha256:abc",
+    });
+    expect(modelPreselectFromSuggestion(null)).toBeNull();
   });
 });

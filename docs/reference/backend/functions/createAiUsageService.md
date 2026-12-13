@@ -13,6 +13,8 @@ function createAiUsageService(options: {
 
 ### options
 
+事务边界与时钟。
+
 #### now?
 
 () => `Date`
@@ -24,3 +26,5 @@ function createAiUsageService(options: {
 ## Returns
 
 [`AiUsageService`](../classes/AiUsageService.md)
+
+用量服务。

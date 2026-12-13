@@ -18,7 +18,9 @@ const ResolveResponse: ZodObject<{
      brand: ZodNullable<ZodString>;
      category: ZodNullable<ZodString>;
      color: ZodNullable<ZodString>;
+     description: ZodDefault<ZodNullable<ZodString>>;
      id: ZodString;
+     manufacturer: ZodDefault<ZodNullable<ZodString>>;
      mergedIntoId: ZodNullable<ZodString>;
      name: ZodString;
      packaging: ZodNullable<ZodObject<{

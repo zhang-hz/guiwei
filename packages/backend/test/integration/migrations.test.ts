@@ -71,6 +71,7 @@ const EXPECTED_VERSIONS_OFF = [
   '0037',
   '0038',
   '0039',
+  '0040',
 ];
 
 /** embedding=on 时应当执行的版本（在 0010 与 0012 之间插入条件迁移 0011）。 */
@@ -119,7 +120,7 @@ async function countForeignKeys(): Promise<number> {
 }
 
 describe('迁移运行器（空库全量迁移）', () => {
-  it('embedding=off：执行 0001→0039 且跳过 0011', async () => {
+  it('embedding=off：执行 0001→0040 且跳过 0011', async () => {
     await freshDatabase();
 
     const result = await applyMigrations(pool, { embeddingEnabled: false });
@@ -165,10 +166,24 @@ describe('迁移运行器（空库全量迁移）', () => {
     );
     expect(legacyColumns.rowCount).toBe(0);
 
+    // 0040：第三方缓存公共字段、源图信息与 scope 部分唯一索引。
+    const thirdPartyColumns = await pool.query(
+      `SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'catalog_products'
+          AND column_name IN ('manufacturer','description','source_image_url','source_image_fetched_at')`,
+    );
+    expect(thirdPartyColumns.rowCount).toBe(4);
+    const thirdPartySourceIndex = await pool.query(
+      `SELECT 1 FROM pg_indexes
+        WHERE schemaname = 'public' AND tablename = 'catalog_products'
+          AND indexname = 'uq_catalog_products_third_party_source_ref'`,
+    );
+    expect(thirdPartySourceIndex.rowCount).toBe(1);
+
     const status = await getMigrationStatus(pool, { embeddingEnabled: false });
     expect(status.ok).toBe(true);
     expect(status.issues).toEqual([]);
-    expect(status.currentVersion).toBe(39);
+    expect(status.currentVersion).toBe(40);
     expect(status.pending).toHaveLength(0);
 
     // 全量迁移后：审计口径（外键首列无任何索引）应为 0 个缺口。
@@ -299,15 +314,16 @@ describe('迁移运行器（空库全量迁移）', () => {
     // 0029 依赖 0028 已创建的表/函数；0030 以 CREATE OR REPLACE 重定义 0028/0029 的函数；
     // 0031 删列收尾；0032–0036 依次为系统模型库基础、队列、Release 台账、批次并发 CHECK 与
     // 系统模型稳定键；0037 为模型库 schema 与 family 数据迁移；0038 为物品绑定摘要列与回填；
-    // 0039 删除旧目录/发布/发行/审查表与系统库稳定键。
+    // 0039 删除旧目录/发布/发行/审查表与系统库稳定键；0040 增加第三方缓存公共字段、源图信息
+    // 与 third_party_cache 的来源唯一索引（不改变表与外键数量）。
     expect(migrations.slice(-5).map((migration) => migration.version)).toEqual([
-      '0035',
       '0036',
       '0037',
       '0038',
       '0039',
+      '0040',
     ]);
-    expect(migrations.at(-1)?.fileName).toBe('0039_drop_legacy_catalog_publication.sql');
+    expect(migrations.at(-1)?.fileName).toBe('0040_catalog_showapi_cache.sql');
   }, 60_000);
 
   it("0030 重定义标签函数：函数体 schema 限定 + SET search_path（dump/restore search_path=''）", async () => {

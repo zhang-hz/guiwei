@@ -15,6 +15,8 @@ import {
   AI_TOOL_REGISTRY,
   AiContextPrunePolicySchema,
   AiToolRetentionSchema,
+  ItemModelFindInput,
+  ItemModelFindOutput,
   isAiToolName,
   isRegistrableSideEffect,
   isToolNamespaceAllowed,
@@ -28,7 +30,42 @@ describe('工具注册表', () => {
       expect(AI_TOOL_NAMES).not.toContain(forbidden);
       expect(isAiToolName(forbidden)).toBe(false);
     }
-    expect(AI_TOOL_NAMES.length).toBeGreaterThanOrEqual(27);
+    expect(AI_TOOL_NAMES.length).toBeGreaterThanOrEqual(28);
+  });
+
+  it('item.model.find 为只读共享工具；旧 model.candidates 仍保留注册名', () => {
+    expect(AI_TOOL_REGISTRY['item.model.find']).toMatchObject({
+      name: 'item.model.find',
+      namespace: 'shared.read',
+      sideEffect: 'read',
+    });
+    expect(AI_TOOL_REGISTRY['model.candidates']).toMatchObject({
+      name: 'model.candidates',
+      namespace: 'shared.read',
+      sideEffect: 'read',
+    });
+    expect(AI_TOOL_NAMES).toContain('item.model.find');
+    expect(AI_TOOL_NAMES).toContain('model.candidates');
+  });
+
+  it('item.model.find 输入/输出契约：1–3 个查询、limit 1–10、返回短码候选', () => {
+    expect(ItemModelFindInput.safeParse({ queries: ['煎炒锅'] }).success).toBe(true);
+    expect(
+      ItemModelFindInput.safeParse({ queries: ['煎炒锅', '不粘锅', '炒锅'], limit: 10 }).success,
+    ).toBe(true);
+    expect(ItemModelFindInput.safeParse({ queries: [] }).success).toBe(false);
+    expect(ItemModelFindInput.safeParse({ queries: ['a', 'b', 'c', 'd'] }).success).toBe(false);
+    expect(ItemModelFindInput.safeParse({ queries: ['锅'], limit: 11 }).success).toBe(false);
+    expect(
+      ItemModelFindOutput.safeParse({
+        candidates: [{ code: 'M001', name: '煎炒锅', description: '', tags: [] }],
+      }).success,
+    ).toBe(true);
+    expect(
+      ItemModelFindOutput.safeParse({
+        candidates: [{ code: 'M001', name: '煎炒锅', description: '', tags: [], category: '厨房' }],
+      }).success,
+    ).toBe(false);
   });
 
   it('注册表自洽（命名空间/宿主/副作用）', () => {

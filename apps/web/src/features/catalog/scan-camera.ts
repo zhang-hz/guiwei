@@ -4,13 +4,18 @@
  * 真实相机是唯一画面来源：没有 getUserMedia / 权限被拒 / 设备不可用时给出可读原因并
  * 保留手动输入，不渲染演示包装或伪造识别结果。打开相机后持续取景，只裁取扫描框
  * （ROI）做解码：先走浏览器 BarcodeDetector，失败再走 ZXing 回退；识别成功立即停止
- * 扫描、触发震动/提示音，并把规范化条码交给页面进入目录解析。
+ * 扫描、触发震动/提示音，并把规范化条码与本地制式交给页面打开「条码商品」对话框。
  *
  * 边界：本模块只负责取流、轨道清理、ROI 解码、节流/去重与成功回调，不发起商品目录
- * 查询，也不决定结果卡状态；拍照识图由添加物品流程单独负责。
+ * 查询，也不决定对话框状态；拍照识图由添加物品流程单独负责。
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { validateBarcode } from "@guiwei/shared/pure";
+import {
+  normalizeBarcode,
+  validateBarcode,
+  type BarcodeFormat,
+  type BarcodeValidationSuccess,
+} from "@guiwei/shared/pure";
 
 import {
   attachLiveCameraStream,
@@ -60,6 +65,42 @@ export function describeCameraError(error: unknown): CameraState {
 /** 条码识别器状态：loading 准备中，native 原生快路径，fallback ZXing，unavailable 不可用。 */
 export type DecoderStatus = "loading" | "native" | "fallback" | "unavailable";
 
+/** 扫码命中结果：查询值、展示值与本地制式。 */
+export interface ScannedBarcode {
+  /** 规范化查询值；UPC-A / UPC-E 已补 0 为 13 位。 */
+  barcode: string;
+  /** 本地校验识别出的制式。 */
+  format: BarcodeFormat;
+  /** 供条码重绘与人工核对的数字；UPC-A 12 位、UPC-E 8 位。 */
+  displayBarcode: string;
+}
+
+/**
+ * 把共享条码校验结果转成扫码页展示口径。
+ *
+ * UPC-A / UPC-E 的查询值会被规范化成 13 位，但图形与人工核对仍使用用户看到的
+ * 12 / 8 位数字；原始输入位数异常时退回 EAN-13 展示，避免出现无图。
+ *
+ * @param validation `validateBarcode` 的成功结果。
+ * @returns 查询值、制式与展示数字。
+ */
+export function scannedBarcodeFromValidation(
+  validation: BarcodeValidationSuccess,
+): ScannedBarcode {
+  const digits = normalizeBarcode(validation.original);
+  if (validation.format === "upca" && digits.length === 12) {
+    return { barcode: validation.normalized, format: validation.format, displayBarcode: digits };
+  }
+  if (validation.format === "upce" && digits.length === 8) {
+    return { barcode: validation.normalized, format: validation.format, displayBarcode: digits };
+  }
+  return {
+    barcode: validation.normalized,
+    format: "ean13",
+    displayBarcode: validation.normalized,
+  };
+}
+
 /** 手电筒状态。 */
 export interface ScannerTorchState {
   /** 轨道是否声明支持手电筒；不支持时不渲染开关。 */
@@ -107,12 +148,12 @@ function describeUnsupportedBarcode(detected: DecodedBarcode): string {
 /**
  * 相机取景 + 实时扫码 hook。
  *
- * @param enabled 是否开启相机（离开取景阶段/打开手动输入时传 false）。
- * @param onDetected 识别到合法商品条码时回调（已做校验与规范化）。
+ * @param enabled 是否开启相机（打开对话框或手动输入时传 false）。
+ * @param onDetected 识别到合法商品条码时回调（已做校验与规范化，并带本地制式）。
  */
 export function useCameraScanner(
   enabled: boolean,
-  onDetected: (barcode: string) => void,
+  onDetected: (scan: ScannedBarcode) => void,
 ): CameraScannerResult {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -120,6 +161,8 @@ export function useCameraScanner(
   const loopRef = useRef<ScanLoop | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sessionRef = useRef(0);
+  /** 最近一帧通过校验的展示口径；扫码循环只传字符串，回调时与它配对。 */
+  const lastDetectionRef = useRef<ScannedBarcode | null>(null);
   const callbackRef = useRef(onDetected);
   useEffect(() => {
     callbackRef.current = onDetected;
@@ -189,6 +232,7 @@ export function useCameraScanner(
         return null;
       }
       setNotice(null);
+      lastDetectionRef.current = scannedBarcodeFromValidation(validation);
       return validation.normalized;
     } catch {
       // 单帧 drawImage/getImageData 失败（首帧/上下文丢失）不改变相机状态。
@@ -196,10 +240,20 @@ export function useCameraScanner(
     }
   }, []);
 
-  /** 识别成功：先反馈，再把规范化条码交给页面。 */
+  /** 识别成功：先反馈，再把规范化条码与本地制式交给页面。 */
   const handleDetected = useCallback((barcode: string) => {
+    const detail = lastDetectionRef.current;
+    lastDetectionRef.current = null;
     notifyBarcodeRecognized();
-    callbackRef.current(barcode);
+    callbackRef.current(
+      detail?.barcode === barcode
+        ? detail
+        : {
+            barcode,
+            format: barcode.length === 8 ? "ean8" : "ean13",
+            displayBarcode: barcode,
+          },
+    );
   }, []);
 
   const start = useCallback(async () => {

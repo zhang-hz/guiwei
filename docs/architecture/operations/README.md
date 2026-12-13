@@ -50,6 +50,10 @@ Internet
    本机（dev-host）不直连生产；生产命令只在 .51 受控终端执行
 
 OSS：每日备份 + 部署前备份；VPS 只保留备份过程目录
+
+CDN（交付面）：阿里云 CDN，源站为主站 https://abcde.example.invalid
+   ├─ /assets/**            站点内容 hash 资源
+   └─ /api/v1/cdn/**        公开媒体/模型资产能力 URL
 ```
 
 公网 80/443 由服务器 ops 的宿主 Caddy 监听；api 只发布宿主回环 `127.0.0.1:3000`，worker、renderer 与 PostgreSQL 不发布公网端口，宿主控制面只监听 Unix socket。应用栈的基础服务是 api、worker 与 postgres；需要模型渲染的部署叠加 renderer override，渲染容器只在内部 `render` 网络可达。容器基线、资源上限与扩展方式见[运维平台](./devops-platform.md)。
@@ -59,7 +63,7 @@ OSS：每日备份 + 部署前备份；VPS 只保留备份过程目录
 - **服务器 ops 的宿主 Caddy**：负责 guiwei 站点与其它宿主站点的 TLS 终止、HTTP→HTTPS、路径路由、CSP/HSTS 等安全响应头、静态站点与文档站读取、`/api` 与 SSE 反代、ACME challenge 响应。入口配置与证书生命周期都在本仓库交付面之外，服务器 ops 的变更不需要 guiwei 发布。
 - **guiwei 交付面**：发布产物与 `ops` 只管理应用栈、站点版本、迁移、控制面、备份与 CDN。仓库不包含生产反向代理配置、入口网络或入口证书；`ops` 没有 caddy 子命令，`deploy`/`rollback`/`doctor`/`status`/`bootstrap`/`healthcheck` 不安装、不校验、不重启宿主 Caddy，也不读取源站证书。
 - **入口契约（固定路径）**：生产静态站点根为 `/srv/example-prod/site/current`、文档根为 `/srv/example-prod/docs`；开发静态站点根为 `/srv/example/site/current`、文档根为 `/srv/example/docs`。两套环境的 `/api/*`、`/healthz`、`/readyz` 都由宿主 Caddy 反代 `127.0.0.1:3000`。站点切换只改变 `current` 指针，入口无需同步配置。
-- **CDN 仍是交付面**：CDN 源站为主站域名，域名、回源、缓存、CDN 证书与刷新只经 `ops cdn`；CDN 证书由 certbot 签发、`ops cdn` 上传与续期，其 ACME webroot 由服务器 ops 的宿主 Caddy 响应。入口证书与 CDN 证书是两条不同的证书链。
+- **CDN 仍是交付面**：CDN 源站为主站域名，分发站点 `/assets/**` 与公开媒体/模型资产能力 URL；域名、回源、缓存、CDN 证书与刷新只经 `ops cdn`；CDN 证书由 certbot 签发、`ops cdn` 上传与续期，其 ACME webroot 由服务器 ops 的宿主 Caddy 响应。入口证书与 CDN 证书是两条不同的证书链。公开能力 URL 的会话边界见[认证与安全](../backend/auth-and-security.md) §9.3.2，缓存规则见[站点版本管理](./static-asset-versioning.md) §5.2。
 - **开发环境**：`.51` 没有入口反向代理容器，也没有仓库内的开发入口配置；开发入口由服务器 ops 的宿主 systemd Caddy 提供，使用内部 CA，保留 `ab.invalid` 与 IP 入口行为。开发交付栈与生产一致：api/worker/postgres（可按需叠加 renderer），api 发布 `127.0.0.1:3000`，静态与文档目录由宿主 Caddy 直接读取。
 
 ## 3. 运维入口
@@ -71,7 +75,7 @@ OSS：每日备份 + 部署前备份；VPS 只保留备份过程目录
 | 本地发布包 | `ops ci`（GitHub Release 链未启用时的生产来源，或 GitHub 不可用时的兜底；传输/部署由部署链消费） |
 | 公网部署 | 在 `.51` 受控跳板终端执行 `ops deploy --release <release-id>`（本机不直连生产） |
 | 备份、校验、演练、恢复、回滚、清理、CDN 证书等变更 | `ops` 运维子命令 |
-| CDN 状态、源站、缓存、CDN 证书与刷新 | `ops cdn`（status/verify/cert-status/set-origin/set-cache/cert-issue/cert-deploy/cert-renew/refresh；dev 只读动作走本地模拟） |
+| CDN 状态、源站、缓存、CDN 证书与刷新 | `ops cdn`（status/verify/cert-status/set-origin/set-cache/cert-issue/cert-deploy/cert-renew/refresh；覆盖站点 `/assets/**` 与公开媒体/模型资产能力 URL；dev 只读动作走本地模拟） |
 | 管理台 | 只读状态/任务/存储与告警摘要页，以及固定低风险操作队列与失败重放；经本机控制代理访问宿主状态/队列；问题中心契约见[问题中心](../backend/problem-center.md) |
 | 宿主入口、TLS、ACME 与其它宿主站点 | 服务器 ops 的宿主 Caddy（不在 guiwei `ops` 命令面） |
 
@@ -152,7 +156,7 @@ OSS：每日备份 + 部署前备份；VPS 只保留备份过程目录
 | 服务器 ops | 承载宿主 Caddy、入口证书/ACME 与其它宿主站点的宿主级运维；其配置不在本仓库交付面 |
 | 宿主入口 | 服务器 ops 的宿主 Caddy：TLS、HTTP→HTTPS、路由、安全响应头与 ACME；配置与证书不在本仓库交付面 |
 | 发布产物 | GitHub Release 中的镜像 tar、站点 tar、迁移包、控制面归档、`SHA256SUMS` 与 `build-info.json` |
-| 交付面 | 本仓库拥有并随发布产物更新的部分：应用栈、站点版本、迁移、控制面归档、`ops` 与 CDN 配置 |
+| 交付面 | 本仓库拥有并随发布产物更新的部分：应用栈、站点版本、迁移、控制面归档、`ops` 与 CDN 配置（站点 `/assets/**` 与公开媒体/模型资产能力 URL） |
 | 控制面归档 | `control-plane-<release-id>.tar.gz`：宿主 `ops` 脚本、systemd 单元、compose、非密钥模板、SQL 与安装清单；不含入口配置；`ops deploy`/`ops rollback` 按清单幂等安装 |
 | 构建兜底 | `ops ci`：GitHub 不可用时在开发/构建机构建同一套发布产物 bundle，再经受控传输与 `ops deploy` 部署 |
 | 站点版本 | `site/releases/<tag>/` 下的不可变静态站点目录 |
@@ -178,7 +182,7 @@ OSS：每日备份 + 部署前备份；VPS 只保留备份过程目录
 | `ops deploy` | 校验产物、备份、安装/校验控制面、迁移、单槽替换、API 回环健康检查、公网入口/摘要/manifest/sw.js 终检与自动回滚 | 任一阶段失败恢复旧控制面并保持旧版本；终检公网失败即回滚，`healthcheck.sh` 附加检查不阻断 |
 | `ops rollback` | 回切目标 release 的镜像与站点；默认保持当前控制面 | 不向下迁移数据库；不兼容时拒绝回滚；`--with-control-plane` 受 revision 守卫，低于已安装版本时拒绝 |
 | `ops ci` | GitHub 不可用时的本地 release bundle 构建兜底 | 产物仍需与 Release 相同口径校验；不推送 registry、不部署 |
-| `ops cdn` | CDN 域名状态、回源与缓存配置、CDN 证书签发/部署/续期、资源刷新与一致性校验 | 不改 DNS、不删除域名；只操作 CDN 配置，不打印凭据 |
+| `ops cdn` | CDN 域名状态、回源与缓存配置（`/assets/` 与 `/api/v1/cdn/`）、CDN 证书签发/部署/续期、资源刷新与一致性校验 | 不改 DNS、不删除域名；只操作 CDN 配置，不打印凭据 |
 
 所有命令共用同一契约：参数白名单、目标环境校验、结构化结果、明确退出码、审计记录与失败安全。命令之间的依赖与顺序见各专题文档；本表只用于快速定位入口。
 

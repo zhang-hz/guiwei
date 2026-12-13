@@ -24,7 +24,7 @@ import type {
 } from '@guiwei/shared';
 
 import { forbidden, invalidCursor, modelNotFound, notReady } from './errors.js';
-import { catalogRevisionOf } from './content.js';
+import { catalogRevisionOf, modelAssetUrl } from './content.js';
 import {
   countAssetMissingModels,
   isAssetReferenced,
@@ -358,7 +358,7 @@ function catalogRevisionRow(row: {
  */
 function heroUrlOf(revision: ModelRevisionRow): string | null {
   const hero = revision.assets.find((asset) => asset.role === 'preview_hero');
-  return hero === undefined ? null : `/api/v1/model-assets/${hero.digest.slice('sha256:'.length)}`;
+  return hero === undefined ? null : modelAssetUrl(hero.digest);
 }
 
 /**

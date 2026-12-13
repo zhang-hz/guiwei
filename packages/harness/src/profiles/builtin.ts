@@ -81,7 +81,7 @@ export const BUILTIN_PROFILE_DEFINITIONS: readonly ProfileDefinition[] = Object.
       'catalog.candidates',
       'location.candidates',
       'container.candidates',
-      'model.candidates',
+      'item.model.find',
       'web.search',
     ]),
     deferredSkills: Object.freeze([]),

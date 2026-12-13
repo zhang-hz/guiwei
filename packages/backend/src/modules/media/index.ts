@@ -58,6 +58,8 @@ export {
   UPLOAD_SESSION_TTL_MS,
   UPLOAD_FILE_NAME_MAX_LENGTH,
   sanitizeUploadFileName,
+  type ImportImageInput,
+  type ImportedImage,
   type MediaJobPort,
   type UploadServiceOptions,
 } from './upload-service.js';

@@ -1,7 +1,7 @@
 /**
  * 扫码页隐私脚注（FR-605）。
  *
- * 文案固定为「条码查询可关闭；照片不上传商品目录」，关闭状态由 `scan-privacy` 持久化。
+ * 文案固定为「商品条码只用于查询商品资料。」，关闭状态由 `scan-privacy` 持久化。
  * 脚注不拦截扫码/手动输入，也不依赖商品目录查询结果。
  *
  * 视觉归属：视图在 components 层 `components/surfaces/scan/ScanPrivacyNoteView.tsx`；

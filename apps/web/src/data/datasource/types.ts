@@ -46,6 +46,8 @@ import type {
   BorrowRecordsResponse,
   BorrowRequest,
   BorrowResponse,
+  BarcodePrepareRequest,
+  BarcodePrepareResponse,
   BulkItemsRequest,
   BulkItemsResponse,
   CabinetItemsQuery,
@@ -130,6 +132,8 @@ import type {
   MemberResponse,
   MoveContainerRequest,
   MoveItemRequest,
+  ModelSuggestionRequest,
+  ModelSuggestionResponse,
   NotificationListResponse,
   OwnershipTransferRequest,
   NotificationResponse,
@@ -465,13 +469,40 @@ export interface LotsApi {
   fefoSuggestion(itemId: string, query?: FefoQuery, options?: ReadOptions): Promise<ReadResult<FefoSuggestionResponse>>;
 }
 
-/** 商品目录、条码解析与家庭商品。 */
+/** 商品目录、条码解析、条码商品图准备、家庭商品与第三方缓存删除。 */
 export interface CatalogApi {
   resolve(barcode: string, options?: ReadOptions): Promise<ReadResult<ResolveResponse>>;
+  /**
+   * 条码商品图准备：只读永久缓存并下载商品图（不触发第三方外呼）。
+   *
+   * @param input 规范化条码（8–14 位数字）。
+   * @param options 取消信号；该端点不需要 If-Match 或幂等键。
+   * @returns 商品图 fileId/尺寸与可读 warning；无图、过期或下载失败时 fileId 为 null。
+   * @throws AppError 403/422/429/5xx；无图不是错误，由页面按 warning 降级。
+   */
+  prepare(
+    input: BarcodePrepareRequest,
+    options?: WriteOptions,
+  ): Promise<WriteResult<BarcodePrepareResponse>>;
   listProducts(query?: CatalogProductsQuery, options?: ReadOptions): Promise<ReadResult<CatalogProductListResponse>>;
   createFamilyProduct(input: FamilyProductRequest, options?: WriteOptions): Promise<WriteResult<CatalogProductResponse>>;
   patchFamilyProduct(productId: string, input: FamilyProductPatchRequest, options?: WriteOptions): Promise<WriteResult<CatalogProductResponse>>;
   deprecateFamilyProduct(productId: string, options?: WriteOptions): Promise<WriteResult<void>>;
+  /**
+   * 硬删除第三方缓存商品（仅 `scope='third_party_cache'`）。
+   *
+   * @param productId 第三方缓存商品 id。
+   * @param options 必须携带 `ifMatch`（商品的 `version`）；缺失时服务端返回 428。
+   * @returns 删除成功返回 204 空响应。
+   * @throws AppError 404（不存在、已删除或非第三方缓存）、409（版本冲突）、428（缺少 If-Match）。
+   *
+   * @remarks 删除只清理缓存条目与条码映射，不改动已创建物品或家庭商品；下一次解析会重新请求
+   * 第三方来源，因此调用方成功后必须失效目录查询。
+   */
+  deleteThirdPartyProduct(
+    productId: string,
+    options: WriteOptions & { ifMatch: number | string },
+  ): Promise<WriteResult<void>>;
   exportProducts(options?: ReadOptions): Promise<ReadResult<ExportJobResponse>>;
 }
 
@@ -481,10 +512,22 @@ export interface SearchApi {
   suggest(query: SuggestQuery, options?: ReadOptions): Promise<ReadResult<SuggestResponse>>;
 }
 
-/** AI 能力（找物解析、拍照识别、用量）。 */
+/** AI 能力（找物解析、拍照识别、模型建议、用量）。 */
 export interface AiApi {
   search(input: AiSearchRequest, options?: WriteOptions): Promise<WriteResult<AiSearchResponse>>;
   recognize(input: RecognizeRequest, options?: WriteOptions): Promise<WriteResult<RecognizeResponse>>;
+  /**
+   * AI 新建物品的模型建议（请求内模型索引 + `item.model.find`）。
+   *
+   * @param input 合并后的草稿名称/分类/标签；名称必填。
+   * @param options 取消信号；不要求幂等键（服务端把用量记入 `add_item`）。
+   * @returns 建议或合法空建议；空建议的 `reason` 为稳定原因码。
+   * @throws AppError 403/429/503；失败由调用方放弃预选，不阻塞保存。
+   */
+  suggestModel(
+    input: ModelSuggestionRequest,
+    options?: WriteOptions,
+  ): Promise<WriteResult<ModelSuggestionResponse>>;
   usage(options?: ReadOptions): Promise<ReadResult<AiUsageResponse>>;
 }
 

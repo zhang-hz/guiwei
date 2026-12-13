@@ -4,6 +4,20 @@
 
 ## Properties
 
+### cdnBaseUrl?
+
+```ts
+readonly cdnBaseUrl?: string;
+```
+
+公开 CDN 基址（部署配置 `CDN_BASE_URL`）。
+
+#### Remarks
+
+只影响 `FileAccessService.fileUrl` 生成的地址；未配置时保持同源私有路径。
+
+***
+
 ### codec?
 
 ```ts

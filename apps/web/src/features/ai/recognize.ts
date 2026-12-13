@@ -262,12 +262,11 @@ export function recognizeOutcome(response: RecognizeResponse): RecognizeOutcome 
   };
 }
 
-/** 从归一结果生成表单徽标文案；失败与手动不显示置信度。 */
+/** 从归一结果生成表单徽标文案；任何状态都不展示置信度。 */
 export function recognizeBadge(outcome: RecognizeOutcome | null): RecognizeBadge {
   if (!outcome) return { tone: "manual", text: "手动填写" };
   if (outcome.status === "recognized" && outcome.draft) {
-    const confidence = Math.round(outcome.draft.confidence * 100);
-    return { tone: "ai", text: `AI 识别 · ${confidence}%` };
+    return { tone: "ai", text: "信息已填入" };
   }
   if (outcome.status === "manual") {
     return { tone: "manual", text: "已退出 AI · 手动填写" };

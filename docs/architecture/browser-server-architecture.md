@@ -292,17 +292,19 @@ iPhone/iPad/PC 是同一个 B/S 客户端的三个平台外壳，不是三套客
 |------|--------|------|
 | `/`、`/static/*` | 服务器 ops 的宿主 Caddy 静态文件（PWA 构建产物） | SPA fallback 到 `index.html`；入口 `index.html` 与 `sw.js` 为 `no-cache`；`/static/*` 为 `public` 目录直出的无 hash 静态图片 |
 | `/assets/*` | 阿里云 CDN（源站=主站；故障可回退同源） | 仅带内容 hash 的构建产物；CDN 回源/跨域头/版本目录与保留策略见[静态资源版本管理](./operations/static-asset-versioning.md) |
+| `/api/v1/cdn/*` | 阿里云 CDN（源站=主站） | 公开媒体/模型资产能力 URL；无会话，UUID/sha256 即读取权限；CORS `*`、CORP `cross-origin`、immutable；见[媒体与模型](./backend/media-and-models.md) §6 |
 | `/api/v1/*` | `api` 容器 | JSON REST；`Cache-Control: private, no-store`（除明确可缓存项） |
 | `/api/v1/jobs/:id/events` | `api` 容器（SSE） | 关闭代理缓冲、延长读超时、禁压缩 |
-| `/api/v1/media/:fileId/content` | `api` 容器（受控下载） | 内容寻址不可变内容；鉴权后流式返回；不暴露磁盘路径；不设公开 `/media/*` 直出 |
+| `/api/v1/media/:fileId/content`、`/api/v1/model-assets/:sha256` | `api` 容器（私有鉴权下载） | 内容寻址不可变内容；未认证 401、跨家庭/不可见 404；不暴露磁盘路径；导出归档只走该私有路由；公开分发走 `/api/v1/cdn/*` |
 | `/docs/*` | 文档站静态产物（`/srv/example-prod/docs`） | 服务器 ops 的宿主 Caddy 读取；与产品构建解耦（§9.4） |
 
 运行面：服务器 ops 的宿主 Caddy（TLS/路由）+ `api`/`worker` 容器 + 可选 `renderer` override（Playwright WebKit，仅由 worker 调用）+ PostgreSQL；`ops` 为宿主单一入口；OSS 承载全量备份。队列、文件存储与渲染的取舍见[备选方案与取舍](./alternatives-and-tradeoffs.md)，运行细节见[系统架构](./system-architecture.md) §3。
 
 ### 9.2 同源的理由
 
-- Cookie、CSRF、CSP 配置最简；不需要 CORS 与预检，也不存在 `SameSite=None` 在 iOS 上的第三方 Cookie 问题。
+- Cookie、CSRF、CSP 配置最简；业务请求不需要 CORS 与预检，也不存在 `SameSite=None` 在 iOS 上的第三方 Cookie 问题。站点 `/assets/**` 与公开能力 URL 是跨源读取面，公开能力 URL 只读且无凭据。
 - PWA `scope`、Service Worker 与 API 同源，缓存与鉴权行为可预测。
+- 站点 `/assets/**` 与公开能力 URL 是跨源读取面：公开能力 URL 只读、无凭据、CORS `*`，不携带 Cookie；业务写请求、SSE 与导出归档仍保持同源或私有鉴权。
 - 若未来必须拆域：API 子域 + 精确白名单 CORS + `Access-Control-Allow-Credentials`，且需重新评估 Cookie 策略；这是成本项，不是默认选项。
 
 ### 9.3 缓存与版本
@@ -315,6 +317,8 @@ iPhone/iPad/PC 是同一个 B/S 客户端的三个平台外壳，不是三套客
 | Service Worker 脚本 | `no-cache`，更新即生效 |
 | 业务 API | `private`，按资源给 ETag；不进入共享缓存 |
 | 自托管字体（`/assets/fonts/*.woff2`，带内容 hash） | 长期缓存（immutable）；同源与 CDN 响应都进入 Service Worker 缓存（cache-first），受运行时 LRU 上限约束 |
+| 公开媒体/模型资产能力 URL（`/api/v1/cdn/*`） | `public, max-age=31536000, immutable`；CDN 边缘缓存至 TTL，删除后经 `ops cdn refresh` 失效；浏览器按内容寻址缓存，Service Worker 对跨域资产不写入会话或凭据 |
+| 私有媒体/模型资产路由（`/api/v1/media/*`、`/api/v1/model-assets/*`） | `private, max-age=31536000, immutable`；只进入浏览器缓存，不经共享 CDN；导出归档走私有路由 |
 | 缩略图/五视图（内容寻址） | 长期缓存；客户端可存 Cache Storage/OPFS，容量有上限与 LRU |
 | 模型 IR v2（JSON） | 按内容身份缓存，共享渲染核构建几何；不执行作者源码，不缓存网格模型文件 |
 
@@ -347,21 +351,21 @@ iPhone/iPad/PC 是同一个 B/S 客户端的三个平台外壳，不是三套客
 
 **首屏加载策略**：入口 HTML 一次引用全部静态构建资源——全部页面 JS（含 3D、扫码、模型工作室与管理台）、入口 CSS、图标与首屏必需静态图；路由切换只做渲染与数据查询，不产生代码请求；字体仅在命中尚未下载的层时按需请求，不使用路由级 `lazy()`/按页动态 `import()`。生产构建保留入口、模块运行时、三方 vendor、按域拆分的应用 chunk 与渲染 Worker 脚本，CSS 合并为 1 个文件；字体为 `assets/fonts` 下 3 个 woff2（core 由入口 HTML preload，ui/ext 按 `unicode-range` 按需），JS/CSS 生成 `.br`。图片与运行时数据不做全量 preload，首页不预取海报，只有柜体深链按路由注入单张海报。首屏预算、资源数与切换时延由包体/性能门禁验证，目标值不作为已取得收益表述。
 
-**部署边界**：入口文档 `index.html`、Service Worker `sw.js`、Web App Manifest `manifest.webmanifest`、品牌图标与 `static/` 静态图片必须由主站根路径提供——Service Worker 要求同源、manifest 的 `scope`/`start_url` 以站点为基准、无 hash 图片由 HTML 以根路径引用。CDN 只承载 `assets/**` 这类带 hash 的构建产物——自托管字体位于 `assets/fonts/**`（带内容 hash、一年 immutable），随 `/assets/**` 由 CDN 分发；CSP 的 `font-src` 放行本站与 CDN 源。Service Worker 对字体请求例外地做跨源 cache-first 缓存，其余跨域资源仍直接放行。
+**部署边界**：入口文档 `index.html`、Service Worker `sw.js`、Web App Manifest `manifest.webmanifest`、品牌图标与 `static/` 静态图片必须由主站根路径提供——Service Worker 要求同源、manifest 的 `scope`/`start_url` 以站点为基准、无 hash 图片由 HTML 以根路径引用。CDN 承载两类资源：`assets/**` 这类带 hash 的构建产物，以及公开媒体/模型资产能力 URL `/api/v1/cdn/**`。自托管字体位于 `assets/fonts/**`（带内容 hash、一年 immutable），随 `/assets/**` 由 CDN 分发；公开能力 URL 以 fileId/sha256 为身份，不进入站点版本目录。CSP 的 `font-src`、`script-src`、`style-src` 放行本站与 CDN 源，`img-src` 与 `connect-src` 还必须放行 CDN 源以加载图片与模型资产。Service Worker 对字体请求例外地做跨源 cache-first 缓存；公开能力 URL 的图片与模型资产由 `<img>`、manifest `fetch` 直接消费，不依赖会话 Cookie。
 
 **压缩边界**：构建为 `assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退。CDN 需把 `Accept-Encoding` 传到边缘/源站或自行启用 Brotli，并按编码变体缓存（保留 `Vary: Accept-Encoding`）；CDN 配置由 `ops cdn` 管理，入口压缩配置由服务器 ops 维护。
 
-**CDN 基址注入**：构建期环境变量 `VITE_ASSET_BASE_URL`（http(s) 绝对 URL 或以 `/` 开头的路径，末尾 `/` 自动补全）写入 Vite `base`；默认空值即 `/`，同源部署行为不变。自定义 base 下，`public` 目录资源通过 `renderBuiltUrl` 固定为主站根路径，不会被错误地指向 CDN。开发/预览服务器始终使用 `/`，避免本地联调被跨域资源干扰。
+**CDN 基址注入**：构建期环境变量 `VITE_ASSET_BASE_URL`（http(s) 绝对 URL 或以 `/` 开头的路径，末尾 `/` 自动补全）写入 Vite `base`；默认空值即 `/`，同源部署行为不变。自定义 base 下，`public` 目录资源通过 `renderBuiltUrl` 固定为主站根路径，不会被错误地指向 CDN。开发/预览服务器始终使用 `/`，避免本地联调被跨域资源干扰。API 运行配置 `CDN_BASE_URL` 独立于该构建键：非空时服务端生成公开媒体/模型资产能力 URL，空值时回落同源私有路由；两者可指向同一 CDN 域名，但互不推导。
 
-**CDN 侧要求**：`assets/**` 设 `Cache-Control: public, max-age=31536000, immutable` 并正确回源；模块脚本与图片按 CORS 抓取，需 `Access-Control-Allow-Origin` 精确允许站点域名（不需要 credentials/CORS 通配）；主站 `index.html` 与 `sw.js` 保持 `no-cache`。Service Worker 对跨域请求直接放行，不缓存 CDN 资源，避免双份缓存与跨域缓存污染；唯一例外是字体（`destination === "font"`），按 cache-first 写入运行时缓存以保证离线字形统一（§9.3）。CDN 需保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）或按编码变体建缓存键，使 br 优先、gzip 回退；压缩与回源策略由 `ops cdn` 管理。
+**CDN 侧要求**：`assets/**` 与 `/api/v1/cdn/**` 设 `Cache-Control: public, max-age=31536000, immutable` 并正确回源；模块脚本与图片按 CORS 抓取，站点 `/assets/**` 需 `Access-Control-Allow-Origin` 精确允许站点域名（不需要 credentials），公开媒体/模型资产能力 URL 使用 `Access-Control-Allow-Origin: *`（无凭据）；两类资源均需 `Cross-Origin-Resource-Policy: cross-origin` 与 `X-Content-Type-Options: nosniff`。主站 `index.html` 与 `sw.js` 保持 `no-cache`。Service Worker 对跨域字体请求做 cache-first；公开能力 URL 的图片与模型资产按前端内容寻址缓存策略处理，不写入会话或凭据。CDN 需保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）或按编码变体建缓存键，使 br 优先、gzip 回退；压缩与回源策略由 `ops cdn` 管理。
 
 **CDN 与版本管理（部署契约）**：
 
-- `/assets/**`（带内容 hash）经 CDN 分发；入口 `index.html`、`sw.js`、`manifest.webmanifest`、无 hash 的 `static/**` 由主站提供，保证 Service Worker 同源与 manifest `scope` 语义。
+- `/assets/**`（带内容 hash）与公开媒体/模型资产能力 URL `/api/v1/cdn/**` 经 CDN 分发；入口 `index.html`、`sw.js`、`manifest.webmanifest`、无 hash 的 `static/**` 由主站提供，保证 Service Worker 同源与 manifest `scope` 语义。公开能力 URL 以 fileId/sha256 为身份，跨站点版本存在，不随 `current` 切换。
 - 公网站点采用版本目录 `site/releases/<version>/` + `releases.json` 清单 + `current`/`previous` 指针；发布时把历史 hash 资源硬链接进新版本（同 inode 共享，不重复占盘）；`current`/`previous` 不删除，其余按[静态资源版本管理](./operations/static-asset-versioning.md)的保留策略清理；回滚即原子切换 `current`。
 - 发布只有一条公网路径：`ops deploy --release <release-id>`。标准来源是 GitHub Actions 在语义化 tag 上构建并上传的 GitHub Release；GitHub Release 链未启用时，使用开发/构建机 `ops ci` 构建、经受控通道暂存到目标根目录 `releases/<release-id>/` 的同口径本地包。两类来源都必须先校验 `SHA256SUMS`、`build-info` 与 commit/tag 绑定，再由 `ops deploy` 完成版本目录、清单、保留清理与原子切换。禁止手工复制旧 assets、手工改清单或手工切 `current`。
 - 站点切换就是 CDN 的“切站”：入口 `index.html` 从主站读取并指向新版本 hash 资源，`/assets/**` 内容不可变，CDN 按 URL 命中或回源即可，不需要删除域名或改 DNS；发布验收用 `ops cdn verify` 核对入口资源引用、回源摘要、缓存头与规则权重；br 编码与 `Vary` 另行按响应头复核。
-- CDN 基址在构建期注入；未配置时构建为同源 `/`，入口始终由主站提供，因此 CDN 故障不阻断站点主流程。
+- CDN 基址在构建期注入；未配置时构建为同源 `/`，入口始终由主站提供，因此 CDN 故障不阻断站点入口与 API；已下发的公开能力 URL 不自动回退同源，图片/模型资产按加载失败处理。
 
 详见[静态资源版本管理](./operations/static-asset-versioning.md)。
 

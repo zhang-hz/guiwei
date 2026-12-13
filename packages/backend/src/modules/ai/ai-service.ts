@@ -1,5 +1,5 @@
 /**
- * AI 运行时能力服务：拍照识别（add_item）、找物解析/回答（find.parse/find.answer）、用量与配额。
+ * AI 运行时能力服务：拍照识别（add_item）与找物解析/回答（find.parse/find.answer）。
  *
  * 职责：三层可用性判定 → 配额消耗 → AI 缓存 → Provider 调用（Harness 网关/Mock）→ 结构化
  * 输出校验 → 用量记账。运行时 AI 只有两种合法结果：真实结果（`usedAI=true` 且非空）或明确
@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import {
   RecognizedDraft,
   type AiSearchResponse as AiSearchResponseType,
-  type AiUsageResponse,
+  type ModelSuggestionResponse,
   type RecognizeResponse,
   type SearchHit,
 } from '@guiwei/shared';
@@ -31,8 +31,9 @@ import {
   aiForbidden,
   aiImageUnreadable,
   aiQuotaExceeded,
-  aiRateLimited,
   aiUnavailable,
+  outputInvalidError,
+  providerFailureError,
 } from './errors.js';
 import {
   readCachedParse,
@@ -40,22 +41,27 @@ import {
   stableJson,
   type CachedProviderMeta,
 } from './cache-payload.js';
-import { AI_OUTPUT_TOKEN_BUDGETS, aiGenerationParams, appendRecognizeOutputContract, responseSchemaFor } from './prompt.js';
+import {
+  AI_OUTPUT_TOKEN_BUDGETS,
+  aiGenerationParams,
+  appendRecognizeOutputContract,
+  responseSchemaFor,
+} from './prompt.js';
+import { runModelSuggestion } from './model-suggestion.js';
+import { RECOGNIZE_SYSTEM_PROMPT, RECOGNIZE_USER_PROMPT, normalizeRecognizedDraft } from './recognize-output.js';
 import { extractJsonValue } from './structured-output.js';
 import {
   consumeQuota,
-  countUsageByCapability,
   currentPeriod,
   insertUsage,
-  listQuotas,
-  periodRange,
   putCachedResponse,
   takeCachedResponse,
 } from './repository.js';
 import type {
   AiAvailability,
   AiImageLoaderPort,
-  AiProviderFailure,
+  AiModelSnapshotPort,
+  AiProviderCallOptions,
   AiProviderPort,
   AiProviderRequest,
   AiProviderResult,
@@ -64,95 +70,22 @@ import type {
   AiUsageRecord,
   RuntimeAiCapability,
 } from './types.js';
-import { AI_CACHE_TTL_MS, AI_DEFAULT_MONTHLY_QUOTA, AI_OUTPUT_SCHEMA_VERSION, AI_PROMPT_VERSIONS } from './types.js';
+import {
+  AI_CACHE_TTL_MS,
+  AI_DEFAULT_MONTHLY_QUOTA,
+  AI_OUTPUT_SCHEMA_VERSION,
+  AI_PROMPT_VERSIONS,
+} from './types.js';
 
 // 缓存载荷读取已拆到 `cache-payload.ts`（控制单文件规模）；保留再导出以维持既有导入路径。
 export { readCachedParse, readCachedRecognize } from './cache-payload.js';
 
-/**
- * 识别系统提示：字段名必须与共享 `RecognizedDraft` 完全一致。
- *
- * @remarks 模型（实测 DeepSeek Flash）在只给自然语言字段名时会自行翻译键名（如「名称」），
- * 导致服务端 schema 校验失败并把可用识别结果整体判为失败。这里把 JSON 字段契约写进提示，
- * 并在 {@link normalizeRecognizedDraft} 补齐可空字段，避免把「字段缺失」误判为「识别失败」。
- */
-export const RECOGNIZE_SYSTEM_PROMPT = [
-  '你是家庭收纳助手。根据照片识别物品，只输出一个 JSON 对象，不要输出 Markdown、解释或多余文本。',
-  '字段名必须严格使用以下英文键（不得翻译成中文，不得改名，不得增删字段）：',
-  '{"name":string|null,"category":string|null,"color":string|null,',
-  '"sizeCm":[number,number,number]|null,"specs":[{"label":string,"value":string}],',
-  '"packaging":null,"tags":string[],"confidence":number,"modelSuggestion":null,',
-  '"locationSuggestion":null,"warnings":string[]}',
-  'sizeCm 为厘米 [长,宽,高]；无法判断的字段用 null；specs/tags/warnings 无内容时用空数组；',
-  'modelSuggestion 与 locationSuggestion 必须固定输出 null（模型/位置建议由服务端计算，不要输出文字建议）；',
-  'confidence 为 0–1；不臆造品牌、型号与规格。',
-].join('\n');
-
-/** 识别用户提示（与系统提示配合，明确字段契约）。 */
-export const RECOGNIZE_USER_PROMPT =
-  '识别照片中的物品，按系统提示的英文字段输出 JSON：名称、分类、颜色、尺寸(cm)、规格、标签、置信度与警告。';
-
-/** `RecognizedDraft` 中可空字段：模型省略时补 null，不伪造内容。 */
-const NULLABLE_DRAFT_FIELDS = [
-  'name',
-  'category',
-  'color',
-  'sizeCm',
-  'packaging',
-  'modelSuggestion',
-  'locationSuggestion',
-] as const;
-
-/**
- * 归一识别输出：解包单元素 `items` 包裹，并为模型省略的可空字段补 null。
- *
- * @param raw Provider 返回 JSON 解析结果。
- * @returns 供 `RecognizedDraft.safeParse` 校验的对象；非对象原样返回由 schema 拒绝。
- */
-export function normalizeRecognizedDraft(raw: unknown): unknown {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return raw;
-  }
-  const record = raw as Record<string, unknown>;
-  const items = record['items'];
-  if (Array.isArray(items) && items.length === 1 && typeof items[0] === 'object' && items[0] !== null) {
-    return normalizeRecognizedDraft(items[0]);
-  }
-  const draft: Record<string, unknown> = { ...record };
-  for (const field of NULLABLE_DRAFT_FIELDS) {
-    if (draft[field] === undefined) {
-      draft[field] = null;
-    }
-  }
-  for (const field of ['specs', 'tags', 'warnings'] as const) {
-    if (draft[field] === undefined) {
-      draft[field] = [];
-    }
-  }
-  // 模型偶尔把「建议位置/建议模型」输出成自然语言字符串；服务端契约只接受结构化引用，
-  // 字符串无法安全落位，按「无建议」处理（不丢名称/分类等真实识别结果）。
-  const locationSuggestion = draft['locationSuggestion'];
-  if (
-    locationSuggestion !== null &&
-    (typeof locationSuggestion !== 'object' ||
-      Array.isArray(locationSuggestion) ||
-      !('roomId' in locationSuggestion) ||
-      !('cabinetId' in locationSuggestion))
-  ) {
-    draft['locationSuggestion'] = null;
-  }
-  const modelSuggestion = draft['modelSuggestion'];
-  if (
-    modelSuggestion !== null &&
-    (typeof modelSuggestion !== 'object' ||
-      Array.isArray(modelSuggestion) ||
-      !('modelId' in modelSuggestion) ||
-      !('revision' in modelSuggestion))
-  ) {
-    draft['modelSuggestion'] = null;
-  }
-  return draft;
-}
+// 识别输出契约与归一已拆到 `recognize-output.ts`；保留再导出以维持既有导入路径。
+export {
+  RECOGNIZE_SYSTEM_PROMPT,
+  RECOGNIZE_USER_PROMPT,
+  normalizeRecognizedDraft,
+} from './recognize-output.js';
 
 /** 计算稳定请求哈希（缓存键输入；不含用户正文的持久化，只存哈希）。 */
 function requestHash(values: readonly string[]): Buffer {
@@ -173,33 +106,6 @@ export function fallbackKeywords(q: string): string[] {
   return parts.length === 0 ? [q.trim()] : parts.slice(0, 8);
 }
 
-/**
- * Provider 失败 → 稳定错误码。
- *
- * @param failure Provider 失败结果（分类来自 Harness 网关）。
- * @returns 429 `RATE_LIMITED` 或 503 `AI_UNAVAILABLE`；不携带上游正文。
- */
-function providerFailureError(failure: AiProviderFailure) {
-  if (failure.kind === 'rate_limited') {
-    return aiRateLimited();
-  }
-  if (failure.kind === 'invalid_response') {
-    return aiUnavailable('AI 模型输出不符合契约（输出非法）');
-  }
-  return aiUnavailable('AI Provider 调用失败或超时');
-}
-
-/** 结构化输出非法（JSON 解析失败/schema 校验失败/回答为空）→ 503。 */
-function outputInvalidError(stage: 'json' | 'schema' | 'empty-answer') {
-  const detail =
-    stage === 'json'
-      ? 'AI 输出不是合法 JSON，未返回结果'
-      : stage === 'schema'
-        ? 'AI 输出不符合结构契约，未返回结果'
-        : 'AI 未生成有效答案，未返回结果';
-  return aiUnavailable(detail);
-}
-
 /** AI 能力服务构造选项。 */
 export interface AiCapabilityServiceOptions {
   readonly uow: UnitOfWork;
@@ -207,50 +113,10 @@ export interface AiCapabilityServiceOptions {
   readonly search: AiSearchPort;
   /** 参考图片加载端口（识别需要图片 data URL；缺省时识别返回 503，不降级）。 */
   readonly imageLoader?: AiImageLoaderPort;
+  /** 模型索引端口（模型建议需要请求内可见模型快照；缺省时建议返回 503，不降级）。 */
+  readonly modelSnapshot?: AiModelSnapshotPort;
   readonly now?: () => Date;
   readonly logger?: AppLogger;
-}
-
-/** 用量与配额服务。 */
-export class AiUsageService {
-  private readonly uow: UnitOfWork;
-  private readonly now: () => Date;
-
-  public constructor(options: { readonly uow: UnitOfWork; readonly now?: () => Date }) {
-    this.uow = options.uow;
-    this.now = options.now ?? (() => new Date());
-  }
-
-  /**
-   * 读取家庭 AI 用量与配额快照（不做 AI 调用）。
-   *
-   * @param scope 家庭作用域。
-   * @param availability 三层可用性。
-   * @returns 共享 `AiUsageResponse` DTO。
-   */
-  public async snapshot(scope: FamilyScope, availability: AiAvailability): Promise<AiUsageResponse> {
-    const now = this.now();
-    const period = currentPeriod(now);
-    const range = periodRange(now);
-    const data = await this.uow.run(scope, { requestId: 'ai.usage.snapshot' }, async (tx) => ({
-      quotas: await listQuotas(tx, scope.familyId, period),
-      usage: await countUsageByCapability(tx, scope.familyId, range.start),
-    }));
-    const capabilities = Object.keys(AI_DEFAULT_MONTHLY_QUOTA) as RuntimeAiCapability[];
-    return {
-      periodStart: range.start.toISOString().slice(0, 10),
-      periodEnd: range.end.toISOString().slice(0, 10),
-      resetAt: range.resetAt.toISOString(),
-      byCapability: capabilities.map((capability) => {
-        const quota = data.quotas.get(capability);
-        const limit = quota?.limit ?? AI_DEFAULT_MONTHLY_QUOTA[capability];
-        const used = quota?.used ?? data.usage.get(capability) ?? 0;
-        return { capability, used, quota: limit, remaining: Math.max(0, limit - used) };
-      }),
-      enabled: availability.deploymentEnabled && availability.familyEnabled,
-      memberAvailable: availability.memberAvailable,
-    };
-  }
 }
 
 /** AI 能力服务。 */
@@ -259,6 +125,7 @@ export class AiCapabilityService {
   private readonly provider: AiProviderPort | null;
   private readonly search: AiSearchPort;
   private readonly imageLoader: AiImageLoaderPort | undefined;
+  private readonly modelSnapshot: AiModelSnapshotPort | undefined;
   private readonly now: () => Date;
   private readonly logger: AppLogger | undefined;
 
@@ -267,6 +134,7 @@ export class AiCapabilityService {
     this.provider = options.provider;
     this.search = options.search;
     this.imageLoader = options.imageLoader;
+    this.modelSnapshot = options.modelSnapshot;
     this.now = options.now ?? (() => new Date());
     this.logger = options.logger;
   }
@@ -449,6 +317,39 @@ export class AiCapabilityService {
     });
     await this.recordProviderOutcome(scope, 'add_item', result, 'ai.recognize', undefined, 1);
     return { mode: 'draft', fallback: null, draft, usedAI: true };
+  }
+
+  /**
+   * 模型建议：委托 `model-suggestion.ts` 执行请求内索引与 `item.model.find` 工具循环。
+   *
+   * @param scope 家庭作用域。
+   * @param availability 三层可用性。
+   * @param input 合并后的草稿名称、分类与标签。
+   * @returns 建议或合法空结果（`suggestion=null` + 稳定 `reason`）。
+   * @throws {@link AiDomainError} 403 未授予、503 AI 不可用/Provider 失败/输出非法/索引超限。
+   * @remarks 不新增配额种类、不额外消耗 `add_item` 配额：Provider 用量记入 `add_item`。
+   */
+  public async suggestModel(
+    scope: FamilyScope,
+    availability: AiAvailability,
+    input: { readonly name: string; readonly category?: string | null; readonly tags: readonly string[] },
+  ): Promise<ModelSuggestionResponse> {
+    return runModelSuggestion(
+      {
+        provider: this.provider,
+        modelSnapshot: this.modelSnapshot,
+        logger: this.logger,
+        callProvider: (scopeValue, capability, prompt, options) =>
+          this.callProvider(scopeValue, capability, prompt, options),
+        recordProviderOutcome: (scopeValue, capability, result, requestId, forcedStatus, expectedImageCount) =>
+          this.recordProviderOutcome(scopeValue, capability, result, requestId, forcedStatus, expectedImageCount),
+        logOutputRejected: (capability, result, reason, issuePaths, outputBudget) =>
+          this.logOutputRejected(capability, result, reason, issuePaths, outputBudget),
+      },
+      scope,
+      availability,
+      input,
+    );
   }
 
   /**
@@ -688,31 +589,46 @@ export class AiCapabilityService {
     }
   }
 
-  /** 调用 Provider（纯文本/结构化）。 */
+  /**
+   * 调用 Provider（纯文本/结构化；可选工具循环）。
+   *
+   * @param scope 家庭作用域。
+   * @param capability 路由与用量归属能力（模型建议复用 `add_item`）。
+   * @param prompt 系统/用户提示与可选图片。
+   * @param options 覆盖 Prompt 版本、输出 Schema、生成参数、工具声明与工具轮次。
+   * @returns Provider 成功或失败结果（失败不抛异常，由能力映射为 Problem）。
+   */
   private async callProvider(
     scope: FamilyScope,
     capability: RuntimeAiCapability,
     prompt: { readonly system: string; readonly user: string; readonly image?: { mediaType: string; base64: string } },
+    options: AiProviderCallOptions = {},
   ): Promise<AiProviderResult> {
     const provider = this.provider;
     if (provider === null) {
       return { ok: false, kind: 'unavailable', message: 'AI Provider 未装配', latencyMs: 0, provider: null, model: null, callVersion: null };
     }
     const promptVersion =
-      capability === 'add_item' ? AI_PROMPT_VERSIONS.recognize : capability === 'find.parse' ? AI_PROMPT_VERSIONS.parse : AI_PROMPT_VERSIONS.answer;
+      options.promptVersion ??
+      (capability === 'add_item'
+        ? AI_PROMPT_VERSIONS.recognize
+        : capability === 'find.parse'
+          ? AI_PROMPT_VERSIONS.parse
+          : AI_PROMPT_VERSIONS.answer);
+    const appendOutputContract = options.appendOutputContract ?? capability === 'add_item';
+    const tools =
+      options.tools ?? (capability === 'add_item' ? [WEB_SEARCH_TOOL_DECLARATION] : []);
     const request: AiProviderRequest = {
       capability,
       promptVersion,
       outputSchemaVersion: AI_OUTPUT_SCHEMA_VERSION,
-      // 输出上限按能力配置（见 `prompt.ts`）：识别给推理+草稿 JSON 留余量，解析/回答保持较小上限。
-      generationParams: aiGenerationParams(capability),
+      generationParams: options.generationParams ?? aiGenerationParams(capability),
       messages: [
         {
           role: 'system',
           // 识别在系统提示后追加字段契约与 JSON 示例：DeepSeek 的 `json_object` 只保证「是 JSON」，
           // 字段名/可空约束必须由提示给出（生产实测模型会自造中文键）。
-          content:
-            capability === 'add_item' ? appendRecognizeOutputContract(prompt.system) : prompt.system,
+          content: appendOutputContract ? appendRecognizeOutputContract(prompt.system) : prompt.system,
         },
         {
           role: 'user',
@@ -723,9 +639,10 @@ export class AiCapabilityService {
         },
       ],
       // 结构化能力使用共享 schema 的真实 JSON Schema；纯文本答案不约束。
-      responseSchema: responseSchemaFor(capability),
-      // 添加/补全类能力声明只读联网参考（ADR-137）；Provider 侧单轮执行，失败降级跳过。
-      ...(capability === 'add_item' ? { tools: [WEB_SEARCH_TOOL_DECLARATION] } : {}),
+      responseSchema: options.responseSchema === undefined ? responseSchemaFor(capability) : options.responseSchema,
+      ...(tools.length === 0 ? {} : { tools }),
+      ...(options.toolHandlers === undefined ? {} : { toolHandlers: options.toolHandlers }),
+      ...(options.maxToolRounds === undefined ? {} : { maxToolRounds: options.maxToolRounds }),
       familyId: scope.familyId,
     };
     const startedAt = this.now().getTime();
@@ -752,6 +669,7 @@ export class AiCapabilityService {
    * @param result Provider 成功返回（输出不合契约）。
    * @param reason `json` 表示无法解析为 JSON，`schema` 表示解析成功但字段不符合 schema。
    * @param issuePaths schema 校验失败的字段路径（只含字段名，不含取值）。
+   * @param outputBudget 输出 token 预算；省略时按能力默认值（模型建议复用 `add_item` 但预算不同）。
    * @remarks 只记录长度、token、结束原因与字段路径；正文与图片数据一律不进入日志。
    */
   private logOutputRejected(
@@ -759,6 +677,7 @@ export class AiCapabilityService {
     result: AiProviderSuccess,
     reason: 'json' | 'schema',
     issuePaths?: readonly string[],
+    outputBudget = AI_OUTPUT_TOKEN_BUDGETS[capability],
   ): void {
     this.logger?.warn(
       {
@@ -768,7 +687,7 @@ export class AiCapabilityService {
         finishReason: result.finishReason ?? 'unknown',
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
-        outputBudget: AI_OUTPUT_TOKEN_BUDGETS[capability],
+        outputBudget,
         textLength: result.text.length,
         reason,
         ...(issuePaths === undefined ? {} : { issuePaths: issuePaths.join(',') }),
@@ -837,9 +756,4 @@ export class AiCapabilityService {
 /** 创建 AI 能力服务。 */
 export function createAiCapabilityService(options: AiCapabilityServiceOptions): AiCapabilityService {
   return new AiCapabilityService(options);
-}
-
-/** 创建 AI 用量服务。 */
-export function createAiUsageService(options: { readonly uow: UnitOfWork; readonly now?: () => Date }): AiUsageService {
-  return new AiUsageService(options);
 }

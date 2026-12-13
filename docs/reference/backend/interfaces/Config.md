@@ -36,6 +36,20 @@ readonly catalog: CatalogConfig;
 
 ***
 
+### cdnBaseUrl
+
+```ts
+readonly cdnBaseUrl: string | undefined;
+```
+
+公开 CDN 基址（`CDN_BASE_URL`）；未配置时为空。
+
+#### Remarks
+
+只用于生成图片/模型资产的公开能力 URL；认证、Cookie 与私有下载仍走 `PUBLIC_ORIGIN`。
+
+***
+
 ### context
 
 ```ts

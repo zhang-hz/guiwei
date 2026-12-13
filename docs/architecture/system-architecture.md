@@ -16,11 +16,12 @@
 
 ```
 家庭成员（iPhone 主屏 PWA / iPad / 桌面浏览器 / PC 管理台）
-        │ HTTPS（同源：静态资源 + /api/v1 + SSE）
+        │ HTTPS（业务同源：/api/v1 + SSE；站点 /assets 与公开媒体/模型资产经 CDN）
         ▼
    服务器 ops 的宿主 Caddy（交付面外；TLS、HTTP→HTTPS、路由、安全响应头）
         ├─ 浏览器应用（PWA 静态产物 /srv/example-prod/site/current + current 指针）
         ├─ 知识文档站（VitePress 静态产物 /srv/example-prod/docs）
+        ├─ /assets/** 与 /api/v1/cdn/** → 阿里云 CDN（交付面；源站为主站）
         └─ /api、/healthz、/readyz → 127.0.0.1:3000
         ▼
    api 容器（HTTP/SSE、鉴权、业务）────┐
@@ -36,7 +37,7 @@
 ```
 
 - **B/S 形态**：浏览器是表现与交互层，服务端是身份、业务规则与数据的权威。
-- **同源部署**：PWA 与 API 同域名，`/api/v1` 前缀；Cookie、CSP、SSE 简单；无需 CORS。
+- **同源部署**：PWA 与 API 同域名，`/api/v1` 前缀；Cookie、CSP、SSE 简单；业务 API 无需 CORS，公开媒体/模型资产能力 URL 允许跨源无凭据读取。
 - **应用栈基线**：`api`、`worker`、`postgres`；`renderer` 由可选 compose override 启用，渲染与任务消费的故障/内存峰值不拖垮 HTTP 入口。公网入口由服务器 ops 的宿主 Caddy 承载，不进入应用栈或发布产物。
 - **文档站**：VitePress 构建为静态产物，落在 `/srv/example-prod/docs`，由服务器 ops 的宿主 Caddy 以独立路径提供；只包含知识型文档，文档构建失败不阻断产品发布。
 
@@ -53,6 +54,7 @@
 | `renderer` | 五视图与缩略图渲染：Playwright WebKit，受控输入、独立内存上限（1G） | 容器（可选 override） | 否（产物落 MediaStore） |
 | `postgres` | 业务数据、会话、jobs、runs、run_steps、审计、检索索引 | 容器 + 数据卷 | **是** |
 | `files` | 内容寻址文件（照片/参考源/缩略图/五视图） | 主机目录或数据卷 | **是** |
+| `cdn` | 站点 `/assets/**` 与公开媒体/模型资产能力 URL 的边缘缓存；回源主站 | 阿里云 CDN（交付面） | 边缘副本 |
 | `ops` | 宿主单一运维入口：部署、回滚、备份、校验、演练、恢复、清理、状态 | 宿主脚本 + systemd | 状态/历史在宿主目录 |
 | 宿主入口 | TLS、HTTP→HTTPS、静态/文档路由、`/api` 反代、CSP 与安全响应头 | 服务器 ops 的宿主 Caddy（交付面外） | 证书与配置不在本仓库 |
 | 外部 AI/目录 | 识别、找物、模型生成/评价、联网搜索、条码查询 | 外部 HTTPS API | 否（可关闭） |
@@ -76,7 +78,7 @@
 | 家庭与权限 | 认证、Passkey/密码/恢复码、手机扫码登录、会话、家庭/成员/角色、邀请、偏好、AI 可用性 | audit |
 | 空间与摆放 | 房间、柜子、结构 JSON、格位物化、位置树、结构迁移 | families、placement |
 | 物品/容器/库存 | 物品、集合、容器、移动、待归位/回收站、借还、库存/批次/流水、低库存/临期派生 | spaces、media、models |
-| 商品目录 | 家庭商品、条码解析、第三方适配与缓存（P1） | items、media |
+| 商品目录 | 家庭商品、条码解析、ShowAPI 66-22 适配、永久正缓存与 7 天负缓存、商品图准备、第三方目录只读与硬删除 | items、media |
 | 模型与媒体 | Clay 模型（Source/IR v2 revision、当前发布指针、系统发行物）、生成管线（编译/技术门禁/渲染/评价/预览确认）、文件上传/MediaStore/GC | media、jobs、Harness、renderer |
 | 检索 | 索引物化、关键词/混合检索、建议词 | items、inventory（读模型） |
 | AI/Harness | `packages/harness`、AI 网关、Provider、配额/成本、Prompt/Schema 注册表、工具协议 | search、media、models、jobs |
@@ -146,6 +148,8 @@ api: 自动激活 Harness Profile → 内存 Run
 失败 → 返回明确错误；用户可改用手动填表或关键词检索
 ```
 
+- AI 新建物品时，服务端以全量模型索引（短码 + 名称）和只读工具 `item.model.find` 生成模型建议（最多 3 轮/4 次/8 秒），最终只返回 `code`；服务端校验模型可见、已发布、当前 revision 与置信度后作为默认预选，物品保存成功后 best-effort 绑定，失败不回滚。手动新建不自动选模型。
+
 ### 5.5 模型生成（异步长任务）
 
 API 校验目标与可选参考并创建持久任务 → Worker 通过 Harness 依次推进 `authoring → validating → compiling → rendering → reviewing → drafting` 六个阶段 → 模型在阶段内自主使用 5 个工具（`clay.docs.read`、`clay.source.read`、`clay.compile`、`clay.render`、`clay.source.submit`）→ 生成五视图并做 AI 多模态自检 → 有界修正（最多 4 轮、≤1000 次模型调用、≤1800 秒）→ 质量门（技术门禁 + AI 视觉自检 + 预览确认）→ 写入工作内容 revision；家庭模型由成员确认后发布当前 revision 并原子绑定物品，系统模型由管理员审核并发布。
@@ -166,7 +170,25 @@ api: （可选）AI 解析为结构化过滤 → 数据库检索（全文/模糊
    → 结果含位置路径与深链 → 浏览器跳转 3D 定位
 ```
 
-### 5.7 构建、发布与文档
+### 5.7 扫码与条码商品（写路径）
+
+```
+浏览器（扫码页）: 商品条码解码命中 → 打开「条码商品」对话框（重绘条码）
+  → 自动一次逻辑查询 GET /catalog/resolve
+api: 家庭商品/系统商品 → 第三方正缓存（图片 URL 有效，0 次外呼）
+  → 图片 URL 缺失/超过约 24 小时 → 同一次逻辑查询调用 ShowAPI 66-22 并整条覆盖
+  → 无正缓存 → ShowAPI（每个弹窗最多 2 次 HTTP 尝试；429/4xx 不重试）
+  → 写永久正缓存 / 7 天未收录负缓存
+浏览器: 名称/品牌/厂家表格 → 确认生成物品 → AddItem
+api: POST /catalog/barcode/prepare（只读缓存 + 服务端下载商品图，不查 ShowAPI）
+  → 视觉 AI + 目录字段静默合并 → POST /ai/model-suggestion → 表单预选模型
+  → 保存物品；AI 新建路径 best-effort 绑定模型（失败不回滚）
+```
+
+- AddItem 不再调用 ShowAPI，也不重复 `GET /catalog/resolve`；商品图作为物品照片最后一张，下载失败不阻塞创建。
+- 第三方目录在管理台只读，硬删除要求 admin、`If-Match` 与审计；删除后下次查询重新请求 ShowAPI，已创建物品与家庭商品不受影响。
+
+### 5.8 构建、发布与文档
 
 ```
 docs/*.md ── VitePress build（docs profile）──► 静态站点（/docs，可选）
@@ -192,7 +214,7 @@ VPS: ops deploy --release vX.Y.Z
 |------|------|------|
 | 业务实体 | PostgreSQL | 关系模型 + JSONB 结构字段；约束与索引 |
 | 会话/任务/Run/审计 | PostgreSQL | 少组件；任务可查可重放 |
-| 照片/参考源/缩略图/五视图 | 本地文件 + `MediaStore` 抽象 | 内容寻址；随主机备份；接口预留 S3 兼容实现 |
+| 照片/参考源/缩略图/五视图 | 本地文件 + `MediaStore` 抽象 | 内容寻址；展示类图片与模型资产经公开能力 URL 由 CDN 分发；随主机备份；接口预留 S3 兼容实现 |
 | 检索索引 | PostgreSQL（tsvector/pg_trgm；向量可选） | 异步更新；可重建 |
 | AI 会话/工具结果 | PostgreSQL（model_sessions/tool_artifacts） | 每模型独立；跨模型只交接摘要/产物 |
 | 浏览器缓存 | Cache Storage / IndexedDB / 查询缓存 | 离线只读；不存权威数据 |
@@ -209,8 +231,9 @@ VPS: ops deploy --release vX.Y.Z
 - 浏览器不可信：所有权限与不变量在服务端校验；前端隐藏入口不作为安全措施。
 - 认证：Passkey 优先 + 手机扫码/密码/恢复码兜底；服务端会话与可吊销 Cookie；邀请链接短期有效。
 - 授权：家庭作用域 + 角色矩阵 + 对象级校验；数据表带 `family_id`；多家庭扩展时以 RLS 作为第二道防线。
-- 文件：上传校验（MIME/魔数/大小/结构）、不可执行、下载鉴权；不可信模型不直接执行；模型源码只在服务端沙箱编译。
+- 文件：上传校验（MIME/魔数/大小/结构）、不可执行；展示类图片与模型资产经不可猜测能力 URL 公开分发，私有路由与导出归档保留会话鉴权；不可信模型不直接执行；模型源码只在服务端沙箱编译。
 - AI/第三方：密钥只在服务端；AI 默认开启、成员可用性由管理员配置；数据最小化；可配置关闭；失败返回明确错误，不静默降级。
+- 第三方商品图：仅按永久缓存中的 URL 在服务端下载，拒绝私网、回环、链路本地与元数据地址，重定向逐跳校验，限制大小/超时并校验 MIME 与魔数、拒绝 SVG；失败不阻塞物品创建。
 - 联网搜索：只在 AI 添加/补全与模型生成/评价开放；结果仅作参考，不写系统记忆。
 - 审计：登录、成员变更、删除/恢复、导出、结构迁移、库存调整、AI 可用性。
 - 问题中心：安全、备份、发布、迁移、健康、CDN 证书、容量、运行时与控制面异常统一记录；恢复后从当前列表移除，保留期与只读边界见[问题中心](./backend/problem-center.md)；不发送远程告警；管理台只读。
@@ -225,6 +248,7 @@ VPS: ops deploy --release vX.Y.Z
 - **构建兜底**：GitHub 不可用时由开发机 `ops ci` 构建同一产物并传输部署；信任模型仍是公开 GitHub Release + `SHA256SUMS` + `build-info.json` + commit/tag 绑定，不引入独立控制仓、签名服务或证明链。
 - **迁移**：Expand/Contract 前向兼容；迁移在部署流程中执行，失败即停止并回滚应用；数据库恢复只能单独执行 `ops restore`。
 - **备份**：OSS 为唯一全量备份存储（数据库 + 媒体），每日 1 次 + 部署前 1 次，保留 30 天；季度隔离恢复演练；RPO ≤24h、RTO ≤4h；禁止 `docker compose down -v`。
+- **CDN**：站点 `/assets/**` 与公开媒体/模型资产能力 URL 由阿里云 CDN 分发；域名、回源、缓存、证书与刷新只经 `ops cdn`；入口 CSP 的 `img-src`/`connect-src` 必须包含 CDN 基址；删除后的边缘失效窗口由 TTL 与 `ops cdn refresh` 界定。
 - **安全**：公网仅服务器 ops 的宿主 Caddy 80/443；api 只发布宿主回环；secrets root-only；应用容器最小权限；Render 容器独立内存与网络边界；管理员发布/回滚/恢复/演练仅 CLI，管理台只读状态与固定低风险队列操作。
 - **质量门禁**：统一由 `ops test` 编排（`fast`/`ci`/`db`/`render`/`e2e`/`docs`/`release`），本地与 GitHub Actions 共用同一入口；失败即停，不自动重试。
 - **观测**：结构化日志、关键指标（API P95、任务失败/积压、AI 成本、存储用量）和后台问题中心；不发送远程告警。

@@ -651,6 +651,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/model-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 模型建议（请求内模型索引 + item.model.find；空建议带稳定原因） */
+        post: operations["suggestItemModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/recognize": {
         parameters: {
             query?: never;
@@ -1437,6 +1454,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/barcode/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 商品图准备（只读永久缓存并下载商品图；不调用 ShowAPI，无图返回 warning） */
+        post: operations["prepareBarcodeImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/export": {
         parameters: {
             query?: never;
@@ -1569,6 +1603,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/third-party-products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 硬删除第三方目录缓存（If-Match + 审计；仅 third_party_cache） */
+        delete: operations["deleteThirdPartyProduct"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4542,6 +4593,18 @@ export interface components {
          * @enum {string}
          */
         AuditResult: "success" | "failure";
+        /** @description 商品图准备请求 */
+        BarcodePrepareRequest: {
+            barcode: string;
+        };
+        /** @description 商品图准备响应 */
+        BarcodePrepareResponse: {
+            barcode: string;
+            imageFileId: string | null;
+            width: number | null;
+            height: number | null;
+            warning: string | null;
+        };
         /** @description 批量预检逐项结果 */
         BatchPreflightItem: {
             /** Format: uuid */
@@ -5580,6 +5643,10 @@ export interface components {
             scope: "system" | "family" | "third_party_cache";
             name: string;
             brand: string | null;
+            /** @default null */
+            manufacturer: string | null;
+            /** @default null */
+            description: string | null;
             category: string | null;
             specs: {
                 label: string;
@@ -5613,6 +5680,10 @@ export interface components {
                 scope: "system" | "family" | "third_party_cache";
                 name: string;
                 brand: string | null;
+                /** @default null */
+                manufacturer: string | null;
+                /** @default null */
+                description: string | null;
                 category: string | null;
                 specs: {
                     label: string;
@@ -5650,6 +5721,10 @@ export interface components {
                 scope: "system" | "family" | "third_party_cache";
                 name: string;
                 brand: string | null;
+                /** @default null */
+                manufacturer: string | null;
+                /** @default null */
+                description: string | null;
                 category: string | null;
                 specs: {
                     label: string;
@@ -7456,6 +7531,8 @@ export interface components {
             barcode?: string | null;
             name?: string;
             brand?: string | null;
+            manufacturer?: string | null;
+            description?: string | null;
             category?: string | null;
             /** @default [] */
             specs: {
@@ -7483,6 +7560,8 @@ export interface components {
             barcode?: string | null;
             name: string;
             brand?: string | null;
+            manufacturer?: string | null;
+            description?: string | null;
             category?: string | null;
             /** @default [] */
             specs: {
@@ -10898,6 +10977,41 @@ export interface components {
             startedAt: string | null;
             finishedAt: string | null;
         };
+        /** @description 模型建议（服务端映射后的模型、作用域与当前 revision） */
+        ModelSuggestion: {
+            modelId: string;
+            modelName: string;
+            /** @enum {string} */
+            scope: "system" | "family";
+            revisionDigest: string;
+            confidence: number;
+            reason: string;
+        };
+        /**
+         * @description 模型建议空结果原因码
+         * @enum {string}
+         */
+        ModelSuggestionReason: "tool_not_used" | "no_candidate" | "low_confidence" | "invalid_model";
+        /** @description 模型建议请求（合并后的草稿名称/分类/标签） */
+        ModelSuggestionRequest: {
+            name: string;
+            category?: string | null;
+            /** @default [] */
+            tags: string[];
+        };
+        /** @description 模型建议响应（建议或合法空结果） */
+        ModelSuggestionResponse: {
+            suggestion: {
+                modelId: string;
+                modelName: string;
+                /** @enum {string} */
+                scope: "system" | "family";
+                revisionDigest: string;
+                confidence: number;
+                reason: string;
+            } | null;
+            reason: ("tool_not_used" | "no_candidate" | "low_confidence" | "invalid_model") | null;
+        };
         /** @description target 列表查询参数（状态/limit） */
         ModelTargetListQuery: {
             cursor?: string;
@@ -11751,10 +11865,6 @@ export interface components {
                 /** @default [] */
                 tags: string[];
                 confidence: number;
-                modelSuggestion: {
-                    modelId: string;
-                    revision: number;
-                } | null;
                 locationSuggestion: {
                     roomId: string | null;
                     cabinetId: string | null;
@@ -11787,10 +11897,6 @@ export interface components {
             /** @default [] */
             tags: string[];
             confidence: number;
-            modelSuggestion: {
-                modelId: string;
-                revision: number;
-            } | null;
             locationSuggestion: {
                 roomId: string | null;
                 cabinetId: string | null;
@@ -11952,6 +12058,10 @@ export interface components {
                 scope: "system" | "family" | "third_party_cache";
                 name: string;
                 brand: string | null;
+                /** @default null */
+                manufacturer: string | null;
+                /** @default null */
+                description: string | null;
                 category: string | null;
                 specs: {
                     label: string;
@@ -15264,6 +15374,66 @@ export interface operations {
             };
         };
     };
+    suggestItemModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description 模型建议或合法空建议 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSuggestionResponse"];
+                };
+            };
+            /** @description FORBIDDEN：成员未获 AI 授予 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description QUOTA_EXCEEDED/RATE_LIMITED：配额耗尽或限流 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description AI_UNAVAILABLE：AI 关闭、Provider 失败或输出非法 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem+JSON 错误响应（code 来自错误码注册表）。 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     recognizePhoto: {
         parameters: {
             query?: never;
@@ -17240,6 +17410,39 @@ export interface operations {
             };
         };
     };
+    prepareBarcodeImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodePrepareRequest"];
+            };
+        };
+        responses: {
+            /** @description 商品图已归档，或无图 warning */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePrepareResponse"];
+                };
+            };
+            /** @description Problem+JSON 错误响应（code 来自错误码注册表）。 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     exportCatalogProducts: {
         parameters: {
             query?: never;
@@ -17528,6 +17731,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SnapshotListResponse"];
                 };
+            };
+            /** @description Problem+JSON 错误响应（code 来自错误码注册表）。 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteThirdPartyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 条件写：`W/"<version>"`；缺失 428，不匹配 409。 */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 第三方缓存已硬删除 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Problem+JSON 错误响应（code 来自错误码注册表）。 */
             default: {

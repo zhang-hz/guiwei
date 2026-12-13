@@ -2,16 +2,23 @@
 import { describe, expect, it } from "vitest";
 import { CatalogProduct, type CatalogProduct as Product } from "@guiwei/shared";
 
+import { AppError } from "../../../data/http/app-error";
 import {
   CATALOG_TABS,
+  THIRD_PARTY_DELETE_CONFIRMATION,
   barcodeText,
+  canDeleteThirdPartyProduct,
   catalogCategoryOptions,
   catalogCountLabel,
+  catalogRowTestIdPrefix,
   catalogStatusText,
   catalogSuggestionText,
   catalogTabLabel,
+  catalogTabTestId,
+  describeThirdPartyDeleteFailure,
   filterCatalogRows,
   isCatalogEditable,
+  isThirdPartyCacheProduct,
   parseCatalogTab,
   parseCatalogViewState,
   specsSummary,
@@ -95,6 +102,12 @@ describe("商品目录 URL 状态", () => {
       "third_party_cache",
     ]);
     expect(catalogTabLabel("system")).toBe("系统目录");
+    expect(catalogTabTestId("family")).toBe("admin-catalog-tab-family");
+    expect(catalogTabTestId("third_party_cache")).toBe("admin-catalog-tab-third-party");
+    expect(catalogRowTestIdPrefix("third_party_cache")).toBe(
+      "admin-catalog-third-party-row",
+    );
+    expect(catalogRowTestIdPrefix("family")).toBe("admin-row");
   });
 });
 
@@ -102,8 +115,18 @@ describe("商品可编辑性与展示", () => {
   it("只有家庭作用域且可用状态可编辑", () => {
     expect(isCatalogEditable(product())).toBe(true);
     expect(isCatalogEditable(product({ scope: "system" }))).toBe(false);
+    expect(isCatalogEditable(product({ scope: "third_party_cache" }))).toBe(false);
     expect(isCatalogEditable(product({ status: "deprecated" }))).toBe(false);
     expect(isCatalogEditable(null)).toBe(false);
+  });
+
+  it("只有第三方缓存条目提供删除动作", () => {
+    const cached = product({ scope: "third_party_cache", version: 3 });
+    expect(isThirdPartyCacheProduct(cached)).toBe(true);
+    expect(canDeleteThirdPartyProduct(cached)).toBe(true);
+    expect(canDeleteThirdPartyProduct(product())).toBe(false);
+    expect(canDeleteThirdPartyProduct(product({ scope: "system" }))).toBe(false);
+    expect(canDeleteThirdPartyProduct(null)).toBe(false);
   });
 
   it("状态/规格/条码/建议值文案", () => {
@@ -145,5 +168,45 @@ describe("分类筛选（仅已加载条目）", () => {
   it("计数文案明示分类只作用于已加载条目", () => {
     expect(catalogCountLabel(3, 3, false)).toBe("共 3 条");
     expect(catalogCountLabel(2, 5, true)).toContain("仅作用于已加载条目");
+  });
+});
+
+describe("第三方缓存删除文案", () => {
+  it("确认说明覆盖硬删除、重新查询与不受影响的数据", () => {
+    expect(THIRD_PARTY_DELETE_CONFIRMATION).toContain("硬删除");
+    expect(THIRD_PARTY_DELETE_CONFIRMATION).toContain("ShowAPI");
+    expect(THIRD_PARTY_DELETE_CONFIRMATION).toContain("已创建物品");
+    expect(THIRD_PARTY_DELETE_CONFIRMATION).toContain("家庭商品");
+  });
+
+  it("冲突与版本缺失要求重新加载，404 关闭详情", () => {
+    const conflict = describeThirdPartyDeleteFailure(
+      new AppError({ code: "CONFLICT", status: 409, title: "版本冲突" }),
+    );
+    expect(conflict.text).toContain("已被其他成员修改");
+    expect(conflict.reload).toBe(true);
+    expect(conflict.clearSelection).toBe(false);
+
+    const missing = describeThirdPartyDeleteFailure(
+      new AppError({ code: "PRECONDITION_REQUIRED", status: 428, title: "缺少版本" }),
+    );
+    expect(missing.text).toContain("缺少版本信息");
+    expect(missing.reload).toBe(true);
+
+    const gone = describeThirdPartyDeleteFailure(
+      new AppError({ code: "NOT_FOUND", status: 404, title: "不存在" }),
+    );
+    expect(gone.text).toContain("已经不存在");
+    expect(gone.reload).toBe(true);
+    expect(gone.clearSelection).toBe(true);
+  });
+
+  it("其它错误回落到管理台通用可读文案", () => {
+    const failed = describeThirdPartyDeleteFailure(
+      new AppError({ code: "INTERNAL", status: 500, title: "服务内部错误" }),
+    );
+    expect(failed.text).toContain("服务暂时不可用");
+    expect(failed.reload).toBe(false);
+    expect(failed.clearSelection).toBe(false);
   });
 });

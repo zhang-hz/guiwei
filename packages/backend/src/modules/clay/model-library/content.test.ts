@@ -4,13 +4,14 @@
  * 覆盖不变量：内容身份确定性（§3.3/§7.2）、资产清单完整性（§3.8）、发布所需 hero（§11.3）、
  * 目录预览排序（§5.2）、批次状态汇总（§4.2）。纯函数测试不触碰数据库。
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   assertAssetInventory,
   canonicalJsonText,
   computeRevisionContentDigest,
   computeBatchStatus,
+  configureModelAssetBaseUrl,
   hasHeroPreview,
   isModelAssetDigest,
   modelAssetUrl,
@@ -43,6 +44,10 @@ function validAssets(): ModelRevisionAsset[] {
     asset('preview_front', 'c'),
   ];
 }
+
+afterEach(() => {
+  configureModelAssetBaseUrl(undefined);
+});
 
 describe('canonicalJsonText', () => {
   it('对象键按 jsonb 顺序（先长度后字节序）输出', () => {
@@ -139,6 +144,35 @@ describe('资产派生', () => {
     ]);
     expect(previews.map((preview) => preview.view)).toEqual(['hero', 'front', 'back']);
     expect(previews[0]!.contentUrl).toBe(modelAssetUrl(`sha256:${'b'.repeat(64)}`));
+  });
+});
+
+describe('modelAssetUrl', () => {
+  const digestHex = 'b'.repeat(64);
+
+  it('未配置公开基址时保持同源私有路径', () => {
+    expect(modelAssetUrl(`sha256:${digestHex}`)).toBe(`/api/v1/model-assets/${digestHex}`);
+    // 裸十六进制摘要与带前缀摘要生成同一地址。
+    expect(modelAssetUrl(digestHex)).toBe(`/api/v1/model-assets/${digestHex}`);
+  });
+
+  it('配置公开基址后生成 CDN 能力 URL，并归一化尾部斜杠', () => {
+    configureModelAssetBaseUrl('https://cdn.example.test/');
+    expect(modelAssetUrl(`sha256:${digestHex}`)).toBe(
+      `https://cdn.example.test/api/v1/cdn/model-assets/${digestHex}`,
+    );
+  });
+
+  it('配置影响预览派生 DTO，恢复空配置后回到同源路径', () => {
+    const assets = [asset('preview_hero', 'b'), asset('ir', 'a', { mime: 'application/json' })];
+    configureModelAssetBaseUrl('https://cdn.example.test');
+    expect(previewsFromAssets(assets)[0]!.contentUrl).toBe(
+      `https://cdn.example.test/api/v1/cdn/model-assets/${digestHex}`,
+    );
+    configureModelAssetBaseUrl();
+    expect(previewsFromAssets(assets)[0]!.contentUrl).toBe(
+      `/api/v1/model-assets/${digestHex}`,
+    );
   });
 });
 

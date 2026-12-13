@@ -53,7 +53,7 @@
 
 ### I4 生命周期（`04_lifecycle.sql`）
 
-- 到期后仍留在表内的：认证挑战、会话、上传会话、扫码配对票据（宽限 1 天）、第三方目录缓存、AI 缓存、幂等键（宽限 1 天）；邀请终态与账号恢复授权（宽限 30 天）；家庭注销冷静期到期家庭、导入上传 owner、导出产物的导出任务与回收站到期柜子/收纳盒（宽限 2/32 天，见下）。
+- 到期后仍留在表内的：认证挑战、会话、上传会话、扫码配对票据（宽限 1 天）、第三方未收录负缓存（`catalog_lookup_cache`，7 天）、AI 缓存、幂等键（宽限 1 天）；邀请终态与账号恢复授权（宽限 30 天）；家庭注销冷静期到期家庭、导入上传 owner、导出产物的导出任务与回收站到期柜子/收纳盒（宽限 2/32 天，见下）。第三方商品正缓存 `catalog_products(scope='third_party_cache')` 是永久数据，不纳入本项；它只经管理台硬删除（admin + `If-Match` + 审计）。
 - 超过保留期仍留在表内的历史记录：通知（已读 90 天/未读 180 天）、审计日志（365 天）、物品移动/库存流水/已归还借还记录/AI 用量（各 365 天）、物理回收后的 `files` 元数据行（90 天且无 `file_refs`）、客户端渲染终态任务（30 天）与离线渲染客户端（7 天）。
 - 宽限用于给每日清理任务留出执行窗口；缓存类按到期时刻即时判定。
 - **清理契约**：`auth_challenges`/`sessions`/`upload_sessions`/`catalog_lookup_cache`/`ai_cache`/`invitations`/`account_recovery_grants` 由 `ops.cleanup` 的 `lifecycle-expired` 目标分批删除（`deleteExpiredLifecycleBatch`，白名单表名、单批上限；邀请终态与恢复授权按 `expires_at` 保留 30 天，未过期行不满足删除条件）；`auth_pair_requests` 由 `auth-pair` 目标、`idempotency_keys` 由 `idempotency-retention` 目标清理；`families`（注销到期）由 `family-deletion` 目标、`admin_import_uploads` 由 `admin-import` 目标、`export_jobs` 由 `export-retention` 目标、`cabinets`/`containers`（回收站到期）由 `spaces-trash` 目标清理；`notifications`/`audit_logs` 由 `notifications-retention`/`audit-retention` 目标清理；`item_moves`/`stock_logs`/已归还 `borrow_records`/`ai_usage`/purged `files` 行由 `history-retention` 目标清理；`clay_render_tasks`/`clay_render_clients` 由 `render-retention` 目标清理；模型库终态 target/batch/run 由 `model-workbench` 目标清理，无引用资产由 `model-assets` 按宽限期回收，导入暂存引用由 `model-release-staging` 解除。没有清理实现的新表不得加入本不变量。
@@ -64,7 +64,7 @@
 
 ### I5 自然键唯一（`05_unique.sql`）
 
-- 当前依赖应用层保证、由检查兜底的自然键：用户邮箱（大小写不敏感）、WebAuthn `user_handle`、扫码用户码（仅 `pending` 票据）。模型名称不是自然键：同一作用域允许同名，模型身份只有 `id`。
+- 当前依赖应用层保证、由检查兜底的自然键：用户邮箱（大小写不敏感）、WebAuthn `user_handle`、扫码用户码（仅 `pending` 票据）。模型名称不是自然键：同一作用域允许同名，模型身份只有 `id`。第三方正缓存 `(scope='third_party_cache', source_ref)` 由 partial unique 索引强制，不列为应用层兜底项。
 - 约束补齐后删除对应检查行；新增自然键时同步追加。
 
 ### I6 时间与精度（`06_values.sql`）

@@ -90,7 +90,7 @@ afterAll(async () => {
 });
 
 describe('真实链路：条码 resolve', () => {
-  it('家庭商品条码命中、未收录 miss、非法条码 422', async () => {
+  it('家庭商品条码命中、第三方未配置时未知条码降级、非法条码 422', async () => {
     const product = await createFamilyProduct(editorClient, {
       barcode: '6901234567892',
       name: '真实链路测试商品',
@@ -108,13 +108,13 @@ describe('真实链路：条码 resolve', () => {
     expect(hit.body.product?.name).toBe('真实链路测试商品');
     expect(hit.body.product?.scope).toBe('family');
 
-    const miss = await editorClient.get<{ status: string; product: unknown; fallback: string | null }>(
+    const unavailable = await editorClient.get<{ status: string; product: unknown; fallback: string | null }>(
       '/catalog/resolve?barcode=6900000000001',
     );
-    expect(miss.status).toBe(200);
-    expect(miss.body.status).toBe('miss');
-    expect(miss.body.product).toBeNull();
-    expect(miss.body.fallback).toBe('manual');
+    expect(unavailable.status).toBe(200);
+    expect(unavailable.body.status).toBe('unavailable');
+    expect(unavailable.body.product).toBeNull();
+    expect(unavailable.body.fallback).toBe('manual');
 
     expect((await editorClient.get('/catalog/resolve?barcode=123')).status).toBe(422);
     expect((await editorClient.get('/catalog/resolve')).status).toBe(422);
@@ -127,7 +127,7 @@ describe('真实链路：条码 resolve', () => {
     expect(anonymous.status).toBe(401);
     const other = await otherFamilyClient.get<{ status: string }>('/catalog/resolve?barcode=6901234567892');
     expect(other.status).toBe(200);
-    expect(other.body.status).toBe('miss');
+    expect(other.body.status).toBe('unavailable');
   });
 });
 
@@ -176,7 +176,7 @@ describe('真实链路：家庭商品 CRUD 与权限', () => {
     const adminDelete = await ownerClient.delete(`/catalog/family-products/${String(product.id)}`);
     expect(adminDelete.status).toBe(204);
     const deletedResolve = await editorClient.get<{ status: string }>('/catalog/resolve?barcode=6901234567800');
-    expect(deletedResolve.body.status).toBe('miss');
+    expect(deletedResolve.body.status).toBe('unavailable');
   });
 });
 

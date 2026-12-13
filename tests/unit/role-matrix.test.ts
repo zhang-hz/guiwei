@@ -41,7 +41,7 @@ import {
 
 describe('全量权限矩阵（§7 全部写端点）', () => {
   it('覆盖全部写端点（含账号治理、模型生命周期与分类标签端点）、无重复、权限类别合法', () => {
-    expect(ROLE_MATRIX_CASES.length).toBe(160);
+    expect(ROLE_MATRIX_CASES.length).toBe(163);
 
     const keys = ROLE_MATRIX_CASES.map((entry) => `${entry.method} ${normalizeEndpointPath(entry.path)}`);
     expect(new Set(keys).size).toBe(ROLE_MATRIX_CASES.length);
@@ -55,27 +55,29 @@ describe('全量权限矩阵（§7 全部写端点）', () => {
 
   it('模块、权限标签与头部标记统计符合 ADR-155 修订口径', () => {
     const coverage = summarizeCoverage();
-    expect(coverage.totalCases).toBe(160);
+    expect(coverage.totalCases).toBe(163);
     expect(coverage.byModule.auth).toBe(26);
     expect(coverage.byModule.family).toBe(12);
     expect(coverage.byModule.spaces).toBe(11);
     expect(coverage.byModule.containers).toBe(8);
     expect(coverage.byModule.items).toBe(20);
     expect(coverage.byModule.inventory).toBe(8);
+    expect(coverage.byModule.catalog).toBe(7);
+    expect(coverage.byModule.ai).toBe(6);
     expect(coverage.byModule.media).toBe(5);
     expect(coverage.byModule.models).toBe(17);
     expect(coverage.byModule.admin).toBe(25);
     expect(coverage.byModule.labels).toBe(11);
     // 幂等必填覆盖创建/库存/模型生命周期/账号治理等写端点；If-Match 覆盖版本化资源写。
     expect(coverage.idempotencyRequired).toBe(59);
-    expect(coverage.ifMatchRequired).toBe(26);
+    expect(coverage.ifMatchRequired).toBe(27);
     expect(coverage.p1Boundary).toBe(7);
     expect(coverage.byPermission).toEqual({
       public: 10,
-      member: 18,
+      member: 19,
       self: 12,
-      edit: 74,
-      manage: 31,
+      edit: 75,
+      manage: 32,
       owner: 15,
     });
   });
@@ -197,22 +199,22 @@ describe('全量权限矩阵（§7 全部写端点）', () => {
 
   it('真实 OpenAPI 生成物端点与元数据全量一致', () => {
     const report = reconcileWithOpenApi(loadOpenApiDocument());
-    expect(report.matrixTotal).toBe(160);
-    expect(report.openApiTotalOperations).toBe(239);
-    expect(report.openApiWriteTotal).toBe(160);
+    expect(report.matrixTotal).toBe(163);
+    expect(report.openApiTotalOperations).toBe(242);
+    expect(report.openApiWriteTotal).toBe(163);
     expect(report.openApiReadTotal).toBe(79);
-    expect(report.matched).toBe(160);
+    expect(report.matched).toBe(163);
     expect(report.coverageRatio).toBe(1);
     expect(report.missingFromOpenApi).toHaveLength(0);
     expect(report.unregisteredInMatrix).toHaveLength(0);
     expect(report.metadataMismatches).toHaveLength(0);
     expect(report.metadataCoverage).toEqual({
-      total: 160,
-      permissionPresent: 160,
+      total: 163,
+      permissionPresent: 163,
       idempotencyPresent: 59,
-      ifMatchPresent: 26,
+      ifMatchPresent: 27,
       idempotencyTrue: 59,
-      ifMatchTrue: 26,
+      ifMatchTrue: 27,
     });
     const formatted = formatReconcileReport(report);
     expect(formatted).toContain('元数据差异：0');
@@ -224,7 +226,7 @@ describe('行为用例骨架（ADR-155 修订口径）', () => {
   it('骨架数量与矩阵/审计修订一致', () => {
     const summary = summarizeBehaviorSkeleton();
     expect(summary.idempotencyReplay).toBe(59);
-    expect(summary.ifMatchConflict).toBe(26);
+    expect(summary.ifMatchConflict).toBe(27);
     expect(summary.crossFamilyIdor).toBe(CROSS_FAMILY_CASES.length);
     expect(summary.crossFamilyIdor).toBe(18);
     expect(summary.selfOwnership).toBe(2);
@@ -240,7 +242,7 @@ describe('行为用例骨架（ADR-155 修订口径）', () => {
         summary.p1Boundary +
         summary.rateLimitGroups,
     );
-    expect(summary.total).toBe(134);
+    expect(summary.total).toBe(135);
   });
 
   it('幂等重放与 P1 边界用例带 phase 标记', () => {
@@ -264,7 +266,7 @@ describe('行为用例骨架（ADR-155 修订口径）', () => {
 
   it('If-Match 冲突码与 version 递增按端点区分', () => {
     const ifMatchCases = buildIfMatchConflictCases();
-    expect(ifMatchCases).toHaveLength(26);
+    expect(ifMatchCases).toHaveLength(27);
     for (const testCase of ifMatchCases) {
       expect(testCase.expectations.missingIfMatch.status).toBe(428);
       expect(testCase.expectations.staleIfMatch.requiredFields).toEqual(['current', 'currentVersion']);
@@ -284,6 +286,9 @@ describe('行为用例骨架（ADR-155 修订口径）', () => {
 
     expect(findCase('POST', '/items/:id/inventory/restock')?.versionIncrements).toBe(true);
     expect(findCase('DELETE', '/containers/:id')?.versionIncrements).toBe(false);
+    // 第三方目录硬删除返回 204，无响应体可断言 version；只断言成功状态与资源消失。
+    expect(findCase('DELETE', '/catalog/third-party-products/:id')?.conflictCode).toBe('CONFLICT');
+    expect(findCase('DELETE', '/catalog/third-party-products/:id')?.versionIncrements).toBe(false);
     // ADR-155 ⑤：软删除递增 version；响应字段契约补齐前用 versionFieldNote 记录残余差异。
     expect(findCase('DELETE', '/cabinets/:id')?.versionIncrements).toBe(true);
     expect(findCase('DELETE', '/cabinets/:id')?.versionFieldNote).toBeTruthy();

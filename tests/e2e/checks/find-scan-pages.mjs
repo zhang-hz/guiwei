@@ -3,8 +3,8 @@
  *
  * dev（DEV 预览数据源）：
  * - `/find`：`find-screen[data-state]`、搜索输入、AI 徽标、结果行/打开/深链、空态与建议；
- * - `/scan?barcode=...`：条码深链 → `scan-screen[data-stage=result]`、结果名/确认/重扫/手动；
- *   `?catalog=miss|unavailable` 的空/不可用分支与恢复动作；
+ * - `/scan?barcode=...`：条码深链 → 「条码商品」对话框、名称/确认/手动生成；
+ *   `?catalog=miss|unavailable` 的空/不可用分支与手动生成出口；
  * - `/add?barcode=...`：目录命中预填可编辑字段（名称非空），miss/unavailable 保留条码边界（页面不阻塞）。
  * preview：无后端时三页受保护路由重定向 `/onboarding` + standalone 壳层。
  */
@@ -65,53 +65,80 @@ async function checkFind(page, baseUrl, checker) {
 
 /** scan 页面：命中/未命中/不可用/手动输入。 */
 async function checkScan(page, baseUrl, checker) {
-  // 命中：条码深链直接解析，结果页。
+  // 命中：条码深链直接打开「条码商品」对话框并自动查询一次。
   await gotoApp(page, baseUrl, { path: '/scan', device: 'iphone', extraQuery: { barcode: BARCODE } });
-  await page.waitForSelector('[data-testid="scan-screen"][data-stage="result"]', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="barcode-product-sheet"]', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="barcode-product-name"]', { timeout: 20_000 });
   await waitForAppSettled(page, 500);
-  checker.check('scan：条码命中进入 result 阶段', (await page.locator('[data-testid="scan-screen"]').getAttribute('data-stage')) === 'result');
-  checker.check('scan：结果卡存在', (await page.locator('[data-testid="scan-result"]').count()) === 1);
-  const name = (await page.locator('[data-testid="scan-result-name"]').innerText()).trim();
-  checker.check('scan：结果名称非空', name.length > 0, name);
-  checker.check('scan：结果确认动作存在', (await page.locator('[data-testid="scan-result-confirm"]').count()) === 1);
-  checker.check('scan：重扫动作存在', (await page.locator('[data-testid="scan-result-rescan"]').count()) === 1);
-  checker.check('scan：结果页手动入口存在', (await page.locator('[data-testid="scan-result-manual"]').count()) === 1);
-  // 系统目录命中：可加入家庭目录，也可进入模型生成（来源参数由页面生成）。
   checker.check(
-    'scan：命中结果提供加入家庭商品目录入口',
-    (await page.locator('[data-testid="scan-result-catalog-add"]').count()) === 1,
+    'scan：条码命中打开条码商品对话框',
+    (await page.locator('[data-testid="barcode-product-sheet"]').count()) === 1,
   );
   checker.check(
-    'scan：命中结果提供模型生成入口',
-    ((await page.locator('[data-testid="scan-result-model"]').getAttribute('data-href')) ?? '').includes(
-      '/import?from=scan',
-    ),
+    'scan：对话框重绘 EAN-13 制式',
+    ((await page.locator('[data-testid="barcode-product-format"]').innerText()) ?? '').trim() === 'EAN-13',
   );
-  await screenshot(page, 'scan-result-dev.png');
-  await page.locator('[data-testid="scan-result-confirm"]').click();
+  checker.check(
+    'scan：对话框数字与解码值一致',
+    ((await page.locator('[data-testid="barcode-product-digits"]').innerText()) ?? '').replace(/\s/gu, '') === BARCODE,
+  );
+  const name = (await page.locator('[data-testid="barcode-product-name"]').innerText()).trim();
+  checker.check('scan：商品名称非空', name.length > 0, name);
+  checker.check(
+    'scan：命中主按钮为确认生成物品',
+    ((await page.locator('[data-testid="barcode-product-primary"]').innerText()) ?? '').trim() === '确认生成物品',
+  );
+  checker.check(
+    'scan：不再渲染旧结果卡',
+    (await page.locator('[data-testid="scan-result"]').count()) === 0,
+  );
+  await screenshot(page, 'scan-product-dialog-dev.png');
+  await page.locator('[data-testid="barcode-product-primary"]').click();
   await page.waitForSelector('[data-testid="add-form"]', { timeout: 20_000 });
+  // 添加页的目录预填异步到达，等名称有值后再断言。
+  await page.waitForFunction(
+    () => {
+      const input = document.querySelector('[data-testid="add-name"]');
+      return input instanceof HTMLInputElement && input.value.trim().length > 0;
+    },
+    undefined,
+    { timeout: 20_000 },
+  );
   checker.check('scan：确认后进入 /add 表单', (await page.locator('[data-testid="add-form"]').count()) === 1);
-  checker.check('scan：命中目录传入条码（名称预填非空）', (await page.locator('[data-testid="add-name"]').inputValue()).trim().length > 0);
-
-  // 未命中：继续/重扫/手动入口。
-  await gotoApp(page, baseUrl, { path: '/scan', device: 'iphone', extraQuery: { barcode: '6901028089297', catalog: 'miss' } });
-  await page.waitForSelector('[data-testid="scan-screen"][data-stage="miss"]', { timeout: 20_000 });
-  checker.check('scan：catalog=miss 进入 miss 阶段', (await page.locator('[data-testid="scan-miss"]').count()) === 1);
-  checker.check('scan：miss 可继续手动录入', (await page.locator('[data-testid="scan-miss-continue"]').count()) === 1);
-  checker.check('scan：miss 可重扫', (await page.locator('[data-testid="scan-miss-restart"]').count()) === 1);
   checker.check(
-    'scan：未收录提供加入家庭商品目录入口',
-    (await page.locator('[data-testid="scan-miss-catalog-add"]').count()) === 1,
+    'scan：命中目录传入条码（名称预填非空）',
+    (await page.locator('[data-testid="add-name"]').inputValue()).trim().length > 0,
   );
 
-  // 不可用：降级提示。
-  await gotoApp(page, baseUrl, { path: '/scan', device: 'iphone', extraQuery: { barcode: '6901028089297', catalog: 'unavailable' } });
-  await page.waitForSelector('[data-testid="scan-screen"][data-stage="unavailable"]', { timeout: 20_000 });
-  checker.check('scan：catalog=unavailable 进入 unavailable 阶段', (await page.locator('[data-testid="scan-unavailable"]').count()) === 1);
-  checker.check('scan：不可用提示文案存在', (await page.locator('[data-testid="scan-catalog-message"]').count()) === 1);
-  await screenshot(page, 'scan-unavailable-dev.png');
+  // 未命中：对话框三列空值 + 手动生成，不出现旧 miss 卡。
+  await gotoApp(page, baseUrl, { path: '/scan', device: 'iphone', extraQuery: { barcode: '4006381333931', catalog: 'miss' } });
+  await page.waitForSelector('[data-testid="barcode-product-sheet"]', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="barcode-product-name"][data-empty="1"]', { timeout: 20_000 });
+  checker.check(
+    'scan：未收录对话框表格三列空值',
+    (await page.locator('[data-testid="barcode-product-name"][data-empty="1"], [data-testid="barcode-product-brand"][data-empty="1"], [data-testid="barcode-product-manufacturer"][data-empty="1"]').count()) === 3,
+  );
+  checker.check(
+    'scan：未收录主按钮为手动生成物品',
+    ((await page.locator('[data-testid="barcode-product-primary"]').innerText()) ?? '').trim() === '手动生成物品',
+  );
+  checker.check('scan：未收录不再渲染旧 miss 卡', (await page.locator('[data-testid="scan-miss"]').count()) === 0);
 
-  // 手动输码：打开 Sheet → 校验错误。
+  // 不可用：同一对话框里的可读说明与手动生成出口。
+  await gotoApp(page, baseUrl, { path: '/scan', device: 'iphone', extraQuery: { barcode: '4006381333931', catalog: 'unavailable' } });
+  await page.waitForSelector('[data-testid="barcode-product-sheet"]', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="barcode-product-name"][data-empty="1"]', { timeout: 20_000 });
+  checker.check(
+    'scan：目录不可用对话框说明存在',
+    ((await page.locator('[data-testid="barcode-product-status"]').innerText()) ?? '').includes('商品目录暂时不可用'),
+  );
+  checker.check(
+    'scan：目录不可用主按钮为手动生成物品',
+    ((await page.locator('[data-testid="barcode-product-primary"]').innerText()) ?? '').trim() === '手动生成物品',
+  );
+  await screenshot(page, 'scan-product-unavailable-dev.png');
+
+  // 手动输码：打开 Sheet → 过短条码禁用 → 合法条码打开同一对话框。
   await gotoApp(page, baseUrl, { path: '/scan', device: 'iphone' });
   await page.waitForSelector('[data-testid="scan-screen"]', { timeout: 20_000 });
   await page.locator('[data-testid="scan-manual-open"]').click();
@@ -124,8 +151,11 @@ async function checkScan(page, baseUrl, checker) {
   );
   await page.locator('[data-testid="scan-manual-input"]').fill(BARCODE);
   await page.locator('[data-testid="scan-manual-submit"]').click();
-  await page.waitForSelector('[data-testid="scan-screen"][data-stage="result"]', { timeout: 20_000 });
-  checker.check('scan：手动输入合法条码进入 result', (await page.locator('[data-testid="scan-result"]').count()) === 1);
+  await page.waitForSelector('[data-testid="barcode-product-sheet"]', { timeout: 20_000 });
+  checker.check(
+    'scan：手动输入合法条码打开条码商品对话框',
+    (await page.locator('[data-testid="barcode-product-sheet"]').count()) === 1,
+  );
 }
 
 /** /add?barcode 目录预填。 */

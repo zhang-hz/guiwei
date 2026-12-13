@@ -60,6 +60,14 @@ export interface ManagedPhoto {
   url: string | null;
   isPrimary: boolean;
   sortOrder: number;
+  /** 角标文案（如「商品图」）；缺省只显示主图角标。 */
+  label?: string;
+  /**
+   * 锁定排序与设主图（商品图固定末位）。
+   *
+   * 只影响排序/主图动作，删除仍然可用；计数与新增上限仍按全部照片计算。
+   */
+  locked?: boolean;
 }
 
 /** 把服务端照片转成管理网格项。 */
@@ -508,60 +516,64 @@ export function ItemPhotoManagerView({
         </div>
       )}
       <div className="photo-manager__grid">
-        {photos.map((photo, index) => (
-          <figure key={photo.id} className="photo-manager__tile" data-testid={`add-photo-tile-${photo.id}`}>
-            <div className={`${styles.managerThumb} photo-manager__thumb`}>
-              {photo.url ? <img src={photo.url} alt="" /> : <Icon name="image" size={20} strokeWidth={1.6} />}
-              {photo.isPrimary && <span className={`${styles.managerBadge} photo-manager__badge`}>主图</span>}
-            </div>
-            <div className="photo-manager__tools">
-              <button
-                type="button"
-                className={`${styles.managerTool} photo-manager__tool`}
-                title="设为主图"
-                aria-label="设为主图"
-                data-testid={`add-photo-primary-${photo.id}`}
-                disabled={busy || photo.isPrimary || editReason !== null}
-                onClick={() => onSetPrimary(photo)}
-              >
-                <Icon name="star" size={13} strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                className={`${styles.managerTool} photo-manager__tool`}
-                title="前移"
-                aria-label="前移"
-                data-testid={`add-photo-up-${photo.id}`}
-                disabled={busy || index === 0 || editReason !== null}
-                onClick={() => onMove(photo, "up")}
-              >
-                <Icon name="chevronLeft" size={13} strokeWidth={2.2} />
-              </button>
-              <button
-                type="button"
-                className={`${styles.managerTool} photo-manager__tool`}
-                title="后移"
-                aria-label="后移"
-                data-testid={`add-photo-down-${photo.id}`}
-                disabled={busy || index === photos.length - 1 || editReason !== null}
-                onClick={() => onMove(photo, "down")}
-              >
-                <Icon name="chevronRight" size={13} strokeWidth={2.2} />
-              </button>
-              <button
-                type="button"
-                className={`${styles.managerTool} photo-manager__tool ${styles.managerToolDanger}`}
-                title="删除"
-                aria-label="删除照片"
-                data-testid={`add-photo-remove-${photo.id}`}
-                disabled={busy || editReason !== null}
-                onClick={() => onRemove(photo)}
-              >
-                <Icon name="trash" size={13} strokeWidth={2} />
-              </button>
-            </div>
-          </figure>
-        ))}
+        {photos.map((photo, index) => {
+          const next = photos[index + 1];
+          const badge = photo.isPrimary ? (photo.label ? `主图 · ${photo.label}` : "主图") : photo.label;
+          return (
+            <figure key={photo.id} className="photo-manager__tile" data-testid={`add-photo-tile-${photo.id}`} data-locked={photo.locked ? "1" : undefined}>
+              <div className={`${styles.managerThumb} photo-manager__thumb`}>
+                {photo.url ? <img src={photo.url} alt="" /> : <Icon name="image" size={20} strokeWidth={1.6} />}
+                {badge && <span className={`${styles.managerBadge} photo-manager__badge`}>{badge}</span>}
+              </div>
+              <div className="photo-manager__tools">
+                <button
+                  type="button"
+                  className={`${styles.managerTool} photo-manager__tool`}
+                  title={photo.locked ? "商品图固定在最后一张" : "设为主图"}
+                  aria-label={photo.locked ? "商品图固定在最后一张" : "设为主图"}
+                  data-testid={`add-photo-primary-${photo.id}`}
+                  disabled={busy || photo.isPrimary || photo.locked || editReason !== null}
+                  onClick={() => onSetPrimary(photo)}
+                >
+                  <Icon name="star" size={13} strokeWidth={2} />
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.managerTool} photo-manager__tool`}
+                  title="前移"
+                  aria-label="前移"
+                  data-testid={`add-photo-up-${photo.id}`}
+                  disabled={busy || index === 0 || photo.locked || editReason !== null}
+                  onClick={() => onMove(photo, "up")}
+                >
+                  <Icon name="chevronLeft" size={13} strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.managerTool} photo-manager__tool`}
+                  title="后移"
+                  aria-label="后移"
+                  data-testid={`add-photo-down-${photo.id}`}
+                  disabled={busy || index === photos.length - 1 || photo.locked || next?.locked === true || editReason !== null}
+                  onClick={() => onMove(photo, "down")}
+                >
+                  <Icon name="chevronRight" size={13} strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.managerTool} photo-manager__tool ${styles.managerToolDanger}`}
+                  title="删除"
+                  aria-label="删除照片"
+                  data-testid={`add-photo-remove-${photo.id}`}
+                  disabled={busy || editReason !== null}
+                  onClick={() => onRemove(photo)}
+                >
+                  <Icon name="trash" size={13} strokeWidth={2} />
+                </button>
+              </div>
+            </figure>
+          );
+        })}
         <button
           type="button"
           className={`${styles.managerAdd} photo-manager__add`}

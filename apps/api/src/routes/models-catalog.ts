@@ -4,7 +4,8 @@
  * 职责：模型库读端点的传输层编排：鉴权标签、入参校验、家庭作用域执行者、ETag/条件请求、
  * 游标解码与响应组装；业务规则在 `@guiwei/backend` 的模型库服务。
  *
- * 边界：不写 SQL、不写业务状态；不返回其他家庭信息；资产字节为受鉴权流式响应。
+ * 边界：不写 SQL、不写业务状态；不返回其他家庭信息；私有资产字节为受鉴权流式响应，
+ * 公开能力 URL 字节只用于不可变模型资产且拒绝导出归档。
  *
  * 权威文档：`docs/architecture/implementation/model-library.md` §5、§11.2、§11.5；
  * 全局传输约定见 `docs/architecture/implementation/data-and-api.md` §6。
@@ -28,6 +29,10 @@ import type { FastifyInstance } from 'fastify';
 import type { SessionContext } from '../deps.js';
 import { HttpError } from '../plugins/errors.js';
 import { replyNotModifiedIfMatched } from '../plugins/etag.js';
+import {
+  applyPublicContentHeaders,
+  isPublicContentNotModified,
+} from '../plugins/public-content.js';
 import { authenticate, requireScope } from '../plugins/session.js';
 import { defineRoute, parseInput } from '../plugins/validation.js';
 import { mediaServices } from './media.js';
@@ -330,6 +335,27 @@ export function registerModelsCatalogRoutes(app: FastifyInstance): void {
         .header('content-length', String(stat.sizeBytes))
         .header('x-content-type-options', 'nosniff');
       return store.getStream(file.storage_key);
+    });
+    return stream;
+  });
+
+  // ---------- 公开 CDN 模型资产（能力 URL；无会话；拒绝导出归档） ----------
+  // 内容摘要即读取权限：系统事务按 sha256 解析已提交文件，供 <img> 与 manifest fetch 直接消费。
+  // 公开路由不检查模型可见性/家庭作用域；导出归档与导入暂存由服务层显式拒绝。
+  app.get(`${API_BASE_PATH}/cdn/model-assets/:sha256`, async (request, reply) => {
+    const stream = await runWithRequestContext({ requestId: request.id }, async () => {
+      const params = parseInput(ModelAssetParams, request.params, 'path');
+      const handle = await mediaServices(app.deps).access.openPublicModelAsset(params.sha256);
+      applyPublicContentHeaders(reply, handle.etag);
+      if (isPublicContentNotModified(request, handle.etag)) {
+        await reply.code(304).send();
+        return undefined;
+      }
+      reply
+        .header('content-type', handle.file.mime)
+        .header('content-length', String(handle.file.size_bytes))
+        .header('content-disposition', 'inline');
+      return handle.stream;
     });
     return stream;
   });

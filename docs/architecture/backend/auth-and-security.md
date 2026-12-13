@@ -29,7 +29,7 @@
 |------|------|----------|
 | 单家庭自托管 | 无第三方身份提供商，无邮件、无短信、无 App Store 分发 | 恢复不能依赖邮件；恢复码是唯一自助通道 |
 | 客户端是 PWA | iOS 主屏 Web App 与浏览器标签页**存储隔离**；Cookie 不共享 | 会话必须可重建，401 必须走一键重登 |
-| 只暴露一个 Web 源 | 服务器 ops 的宿主 Caddy 同源提供静态站与 `/api` | Cookie 可用 `__Host-` 前缀；不需要 CORS 白名单 |
+| 只暴露一个 Web 业务源 | 服务器 ops 的宿主 Caddy 同源提供静态站与 `/api`；展示类图片与模型资产另经 CDN 公开能力 URL 跨源读取 | Cookie 可用 `__Host-` 前缀；业务 API 不需要 CORS；公开能力 URL 只允许无凭据 GET |
 | 家庭多成员共用同一数据库 | 一个家庭内多人多设备并发 | 授权必须到对象级；失效角色变更要能打断 |
 | 服务端独占秘密 | 浏览器不可信；AI/目录/推送密钥只在服务端 | 任何第三方密钥不下发前端 |
 | 已有 VPS 单机 | 无专用 WAF，无集中日志平台 | 限流、审计、告警在应用内实现 |
@@ -67,12 +67,12 @@
 | 冒用 | 撞库密码、窃取会话 Cookie、重放 WebAuthn 响应 | 账户接管 | Argon2id + 限流 + 挑战一次一用 + Cookie 前缀属性 + Origin 校验 |
 | 篡改 | 越权改他人家庭数据、并发覆盖、请求体伪造 familyId | 数据完整性 | 服务端解析家庭作用域，忽略客户端传入的 familyId；乐观锁 `version` |
 | 否认 | 成员否认删除/导出操作 | 追责困难 | 审计事件 + 操作者/会话/IP 摘要 |
-| 泄露 | 跨家庭 IDOR、导出包泄露、日志打印令牌 | 隐私 | 跨家庭一律 404；导出短时效令牌；日志脱敏白名单 |
+| 泄露 | 跨家庭 IDOR、导出包泄露、日志打印令牌、公开能力 URL 被转发 | 隐私 | 跨家庭一律 404；导出只走私有鉴权路由；公开能力 URL 不可猜测且不写日志；日志脱敏白名单 |
 | 拒绝服务 | 登录爆破、超大上传、AI 配额耗尽、结构校验刷 | 家庭不可用 | 分端点限流、体积上限、配额、请求体上限 |
 | 提权 | viewer 调用写端点、移除最后一个 owner、成员被移除后旧会话仍有效 | 权限失控 | 服务层角色校验 + 对象归属校验 + 角色变更即吊销/重解析 |
 
 ### 4.4 明确不防御
-已控制服务端主机者、设备已解锁后的本地行为、家庭内部成员的社交工程、国家级流量分析。产品以审计与角色约束降低影响，不宣称防护。
+已控制服务端主机者、设备已解锁后的本地行为、家庭内部成员的社交工程、国家级流量分析。产品以审计与角色约束降低影响，不宣称防护。持有公开能力 URL 的第三方读取对应图片或模型资产属于公开分发边界：URL 即读取权限，系统不提供签名、过期或按用户撤销；通过不可枚举、不写日志与删除并解除全部引用后源站 404 限制扩散，不宣称媒体在所有路径上均只对家庭成员可见。
 
 ## 5. 身份与凭证
 ### 5.1 账户标识
@@ -246,7 +246,7 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 | 拒绝响应 | 来源问题 403 `FORBIDDEN`，内容类型问题 415 `UNSUPPORTED_FORMAT`；审计动作 `security.csrf.rejected` 记录原因码、方法与路径，不记录来源原文、Cookie 或请求体 |
 | GET 无副作用 | 所有变更必须用非 GET 方法，禁止「链接触发操作」；GET/HEAD 不校验来源 |
 | SSE | `EventSource` 同源携带 Cookie；端点只读、先鉴权再订阅、校验资源归属 |
-| 不采用双提交 Token | 单源同站（无 CORS、无第三方嵌入）+ `SameSite=Lax` + Origin 精确匹配 + Fetch Metadata + 严格内容类型已覆盖浏览器 CSRF 面，且不需要前端保存第二份令牌；开放跨域 API 或引入第三方嵌入时再加 Token |
+| 不采用双提交 Token | 业务 API 单源同站（无跨域写、无第三方嵌入）+ `SameSite=Lax` + Origin 精确匹配 + Fetch Metadata + 严格内容类型已覆盖浏览器 CSRF 面；公开能力 URL 的 CORS `*` 只用于无凭据 GET，不改变写请求边界，且不需要前端保存第二份令牌；开放跨域写 API 或引入第三方嵌入时再加 Token |
 | 非浏览器客户端 | 没有浏览器自动附加的来源信息，必须显式发送与 `PUBLIC_ORIGIN` 一致的 `Origin`（或同源 `Referer`）；API 当前不提供 Bearer Token 旁路 |
 
 ### 6.4 账号停用与成员治理（owner）
@@ -311,7 +311,7 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 | 模型绑定 | 只允许绑定可见且已发布的模型（系统模型或所属家庭的已发布家庭模型）；跨家庭引用 404；系统模型对所有成员只读，家庭模型管理限所属家庭成员 |
 | 上传会话 | 只能由创建者会话继续分片；完成后绑定家庭 |
 | 任务进度 SSE | 任务必须属于有效家庭；订阅者需有该资源的读权限 |
-| 导出包/邀请链接 | 导出包使用一次性或短时效下载令牌（独立于会话、只读、可撤销、作用域最小）；邀请链接为家庭成员邀请；**访客只读分享为 P1 边界，当前不提供**（ADR-141） |
+| 导出包/邀请链接 | 导出包只走私有 `/api/v1/media/:fileId/content`（会话鉴权；导出过期后不再返回下载地址，物理文件由媒体 GC 回收），不进入公开 CDN 能力 URL；邀请链接为家庭成员邀请；**访客只读分享为 P1 边界，当前不提供**（ADR-141） |
 | 审计日志 | 家庭管理员可查本家庭（P1 视图）；部署级排障经数据库/SSH，不设 Web ops 账号 |
 
 ### 8.3 RLS 结论
@@ -320,7 +320,7 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 ### 8.4 高危操作限制
 | 操作 | 要求 |
 |------|------|
-| 家庭数据导出 | 近期重新认证（5 分钟窗口）+ 限流（3 次/小时）+ 异步打包 + 短时效下载令牌 + 审计 |
+| 家庭数据导出 | 近期重新认证（5 分钟窗口）+ 限流（3 次/小时）+ 异步打包 + 私有鉴权下载（过期后不再返回地址）+ 审计 |
 | 家庭注销 | 仅 owner + 重新认证 + 输入家庭名确认 + 30 天冷静期 + 站内通知其他成员 |
 | 所有权转移 | 仅 owner + 目标必须是本家庭其它非 owner 成员 + 二次确认 + 幂等键 + 审计；step-up 重新认证未接入 |
 | 移除成员 | admin 以上 + 二次确认 + 立即吊销其会话 + 审计（含被移除者可见记录） |
@@ -357,15 +357,17 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 | 头 | 值 | 目的 |
 |----|----|------|
 | `Strict-Transport-Security` | 生产 `max-age=31536000; includeSubDomains`；开发在设备完成内部 CA 根证书信任后才启用 | 强制 HTTPS；避免未信任根证书的设备被锁死 |
-| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' [CDN]; style-src 'self' 'unsafe-inline' [CDN]; img-src 'self' data: blob: [CDN]; font-src 'self' data: [CDN]; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; report-uri /api/v1/security/csp-report; upgrade-insecure-requests` | 阻断注入与未授权外联；不使用 `unsafe-eval`，页面入口不含内联脚本 |
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' [CDN]; style-src 'self' 'unsafe-inline' [CDN]; img-src 'self' data: blob: [CDN]; font-src 'self' data: [CDN]; connect-src 'self' [CDN]; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; report-uri /api/v1/security/csp-report; upgrade-insecure-requests` | 阻断注入与未授权外联；不使用 `unsafe-eval`，页面入口不含内联脚本 |
 | `Content-Security-Policy-Report-Only` | 与强制策略同一策略串，由服务器 ops 的入口配置选择报告模式 | 先收集违规再切强制；报告发往 API 脱敏后写审计；应用不读取入口模式开关 |
 | `X-Content-Type-Options` | `nosniff` | 阻止类型嗅探 |
 | `X-Frame-Options` | `DENY` | 禁止被嵌入框架（与 `frame-ancestors 'none'` 叠加） |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` | 链接不泄露路径 |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | 跨源请求只发送来源、不泄露路径；能力 URL 不进入跨源 Referer |
 | `Cross-Origin-Opener-Policy` | `same-origin` | 隔离窗口引用 |
-| `Cross-Origin-Resource-Policy` | 页面与非资源 `same-origin`；`/assets/*` 为 `cross-origin`（CDN 跨域加载模块脚本与图片） | 控制跨源读取 |
+| `Cross-Origin-Resource-Policy` | 页面与非资源 `same-origin`；`/assets/*` 与公开能力 URL 为 `cross-origin`（CDN 跨域加载脚本、图片与模型资产） | 控制跨源读取 |
 | `Permissions-Policy` | `camera=(self), microphone=(), geolocation=()` | 只开放产品实际需要的能力（拍照不使用麦克风与定位） |
-| `Cache-Control` | 入口/`sw.js`/`manifest`/启动脚本 `no-cache`；`/assets/*` 一年 immutable | 更新可见且带 hash 资源长缓存 |
+| `Cache-Control` | 入口/`sw.js`/`manifest`/启动脚本 `no-cache`；`/assets/*` 与 `/api/v1/cdn/*` 一年 immutable | 更新可见且带 hash/内容标识的资源长缓存 |
+
+`[CDN]` 是站点资源基址与 API `CDN_BASE_URL` 指向的 CDN 源：`img-src`/`connect-src` 覆盖图片与模型资产加载，`script-src`/`style-src`/`font-src` 覆盖站点资源。入口 Caddy 不在本仓库，加入该来源是服务器 ops 入口配置的固定要求；本仓库不生成或校验该配置。
 
 `style-src` 允许 `'unsafe-inline'` 是因为 React 内联样式与首屏关键 CSS 依赖 style 属性；样式注入不能执行脚本，脚本侧仍保持无内联、无 `unsafe-eval`。CSP 只放行应用实际使用的来源，不加载 WebAssembly。
 
@@ -373,6 +375,13 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 - `/assets/<path>` 只由文件服务器直出，缺失返回 404；**不回退入口文档**，避免缺失的哈希资源被错误缓存为 HTML。
 - SPA 回退只对无扩展名的页面路径生效（`/`、`/admin`、`/cabinets/<id>` 等）；带扩展名的静态路径缺失返回 404。
 - 入口文档、Service Worker、manifest 与启动脚本使用 `no-cache`，版本切换后更新可见。
+
+### 9.3.2 公开能力 URL 边界
+- 展示类图片与模型资产通过 `GET /api/v1/cdn/media/:fileId/content`、`GET /api/v1/cdn/model-assets/:sha256` 公开分发，不要求会话，也不按家庭过滤；UUID / `sha256` 即读取权限，不提供签名或过期，不目录列举。
+- 公开媒体路由只服务展示类图片，`reference_source`、`import_csv`、`export_archive` 等私有用途返回 404；公开模型资产路由按 `sha256` 读取已提交内容寻址资产，拒绝 `export_archive`、`import_csv` 与 `reference_source`，不按家庭或模型可见性过滤。私有路由 `/api/v1/media/...`、`/api/v1/model-assets/...` 保留会话与家庭/可见性校验，导出归档只走私有 URL。
+- 响应带 `Cache-Control: public, max-age=31536000, immutable`、内容摘要弱 ETag、`Access-Control-Allow-Origin: *`（无凭据）、`Cross-Origin-Resource-Policy: cross-origin` 与 `nosniff`；支持 `If-None-Match` 304。
+- URL 泄露即内容可读，这是公开分发的明确取舍，不宣称媒体在所有路径上均只对家庭成员可见。删除并解除全部引用后源站 404，CDN 边缘可能保留至 TTL；`ops cdn refresh` 提交按 URL 失效，传播完成前旧副本仍可能命中。
+- 应用日志与审计不记录能力 URL；入口访问日志的路径处理由服务器 ops 的入口配置负责。
 
 ### 9.4 AI 数据最小化
 AI 默认开启：部署级 `AI_ENABLED`（kill switch）与管理员配置的家庭/成员可用性同时为真才可调用；成员无需逐人同意，但界面披露数据流向与关闭方式。发送前重编码图片（去 EXIF/GPS/设备信息），只发送当前请求所需字段；不发送其他家庭数据与全量物品清单。Provider 侧选择关闭训练与最小留存；跨境 Provider 需在启用前评估并在界面披露。用户输入按「数据」分隔不作为指令，模型无写工具，输出必须过 Zod 结构化校验；缓存以内容哈希为键，命中不重复发送。
@@ -419,6 +428,7 @@ AI 默认开启：部署级 `AI_ENABLED`（kill switch）与管理员配置的�
 | 角色变更立即生效 | 每请求解析成员角色；角色实际变化时同事务吊销目标成员会话 | 失败则回退为无权限 |
 | 敏感操作留审计 | 事件与业务同事务写审计 | 写失败则操作失败 |
 | 上传先校验后持久化 | 校验失败不写正式路径 | 删除过程文件 |
+| 公开能力 URL 只返回路由允许的内容 | 路由白名单/拒绝清单 + 私有用途负向测试 | 返回 404，不回落目录列举或私有数据 |
 
 失败策略：认证失败一律不区分「用户不存在/凭证错误」；越权返回 404（仅同家庭内角色不足返回 403）；429 与 503 带可读原因码，前端按码降级（见 [api](./api.md)）。
 

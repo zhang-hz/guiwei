@@ -164,11 +164,6 @@ recognize(
         roomId: string | null;
       }
         | null;
-     modelSuggestion:   | {
-        modelId: string;
-        revision: number;
-      }
-        | null;
      name: string | null;
      packaging:   | {
         base: string;
@@ -234,11 +229,6 @@ recognize(
         `roomId`: `string` \| `null`;
       \}
         \| `null`;
-     `modelSuggestion`:   \| \{
-        `modelId`: `string`;
-        `revision`: `number`;
-      \}
-        \| `null`;
      `name`: `string` \| `null`;
      `packaging`:   \| \{
         `base`: `string`;
@@ -268,3 +258,95 @@ recognize(
 #### Throws
 
 [AiDomainError](AiDomainError.md) 403 未授予、429 配额/限流、503 AI 不可用/Provider 失败/输出非法、404 照片不可读。
+
+***
+
+### suggestModel()
+
+```ts
+suggestModel(
+   scope: FamilyScope, 
+   availability: AiAvailability, 
+   input: {
+  category?: string | null;
+  name: string;
+  tags: readonly string[];
+}
+): Promise<{
+  reason:   | "tool_not_used"
+     | "no_candidate"
+     | "low_confidence"
+     | "invalid_model"
+     | null;
+  suggestion:   | {
+     confidence: number;
+     modelId: string;
+     modelName: string;
+     reason: string;
+     revisionDigest: string;
+     scope: "family" | "system";
+   }
+     | null;
+}>;
+```
+
+模型建议：委托 `model-suggestion.ts` 执行请求内索引与 `item.model.find` 工具循环。
+
+#### Parameters
+
+##### scope
+
+[`FamilyScope`](../interfaces/FamilyScope.md)
+
+家庭作用域。
+
+##### availability
+
+[`AiAvailability`](../interfaces/AiAvailability.md)
+
+三层可用性。
+
+##### input
+
+合并后的草稿名称、分类与标签。
+
+###### category?
+
+`string` \| `null`
+
+###### name
+
+`string`
+
+###### tags
+
+readonly `string`[]
+
+#### Returns
+
+`Promise`\<\{
+  `reason`:   \| `"tool_not_used"`
+     \| `"no_candidate"`
+     \| `"low_confidence"`
+     \| `"invalid_model"`
+     \| `null`;
+  `suggestion`:   \| \{
+     `confidence`: `number`;
+     `modelId`: `string`;
+     `modelName`: `string`;
+     `reason`: `string`;
+     `revisionDigest`: `string`;
+     `scope`: `"family"` \| `"system"`;
+   \}
+     \| `null`;
+\}\>
+
+建议或合法空结果（`suggestion=null` + 稳定 `reason`）。
+
+#### Throws
+
+[AiDomainError](AiDomainError.md) 403 未授予、503 AI 不可用/Provider 失败/输出非法/索引超限。
+
+#### Remarks
+
+不新增配额种类、不额外消耗 `add_item` 配额：Provider 用量记入 `add_item`。

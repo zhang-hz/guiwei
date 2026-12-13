@@ -4,21 +4,26 @@
  * 职责：
  * - `openContent`：按 fileId 读取同家庭（或系统）已提交文件，返回流与响应头所需元数据；
  *   跨家庭/不存在统一 404，不泄露存在性；不暴露磁盘路径。
- * - `fileUrl`：生成对外的同源内容寻址地址（`/api/v1/media/:fileId/content`，不透明 ID）。
+ * - `openPublicContent` / `openPublicModelAsset`：公开能力 URL 的读取端口——URL 本身即读取权限，
+ *   仅返回图片类文件或（按内容摘要的）模型资产，导出归档等敏感文件一律 404。
+ * - `fileUrl`：生成对外内容地址；部署配置 CDN 基址时指向公开能力 URL，否则保持同源私有路径。
+ *   `privateFileUrl` 始终返回同源私有路径，供导出归档等必须鉴权的下载使用。
  * - `attachRef` / `releaseRef`：供 items/models 等其他模块在**自己的事务内**登记/解除文件引用
  *   （只登记引用，不复制、不删除文件本体）。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §6.10（图片与缩略图访问）、§7.11；
  * `docs/architecture/backend/media-and-models.md` §4（引用与 GC）。
  *
- * 约束：URL 不包含 storage_key/磁盘路径；未授权/跨家庭一律 404；物理删除只由 GC 在无引用时执行。
+ * 约束：URL 不包含 storage_key/磁盘路径；未授权/跨家庭一律 404；公开能力 URL 不提供签名/过期，
+ * 只允许不可猜测的 UUID/sha256；物理删除只由 GC 在无引用时执行。
  *
  * 维护归属：平台域后端（backend-platform）。
  */
+import { API_BASE_PATH, type FileKind } from '@guiwei/shared';
+
 import type { FamilyScope } from '../../db/scope.js';
 import type { SqlExecutor } from '../../db/query.js';
 import type { UnitOfWork } from '../../db/uow.js';
-import { API_BASE_PATH } from '@guiwei/shared';
 
 import { notFound } from './errors.js';
 import type { MediaStore } from './media-store.js';
@@ -30,12 +35,42 @@ import {
   releaseFileRef,
   reviveSoftDeletedFile,
   selectAccessibleFile,
+  selectCommittedFileBySha,
   selectCommittedSystemFile,
+  selectFileById,
   softDeleteFileIfUnreferenced,
   type ReconcileUnreferencedFilesResult,
 } from './repository.js';
 import { isUuid } from './support.js';
-import type { FileContentHandle, FileOwnerType } from './types.js';
+import type { FileContentHandle, FileOwnerType, FileRow } from './types.js';
+
+/**
+ * 公开媒体能力 URL 允许的文件用途：只含家庭图片类资产。
+ *
+ * @remarks 导出归档、导入暂存、参考源与模型预览/缩略图不在公开媒体路由中暴露；模型资产走
+ * `/api/v1/cdn/model-assets/:sha256` 的独立能力 URL。
+ */
+const PUBLIC_MEDIA_FILE_KINDS: ReadonlySet<FileKind> = new Set([
+  'item_photo',
+  'item_photo_display',
+  'item_photo_thumb',
+  'cabinet_photo',
+  'room_cover',
+  'avatar',
+]);
+
+/**
+ * 公开模型资产能力 URL 拒绝的文件用途。
+ *
+ * @remarks 模型资产按 `sha256` 内容摘要解析；内容寻址存储可能因相同字节被非模型用途先登记而
+ * 复用同一文件行，因此这里采用拒绝清单而不是模型 kind 白名单，避免合法模型资产因去重失效。
+ * 导出归档、导入暂存与参考源属于业务敏感下载，必须继续经鉴权私有路由。
+ */
+const PRIVATE_MODEL_ASSET_FILE_KINDS: ReadonlySet<FileKind> = new Set([
+  'export_archive',
+  'import_csv',
+  'reference_source',
+]);
 
 /** 文件访问服务构造选项。 */
 export interface FileAccessServiceOptions {
@@ -43,28 +78,53 @@ export interface FileAccessServiceOptions {
   readonly uow: UnitOfWork;
   /** 存储端口。 */
   readonly store: MediaStore;
+  /**
+   * 公开 CDN 基址（部署配置 `CDN_BASE_URL`）；未配置时 `fileUrl` 保持同源相对路径。
+   *
+   * @remarks 基址尾部斜杠会被归一化；服务只负责 URL 生成，不改变鉴权与文件可见性。
+   */
+  readonly cdnBaseUrl?: string;
 }
 
 /** 文件访问与引用服务。 */
 export class FileAccessService {
   private readonly uow: UnitOfWork;
   private readonly store: MediaStore;
+  private readonly cdnBaseUrl: string | undefined;
 
   /**
-   * @param options 事务与存储。
+   * @param options 事务、存储与可选 CDN 基址。
    */
   public constructor(options: FileAccessServiceOptions) {
     this.uow = options.uow;
     this.store = options.store;
+    const cdnBaseUrl = options.cdnBaseUrl?.trim().replace(/\/+$/u, '');
+    this.cdnBaseUrl =
+      cdnBaseUrl === undefined || cdnBaseUrl === '' ? undefined : cdnBaseUrl;
   }
 
   /**
-   * 生成内容访问地址（不透明 fileId；同源鉴权 Cookie）。
+   * 生成对外内容访问地址。
    *
-   * @param fileId 文件 ID。
-   * @returns 形如 `/api/v1/media/<id>/content` 的相对地址。
+   * @param fileId 文件 ID（UUID）。
+   * @returns 配置 CDN 基址时为公开能力 URL
+   * `https://cdn.example/api/v1/cdn/media/<id>/content`；未配置时为同源私有路径
+   * `/api/v1/media/<id>/content`。
+   * @remarks 公开能力 URL 不携带 Cookie 要求；导出归档等私有下载必须使用 {@link privateFileUrl}。
    */
   public fileUrl(fileId: string): string {
+    return this.cdnBaseUrl === undefined
+      ? `${API_BASE_PATH}/media/${fileId}/content`
+      : `${this.cdnBaseUrl}${API_BASE_PATH}/cdn/media/${fileId}/content`;
+  }
+
+  /**
+   * 生成同源私有内容访问地址（始终要求鉴权）。
+   *
+   * @param fileId 文件 ID（UUID）。
+   * @returns `/api/v1/media/<id>/content`。
+   */
+  public privateFileUrl(fileId: string): string {
     return `${API_BASE_PATH}/media/${fileId}/content`;
   }
 
@@ -88,16 +148,7 @@ export class FileAccessService {
     if (file === null) {
       throw notFound('文件不存在');
     }
-    const stat = await this.store.statObject(file.storage_key);
-    if (stat === null) {
-      throw notFound('文件不存在');
-    }
-    const shaHex = file.sha256.toString('hex');
-    return {
-      file,
-      stream: this.store.getStream(file.storage_key),
-      etag: `W/"${shaHex.slice(0, 16)}"`,
-    };
+    return this.contentHandleOf(file);
   }
 
   /**
@@ -118,6 +169,65 @@ export class FileAccessService {
     if (file === null) {
       throw notFound('文件不存在');
     }
+    return this.contentHandleOf(file);
+  }
+
+  /**
+   * 打开公开媒体能力 URL 的文件内容（无会话；URL 本身即读取权限）。
+   *
+   * @param fileId 文件 ID（UUID；不可枚举）。
+   * @returns 文件行 + 内容流 + 弱 ETag。
+   * @throws {MediaError} 文件不存在/未提交/已删除/类型不在公开图片白名单/物理对象缺失时 404。
+   * @remarks 使用系统事务读取 `files` 行，不复用家庭作用域；导出归档等敏感 kind 显式拒绝。
+   */
+  public async openPublicContent(fileId: string): Promise<FileContentHandle> {
+    if (!isUuid(fileId)) {
+      throw notFound('文件不存在');
+    }
+    const file = await this.uow.runSystem(
+      { requestId: `media.file.open-public:${fileId}`, timeoutMs: 5_000 },
+      async (tx) => selectFileById(tx, fileId),
+    );
+    if (file === null || file.state !== 'committed' || file.deleted_at !== null) {
+      throw notFound('文件不存在');
+    }
+    if (!PUBLIC_MEDIA_FILE_KINDS.has(file.kind)) {
+      throw notFound('文件不存在');
+    }
+    return this.contentHandleOf(file);
+  }
+
+  /**
+   * 打开公开模型资产能力 URL 的内容（按 64 位 sha256 内容摘要；无会话）。
+   *
+   * @param sha256Hex 内容 sha256（64 位小写十六进制；URL 中不带 `sha256:` 前缀）。
+   * @returns 文件行 + 内容流 + 弱 ETag。
+   * @throws {MediaError} 摘要非法/文件不存在/未提交/为导出归档或导入暂存/物理对象缺失时 404。
+   * @remarks 系统事务不按家庭过滤：系统模型与家庭模型资产都可由内容摘要解析；能力 URL 的
+   * 不可猜测性来自 sha256，而不是家庭会话；导出归档等敏感下载显式拒绝。
+   */
+  public async openPublicModelAsset(sha256Hex: string): Promise<FileContentHandle> {
+    if (!/^[0-9a-f]{64}$/u.test(sha256Hex)) {
+      throw notFound('资产不存在');
+    }
+    const file = await this.uow.runSystem(
+      { requestId: `media.model-asset.open-public:${sha256Hex}`, timeoutMs: 5_000 },
+      async (tx) => selectCommittedFileBySha(tx, sha256Hex, null),
+    );
+    if (file === null || PRIVATE_MODEL_ASSET_FILE_KINDS.has(file.kind)) {
+      throw notFound('资产不存在');
+    }
+    return this.contentHandleOf(file);
+  }
+
+  /**
+   * 校验物理对象存在并构造内容句柄。
+   *
+   * @param file 已通过可见性/类型校验的文件行。
+   * @returns 文件行 + 内容流 + 弱 ETag。
+   * @throws {MediaError} 存储对象缺失时 404（数据库行与磁盘不一致按不存在处理）。
+   */
+  private async contentHandleOf(file: FileRow): Promise<FileContentHandle> {
     const stat = await this.store.statObject(file.storage_key);
     if (stat === null) {
       throw notFound('文件不存在');

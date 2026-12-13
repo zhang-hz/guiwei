@@ -25,6 +25,7 @@ export {
 } from "../cabinet/mutations";
 export {
   useCreateFamilyProductMutation,
+  useDeleteThirdPartyProductMutation,
   useDeprecateFamilyProductMutation,
   usePatchFamilyProductMutation,
 } from "../catalog/mutations";

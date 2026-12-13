@@ -10,17 +10,17 @@
 readonly apiKey: string | undefined;
 ```
 
-第三方目录密钥；只允许服务端读取。
+第三方目录密钥；缺失时第三方目录关闭，只读本地目录与永久缓存。
 
 ***
 
 ### baseUrl
 
 ```ts
-readonly baseUrl: string | undefined;
+readonly baseUrl: string;
 ```
 
-第三方目录服务地址（可选，关闭或缺省时目录能力按未命中降级）。
+第三方目录完整接入点地址（含 `/66-22`）；缺省为 ShowAPI 66-22 商品条码接入点。
 
 ***
 
@@ -30,4 +30,4 @@ readonly baseUrl: string | undefined;
 readonly enabled: boolean;
 ```
 
-部署级商品目录开关。
+部署级商品目录开关；关闭时第三方不调用，本地目录与永久缓存仍可读。

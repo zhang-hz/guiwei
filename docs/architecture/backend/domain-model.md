@@ -174,10 +174,15 @@ wishlist（想买）→ stored（购入后录入）
 
 | 实体 | 关键字段 | 说明 |
 |------|----------|------|
-| `Product` | `scope`（family/system/third_party_cache）、`family_id`（family 时必填，其余可空）、`name`、`brand`、`category`、`specs`、`packaging`（outer/inner/base/perOuter/perInner/level）、`shape`、`color`、`size`（cm）、`suggested_stock`、`suggested_place`（可空）、`tags`、`source_ref`（第三方 id/版本）、`status`（active/deprecated/merged） | 商品资料不是库存；`merged_into_id` 支持管理台合并（FR-604） |
-| `Barcode` | `barcode`（EAN-13/UPC 归一化）、`product_id`、`is_primary` | 一个条码可对应多个商品条目（不同版本/包装），解析按家庭自建 → 系统 → 第三方缓存优先级 |
+| `Product` | `scope`（family/system/third_party_cache）、`family_id`（family 时必填，其余可空）、`name`、`brand`、`manufacturer`、`category`、`description`、`specs`、`packaging`（outer/inner/base/perOuter/perInner/level）、`color`、`size`（cm）、`suggested_stock`、`suggested_place`（可空）、`tags`、`source_ref`（第三方 `showapi:<barcode>`）、`source_image_url`/`source_image_fetched_at`（服务端内部）、`status`（active/deprecated/merged）、`merged_into_id`、`version` | 商品资料不是库存；`source_image_url` 不进入客户端 DTO；`merged_into_id` 支持管理台合并（FR-604） |
+| `Barcode` | `barcode`（EAN-13/UPC 归一化）、`product_id`、`is_primary` | 一个条码可对应多个商品条目（不同版本/包装），解析按家庭自建 → 系统/第三方正缓存优先级 |
+| `LookupCache` | `barcode`、`source`、`payload`、`fetched_at`、`expires_at` | 仅保存第三方未收录结果，7 天有效；正缓存不进入此表 |
 
-**规则**：条码只标识商品型号，不携带剩余量、有效期或价格；同一条码可对应多条 `Item`（不同批次/位置）（FR-603）。物品创建时对目录做**快照**（名称/品牌/分类/规格/包装写进 Item，保留 barcode），后续目录变更不自动改历史物品；未知条码回退手动，不阻塞。第三方查询可关闭，关闭后仅家庭自建 + 手动（FR-602/605）。
+**规则**：条码只标识商品型号，不携带剩余量、有效期或价格；同一条码可对应多条 `Item`（不同批次/位置）（FR-603）。物品创建时对目录做**快照**（名称/品牌/厂家/分类/描述/规格/包装写进 Item，保留 barcode），目录变更或删除不自动改历史物品；未知条码回退手动，不阻塞。第三方查询可关闭，关闭后仅家庭自建 + 手动（FR-602/605）。
+
+**第三方正缓存生命周期**：`scope='third_party_cache'` 的行以 `source_ref='showapi:<barcode>'` 写入，永久有效，不设过期时间、年龄上限或版本历史；`source_ref` 在 `third_party_cache` 上由 partial unique index 保证唯一，`product_barcodes` 维护条码映射。命中且 `source_image_url` 有效时不外呼；图片 URL 缺失或超过约 24 小时时，在同一次逻辑查询内调用 ShowAPI，成功则整条覆盖商品字段与图片 URL，失败保留旧字段、无图。未收录结果写入 `catalog_lookup_cache` 并保留 7 天。
+
+**第三方目录删除**：管理台对 `third_party_cache` 只读并可硬删除；删除要求 admin、`If-Match` 与审计，移除正缓存行与条码映射并清理对应未收录负缓存，不触碰已创建物品与家庭商品；删除后下一次查询重新请求 ShowAPI。不提供第三方目录编辑。
 
 ## 9. 提醒、审计、任务与 Run
 
@@ -219,9 +224,12 @@ wishlist（想买）→ stored（购入后录入）
 | INV-STOCK-2 | 每次库存操作恰好一条流水；流水不可变 | 集成测试 |
 | INV-STOCK-3 | 并发取用不超取；同幂等键重放不重复扣减 | 并发/幂等测试 |
 | INV-STOCK-4 | 低库存阈值口径全端一致（共享函数） | 契约测试 |
-| INV-CAT-1 | 条码 EAN-13/UPC 校验通过才查询；条码不携带库存/价格 | 纯函数 + API 测试 |
-| INV-CAT-2 | 物品对目录做快照；目录更新不改历史物品 | 测试 |
-| INV-CAT-3 | 家庭自建优先；第三方失败回退手动；缓存有 TTL 与陈旧上限 | 适配器测试 |
+| INV-CAT-1 | 条码 EAN-13/EAN-8/UPC-A/UPC-E 校验通过才查询；条码不携带库存/价格 | 纯函数 + API 测试 |
+| INV-CAT-2 | 物品对目录做快照；目录更新或删除不改历史物品 | 测试 |
+| INV-CAT-3 | 家庭自建优先；第三方失败回退手动；未收录负缓存 7 天 | 适配器测试 |
+| INV-CAT-4 | `third_party_cache` 正缓存永久有效，`source_ref` 唯一；同一条码最多一条正缓存 | 唯一索引 + 缓存测试 |
+| INV-CAT-5 | 图片 URL 缺失或超过约 24 小时时同一次逻辑查询刷新并整条覆盖；失败保留旧字段、无图；一次弹窗最多 2 次 HTTP 尝试 | 外呼计数 + 缓存测试 |
+| INV-CAT-6 | 第三方目录只读 + 硬删除只作用于 `third_party_cache`，写审计且不影响已创建物品 | API/权限/审计测试 |
 | INV-MODEL-1 | 模型 `id` 全局唯一不可变、不复用；revision 以 `(model_id, content_digest)` 唯一且内容不可变；当前发布 revision 唯一且必须 approved、RuntimeProfile 当前、资产完整 | 契约与跨层测试 |
 | INV-MODEL-2 | 家庭模型提升为系统模型不换 `id`、revision 与绑定；硬删除前无物品绑定与活跃 target/run；跨家庭读取返回 404 | 提升/删除/授权测试 |
 | INV-SEARCH-1 | 索引可重建；索引延迟不阻塞写；删除/移动后结果路径最终一致 | 重建测试 |
@@ -261,7 +269,9 @@ wishlist（想买）→ stored（购入后录入）
 | 容器删除/整体移动 | Container + Item | 单事务 UoW：先处理子对象，再删除/移动容器，永不级联删物品 |
 | 集合拆分 | Item（+ ItemPhoto/ItemMove） | 单事务，数量守恒，幂等键 |
 | 库存操作 | Inventory + Lot + StockLog（+ Item.quantity 同步） | 单事务行锁；`items` 只通过 service 同步数量 |
-| 物品创建（扫码） | Item + Product（只读）+ Media（照片） | 单事务写 Item 快照；照片/模型绑定异步 |
+| 物品创建（扫码/条码） | Item + Product（只读）+ Media（商品图）；AI 新建路径还涉及模型建议 | 单事务写 Item 快照；商品图经 `POST /catalog/barcode/prepare` 读取缓存并下载，失败跳过；模型建议只做默认预选，绑定在物品创建成功后 best-effort 执行，失败不回滚物品 |
+| 第三方正缓存刷新 | Product（third_party_cache） | 同一次逻辑查询内整条覆盖商品字段与图片 URL；外部调用在事务外，写缓存单事务；失败保留旧字段、无图；不保留版本 |
+| 第三方目录硬删除 | Product + Barcode | 单事务删除 `third_party_cache` 行与条码映射并写审计；不触碰已创建物品与家庭商品；下一次查询重新外呼 |
 | 删除/恢复 | 业务聚合 + 引用检查 | 软删 → 回收站窗口 → 物理清理任务（先检查文件/模型引用） |
 
 | 派生数据 | 触发 | 允许延迟 | 失败修复 |

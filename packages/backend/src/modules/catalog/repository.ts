@@ -1,8 +1,10 @@
 /**
- * 商品目录仓储：`catalog_products`/`product_barcodes` 的参数化 SQL（读取、搜索、家庭 CRUD、合并、审计）。
+ * 商品目录仓储：`catalog_products`/`product_barcodes`/`catalog_lookup_cache` 的参数化 SQL
+ * （读取、搜索、家庭 CRUD、合并、第三方正缓存 upsert、未收录负缓存与第三方硬删除、审计）。
  *
  * 约束（BIM-4）：只访问 catalog 自有表与 `audit_logs`；不 JOIN items/媒体等其它域表；
  * 家庭隔离通过 `family_id`/`scope` 显式过滤；合并只迁移条码并标记 merged，不物理删除商品。
+ * 第三方正缓存为全局行（`family_id IS NULL`），由系统事务写入；负缓存只保存未收录结果。
  *
  * 权威文档：`data-and-api.md` §7.8；ADR-142（目录/发布边界）；`inventory-and-catalog.md` §7。
  */
@@ -13,13 +15,16 @@ import type {
   CatalogListQuery,
   CatalogProductRow,
   FamilyProductFields,
+  NegativeCacheRow,
+  ThirdPartyProductFields,
 } from './types.js';
 
-/** 产品查询公共 SELECT（聚合条码）。 */
+/** 产品查询公共 SELECT（聚合条码 + 服务端内部源图字段）。 */
 const PRODUCT_SELECT = `
-  SELECT p.id, p.scope, p.family_id, p.name, p.brand, p.category, p.specs, p.packaging,
-         p.color, p.size_cm, p.suggested_stock, p.suggested_place, p.tags, p.status,
-         p.merged_into_id, p.version,
+  SELECT p.id, p.scope, p.family_id, p.name, p.brand, p.manufacturer, p.description,
+         p.category, p.specs, p.packaging, p.color, p.size_cm, p.suggested_stock,
+         p.suggested_place, p.tags, p.source_ref, p.source_image_url,
+         p.source_image_fetched_at, p.status, p.merged_into_id, p.version,
          COALESCE(array_agg(b.barcode ORDER BY b.barcode) FILTER (WHERE b.barcode IS NOT NULL), '{}') AS barcodes
     FROM catalog_products p
     LEFT JOIN product_barcodes b ON b.product_id = p.id`;
@@ -37,7 +42,7 @@ export async function selectProductById(
 }
 
 /**
- * 按条码解析商品（家庭商品优先于系统商品；只返回 active）。
+ * 按条码解析商品（家庭商品 → 系统商品 → 第三方永久缓存；只返回 active）。
  *
  * @param executor 事务执行器。
  * @param barcode 条码。
@@ -52,11 +57,42 @@ export async function selectProductByBarcode(
   const result = await executor.query<CatalogProductRow>(
     `${PRODUCT_SELECT}
       WHERE b.barcode = $1 AND p.status = 'active'
-        AND ((p.scope = 'family' AND p.family_id = $2) OR (p.scope = 'system' AND p.family_id IS NULL))
+        AND (
+          (p.scope = 'family' AND p.family_id = $2)
+          OR (p.scope = 'system' AND p.family_id IS NULL)
+          OR p.scope = 'third_party_cache'
+        )
       GROUP BY p.id
-      ORDER BY CASE WHEN p.scope = 'family' THEN 0 ELSE 1 END, p.updated_at DESC
+      ORDER BY CASE p.scope
+                 WHEN 'family' THEN 0
+                 WHEN 'system' THEN 1
+                 WHEN 'third_party_cache' THEN 2
+                 ELSE 3
+               END,
+               p.updated_at DESC
       LIMIT 1`,
     [barcode, familyId],
+  );
+  return result.rows[0] ?? null;
+}
+
+/**
+ * 按来源键读取第三方永久缓存商品（只读；不按家庭过滤）。
+ *
+ * @param executor 事务执行器。
+ * @param sourceRef 来源键，固定为 `showapi:<barcode>`。
+ * @returns 第三方缓存行或 null；非 `third_party_cache` 行不会返回。
+ */
+export async function selectThirdPartyProductBySourceRef(
+  executor: SqlExecutor,
+  sourceRef: string,
+): Promise<CatalogProductRow | null> {
+  const result = await executor.query<CatalogProductRow>(
+    `${PRODUCT_SELECT}
+      WHERE p.scope = 'third_party_cache' AND p.source_ref = $1 AND p.status = 'active'
+      GROUP BY p.id
+      LIMIT 1`,
+    [sourceRef],
   );
   return result.rows[0] ?? null;
 }
@@ -154,16 +190,18 @@ export async function insertFamilyProduct(
 ): Promise<string> {
   const result = await executor.query<{ id: string }>(
     `INSERT INTO catalog_products
-       (id, scope, family_id, name, brand, category, specs, packaging, color, size_cm,
-        suggested_stock, suggested_place, tags, source_ref, status, version)
-     VALUES ($1, 'family', $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9::jsonb, $10, $11, $12::text[], $13, 'active', 1)
+       (id, scope, family_id, name, brand, manufacturer, category, description, specs, packaging,
+        color, size_cm, suggested_stock, suggested_place, tags, source_ref, status, version)
+     VALUES ($1, 'family', $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11::jsonb, $12, $13, $14::text[], $15, 'active', 1)
      RETURNING id`,
     [
       randomUUID(),
       familyId,
       fields.name,
       fields.brand ?? null,
+      fields.manufacturer ?? null,
       fields.category ?? null,
+      fields.description ?? null,
       JSON.stringify(fields.specs ?? []),
       fields.packaging === undefined || fields.packaging === null ? null : JSON.stringify(fields.packaging),
       fields.color ?? null,
@@ -223,6 +261,8 @@ export async function updateFamilyProduct(
   };
   if (fields.name !== undefined) push('name', fields.name);
   if (fields.brand !== undefined) push('brand', fields.brand);
+  if (fields.manufacturer !== undefined) push('manufacturer', fields.manufacturer);
+  if (fields.description !== undefined) push('description', fields.description);
   if (fields.category !== undefined) push('category', fields.category);
   if (fields.specs !== undefined) push('specs', JSON.stringify(fields.specs), '::jsonb');
   if (fields.packaging !== undefined) push('packaging', fields.packaging === null ? null : JSON.stringify(fields.packaging), '::jsonb');
@@ -281,6 +321,172 @@ export async function mergeFamilyProducts(
     `UPDATE catalog_products SET status = 'merged', merged_into_id = $2, version = version + 1, updated_at = now()
       WHERE id = $1 AND family_id = $3`,
     [sourceId, intoId, familyId],
+  );
+}
+
+/**
+ * 按 `source_ref` 写入或整条覆盖第三方永久正缓存，并替换该商品的条码映射。
+ *
+ * @param executor 系统事务执行器（第三方缓存 `family_id IS NULL`）。
+ * @param fields 已完成 provider 归一的商品字段与内部源图信息。
+ * @returns 商品 id（首次插入或命中部分唯一索引后更新同一行）。
+ *
+ * @remarks 冲突目标 `(source_ref) WHERE scope='third_party_cache' AND source_ref IS NOT NULL`
+ * 必须与迁移 `0040` 的部分唯一索引一致；更新推进 `version` 供管理台 If-Match 使用。
+ */
+export async function upsertThirdPartyProduct(
+  executor: SqlExecutor,
+  fields: ThirdPartyProductFields,
+): Promise<string> {
+  const result = await executor.query<{ id: string }>(
+    `INSERT INTO catalog_products
+       (id, scope, family_id, name, brand, manufacturer, category, description, specs, packaging,
+        color, size_cm, suggested_stock, suggested_place, tags, source_ref, source_image_url,
+        source_image_fetched_at, status, version)
+     VALUES ($1, 'third_party_cache', NULL, $2, $3, $4, $5, $6, $7::jsonb, NULL,
+             NULL, NULL, NULL, NULL, '{}'::text[], $8, $9, $10, 'active', 1)
+     ON CONFLICT (source_ref) WHERE scope = 'third_party_cache' AND source_ref IS NOT NULL
+     DO UPDATE SET
+       name = EXCLUDED.name,
+       brand = EXCLUDED.brand,
+       manufacturer = EXCLUDED.manufacturer,
+       category = EXCLUDED.category,
+       description = EXCLUDED.description,
+       specs = EXCLUDED.specs,
+       packaging = EXCLUDED.packaging,
+       color = EXCLUDED.color,
+       size_cm = EXCLUDED.size_cm,
+       suggested_stock = EXCLUDED.suggested_stock,
+       suggested_place = EXCLUDED.suggested_place,
+       tags = EXCLUDED.tags,
+       source_image_url = EXCLUDED.source_image_url,
+       source_image_fetched_at = EXCLUDED.source_image_fetched_at,
+       status = 'active',
+       version = catalog_products.version + 1,
+       updated_at = now()
+     RETURNING id`,
+    [
+      randomUUID(),
+      fields.name,
+      fields.brand,
+      fields.manufacturer,
+      fields.category,
+      fields.description,
+      JSON.stringify(fields.specs),
+      fields.sourceRef,
+      fields.sourceImageUrl,
+      fields.sourceImageFetchedAt,
+    ],
+  );
+  const productId = result.rows[0]?.id as string;
+  await replaceProductBarcodes(executor, productId, fields.barcode);
+  return productId;
+}
+
+/**
+ * 读取未收录负缓存（是否过期由调用方按时钟判断）。
+ *
+ * @param executor 系统事务执行器。
+ * @param barcode 条码。
+ * @param source 负缓存来源（固定 `showapi`）。
+ * @returns 缓存行或 null。
+ */
+export async function selectNegativeCache(
+  executor: SqlExecutor,
+  barcode: string,
+  source: string,
+): Promise<NegativeCacheRow | null> {
+  const result = await executor.query<NegativeCacheRow>(
+    `SELECT payload, expires_at
+       FROM catalog_lookup_cache
+      WHERE barcode = $1 AND source = $2`,
+    [barcode, source],
+  );
+  return result.rows[0] ?? null;
+}
+
+/**
+ * 写入或覆盖未收录负缓存。
+ *
+ * @param executor 系统事务执行器。
+ * @param input 条码、来源、最小 payload、取得时间与到期时间（应用层固定 7 天）。
+ */
+export async function upsertNegativeCache(
+  executor: SqlExecutor,
+  input: {
+    readonly barcode: string;
+    readonly source: string;
+    readonly payload: Readonly<Record<string, unknown>>;
+    readonly fetchedAt: Date;
+    readonly expiresAt: Date;
+  },
+): Promise<void> {
+  await executor.query(
+    `INSERT INTO catalog_lookup_cache (barcode, source, payload, fetched_at, expires_at)
+     VALUES ($1, $2, $3::jsonb, $4, $5)
+     ON CONFLICT (barcode, source) DO UPDATE SET
+       payload = EXCLUDED.payload,
+       fetched_at = EXCLUDED.fetched_at,
+       expires_at = EXCLUDED.expires_at`,
+    [input.barcode, input.source, JSON.stringify(input.payload), input.fetchedAt, input.expiresAt],
+  );
+}
+
+/**
+ * 删除指定条码的未收录负缓存（正缓存写入或第三方缓存删除后清理）。
+ *
+ * @param executor 事务执行器。
+ * @param barcodes 条码列表；空数组为 no-op。
+ * @param source 负缓存来源（固定 `showapi`）。
+ */
+export async function deleteNegativeCache(
+  executor: SqlExecutor,
+  barcodes: readonly string[],
+  source: string,
+): Promise<void> {
+  if (barcodes.length === 0) return;
+  await executor.query(
+    `DELETE FROM catalog_lookup_cache
+      WHERE source = $2 AND barcode = ANY($1::text[])`,
+    [barcodes, source],
+  );
+}
+
+/**
+ * 锁定第三方缓存商品行（`FOR UPDATE`；先锁行再读聚合条码，避免 GROUP BY 与 FOR UPDATE 冲突）。
+ *
+ * @param executor 系统事务执行器。
+ * @param productId 商品 id。
+ * @returns 仅 `scope='third_party_cache'` 时返回行；不存在或其它 scope 返回 null。
+ */
+export async function lockThirdPartyProduct(
+  executor: SqlExecutor,
+  productId: string,
+): Promise<CatalogProductRow | null> {
+  const locked = await executor.query<{ id: string }>(
+    `SELECT id FROM catalog_products
+      WHERE id = $1 AND scope = 'third_party_cache'
+      FOR UPDATE`,
+    [productId],
+  );
+  if (locked.rows[0] === undefined) return null;
+  return selectProductById(executor, productId);
+}
+
+/**
+ * 硬删除第三方缓存商品与其条码映射（调用方已在同一事务内锁行并校验版本）。
+ *
+ * @param executor 系统事务执行器。
+ * @param productId 商品 id。
+ */
+export async function deleteThirdPartyProductRow(
+  executor: SqlExecutor,
+  productId: string,
+): Promise<void> {
+  await executor.query('DELETE FROM product_barcodes WHERE product_id = $1', [productId]);
+  await executor.query(
+    `DELETE FROM catalog_products WHERE id = $1 AND scope = 'third_party_cache'`,
+    [productId],
   );
 }
 

@@ -60,7 +60,7 @@ packages/
   clay-render/                 # Clay IR to three、实例变换与预设的共享实现（见 model-and-ai.md）
 apps/web/src/
   app/                         # 壳层入口：main、router、providers、error-boundary、pwa
-  admin/                       # 管理台独立入口路由：app/（壳层/路由模型/键盘）、views/（17 视图）、styles/（adm-* 布局）
+  admin/                       # 管理台独立入口路由：app/（壳层/路由模型/键盘）、views/（16 视图）、styles/（adm-* 布局）
   platform/                    # 设备判定、PRIMARY_NAV、PlatformContext、usePlatformNavigate、shells/
   screens/                     # 客户端页面；只组合 features/hooks 与 platform 渲染
   features/                    # 领域功能：auth/family/rooms/cabinets/containers/items/inventory/
@@ -103,11 +103,11 @@ apps/web/src/
 | `items` / `lots` / `inventory` / `photos` | 物品表单与详情、物品中心浏览/结构化筛选、批次维护、库存操作、照片挂接与排序 | 库存原子性与流水写入（服务端） |
 | `taxonomy` | 分类/标签目录读写、层级投影与家庭内治理 | 系统分类种子与归属校验（服务端） |
 | `borrow` | 借出/归还 MVP：借出表单、到期/逾期文案、借还记录读取 | 借还状态机与并发校验（服务端） |
-| `catalog` / `search` / `ai` | 扫码与商品回填、关键词/NL 找物、识别建议、找物结果 | 目录合并/快照（P1）、AI 审核（模型模块） |
+| `catalog` / `search` / `ai` | 商品条码查询与「条码商品」弹窗、商品图准备、关键词/NL 找物、识别建议、模型建议 | 第三方目录缓存写入与 ShowAPI 外呼（服务端）、AI 审核（模型模块） |
 | `model-library` | 系统/家庭同构的模型库页面与工作台：目录、模型详情、revision 预览、target/batch/run、审核/发布/预览确认、提升与删除、发行链与 RuntimeProfile 管理页、物品模型选择与不可用态 | Clay Source/IR v2 生产、编译与评价执行（服务端/Worker）；发布历史、快照、回滚与下架（不存在） |
 | `notify` | 提醒中心、已读/忽略、提醒规则设置 | 提醒派生口径（服务端） |
 | `export` | 家庭导出任务与下载 | 导出产物生成（Worker） |
-| `admin` | 管理台壳层与 17 视图编排、桌面表格/批量/Inspector/命令面板、资源视图、模型工作室与发行链与运行时、运维中心（只读状态/任务/存储 + 固定低风险队列 + 失败重放） | 家庭端页面的事务编排；重写业务规则或另起数据访问路径 |
+| `admin` | 管理台壳层与 16 视图编排、桌面表格/批量/Inspector/命令面板、资源视图、模型工作室、系统集发行物与 RuntimeProfile、运维中心（只读状态/任务/存储 + 固定低风险队列 + 失败重放） | 家庭端页面的事务编排；重写业务规则或另起数据访问路径 |
 
 ### 3.4 首屏加载与包体预算
 
@@ -115,7 +115,7 @@ apps/web/src/
 
 该策略把原本发生在路由切换时的代码加载等待前移到首屏，因此必须同时满足：构建只为体量大、变更频率低的 vendor 单独成组（`three-vendor` 为 `three`/`three-stdlib`，`zxing-vendor` 为扫码解码器；React、查询库、共享 schema、应用与全部页面代码合并进入口，不为单页拆微 chunk）；渲染 Worker 作为独立脚本由构建期插件注入 `modulepreload`；全部页面 CSS 通过 `cssCodeSplit: false` 合并为一个文件；生产构建默认 minify；`/assets/**` 的 JS/CSS 生成同名 `.br`；CDN 基址为绝对 URL 时入口注入 `preconnect`/`dns-prefetch`，阻塞 CSS 与全部 `modulepreload` 排在入口脚本之前，入口脚本与入口 CSS 标记 `fetchpriority="high"`，`boot-poster.js` 使用 `defer`。图片与运行时数据不做全量 preload：首页不预取海报，只有 `/cabinets/:id` 深链由 `boot-poster.js` 按路由注入当前柜体的单张海报 preload；列表缩略图与 API 数据按页面请求。
 
-当前生产构建的代码 chunk 由入口（含全部设备壳页面、管理台 17 视图与共享代码）、模块运行时、`react-vendor`、`three-vendor`、`zxing-vendor`、`admin-app`、`app-features` 与独立渲染 Worker 组成；CSS 合并为 1 个文件，字体为 `assets/fonts` 下 3 个 woff2；带 hash 的 JS/CSS 产物都生成 `.br`（woff2 内建 Brotli，不重复压缩）。入口 HTML 直接引用全部代码 chunk、1 个 CSS 与 core 字体 preload；后续路由切换不产生新的代码请求，字体仅在命中尚未下载的层时按需请求。
+当前生产构建的代码 chunk 由入口（含全部设备壳页面、管理台 16 视图与共享代码）、模块运行时、`react-vendor`、`three-vendor`、`zxing-vendor`、`admin-app`、`app-features` 与独立渲染 Worker 组成；CSS 合并为 1 个文件，字体为 `assets/fonts` 下 3 个 woff2；带 hash 的 JS/CSS 产物都生成 `.br`（woff2 内建 Brotli，不重复压缩）。入口 HTML 直接引用全部代码 chunk、1 个 CSS 与 core 字体 preload；后续路由切换不产生新的代码请求，字体仅在命中尚未下载的层时按需请求。
 
 | 资源/时序 | 预算目标 | 约束 |
 |-----------|----------|------|
@@ -134,7 +134,7 @@ apps/web/src/
 
 字体交付契约：`tools/fonts/build-fonts.mjs` 以固定源字体（版本与 SHA-256 固定）与许可频率表生成 3 个 woff2、`apps/web/src/assets/fonts/fonts.manifest.json` 与 `apps/web/src/styles/fonts.css`；生成物入库，构建与发布不下载字体、不运行字体工具。`vite build` 的 `fontPreloadPlugin` 在 closeBundle 注入 core preload 后执行 `tools/fonts/verify-fonts.mjs`：字体文件恰 3 个、总字节与 core 字节不超预算、无 woff/ttf/otf、主 CSS 恰 3 个 `@font-face` 且 raw/br 预算内、首屏字体 preload 恰 1 个、dist 与 seed 文案汉字 100% 落在三层 `unicode-range`（源字体确实缺字形的字符记录在清单中按显式边界放行）。文案新增未覆盖汉字会让构建失败并提示重新生成字体。
 
-**传输形态**：构建为 `assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中 `.br` 或客户端不接受 br 时由站点级 `encode zstd gzip` 动态回退；该配置由服务器 ops 维护。CDN 只分发 `/assets/**`，必须保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）并把 br 能力传到边缘；源站对无 Range 请求必须返回 200 完整对象，Range 原样透传而不改写；`ops cdn verify` 以浏览器风格 GET 断言 200、缓存命中、Age 增长与解压后摘要。压缩与回源策略属于 `ops cdn` 配置，构建产物不写死 CDN 域名或压缩开关。环境变量只允许公开配置（API 基路径、功能开关展示名），不得注入密钥（[B/S 架构](../browser-server-architecture.md) §8.2）。
+**传输形态**：构建为 `assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中 `.br` 或客户端不接受 br 时由站点级 `encode zstd gzip` 动态回退；该配置由服务器 ops 维护。CDN 分发站点 `/assets/**` 与公开媒体/模型资产能力 URL：`/assets/**` 必须保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）并把 br 能力传到边缘；公开图片/模型资产按内容寻址长期缓存，以 `Access-Control-Allow-Origin: *` 无凭据读取（见[媒体与模型](../backend/media-and-models.md) §6）。源站对无 Range 请求必须返回 200 完整对象，Range 原样透传而不改写；`ops cdn verify` 以浏览器风格 GET 断言 200、缓存命中、Age 增长与解压后摘要。压缩与回源策略属于 `ops cdn` 配置，构建产物不写死 CDN 域名或压缩开关。环境变量只允许公开配置（API 基路径、功能开关展示名），不得注入密钥（[B/S 架构](../browser-server-architecture.md) §8.2）。
 
 ### 3.5 功能复用模型（一份规则，多种壳层）
 
@@ -147,7 +147,7 @@ apps/web/src/
 | `features/<feature>/use<Feature>Form.ts` / `use<Feature>Save.ts` | 表单状态与保存编排；三端共用 | 引用手机/PC 专属组件 |
 | `features/<feature>/options.ts` | 分类、颜色、模板等唯一选项源 | 各端复制选项 |
 | `screens/<PlatformPage>` | 只组合 feature hook + 平台壳层 | 重新实现校验/保存/结构生成 |
-| `admin/**` | 管理台壳层、17 视图编排与 `adm-*` 布局；只编排 Core/DataSource 与 `features/admin` 既有 hooks | 复制业务规则或另起写接口 |
+| `admin/**` | 管理台壳层、16 视图编排与 `adm-*` 布局；只编排 Core/DataSource 与 `features/admin` 既有 hooks | 复制业务规则或另起写接口 |
 | `components/desktop/**`（含 `<Name>.module.css`）+ `styles/desktop.css` | 可跨 PC 页面复用的桌面通用组件（表格/筛选/对话框/Inspector/命令面板/键帽） | 绑定管理台业务状态或复制基础控件视觉 |
 
 具体复用示例：
@@ -179,8 +179,8 @@ apps/web/src/
 | `/cabinets/:id` | 柜体 3D / 格位与收纳盒 Sheet / 柜内列表 | 成员 | 推入 | `GET /cabinets/:id/scene`、柜内 items、容器/结构写 |
 | `/items` | 物品中心：全部/收藏/低库存/临期/借出中/待归位分段 + 房间/分类/标签/状态筛选与排序分页 | 成员 | 推入 | `GET /items`（`categoryId/tagId/favorite/low/expiring/borrowed/roomId/status/q/sort`）、`GET /locations`、`/categories`、`/tags` |
 | `/items/:id` | 物品详情（模型、位置、库存、批次、历史、收藏、借出/归还、单位/日期字段编辑） | 成员（写操作 editor 及以上） | 推入 | `GET /items/:id`、`/history`、`/inventory`、`/lots`、模型/收藏、`POST /items/:id/borrow`/`return` |
-| `/add` | 添加/编辑物品（含拍照、识别、位置、库存/批次、照片） | editor 及以上 | 推入 | `/media/uploads`、`/ai/recognize`、`/items`、`/locations/tree` |
-| `/scan` | 条码扫描与商品回填 | editor 及以上 | 推入 | `GET /catalog/resolve`、`POST /items` |
+| `/add` | 添加/编辑物品（拍照、识别、条码商品交接、位置、库存/批次、照片、模型预选） | editor 及以上 | 推入 | `/media/uploads`、`POST /catalog/barcode/prepare`、`/ai/recognize`、`POST /ai/model-suggestion`、`/items`、`/locations/tree` |
+| `/scan` | 商品条码扫描：命中即打开「条码商品」对话框（重绘条码 + 名称/品牌/厂家 + 确认生成） | editor 及以上 | 推入 | `GET /catalog/resolve`（一次逻辑查询） |
 | `/models` | 模型库（系统/家庭同构：目录、工作台 target/batch/run、revision 预览、审核/发布/预览确认、提升与删除；管理台 `/admin/models` 复用同一页面组件与 URL 状态） | 成员（写操作按模型作用域与家庭写权限） | 推入 | `GET /models*`、`/model-batches*`、`/model-assets/*`；写操作见下方 `/import` 与 §12 |
 | `/import` | 模型生成入口（照片/文本/搜索 → 创建家庭模型草稿、target 与 run；提交后进入 `/models?tab=workbench&run=`；不承担确认发布与 CSV 导入） | editor 及以上 | 推入 | `/media/uploads`、`POST /models`、`POST /models/:id/targets`、`POST /models/:id/targets/:targetId/runs`、`GET /models/runs/:runId` |
 | `/new-cabinet` | 新建/编辑柜子定义 | editor 及以上 | 推入 | `/cabinets`、结构 validate/apply |
@@ -188,13 +188,13 @@ apps/web/src/
 | `/inbox` | 待归位收件箱（物品/收纳盒） | 成员 | 推入 | `GET /items?inbox=1`、`GET /containers?inbox=1`、move |
 | `/trash` | 回收站（物品/柜子/收纳盒三 tab） | 管理（owner/admin） | 推入 | `?trash=1` 列表、restore、purge |
 | `/notifications` | 提醒中心 | 成员（规则管理 admin） | 推入 | `/notify/*` |
-| `/admin` | PC 管理台（同一 SPA 内的独立入口路由；17 视图：总览/物品/低库存/柜子/收纳盒/分类与标签/借还/商品目录/模型工作室/发行链与运行时/导入导出/成员/运维中心/任务/审计/存储/设置） | owner/admin | 设备壳之外的管理台壳层（`.adm-console`） | admin 资源与批量端点、`/admin/items?trash=1` 回收站、`/admin/items/import/*`（模板/上传会话/预览/应用/批次回滚）、`/admin/model-library/*`、`/admin/jobs`、`/admin/audit`、`/admin/ops/*` |
+| `/admin` | PC 管理台（同一 SPA 内的独立入口路由；16 视图：总览/物品/低库存/柜子/收纳盒/分类与标签/借还/商品目录/模型工作室/导入导出/成员/运维中心/任务/审计/存储/设置） | owner/admin | 设备壳之外的管理台壳层（`.adm-console`） | admin 资源与批量端点、`/admin/items?trash=1` 回收站、`/admin/items/import/*`（模板/上传会话/预览/应用/批次回滚）、`/admin/model-library/*`、`/admin/jobs`、`/admin/audit`、`/admin/ops/*` |
 | `/manage` | 兼容管理台路径 | — | — | 同一 SPA 内重定向到 `/admin` |
 | `/m` `/pad` `/pc` | 端入口重定向 | 按目标路由 | 入口 | 仅设备档/入口作用 |
 
 Tab 导航固定四项：首页、空间、找物、家庭（`PRIMARY_NAV`）。模型库入口不进入底部/顶部 TabBar：iPhone 为首页底部独立按钮，宽屏为 `PRIMARY_NAV` 的 sidebar-only 入口。推入页不显示 TabBar；PC 应用（`desktop`）显示侧栏并复用共享页面；PC 管理台（`desktop-workspace`）渲染在设备壳之外，其代码属于首屏构建产物，进入 `/admin` 只做渲染切换。
 
-> 管理台入口与壳层的权威实现契约见 [admin-console.md](./admin-console.md)，视觉与交互见 [design/06](../../design/06-admin-console.md)。`/manage` 只做兼容重定向。管理台视图固定为 14 个，不包含问题视图；问题中心只有设计契约，当前运行面不新增独立存储/API/页面（[问题中心](../backend/problem-center.md)）。
+> 管理台入口与壳层的权威实现契约见 [admin-console.md](./admin-console.md)，视觉与交互见 [design/06](../../design/06-admin-console.md)。`/manage` 只做兼容重定向。管理台视图固定为 16 个，不包含问题视图；问题中心只有设计契约，当前运行面不新增独立存储/API/页面（[问题中心](../backend/problem-center.md)）。管理台商品目录按作用域区分：系统目录只读、家庭商品编辑/停用、第三方目录只读且仅可硬删除（`If-Match` + 审计，成功后失效 `catalog` 查询），不提供第三方编辑。
 
 ### 4.2 端入口与设备档
 
@@ -309,17 +309,17 @@ interface DataSource {
                               // （borrow/return 为 P1 边界：端点存在，首版不封装 UI 入口）
   inventory: InventoryApi;    // inventory/logs/take/restock/adjust/threshold/repack(P1)
   lots: LotsApi;              // lots CRUD + fefoSuggestion
-  catalog: CatalogApi;        // resolve / products（家庭目录基础治理为 P0：创建/编辑=编辑，停用=管理）
+  catalog: CatalogApi;        // resolve / products / barcodePrepare / thirdPartyDelete
+                              // （系统目录只读；家庭商品编辑/停用；第三方目录只读/删除）
   search: SearchApi;          // search / suggest
-  ai: AiApi;                  // recognize / search / usage
+  ai: AiApi;                  // recognize / modelSuggestion / search / usage
   media: MediaApi;            // uploads begin/content/complete/get
-  models: ModelsApi;          // catalog/detail/revisionManifest/asset、targets/batches/runs（工作台）、
-                              // review/publish/previewConfirm/promote/delete/references；
-                              // IR v2 与五视图只读消费，前端不编译、不执行 Source
+  modelLibrary: ModelLibraryApi; // 目录/详情/revisionManifest/asset、targets/batches/runs（工作台）、
+                                 // review/publish/previewConfirm/promote/delete/references；环境级 state/health、
+                                 // 发行物 export/import 与 Profile preflight/cutover；
+                                 // IR v2 与五视图只读消费，前端不编译、不执行 Source
   notify: NotifyApi;          // notifications / read / dismiss / readAll / clearAll / reminders
   jobs: JobsApi;              // get / cancel / events(SSE 由 data/sse 消费)
-  library: LibraryApi;        // 管理台发行链与运行时：state/health、releaseExport/importPreview/importApply、
-                              // profilePreflight/profileCutover；仅管理员
   admin: AdminApi;            // stats / items / bulk / export / jobs
   exportJobs: ExportApi;      // family export 创建/查询
   home: HomeApi;              // summary
@@ -338,7 +338,7 @@ interface DataSource {
 
 | 关注点 | 约定 |
 |--------|------|
-| 基路径与同源 | 同源 `/api/v1`，`credentials: "include"`；无 CORS、无 token 存储（Cookie 为 `__Host-` HttpOnly） |
+| 基路径与同源 | 业务 API 同源 `/api/v1`，`credentials: "include"`；业务请求无 CORS、无 token 存储（Cookie 为 `__Host-` HttpOnly）；媒体/模型资产 URL 由服务端下发，公开路由跨源无凭据 |
 | 请求头 | 读：`If-None-Match`（有 etag 时）；写：`If-Match`（版本化资源）、`Idempotency-Key`（创建/库存/拆分/发布/上传完成/邀请接受）、`X-Request-Id`（ULID，客户端生成） |
 | 响应 | `application/json`；304 复用缓存；错误 `application/problem+json` 统一转 `AppError` |
 | 超时 | 普通请求 10s；上传/SSE 独立；超时视为可重试网络错误 |
@@ -393,6 +393,8 @@ interface DataSource {
 | `QK.ai.search(query)` | — | `POST /ai/search` |
 | `QK.notify.list(params)` / `QK.notify.reminders` | state/kind/游标 | `/notify/notifications`、`/notify/reminders` |
 | `QK.catalog.products(params)` / `QK.catalog.resolve(barcode)` | 目录查询/扫码 | `GET /catalog/products`、`GET /catalog/resolve` |
+| `QK.catalog.prepare(barcode)` | 条码商品准备（只读永久缓存、商品图 fileId/尺寸/warning） | `POST /catalog/barcode/prepare` |
+| `QK.ai.modelSuggestion(params)` | AI 新建模型建议（合并后的草稿名称/分类/标签） | `POST /ai/model-suggestion` |
 | `QK.models.list(params)` / `QK.models.workbench(params)` | 目录：scope（system/family）/q/category/tag/游标；工作台：scope/status/q/游标 | `GET /models`、`GET /models/workbench` |
 | `QK.model.detail(id)` | — | `GET /models/:id`（公开元数据、当前 revision 摘要、manageable） |
 | `QK.model.revision(modelId, contentDigest)` | 精确 revision manifest 与审核材料（管理者） | `GET /models/:id/revisions/:contentDigest` |
@@ -420,6 +422,8 @@ interface DataSource {
 | 物品列表/柜内列表/物品中心 | 0（挂载即校验） | 游标分页；筛选变化生成新键；写后按失效矩阵重取 |
 | 物品详情/库存/批次/历史 | 0（挂载即校验） | 写后失效；历史写后失效（新事件） |
 | 分类/标签目录 | 120 秒 | 低频；目录写后失效目录、物品列表与首页聚合 |
+| 条码商品准备 | 0（流程内；不因聚焦重取） | 只读 POST；同一条码在一次生成内复用；只读永久缓存，不因 stale 外呼 ShowAPI；失败不阻塞创建 |
+| AI 模型建议 | 0（流程内；不因聚焦重取） | 只读 POST；AI 草稿合并后取一次；失败不阻塞保存、不持久化；只在 AI 新建路径发起 |
 | 借还记录 | 0（挂载即校验） | 借出/归还写后失效物品族与借还列表 |
 | 搜索/找物 | 0（挂载即校验） | 相同 query 复用；不后台轮询；物品写后失效 |
 | 通知/提醒 | 0（挂载即校验） | 已读/忽略后局部更新+失效 |
@@ -427,7 +431,7 @@ interface DataSource {
 | 工作台与 revision | 0（挂载即校验） | target/batch/run 与 revision 审核状态随写操作失效；`QK.model.revision` 按精确内容缓存、不可变 |
 | 管理台列表 | 60 秒 | 分页/排序由参数生成新键；写后失效 `admin` 域根 |
 | 模型 Run | 实时 | 阶段与等待原因经任务事件更新；候选预览随 `QK.model.run(runId)` 更新；断线用 `GET /jobs/:id` 轮询回退（1–2s 退避） |
-| 发行链与运行时 | 0（挂载即校验） | 状态/健康按需重取；导入与 cutover 成功后失效模型族与状态；计划结果为会话内状态，不缓存 |
+| 环境级模型库 | 0（挂载即校验） | 状态/健康按需重取；导入与 cutover 成功后失效模型族与状态；计划结果为会话内状态，不缓存 |
 | 任务（job） | 实时 | SSE 驱动；断线用 `GET /jobs/:id` 轮询回退（1–2s 退避） |
 
 通用规则：
@@ -460,6 +464,7 @@ interface DataSource {
 | 批次增删改 | `item`、`items`、`cabinet`、`home`、`notify`、`admin` | 清空 |
 | 收藏（成员级视角） | `item`、`items` | 不清（不改变场景内容） |
 | 分类/标签目录写 | `taxonomy`、`items`、`item`、`home`、`admin`、`search`、`ai.search`、`codes` | — |
+| 第三方目录删除（管理台） | `catalog`、`admin` | — |
 | 提醒已读/忽略/清空/规则 | `notify`、`home` | — |
 | 模型库写（创建/元数据/target/batch/run/审核/发布/预览确认/提升/删除） | `models`、`model`、`item`、`items`、`cabinet`、`admin`（含 `QK.models.workbench`）；内容资产与目录版本变化时清空场景条件缓存 | 清空 |
 | 发行链与 RuntimeProfile（导入应用/cutover） | `models`、`model`、`item`、`items`、`cabinet`、`admin`、`admin.library`（含 `QK.models.workbench`） | 清空 |
@@ -678,9 +683,10 @@ interface AppError {
 | 能力 | 降级触发 | UI 表现 |
 |------|----------|---------|
 | AI 找物 | 家庭关闭 / 成员不可用 / 配额耗尽 / 超时 / `mode=keyword` | 结果页顶部内联「AI 暂时不可用，已用关键词搜索」；仍展示普通结果；不阻断 |
-| AI 识别（拍照填表） | 识别失败/超时/不可用 | 表单进入「手动填写」并保留照片；提示原因；不阻塞保存 |
+| AI 识别（拍照填表） | 识别失败/超时/不可用 | 表单进入「手动填写」并保留照片；提示原因；不阻塞保存。条码分支只有拿到商品图才请求视觉识别，无图只做目录预填 |
+| AI 模型建议 | 无匹配/低于阈值/请求失败 | 表单不预选模型，保存继续；请求失败不写成空建议；成功阶段不自动绑定，用户可手动选择 |
 | AI 生成（模型） | 任务失败/预算耗尽 | Run 面板显示阶段与错误摘要；工作内容已清理，重试是同一模型新建 target 与 run，不覆盖原记录；原当前指针与物品绑定保持不变 |
-| 商品目录 | 第三方关闭/超时/`unavailable` | 扫码结果改为「未收录」+ 手动填写；不阻塞录入 |
+| 商品目录/条码商品弹窗 | 第三方关闭/超时/未收录/请求失败 | 弹窗保留重绘条码，提供「手动生成物品」；不提供再次查询；确认或手动生成都进入 `/add`，AddItem 不调用 ShowAPI |
 | 上传 | 网络中断/服务端拒绝 | 上传项显示失败原因 + 重试/取消；不假装成功 |
 | 导出 | 任务失败/过期 | 任务状态可读 + 重新导出；下载链接过期时提示重新生成 |
 | 3D 模型加载 | 精确绑定内容缺失/版本不兼容/资产损坏 | 显示明确的模型不可用状态并提供重新生成或选择其他可用模型入口；不得回退旧 revision 或占位模型 |
@@ -733,7 +739,7 @@ interface AppError {
 
 ### 10.3 上传状态机
 
-照片与模型参考源统一走上传会话（首版流式 PUT；分片为 P1 边界，不渲染分片进度）。客户端状态：
+照片与模型参考源统一走上传会话（首版流式 PUT；分片为 P1 边界，不渲染分片进度）。条码商品图不由客户端上传，由 `POST /catalog/barcode/prepare` 返回的 `imageFileId` 直接加入照片序列。客户端状态：
 
 ```
 idle → selecting（本地预检）→ creating（POST /media/uploads）
@@ -758,6 +764,7 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 ### 10.4 照片与物品关联
 
 - 物品照片模型：照片总量 ≤10 张（含主图：1 张主图 `sortOrder=0` + 最多 9 张附图）；`GET /items` 列表返回主图 `url/thumbUrl`，详情返回全量。
+- 条码商品图由 `POST /catalog/barcode/prepare` 下载为媒体文件，固定作为物品照片最后一张：用户拍照/相册上传的照片排在它前面；商品图可删除；与用户照片合计不超过 10 张（已有商品图时用户照片最多 9 张，用户已满 10 张时商品图不加入并给说明）。下载失败不阻塞创建，只返回 warning 并继续使用用户照片。
 - 添加/编辑物品：先上传拿 `fileId`，创建时提交 `photoFileIds`（第一张为主图）；编辑时用 `POST /items/:id/photos`、`PATCH /items/:id/photos/:photoId`（排序/设主图）、`DELETE /items/:id/photos/:photoId`。
 - 删除主图：若仍有附图，服务端自动把最小 `sortOrder` 提升为主图；前端以响应结果刷新，不本地猜测。
 - 列表/卡片只消费服务端缩略图 URL（ADR-148）；URL 为同源受保护内容，`<img src>` 可直接携带会话 Cookie，无需 blob 下载。详情页与 3D 场景才创建 WebGL。
@@ -826,6 +833,30 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 - 完成：`GET /family/export/:exportJobId` 返回下载地址与过期时间（7 天）；点击下载；过期后重新导出。
 - 失败：展示可读原因 + 重试；权限 admin；普通成员看不到入口。
 
+### 11.8 商品条码扫码与 AddItem 交接
+
+`/scan`（商品条码）与 `/scan/code`（标签码）是两条流程，不共用结果 UI。商品条码路径以弹窗完成一次生成，确认后只把条码与商品上下文交给 `/add`。页面结构、状态与文案以[商品条码扫码设计](../../design/pages/scan-barcode.md)与[添加物品设计](../../design/pages/add-item.md)为准，本节只规定实现侧数据流与缓存：
+
+```text
+取景解码命中
+  → 打开「条码商品」对话框（立即显示重绘条码；同时发起一次逻辑查询）
+  → 命中：名称/品牌/厂家三列表格；未收录/不可用：「手动生成物品」
+  → 确认生成物品 / 手动生成物品
+  → 关闭对话框，进入 /add
+```
+
+- 弹窗即一次生成：打开时自动查询一次；关闭或重新扫码后再命中是新的一个弹窗与一次逻辑查询。
+- 一次逻辑查询最多 2 次 HTTP 尝试：首次 + 自动重试 1 次；自动重试仅网络、超时与 5xx，429/4xx 不重试。失败只保留「手动生成物品」与重新扫码，不提供再次查询按钮。
+- 弹窗顶部重绘 EAN-13/EAN-8/UPC 图形与数字；下方三列表格为名称、品牌、厂家，空值显示「—」；底部主按钮为「确认生成物品」，未收录/不可用为「手动生成物品」。
+- 确认生成与手动生成都进入 `/add`，条码随路由交接传入。直接深链 `/add?barcode=` 且没有弹窗结果时，先以同一共享「条码商品」弹窗完成一次查询，再进入表单。
+- AddItem 不调用 `GET /catalog/resolve`，也不调用 ShowAPI；它通过 `POST /catalog/barcode/prepare` 读取永久缓存并下载商品图。prepare 只读缓存，不触发第三方外呼；返回商品图 fileId（可为空）、宽高与 warning。
+- 商品图固定作为物品照片最后一张：用户后续拍照/相册照片插在它前面；商品图可删除；与用户照片合计 10 张上限（已有商品图时用户照片最多 9 张）；下载失败只给 warning，不阻塞创建。
+- 条码分支只有在拿到商品图时才做视觉 AI（商品图 + 名称/品牌/厂家 hint）；无商品图或下载失败只做目录预填，不请求视觉识别，也不请求模型建议。拍照分支仍识别用户照片。
+- AI 草稿与目录字段按 [数据与接口](./data-and-api.md) 的静默合并规则合并。合并完成后，AI 新建路径以合并后的名称/分类/标签请求 `POST /ai/model-suggestion`，将结果作为表单模型预选；无建议或请求失败时表单保持未选模型，保存继续。手动新建不请求该端点，也不自动选模型。
+- 物品创建成功后进入成功阶段；若有预选模型，best-effort 调用 `PATCH /items/:id/model` 绑定一次。绑定失败显示可读原因与重试/手动选择，不删除物品，不回滚照片、批次、库存与位置。
+- 查询键：`QK.catalog.prepare(barcode)` 保留同一条码的准备结果；`QK.ai.modelSuggestion(params)` 保留当前 AI 新建的建议结果。两者都只在当前生成流程内消费，不持久化，不因重新聚焦自动重取。
+- 第三方目录正缓存永久有效；扫码弹窗的一次逻辑查询在图片 URL 缺失或超过新鲜窗口时刷新整条缓存，AddItem 的 prepare 只读缓存，下载失败返回 warning。客户端不感知缓存来源，也不直接请求源图 URL。
+
 ## 12. 模型生成与 3D 数据管线
 
 ### 12.1 模型库页面与工作台（`/models`、`/import`、`/admin/models`）
@@ -836,18 +867,18 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 |------|--------|------------|
 | 目录读取 | `GET /models?scope=&q=&category=&tag=&cursor=&limit=` → `ModelCatalogItem[]`；页面用作用域筛选、搜索、分类/标签与游标加载更多 | 键 `QK.models.list(params)`；按 `catalog_version` 派生 ETag 条件读，304 复用；发布、预览确认、元数据修改、提升、删除、导入与 Profile 变化后失效 |
 | 模型详情 | `GET /models/:id` → 公开元数据、当前 revision 摘要、`manageable`、工作台摘要（管理者） | 键 `QK.model.detail(id)`；详情 ETag；写后失效并重取 |
-| revision 预览 | `GET /models/:id/revisions/:contentDigest` → immutably-addressed manifest（IR、预览、测量、版本向量、RuntimeProfile、评价摘要、审核字段）；资产经 `GET /model-assets/:sha256` 读取 | 键 `QK.model.revision(modelId, digest)`；manifest 不可变可长期缓存；资产 `immutable`；审核字段写入后失效 |
+| revision 预览 | `GET /models/:id/revisions/:contentDigest` → immutably-addressed manifest（IR、预览、测量、版本向量、RuntimeProfile、评价摘要、审核字段）；资产地址由服务端下发（配置 `CDN_BASE_URL` 时为公开能力 URL，否则为 `GET /model-assets/:sha256`） | 键 `QK.model.revision(modelId, digest)`；manifest 不可变可长期缓存；资产 `immutable`；审核字段写入后失效 |
 | 工作台列表 | `GET /models/workbench?scope=&status=&cursor=&limit=`（返回 `WorkbenchModelView`：可管理模型的草稿/已发布状态、最近 target/run、待审 revision 数与当前指针）→ 行级细化读 `GET /models/:id/targets`、`GET /models/runs/:runId`、`GET /models/:id/references` | 键 `QK.models.workbench(params)`、`QK.model.targets(id)`、`QK.model.run(runId)`、`QK.model.references(id)`；发布、预览确认、审核、元数据修改、target/run 状态变化、删除、提升、导入与 cutover 后失效 |
 | 生成入口 `/import` | 参考图 `POST /media/uploads`（`reference_source`）→ `POST /models`（家庭草稿）→ `POST /models/:id/targets` → `POST /models/:id/targets/:targetId/runs`；成功后导航 `/models?tab=workbench&run=` | 每一步使用幂等键；提交失败保留表单与已上传参考图；成功后失效 `QK.models.*` 与 `QK.models.workbench` |
 | Run 面板 | `GET /models/runs/:runId` → 状态、阶段、等待原因、候选预览引用、评价摘要、错误摘要；`POST /models/runs/:runId/continue\|check\|cancel`、`POST /models/:id/targets/:targetId/cancel` | 阶段与终态经任务事件更新，断线以 `GET /jobs/:id` 轮询回退（1–2s 退避）；键 `QK.model.run(runId)`；终态后停止轮询 |
 | 审核 | `POST /models/:id/revisions/:contentDigest/review {decision, note?, expectedReviewStatus}` | 非乐观写；成功失效 `QK.model.revision`、`QK.model.detail`、`QK.models.workbench`；409 `MODEL_REVIEW_CONFLICT` 时重载审核材料 |
 | 发布当前指针 | `POST /models/:id/publish {contentDigest}` + `If-Match` + 幂等键 | 成功后失效 `QK.models.*`、`QK.model.detail`、`QK.model.revision`；409 `MODEL_REVISION_NOT_PUBLISHABLE` 列出未满足项；同一 revision 重复发布为 no-op |
 | 家庭预览确认 | `POST /models/:id/preview-confirm {contentDigest, instance?}` + `If-Match` + 幂等键 | 同事务完成批准 revision、当前指针与关联物品绑定；成功失效模型族与 `QK.item.detail`、`QK.cabinet.scene`；失败保留原绑定 |
-| 编辑公开元数据 | `PATCH /models/:id` + `If-Match` + 幂等键 | 立即生效并推进目录版本；成功失效 `QK.models.*` 与 `QK.model.detail` |
+| 编辑公开元数据 | `PATCH /models/:id` + `If-Match` + 幂等键 | 立即生效并推进目录版本；成功失效 `QK.models.*` 与 `QK.model.detail`；简介字段提示「简介会用于 AI 新建物品时自动匹配」 |
 | 提升与删除 | 提升 `POST /models/:id/promote` + `If-Match`；删除先读 `GET /models/:id/references`，再 `DELETE /models/:id` + `If-Match` + 幂等键 | 提升成功失效目录与详情；删除 409 `MODEL_IN_USE` 展示引用清单并中止；成功后失效模型族 |
-| 管理台同构 | `/admin/models` 以 DataTable + Inspector 渲染同一状态与动作；`/admin/library` 承载环境级发行链与 RuntimeProfile | URL 参数 `tab/scope/status/q/model/revision/run/batch` 与客户端一致；计划结果为会话内状态 |
+| 管理台同构 | `/admin/models` 以 DataTable + Inspector 渲染同一状态与动作；`/admin/exchange?tab=system` 承载系统集发行物，`/admin/ops/center` 承载 RuntimeProfile 与模型库健康 | URL 参数 `tab/scope/status/q/model/revision/run/batch` 与客户端一致；计划结果为会话内状态 |
 
-**发行链与运行时（管理台 `/admin/library`）**：
+**系统集发行物与运行时（管理台「导入导出 · 系统集」与「运维中心 · 运行时状态」）**：
 
 - 状态与健康：`GET /admin/model-library/state`、`/health` → 当前 RuntimeProfile、目录版本、当前发行摘要与只读计数；键 `QK.admin.library.state`、`QK.admin.library.health`。
 - 导出：`POST /admin/model-library/releases/export` 返回发行物与 `manifestDigest`；任一已发布系统模型不满足当前 profile 或资产完整性时整体失败并展示缺口清单，不产生部分发行物。
@@ -861,6 +892,7 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 - revision 身份是 `(modelId, contentDigest)`，不可变；`current_revision` 是唯一发布指针。前端不渲染 revision 列表、发布记录、目录快照、回滚或下架入口，不选用非当前 revision。
 - 前端只读共享受限渲染包消费 IR v2 与五视图，不编译、不执行 Source；内容链固定六阶段由任务事件与 Run 状态呈现，阶段到前端步骤的映射集中在 `features/jobs/stages.ts`，UI 不解释字符串。
 - 内容资产缺失、RuntimeProfile 不符或渲染失败时显示明确不可用状态，不回退旧 revision、系统占位或其他类别模型；不静默降低画质。
+- 媒体与模型资产地址由服务端 DTO 下发；配置 `CDN_BASE_URL` 时为绝对能力 URL，客户端不拼接基址也不自动回退同源；`<img>` 与模型 manifest `fetch` 直接消费，公开路由 CORS `*`、无凭据，Service Worker 不写入会话或凭据。
 - 目录与详情只消费当前发布版本；管理者通过工作台读取本模型任意 revision 的 manifest 作为审核材料。
 
 ### 12.2 物品模型替换与不可用状态
@@ -956,7 +988,7 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 | 组件（Testing Library） | 表单校验与字段错误、权限禁用态、空态/加载/错误/冲突、上传状态机、位置选择器（容量只提示不阻止） |
 | 契约（MSW + schema） | DataSource 每个方法的请求/响应符合 schema；304/401/403/409/422 分支；幂等键与 If-Match 头存在性 |
 | 集成 | 查询失效矩阵（写后缓存正确重取）、冲突流程、离线只读、SSE 断线轮询回退、批量逐项结果 |
-| E2E（隔离浏览器） | **当前门禁覆盖**：`smoke`（PWA 壳层、未认证会话引导、客户端路由）、`isolation`（网络白名单运行时验证）、`bundle`（生产构建扫描），共 3 条旅程 / 61 条断言，全部在登录前，不连接后端或数据库。**目标覆盖**：注册/邀请加入 → 建房间/柜子 → 添加物品（照片+识别降级）→ 库存/批次 → 找物→3D 定位 → 移动/收件箱 → 回收站恢复 → 模型生成→五视图预览→预览确认并绑定 → 管理台模型库审核与发布、发行链预演/Profile 计划 → 管理台批量/导出；布局审查覆盖页面壳层、滚动、遮挡与安全区 |
+| E2E（隔离浏览器） | **当前门禁覆盖**：`smoke`（PWA 壳层、未认证会话引导、客户端路由）、`isolation`（网络白名单运行时验证）、`bundle`（生产构建扫描），共 3 条旅程 / 61 条断言，全部在登录前，不连接后端或数据库。**目标覆盖**：注册/邀请加入 → 建房间/柜子 → 添加物品（拍照识别、条码商品弹窗、商品图、模型建议与绑定）→ 库存/批次 → 找物→3D 定位 → 移动/收件箱 → 回收站恢复 → 模型生成→五视图预览→预览确认并绑定 → 管理台模型库审核与发布、发行链预演/Profile 计划 → 管理台批量/导出、商品目录第三方只读/删除；布局审查覆盖页面壳层、滚动、遮挡与安全区 |
 | 渲染（render profile） | Clay 编译/渲染回归、21 canonical、五视图完整性、Worker/Harness 阶段检查点 |
 | 可访问性 | axe 扫描全部 P0 页面；键盘走查 Sheet/对话框/表格/3D 列表等价视图 |
 | 性能 | 首屏 LCP/可交互（NFR-103）、场景 P95（NFR-101）、3D 帧率与 draw call（`ops test` 的性能检查）、包体预算（§3.4） |
@@ -980,6 +1012,9 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 | 8 | 任务失败 | 失败卡片（阶段+原因+重试） | 不阻塞其他页面；可从入口重进 |
 | 9 | 新版本可用 | 顶部「有新版本」提示 | 用户确认后刷新；不强制 |
 | 10 | 只读成员写 | 控件禁用 + 原因 | 不隐藏入口；403 时权限提示 |
+| 11 | 条码商品弹窗失败/未收录 | 重绘条码 + 「手动生成物品」 | 不提供再次查询；一个弹窗最多一次逻辑查询、最多 2 次 HTTP 尝试；确认或手动生成都进入 `/add` |
+| 12 | 商品图下载失败 | warning，不打断表单 | 商品图缺失时继续；有图才请求视觉 AI；商品图固定最后一张并计入 10 张 |
+| 13 | 模型建议失败/自动绑定失败 | 表单不预选或显示绑定失败原因 | 保存继续、不回滚；AI 新建才预选与绑定，手动新建不自动选；绑定失败提供重试/手动选择 |
 
 ## 17. 验收
 
@@ -989,10 +1024,13 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 4. **权限**：四种角色对 P0 页面的读写矩阵通过自动化测试；viewer 禁用+解释。
 5. **失败路径**：401/403/404/409/422/429/503、离线、上传失败、任务失败均有页面态与可读文案；模型库的发布门禁、审核冲突、删除引用、发行冲突、Profile 缺口与计划过期各自可达且文案可执行。
 6. **模型**：消费 Clay Scene IR v2 与五视图；系统与家庭共用同一模型库页面与组件；发布是移动当前指针，预览确认与物品绑定同事务；精确绑定不可用时显式不可用，不回退旧 revision 或占位模型。
-7. **管理台**：固定 17 视图，无问题页面；模型工作室与发行链与运行时使用真实端点；运维中心只提供只读状态、固定低风险队列与失败重放。
+7. **管理台**：固定 16 视图，无问题页面；模型工作室、系统集发行物与 RuntimeProfile 使用真实端点；运维中心只提供只读状态、固定低风险队列与失败重放。
 8. **性能**：NFR-101/103/105/106/107 有可复现验证；包体预算不超；3D 无静默降质。
 9. **可访问性**：键盘可完成 P0 主链路；Sheet 焦点管理正确；3D 有 DOM 等价视图。
 10. **离线**：断网可读已缓存页面；写禁用；恢复联网后按版本重取。
+11. **条码商品交接**：命中即打开弹窗并自动查询一次；失败重试规则与上限可断言；失败不提供再次查询；确认/手动生成进入 `/add`；AddItem 对 `GET /catalog/resolve` 与 ShowAPI 的外呼为 0；深链复用同一弹窗。
+12. **商品图与照片顺序**：准备返回的商品图固定最后一张；用户照片排在其前；商品图可删除；合计 10 张；下载失败不阻塞创建；无商品图时不请求视觉识别。
+13. **模型建议与自动绑定**：AI 新建请求模型建议并预选，手动新建为空；建议失败不阻塞保存、不 200 降级；成功阶段 best-effort 绑定一次，绑定失败不回滚物品并提供重试/手动选择；建议不移动模型当前指针。
 
 ## 18. 交叉引用
 
@@ -1013,12 +1051,11 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 |---|---|---|---|
 | 首页/找物 | 家庭摘要、场景、搜索 | 导航、搜索、3D 定位 | 离线只读；搜索失败保留输入并可重试 |
 | 空间/柜体 | 结构、容量、物品 | 结构编辑、拖拽、沉浸查看 | 容量只提示不阻断；结构冲突提示刷新 |
-| 物品/添加 | 物品、照片、库存、模型 | 表单、照片、模型生成/确认 | 容量不阻断；模型失败显式错误 |
+| 物品/添加 | 物品、条码商品准备、照片、库存、模型建议 | 条码商品弹窗交接、表单、照片排序、模型预选/绑定 | 容量不阻断；商品图失败不阻塞；模型建议失败显式提示且不阻塞保存 |
 | 模型库 | 目录、模型详情、revision manifest、target/batch/run、审核材料 | 生成/继续/检查/取消、审核、发布、预览确认、提升、硬删除 | 系统/家庭同构；发布门禁、审核冲突、删除引用与发行计划状态分别表达；无历史与回滚 |
-| 发行链与运行时 | 环境状态与健康、发行物、Profile 计划 | 导出、导入预演/应用、preflight/cutover | 计划过期、冲突、缺口与 no-op 可读；无发行记录与回退 |
 | 提醒/收件箱/回收站 | 通知、待归位、回收站 | 归位、恢复、批量操作 | 过期数据不留假成功状态 |
 | 家庭/成员 | 家庭、成员、会话 | 邀请、角色、移除 | 撤权立即生效；失败保留原状态 |
 | 安装/PWA | 安装状态、版本 | 安装引导、更新提示 | 版本不一致时提示刷新，不静默降级 |
-| 管理台（17 视图） | 只读聚合、任务、审计、存储、模型库、发行链与运行时 | 只读查询、固定低风险队列/失败重放、模型库审核与当前指针、发行物与 Profile 操作 | 问题中心仅设计契约；无应用发布/回滚入口 |
+| 管理台（16 视图） | 只读聚合、任务、审计、存储、模型库、系统集发行物与运行时 | 只读查询、固定低风险队列/失败重放、模型库审核与当前指针、发行物与 Profile 操作 | 问题中心仅设计契约；无应用发布/回滚入口 |
 
 前端只消费服务端状态与共享 schema，不复制业务规则；跨端差异仅出现在平台壳层与输入方式。所有失败态必须可解释、可重试或可退出，不以空列表或禁用按钮掩盖失败。

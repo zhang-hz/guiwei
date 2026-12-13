@@ -96,6 +96,47 @@ const httpUrl = z
     message: '必须是 http(s) 绝对地址',
   });
 
+/**
+ * 公开 CDN 基址（`CDN_BASE_URL`）：可选的 http(s) 绝对 origin。
+ *
+ * @remarks 只接受 origin（无 path/query/fragment/凭据）；尾部斜杠在解析时归一化去除，
+ * 避免与固定 API 路径拼接出双斜杠。URL 拼接使用字符串拼接而不是 `new URL`，以保持前缀稳定。
+ */
+const cdnBaseUrl = z
+  .string()
+  .superRefine((value, ctx) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      ctx.addIssue({ code: 'custom', message: '必须是合法的绝对地址' });
+      return;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      ctx.addIssue({ code: 'custom', message: '必须是 http(s) 绝对地址' });
+    }
+    if (parsed.username !== '' || parsed.password !== '') {
+      ctx.addIssue({ code: 'custom', message: '不得包含凭据' });
+    }
+    if (parsed.pathname !== '/' || parsed.search !== '' || parsed.hash !== '') {
+      ctx.addIssue({ code: 'custom', message: '不得包含 path/query/fragment' });
+    }
+  })
+  .transform((value) => value.replace(/\/+$/u, ''));
+
+/** 可选 CDN 基址：部署未配置或写成空字符串时视为未启用。 */
+const optionalCdnBaseUrl = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  cdnBaseUrl.optional(),
+);
+
+/**
+ * ShowAPI 66-22 商品条码接口的缺省地址。
+ *
+ * @remarks `CATALOG_BASE_URL` 只部署配置覆盖；接口地址本身含接入点路径，密钥通过查询参数追加。
+ */
+export const DEFAULT_CATALOG_BASE_URL = 'https://route.showapi.com/66-22';
+
 /** 本机回环主机名：仅这些主机允许 http（本机开发/联调）；其余环境必须 https。 */
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '::1']);
 
@@ -158,6 +199,8 @@ export const EnvSchema = z
     DATABASE_URL: postgresUrl,
     // 媒体根目录：容器内默认 /data/files；部署必须显式挂载可写卷，开发/测试可覆盖为临时目录。
     MEDIA_ROOT: nonEmptyString.default('/data/files'),
+    // 公开 CDN 基址（可选）：非空时图片/模型资产 URL 指向 CDN 能力路径；空表示保持同源相对路径。
+    CDN_BASE_URL: optionalCdnBaseUrl,
     PG_POOL_SIZE: integerFromEnv(1, 50).default(10),
     // 连接级超时（数据库加固）：语句 15s、锁等待 2s、事务空闲 30s、应用事务预算 20s；部署可按慢查询画像调整。
     DB_STATEMENT_TIMEOUT_MS: integerFromEnv(100).default(15_000),
@@ -368,11 +411,11 @@ export interface AiConfig {
 
 /** 商品目录配置分组。 */
 export interface CatalogConfig {
-  /** 部署级商品目录开关。 */
+  /** 部署级商品目录开关；关闭时第三方不调用，本地目录与永久缓存仍可读。 */
   readonly enabled: boolean;
-  /** 第三方目录服务地址（可选，关闭或缺省时目录能力按未命中降级）。 */
-  readonly baseUrl: string | undefined;
-  /** 第三方目录密钥；只允许服务端读取。 */
+  /** 第三方目录完整接入点地址（含 `/66-22`）；缺省为 ShowAPI 66-22 商品条码接入点。 */
+  readonly baseUrl: string;
+  /** 第三方目录密钥；缺失时第三方目录关闭，只读本地目录与永久缓存。 */
   readonly apiKey: string | undefined;
 }
 
@@ -467,6 +510,12 @@ export interface Config {
   readonly context: ConfigContext;
   /** WebAuthn RP Origin / Cookie 域 / 链接生成基准；服务进程必填。 */
   readonly publicOrigin: string | undefined;
+  /**
+   * 公开 CDN 基址（`CDN_BASE_URL`）；未配置时为空。
+   *
+   * @remarks 只用于生成图片/模型资产的公开能力 URL；认证、Cookie 与私有下载仍走 `PUBLIC_ORIGIN`。
+   */
+  readonly cdnBaseUrl: string | undefined;
   readonly database: DatabaseConfig;
   readonly media: MediaConfig;
   readonly session: SessionConfig;
@@ -604,6 +653,7 @@ export function loadConfig(
     nodeEnv: env.NODE_ENV,
     context,
     publicOrigin: env.PUBLIC_ORIGIN,
+    cdnBaseUrl: env.CDN_BASE_URL,
     database: Object.freeze({
       url: env.DATABASE_URL,
       poolSize: env.PG_POOL_SIZE,
@@ -672,7 +722,7 @@ export function loadConfig(
     }),
     catalog: Object.freeze({
       enabled: env.CATALOG_ENABLED,
-      baseUrl: env.CATALOG_BASE_URL,
+      baseUrl: env.CATALOG_BASE_URL ?? DEFAULT_CATALOG_BASE_URL,
       apiKey: env.CATALOG_API_KEY,
     }),
     models: Object.freeze({

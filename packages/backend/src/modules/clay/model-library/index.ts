@@ -106,4 +106,6 @@ export {
   selectTargetById,
 } from './workbench-repository.js';
 export { selectCurrentRevisions, selectPendingReviewCounts } from './read-repository.js';
+export { selectCatalogPage } from './catalog-read-repository.js';
+export type { CatalogRow } from './catalog-read-repository.js';
 export { listBatches, selectBatchModelIds } from './batch-read-repository.js';

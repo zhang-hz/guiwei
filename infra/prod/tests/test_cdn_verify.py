@@ -3,8 +3,8 @@
 职责：用构造的响应头与摘要验证 `cdn-verify.py` 的通过/失败判定——200 与无
 Content-Range、浏览器 Accept-Encoding 编码一致性、首次 MISS 后连续 HIT、Age 增长、
 X-Swift-CacheTime、解压摘要一致、入口 HTML no-cache，以及失败诊断包含 URL 与尝试序号。
-同时做 `cdn.sh` 与 compose 的静态接线检查，防止回退到 HEAD/identity 验收，
-并确认无 Caddy 栈只发布 API 宿主回环。
+同时做 `cdn.sh` 与 compose 的静态接线检查，防止回退到 HEAD/identity 验收、生产 verify
+硬编码媒体样本，并确认无 Caddy 栈只发布 API 宿主回环。
 
 运行方式：由 `ops test --profile ci` 的 unit 适配器经 `tests/unit/host-control-scripts.test.ts`
 统一执行，或手工 `python3 -m unittest discover -s infra/prod/tests -p 'test_*.py'`。
@@ -293,6 +293,11 @@ class WiringTests(unittest.TestCase):
         self.assertIn("CDN_VERIFY_PY", body)
         self.assertNotIn("curl -sS -I", body)
         self.assertNotIn("https://$DOMAIN$asset_path", self.cdn_source)
+
+    def test_production_verify_has_no_hardcoded_media_sample(self) -> None:
+        # 公开媒体/模型资产由部署数据生成，生产 verify 只回读缓存规则，不能硬编码样本 URL。
+        body = self.function_body("cmd_verify")
+        self.assertNotIn("/api/v1/cdn/", body)
 
     def test_compose_has_no_caddy_service_and_api_loopback(self) -> None:
         """入口由服务器 ops 的宿主 Caddy 提供，compose 不再交付 caddy 服务/卷/edge 网络。"""

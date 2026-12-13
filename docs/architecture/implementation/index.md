@@ -35,12 +35,12 @@
 
 | 顺序 | 文档 | 内容 | 主要读者 |
 |---|---|---|---|
-| 1 | [data-and-api.md](./data-and-api.md) | 数据约束语义、枚举与状态机、配置 schema、端点与 DTO 语义、错误码、幂等/分页/上传/SSE、17 视图服务端契约（DDL 见迁移文件与[生成字典](../backend/schema.generated.md)） | 前后端共同 |
+| 1 | [data-and-api.md](./data-and-api.md) | 数据约束语义、枚举与状态机、配置 schema、端点与 DTO 语义（含条码解析/第三方缓存/商品图准备、AI 模型建议）、错误码、幂等/分页/上传/SSE、16 视图服务端契约（DDL 见迁移文件与[生成字典](../backend/schema.generated.md)） | 前后端共同 |
 | 1.1 | [model-library.md](./model-library.md) | 模型库实现级详细设计：聚合字段、持久化映射契约、命令与事务序列、目录与缓存、硬删除引用守卫、发行链全量替换、RuntimeProfile cutover、权限谓词、并发锁序、端点与错误语义 | 后端、模型、验收 |
 | 1.2 | [model-library-test-strategy.md](./model-library-test-strategy.md) | 模型库测试策略：领域与契约、数据库事务与并发、API 权限、发行链、RuntimeProfile cutover、失败矩阵与夹具隔离 | 模型、后端、QA |
-| 2 | [backend.md](./backend.md) | 工程结构、模块 service、UoW、事务与锁、Worker handler、Run 与人工闸门、迁移、观测、测试映射 | 后端 |
+| 2 | [backend.md](./backend.md) | 工程结构、模块 service、UoW、事务与锁、Worker handler、商品目录解析与 AI 模型建议、Run 与人工闸门、迁移、观测、测试映射 | 后端 |
 | 3 | [frontend.md](./frontend.md) | 工程结构与分层、路由页面矩阵（含扫码批准页）、DataSource/查询缓存、状态分层、认证权限、客户端渲染 daemon、失败/替代路径、上传照片、3D 数据管线、PWA、首屏预算 | 前端 |
-| 4 | [admin-console.md](./admin-console.md) | 管理台入口架构与模块边界、17 视图路由/URL 契约、壳层滚动契约、键盘与命令模型、共享桌面组件、复用映射 | 前端、验收 |
+| 4 | [admin-console.md](./admin-console.md) | 管理台入口架构与模块边界、16 视图路由/URL 契约、壳层滚动契约、键盘与命令模型、共享桌面组件、复用映射 | 前端、验收 |
 | 5 | [ui-contract-matrix.md](./ui-contract-matrix.md) | 逐页面/逐交互 → 读/写接口、SSE、缓存键、状态、权限、空态；空 UI 清零验收 | 前端、验收 |
 | 5.1 | [ui-architecture.md](./ui-architecture.md) | UI 架构目的与目标、分层模型、交互/视觉/架构优先级、视觉基线、系统化约束、治理与迁移验收 | 前端、设计、评审 |
 | 5.2 | [design-system.md](./design-system.md) | token 四层与命名、`@layer`、组件 API 与清单、页面模板、七态、响应式、内容词表、评审与验收清单 | 前端、设计、验收 |
@@ -79,7 +79,7 @@
 5. **库存只能通过原子处理器变更**：取用/补货/盘点写流水；不接受负库存；库存型物品剩余量由批次汇总同步；并发用行锁 + 版本。
 6. **写操作可重放**：所有可变实体带版本；条件写使用 `If-Match`；创建类与库存类操作使用幂等键；冲突返回 409 与当前资源，不做自动合并。
 7. **异步任务不占用 HTTP 生命周期**：长任务写 `jobs`，Worker 单并发执行；AI 生产写 `runs + run_steps` 与工作内容；进度经 SSE，断线可续传；`queued` 是唯一排队状态。
-8. **AI 只产建议**：AI 结果经 schema 校验后作为草稿、建议或质量证据返回，用户确认后才写业务数据；AI 不直接发布模型、不修改 Clay Kit 与基础形状库、不写库存。
+8. **AI 只产建议**：AI 结果经 schema 校验后作为草稿、建议或质量证据返回，用户确认后才写业务数据；AI 不直接发布模型、不直接写物品绑定、不修改 Clay Kit 与基础形状库、不写库存。AI 新建物品的模型建议来自 `item.model.find` 与 `POST /ai/model-suggestion`，绑定由物品域在创建成功后 best-effort 执行。
 9. **模型只有一种运行格式**：受限 Clay TSX Source 编译为 Clay Scene IR v2；运行端只消费 IR，客户端不编译、不执行 Source；不引入网格、GLB、LOD、贴图或独立几何引擎。基础形状固定为 15 类，生成固定六阶段与 5 个受限工具。
 10. **预览确认与当前发布指针**：模型内容以不可变 revision 登记；家庭模型由成员预览确认后，在同一事务内发布当前 revision 并切换物品绑定；系统模型由管理员审核并发布；模型库没有目录条目或发布记录。
 11. **失败可解释且不静默降级**：外部能力失败不阻塞录入、查看与关键词找物；错误使用 RFC 9457 + 稳定错误码，前端按错误码映射文案。模型生成与评价不可用时标记检查未完成并可重试，不得以技术门禁通过代替质量门。
@@ -125,6 +125,8 @@ worker 容器（单并发任务消费）── 任务执行与定时器 ──�
 | 当前发布 revision | `Model.current_revision` 指向的不可变 revision；物品绑定指向精确 revision | 模型库当前指针 + 物品绑定列 |
 | 发布状态 | 模型当前对外发布的 revision；为空表示草稿 | `Model.current_revision` |
 | 内容状态 | 模型 revision 内容可用性 | revision 内容与资产状态（见详细设计） |
+| 第三方商品缓存 | 外部条码商品在 `catalog_products(scope='third_party_cache')` 的永久单行；`source_ref='showapi:<barcode>'`，刷新整条覆盖，不设过期时间、无版本历史 | `catalog_products` + `product_barcodes`；未收录负缓存见 `catalog_lookup_cache`（7 天） |
+| 扫码逻辑查询 | 一次扫码弹窗生命周期内的一次条码解析；最多 2 次 HTTP 尝试，失败即停，关闭重扫是新的一次 | 由请求生命周期派生，不落库 |
 | 问题中心 | 安全、备份、发布、迁移、健康、CDN 证书、容量、运行时与控制面异常的只读设计契约；当前无独立 DB/API/页面 | 状态快照/审计/证据聚合，设计见[问题中心](../backend/problem-center.md) |
 | 维度 | 尺寸 cm、件位、金额分、时间 ISO-8601 UTC（展示按家庭时区） | 共享 schema |
 | 权限角色 | owner/admin/editor/viewer；当前不设儿童模式 | `family_members.role` |
@@ -148,7 +150,7 @@ worker 容器（单并发任务消费）── 任务执行与定时器 ──�
 | UI 面与数据映射 | [ui-contract-matrix.md](./ui-contract-matrix.md)、[frontend.md](./frontend.md) | 前端、QA |
 | UI 架构与设计系统 | [ui-architecture.md](./ui-architecture.md)、[design-system.md](./design-system.md)、[CSS 所有权](./css-ownership.md) | 前端、设计、评审 |
 | UI 文案与术语 | [设计层文案规范](../../design/ui-vocabulary.md)、`apps/web/src/copy/lexicon.ts`、`apps/web/src/app/states/page-state-copy.ts` | 前端、设计、QA |
-| 管理台 17 视图 | [admin-console.md](./admin-console.md)、[ui-contract-matrix.md](./ui-contract-matrix.md)、[data-and-api.md](./data-and-api.md) §7.16 | 前端、验收 |
+| 管理台 16 视图 | [admin-console.md](./admin-console.md)、[ui-contract-matrix.md](./ui-contract-matrix.md)、[data-and-api.md](./data-and-api.md) §7.16 | 前端、验收 |
 | 布局与门禁 | [ui-layout-system.md](./ui-layout-system.md) | 前端、QA |
 | 宿主运维 | [host-ops.md](./host-ops.md)、[运维总览](../operations/README.md)、[控制面](../operations/control-plane-design.md) | 运维、发布 |
 | CI 与发布工作流 | [ci-workflows.md](./ci-workflows.md)、[CI 与发布](../operations/ci-release-design.md)、[测试策略](../operations/ci-test-strategy.md) | 运维、发布 |
@@ -160,12 +162,12 @@ worker 容器（单并发任务消费）── 任务执行与定时器 ──�
 |---|---|---|
 | 身份、家庭与权限 | FR-101～106、BR-1xx、NFR-301/304 | data-and-api §7.1–§7.2；frontend §8；ui-contract-matrix §1–§3 |
 | 空间、结构、摆放、容量 | FR-201～205、FR-301～305、BR-2xx/3xx | data-and-api §7.3–§7.5；backend §4.2；frontend §11；ui-contract-matrix 柜体/容器 |
-| 物品、集合、状态、历史 | FR-401～406、BR-4xx | data-and-api §7.6；frontend §9/§11；ui-contract-matrix 物品 |
+| 物品、集合、状态、历史 | FR-401～406、BR-4xx | data-and-api §7.6；backend §4.3；frontend §9/§11；ui-contract-matrix 物品 |
 | 库存、批次、提醒 | FR-501～505、FR-1001、BR-5xx/11xx | data-and-api §7.7/§7.13；backend §4.3；frontend §11 |
-| 商品目录与条码 | FR-601～605、BR-6xx | data-and-api §7.8；frontend 扫码/商品管理 |
-| 检索与 AI | FR-701～704、FR-801～804、BR-7xx/10xx | data-and-api §7.9–§7.10；ai-results-contract；frontend 找物/AI 失败态 |
+| 商品目录与条码 | FR-601～605、BR-6xx | data-and-api §7.8；backend §4.4；frontend 扫码/商品管理；第三方缓存只读 + 硬删除 |
+| 检索与 AI | FR-701～704、FR-801～804、BR-7xx/10xx | data-and-api §7.9–§7.10；backend §4.7；ai-results-contract；frontend 找物/AI 失败态；`item.model.find`、模型建议与静默合并 |
 | 媒体与模型平台 | FR-901～904、BR-8xx/9xx | data-and-api §7.11–§7.12；模型专题；frontend §12 |
-| 管理台与数据管理 | FR-1101～1104、BR-12xx | data-and-api §7.16；admin-console；ui-contract-matrix 管理台 |
+| 管理台与数据管理 | FR-1101～1104、BR-12xx | data-and-api §7.16；admin-console；ui-contract-matrix 管理台（含第三方目录删除） |
 | 质量与交付 | NFR-1xx～5xx、BR-13xx | backend §12；frontend 性能预算；[CI 测试策略](../operations/ci-test-strategy.md)、[host-ops.md](./host-ops.md)、[ci-workflows.md](./ci-workflows.md) |
 
 ## 10. 验收门禁
@@ -177,9 +179,9 @@ worker 容器（单并发任务消费）── 任务执行与定时器 ──�
 3. **并发与幂等**：库存、结构迁移、集合拆分、批量移动、上传完成、模型确认/发布、邀请接受具备并发与重放测试。
 4. **容量**：全部写路径存在“超容量仍成功、仅提示”的负向断言。
 5. **空 UI**：ui-contract-matrix 中每个保留入口都有真实接口或明确属纯客户端状态；扩展边界入口默认不渲染。
-6. **模型**：Clay Scene IR v2 是唯一运行格式；15 类基础形状与 5 个受限工具构成的六阶段生成流程可复现；评价不可用标记检查未完成并允许重试，不自动放行；家庭模型由成员预览确认后，同一事务内发布当前 revision 并绑定物品；系统模型由管理员审核并发布；系统与家庭完全归一化，硬删除受引用守卫，发行物双向全量替换，RuntimeProfile 原子 cutover；50 件常见家庭物品人工盲评 ≥80% 可辨识；不引入 Geometry Kernel、Manifold、WASM 或 8 阶段流程。
+6. **模型**：Clay Scene IR v2 是唯一运行格式；15 类基础形状与 5 个受限工具构成的六阶段生成流程可复现；评价不可用标记检查未完成并允许重试，不自动放行；家庭模型由成员预览确认后，同一事务内发布当前 revision 并绑定物品；系统模型由管理员审核并发布；系统与家庭完全归一化，硬删除受引用守卫，发行物双向全量替换，RuntimeProfile 原子 cutover；50 件常见家庭物品人工盲评 ≥80% 可辨识；AI 新建物品的模型建议经 `item.model.find` 产生 code 并由服务端校验，至少调用一次工具才允许自动绑定，绑定失败不回滚物品，手动新建不自动绑定；不引入 Geometry Kernel、Manifold、WASM 或 8 阶段流程。
 7. **问题中心**：只保留设计契约，当前运行面没有独立问题表、API 或页面；管理台无问题页，只提供只读状态/任务/存储与固定低风险队列。
-8. **管理台**：17 视图（总览/物品/低库存/柜子/收纳盒/分类与标签/借还/商品目录/模型工作室/发行链与运行时/导入导出/成员/运维中心/任务/审计/存储/设置）均有服务端契约或明确纯客户端状态；不提供应用发布、回滚、恢复、演练的 Web 入口。
+8. **管理台**：16 视图（总览/物品/低库存/柜子/收纳盒/分类与标签/借还/商品目录/模型工作室/导入导出/成员/运维中心/任务/审计/存储/设置）均有服务端契约或明确纯客户端状态；系统集发行物与 RuntimeProfile 分别由导入导出与运维中心的页签/区块承载，不单独占视图；不提供应用发布、回滚、恢复、演练的 Web 入口。
 9. **性能**：NFR-101/102/103/106/107/108 有可复现压测记录；3D 达到 NFR-105 且画质档位显式、无静默降级。
 10. **离线**：断网时读缓存可用、写操作禁用并解释、恢复后按版本失效重取。
 11. **测试入口**：全部测试、扫描与质量门禁只由 `ops test` 的 7 个 profile（`fast/ci/db/render/e2e/docs/release`）编排；`ops ci` 是本地发布包构建（GitHub Release 链未启用时的生产来源），不是测试入口；公网部署只经 `ops deploy --release <release-id>`。

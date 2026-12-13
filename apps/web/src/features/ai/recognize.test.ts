@@ -24,7 +24,6 @@ function draftFixture(overrides: Record<string, unknown> = {}) {
     packaging: null,
     tags: ["常备"],
     confidence: 0.92,
-    modelSuggestion: null,
     locationSuggestion: { roomId: "room-1", cabinetId: "cab-1" },
     warnings: [],
     ...overrides,
@@ -32,7 +31,7 @@ function draftFixture(overrides: Record<string, unknown> = {}) {
 }
 
 describe("识别结果归一", () => {
-  it("draft 模式保留草稿并生成置信度徽标", () => {
+  it("draft 模式保留草稿并生成已填入徽标，不展示置信度或来源", () => {
     const response = RecognizeResponse.parse({
       mode: "draft",
       fallback: null,
@@ -45,7 +44,7 @@ describe("识别结果归一", () => {
     expect(outcome.status).toBe("recognized");
     expect(isRealRecognition(response)).toBe(true);
     expect(outcome.draft?.name).toBe("保温杯");
-    expect(recognizeBadge(outcome)).toEqual({ tone: "ai", text: "AI 识别 · 92%" });
+    expect(recognizeBadge(outcome)).toEqual({ tone: "ai", text: "信息已填入" });
   });
 
   it("usedAI=false / draft 缺失的 200 响应按失败处理，不自动转手动", () => {

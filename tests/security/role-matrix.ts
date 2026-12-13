@@ -185,12 +185,15 @@ export const ROLE_MATRIX_CASES: readonly RoleMatrixCase[] = [
   { module: 'inventory', method: 'PATCH', path: '/items/:id/lots/:lotId', permission: { category: 'edit', label: '编辑' }, requiresIdempotency: true, requiresIfMatch: true },
   { module: 'inventory', method: 'DELETE', path: '/items/:id/lots/:lotId', permission: { category: 'edit', label: '编辑' }, requiresIdempotency: true, requiresIfMatch: true },
   { module: 'inventory', method: 'POST', path: '/items/:id/inventory/repack', permission: { category: 'edit', label: '编辑' }, requiresIdempotency: true, requiresIfMatch: true },
+  { module: 'catalog', method: 'POST', path: '/catalog/barcode/prepare', permission: { category: 'edit', label: '编辑' }, requiresIdempotency: false, requiresIfMatch: false, note: '只读永久缓存并下载商品图，不调用 ShowAPI；重复调用按媒体内容寻址复用' },
   { module: 'catalog', method: 'POST', path: '/catalog/family-products', permission: { category: 'edit', label: '编辑' }, requiresIdempotency: true, requiresIfMatch: false },
   { module: 'catalog', method: 'PATCH', path: '/catalog/family-products/:id', permission: { category: 'edit', label: '编辑' }, requiresIdempotency: false, requiresIfMatch: true },
   { module: 'catalog', method: 'DELETE', path: '/catalog/family-products/:id', permission: { category: 'manage', label: '管理' }, requiresIdempotency: false, requiresIfMatch: false },
+  { module: 'catalog', method: 'DELETE', path: '/catalog/third-party-products/:id', permission: { category: 'manage', label: '管理' }, requiresIdempotency: false, requiresIfMatch: true, note: '仅 scope=third_party_cache 硬删除；写审计；删除后下次解析重新请求 ShowAPI' },
   { module: 'catalog', method: 'POST', path: '/catalog/products/:id/merge', permission: { category: 'manage', label: '管理' }, requiresIdempotency: true, requiresIfMatch: false },
   { module: 'catalog', method: 'POST', path: '/catalog/import', permission: { category: 'manage', label: '管理' }, requiresIdempotency: true, requiresIfMatch: false },
   { module: 'ai', method: 'POST', path: '/ai/recognize', permission: { category: 'member', label: '成员', qualifier: 'AI 可用' }, requiresIdempotency: false, requiresIfMatch: false },
+  { module: 'ai', method: 'POST', path: '/ai/model-suggestion', permission: { category: 'member', label: '成员', qualifier: 'AI 可用' }, requiresIdempotency: false, requiresIfMatch: false, note: '只产建议不写业务数据；空建议带稳定 reason，失败不阻塞物品保存' },
   { module: 'ai', method: 'POST', path: '/ai/items/complete', permission: { category: 'member', label: '成员', qualifier: 'AI 可用' }, requiresIdempotency: false, requiresIfMatch: false, phase: 'p1' },
   { module: 'ai', method: 'POST', path: '/ai/storage-advice', permission: { category: 'member', label: '成员', qualifier: 'AI 可用' }, requiresIdempotency: false, requiresIfMatch: false, phase: 'p1' },
   { module: 'ai', method: 'POST', path: '/ai/search', permission: { category: 'member', label: '成员', qualifier: 'AI 可用；AI 关闭时降级' }, requiresIdempotency: false, requiresIfMatch: false },
@@ -405,7 +408,7 @@ const CONTRACT_HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
 
 /**
  * 统计 OpenAPI 文档中的契约操作（读 + 写）。
- * 用途：复核契约总操作数（如当前 239 = 160 写 + 79 读）与 §7 统计一致；矩阵只覆盖写端点，读端点不计入对齐差异。
+ * 用途：复核契约总操作数（如当前 242 = 163 写 + 79 读）与 §7 统计一致；矩阵只覆盖写端点，读端点不计入对齐差异。
  */
 export function extractOpenApiOperations(
   document: OpenApiDocumentLike,
@@ -443,7 +446,7 @@ function endpointKey(method: string, path: string): string {
 /** OpenAPI 对齐报告：矩阵规模、OpenAPI 操作/写端点规模、匹配数、端点差异、元数据差异与覆盖率。 */
 export interface ReconcileReport {
   readonly matrixTotal: number;
-  /** OpenAPI 契约总操作数（读 + 写），用于核对 §7 端点总量（如当前 239 操作 = 160 写 + 79 读）。 */
+  /** OpenAPI 契约总操作数（读 + 写），用于核对 §7 端点总量（如当前 242 操作 = 163 写 + 79 读）。 */
   readonly openApiTotalOperations: number;
   readonly openApiReadTotal: number;
   readonly openApiWriteTotal: number;

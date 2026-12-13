@@ -45,7 +45,9 @@ readonly product:
   brand: string | null;
   category: string | null;
   color: string | null;
+  description: string | null;
   id: string;
+  manufacturer: string | null;
   mergedIntoId: string | null;
   name: string;
   packaging:   | {
@@ -82,7 +84,9 @@ readonly product:
   brand: string | null;
   category: string | null;
   color: string | null;
+  description: string | null;
   id: string;
+  manufacturer: string | null;
   mergedIntoId: string | null;
   name: string;
   packaging:   | {
@@ -140,6 +144,14 @@ color: string | null;
 
 颜色（可空）。
 
+##### description
+
+```ts
+description: string | null;
+```
+
+商品描述（可空；来自第三方目录的公共字段）。
+
 ##### id
 
 ```ts
@@ -147,6 +159,14 @@ id: string;
 ```
 
 商品 id。
+
+##### manufacturer
+
+```ts
+manufacturer: string | null;
+```
+
+生产厂家（可空；第三方目录命中时随商品返回）。
 
 ##### mergedIntoId
 

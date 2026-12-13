@@ -1,8 +1,8 @@
 /**
  * 平台域端点注册项（data-and-api §7.8–§7.16）。
  *
- * 覆盖：商品目录（9）、检索（2）、媒体上传（7）、模型库（35）、AI（6）、
- * 提醒与通知（6）、任务（3）、管理台（19，含运维中心状态/一键操作、账号管理与物品 CSV 导入模板/回滚）、首页（1），共 86 个端点。
+ * 覆盖：商品目录（11）、检索（2）、媒体上传（7）、模型库（35）、AI（7）、
+ * 提醒与通知（7）、任务（3）、管理台（18，含运维中心状态/一键操作、账号管理与物品 CSV 导入模板/回滚）、首页（1），共 91 个端点。
  *
  * 职责：把平台域 DTO schema 映射为 OpenAPI 操作：商品目录、检索、媒体、模型、AI、提醒、任务、管理台与首页；本文件只登记端点元数据，不定义 schema 与业务逻辑。
  *
@@ -23,6 +23,16 @@ export const CATALOG_ENDPOINTS: readonly OpenApiEndpointRegistration[] = [
     permission: 'editor',
     query: 'ResolveQuery',
     responses: [ok('解析结果（含 fallback）', 'ResolveResponse')],
+  }),
+  endpoint({
+    method: 'post',
+    path: '/catalog/barcode/prepare',
+    operationId: 'prepareBarcodeImage',
+    summary: '商品图准备（只读永久缓存并下载商品图；不调用 ShowAPI，无图返回 warning）',
+    tag: 'catalog',
+    permission: 'editor',
+    body: 'BarcodePrepareRequest',
+    responses: [ok('商品图已归档，或无图 warning', 'BarcodePrepareResponse')],
   }),
   endpoint({
     method: 'get',
@@ -66,6 +76,17 @@ export const CATALOG_ENDPOINTS: readonly OpenApiEndpointRegistration[] = [
     permission: 'admin',
     params: 'ProductIdParams',
     responses: [noContent('家庭商品已停用')],
+  }),
+  endpoint({
+    method: 'delete',
+    path: '/catalog/third-party-products/{id}',
+    operationId: 'deleteThirdPartyProduct',
+    summary: '硬删除第三方目录缓存（If-Match + 审计；仅 third_party_cache）',
+    tag: 'catalog',
+    permission: 'admin',
+    params: 'ProductIdParams',
+    ifMatch: true,
+    responses: [noContent('第三方缓存已硬删除')],
   }),
   endpoint({
     method: 'post',
@@ -757,6 +778,21 @@ export const AI_ENDPOINTS: readonly OpenApiEndpointRegistration[] = [
     permission: 'member',
     body: 'RecognizeRequest',
     responses: [ok('识别草稿或降级结果', 'RecognizeResponse')],
+  }),
+  endpoint({
+    method: 'post',
+    path: '/ai/model-suggestion',
+    operationId: 'suggestItemModel',
+    summary: '模型建议（请求内模型索引 + item.model.find；空建议带稳定原因）',
+    tag: 'ai',
+    permission: 'member',
+    body: 'ModelSuggestionRequest',
+    responses: [
+      ok('模型建议或合法空建议', 'ModelSuggestionResponse'),
+      problem(403, 'FORBIDDEN：成员未获 AI 授予'),
+      problem(429, 'QUOTA_EXCEEDED/RATE_LIMITED：配额耗尽或限流'),
+      problem(503, 'AI_UNAVAILABLE：AI 关闭、Provider 失败或输出非法'),
+    ],
   }),
   endpoint({
     method: 'post',

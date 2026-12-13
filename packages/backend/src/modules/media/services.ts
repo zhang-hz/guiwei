@@ -7,7 +7,8 @@
  * 权威文档：`docs/architecture/implementation/backend.md` §3.3（组合根）、§6.1（上传完成事务）；
  * `docs/architecture/implementation/data-and-api.md` §7.11。
  *
- * 约束：组合根读取部署配置（MEDIA_ROOT/配额），不读取 process.env；测试可注入假存储/假编解码。
+ * 约束：组合根读取部署配置（MEDIA_ROOT/配额/CDN 基址），不读取 process.env；
+ * 测试可注入假存储/假编解码。
  *
  * 维护归属：平台域后端（backend-platform）。
  */
@@ -65,6 +66,12 @@ export interface CreateMediaServicesOptions {
   readonly store?: MediaStore;
   /** 编解码覆盖（测试注入确定性假实现）。 */
   readonly codec?: ImageCodec;
+  /**
+   * 公开 CDN 基址（部署配置 `CDN_BASE_URL`）。
+   *
+   * @remarks 只影响 `FileAccessService.fileUrl` 生成的地址；未配置时保持同源私有路径。
+   */
+  readonly cdnBaseUrl?: string;
 }
 
 /**
@@ -123,7 +130,11 @@ export function createMediaServices(options: CreateMediaServicesOptions): MediaS
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.logger === undefined ? {} : { logger: options.logger }),
   });
-  const access = createFileAccessService({ uow: options.uow, store });
+  const access = createFileAccessService({
+    uow: options.uow,
+    store,
+    ...(options.cdnBaseUrl === undefined ? {} : { cdnBaseUrl: options.cdnBaseUrl }),
+  });
   const thumbnail = createThumbnailService({
     store,
     codec,

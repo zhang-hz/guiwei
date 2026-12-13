@@ -197,7 +197,7 @@ token 文件内提供同档增强覆盖。
 | 字段复合 | `components/fields/`（统一出口 `index.ts`） | Input、Textarea、SearchField、DateField、Checkbox、Radio、Switch、ColorPicker、DimensionGroup、PackagingEditor、QuantityStepper、SpecRows、StatusField、TagEditor | 受控/受 a11y 契约统一；私有视觉进各自 `<Name>.module.css`，表单输入外观仍唯一来自 `styles/fields.css` |
 | 表单/反馈/导航杂项 | `components/` | GlassSearch/SearchField、NavBar、Overlays（Toast/Slider）、PullToRefresh、SyncIndicator、StatusBar、IsoCabinet、ItemPreview、Bits（Avatar/EmptyState/IconCircle 等） | 保留；Segmented/Chip/Switch 已迁到 `components/layout|fields`（Overlays/Bits 保留兼容再导出），其余杂项待页面迁移波收敛 |
 | 页面七态 | `app/states/`（PageState/page-state-copy）与 `components/layout/`（StatePanel/Banner/ConfirmDialog） | 七态由 PageState 统一渲染；状态面板与细条视觉在组件私有 Module，文案唯一来源仍是 page-state-copy | 保留；页面不得自拼空/错/载；确认流程走 ConfirmDialog |
-| 管理台壳层 | `admin/app/`、`admin/styles/`、`admin/views/`（17 视图） | AdminConsole、路由模型、键盘、DataTable 组合 | 保留；视图只编排共享组件与 Core 能力 |
+| 管理台壳层 | `admin/app/`、`admin/styles/`、`admin/views/`（16 视图） | AdminConsole、路由模型、键盘、DataTable 组合 | 保留；视图只编排共享组件与 Core 能力 |
 | 浮层行为底座 | `components/overlay/` | `useModalOverlay`（焦点陷阱/Esc 栈/滚动锁/焦点归还/壳层与桌面浮层登记） | 行为契约：Sheet、桌面 Dialog、确认层与保留自有视觉的领域浮层共用 |
 | 壳层个人入口 | `components/layout/AccountMenu.tsx` + `app/shell/AccountMenu.tsx`（壳层适配） | 账号与提醒一级菜单（提醒中心/账号与安全/家庭设置/安装） | 行为契约：手机页头与平板顶栏共用，不改变 `PRIMARY_NAV` 结构 |
 | 内容字典 | `copy/describe.ts` | `describeLoginMethod`/`describeDevice*`/`describeModel*`/`describeJob*`/`describeRevision`/`describeSiteVersion`/`describeUserAgent`/`describeEndpoint` | 行为契约：用户可见原始值映射的唯一出口 |
@@ -304,7 +304,7 @@ token 文件内提供同档增强覆盖。
 
 ### 8.2 管理台壳层
 
-- 管理台是同一 SPA 内的独立入口路由 `/admin`（设备壳之外），根容器 `.adm-console[data-view]`，17 视图路由见[管理台实现设计](./admin-console.md)。
+- 管理台是同一 SPA 内的独立入口路由 `/admin`（设备壳之外），根容器 `.adm-console[data-view]`，16 视图路由见[管理台实现设计](./admin-console.md)。
 - 管理台只编排 Core、DataSource 与共享组件；视图 CSS 只写视图网格/列宽/顺序，不复制表格/筛选/Inspector/Dialog 视觉。
 - 管理台固定暖瓷语义作用域与密度 token（`--adm-*`）；不跟随客户端品牌主题，不复制颜色/字体 token。
 

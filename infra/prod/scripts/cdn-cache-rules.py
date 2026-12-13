@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """CDN 缓存规则契约：路径优先级权重、阿里云函数载荷与回读对账。
 
-职责：维护 `/assets/` 等具体路径与兜底 `/` 的 TTL/权重表，校验“更具体路径权重更高”与
-“兜底权重最低”，派生配置档案、`BatchSetCdnDomainConfig` 的 Functions 载荷与审计摘要，
-并把 `DescribeCdnDomainConfigs` 回读解析为可对账的规则列表。
+职责：维护 `/assets/`、`/api/v1/cdn/` 等具体路径与兜底 `/` 的 TTL/权重表，校验“更具体
+路径权重更高”与“兜底权重最低”，派生配置档案、`BatchSetCdnDomainConfig` 的 Functions
+载荷与审计摘要，并把 `DescribeCdnDomainConfigs` 回读解析为可对账的规则列表。
 
 边界：不调用云厂商 API、不读取或打印凭据、不写状态文件；只做纯数据校验与转换。
 依赖方向：仅 Python 标准库；被 `cdn.sh` 以子进程调用，被宿主静态测试直接导入；
@@ -13,6 +13,8 @@
 - 权重取 1–99，数值越大优先级越高（阿里云 `path_based_ttl_set` 语义）；
 - 对任意两条规则，若 A 的路径是 B 的路径前缀（A 更宽），则 weight(B) > weight(A)；
   兜底 `/` 存在且权重严格小于其它规则，权重在全表内唯一；
+- 站点资源 `/assets/` 与公开媒体/模型资产 `/api/v1/cdn/` 都是 1 年 immutable 长缓存，
+  权重高于入口/兜底；两者之间 `/assets/` 权重更高，互不为前缀；
 - 规则表是唯一权威：profile、写入载荷、回读对账与摘要都从同一张表派生；
 - 对账不忽略漂移：缺失、TTL/权重不符、重复路径与未受管规则都进入结果。
 
@@ -42,8 +44,11 @@ MAX_TTL = 94608000
 
 # 规则顺序即写入与摘要顺序，按权重从高到低排列，便于人工核对优先级。
 # 权重不是“规则顺序号”：阿里云数值越大越优先，具体路径必须高于兜底 `/`。
+# `/assets/` 是构建产物的内容 hash 路径；`/api/v1/cdn/` 是公开媒体/模型资产的内容寻址
+# URL（fileId 为 UUID、模型资产为 sha256），两者都可安全地按一年 immutable 缓存。
 DEFAULT_RULES: tuple[dict[str, Any], ...] = (
     {"path": "/assets/", "ttl": 31536000, "weight": 99, "immutable": True},
+    {"path": "/api/v1/cdn/", "ttl": 31536000, "weight": 98, "immutable": True},
     {"path": "/.well-known/", "ttl": 0, "weight": 92},
     {"path": "/sw.js", "ttl": 0, "weight": 91},
     {"path": "/index.html", "ttl": 0, "weight": 90},
@@ -175,7 +180,7 @@ def rules_summary(rules: list[dict[str, Any]]) -> str:
 
 
 def weights_csv(rules: list[dict[str, Any]]) -> str:
-    """输出机器可读的权重列表：`/assets/=99,/.well-known/=92,...,/=1`。"""
+    """输出机器可读的权重列表：`/assets/=99,/api/v1/cdn/=98,...,/=1`。"""
     validate_rules(rules)
     ordered = sorted(rules, key=lambda rule: (-rule["weight"], rule["path"]))
     return ",".join(f"{rule['path']}={rule['weight']}" for rule in ordered)

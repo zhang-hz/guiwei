@@ -16,6 +16,7 @@ import type { SceneResponse, SceneSummaryResponse } from "@guiwei/shared";
 
 import {
   invalidateCabinetWrite,
+  invalidateCatalogWrite,
   invalidateContainerWrite,
   invalidateFavoriteWrite,
   invalidateInventoryWrite,
@@ -96,6 +97,7 @@ const ITEM_FEFO_KEY = QK.items.fefo("item-1", 2);
 /** 无关资源（负面断言）：目录/标签印刷记录/分类目录。 */
 const LABEL_PRINTS_KEY = [...QK.labels.prints({ limit: 20 }), "infinite"];
 const CATALOG_PRODUCTS_KEY = [...QK.catalog.products({ limit: 20 }), "infinite"];
+const CATALOG_RESOLVE_KEY = QK.catalog.resolve("6901234567890");
 const TAXONOMY_CATEGORIES_KEY = QK.taxonomy.categories;
 
 /** 预置全部真实键的查询客户端。 */
@@ -127,6 +129,7 @@ function createSeededClient(): QueryClient {
     ITEM_FEFO_KEY,
     LABEL_PRINTS_KEY,
     CATALOG_PRODUCTS_KEY,
+    CATALOG_RESOLVE_KEY,
     TAXONOMY_CATEGORIES_KEY,
     QK.rooms,
     QK.cabinets.list,
@@ -330,6 +333,13 @@ describe("失效矩阵命中真实页面键", () => {
       ADMIN_ITEMS_KEY,
     ]);
   });
+
+  it("商品目录写：目录列表、扫码解析与管理台失效，物品快照不失效", async () => {
+    const client = createSeededClient();
+    await invalidateCatalogWrite(client);
+    expectInvalidated(client, [CATALOG_PRODUCTS_KEY, CATALOG_RESOLVE_KEY, QK.admin.stats]);
+    expectUntouched(client, [ITEM_DETAIL_KEY, INBOX_LIST_KEY]);
+  });
 });
 
 describe("失效过滤器结构回归（无参键 no-op 根因锁）", () => {
@@ -343,6 +353,7 @@ describe("失效过滤器结构回归（无参键 no-op 根因锁）", () => {
       (client) => invalidatePhotoWrite(client, "item-1"),
       (client) => invalidateFavoriteWrite(client, "item-1"),
       (client) => invalidateModelWrite(client, { itemId: "item-1" }),
+      (client) => invalidateCatalogWrite(client),
     ];
     for (const run of writeRuns) {
       const filters = await collectFilters(run);

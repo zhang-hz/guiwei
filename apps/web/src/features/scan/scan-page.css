@@ -5,9 +5,9 @@
  * 取景页在 ScreenScaffold 的 immersive 变体里铺满安全区之间的内容区：顶部/底部安全区由脚手架行承担，
  * 因此这里覆盖旧取景样式对 env(safe-area-inset-*) 的消费，并把舞台相对 `.scan-screen` 定位。
  *
- * 边界：本文件只负责页面区域布局（取景区 / 提示区 / 底部操作区的几何与状态显隐）；
+ * 边界：本文件只负责页面区域布局（取景区 / 提示区 / 底部操作区的几何）；
  * 相机 HUD 材质、动效与组件内部几何在 `components/surfaces/scan/ScanHud.module.css`，
- * 识别中覆盖层与结果/目录内容视觉分别在 `ScanRecognizing` / `ScanResult` / `ScanCatalog` Module。
+ * 「条码商品」对话框内容视觉在 `features/catalog/components/barcode-product-sheet.module.css`。
  * 页面不得在这里新增颜色/字体/背景/阴影等视觉声明。
  */
 
@@ -101,37 +101,6 @@
   gap: 7px;
   margin: 8px 0 0;
   padding: 7px 9px;
-}
-
-/* ---------------- 阶段状态布局 ---------------- */
-
-/* 结果卡升起时把取景区压成顶部一条相机预览；未收录/目录不可用同样让位给 Sheet。 */
-.scan-screen[data-stage="result"] .scan-main {
-  flex: 0 0 auto;
-  padding: 0;
-  gap: 0;
-  height: 150px;
-}
-.scan-screen[data-stage="result"] .scan-frame {
-  flex: none;
-  height: 100%;
-}
-.scan-screen[data-stage="result"] .scan-hint {
-  display: none;
-}
-
-/* 结果卡升起时隐私脚注让位给结果内容。 */
-.scan-screen[data-stage="result"] .scan-privacy,
-.scan-screen[data-stage="miss"] .scan-privacy,
-.scan-screen[data-stage="unavailable"] .scan-privacy {
-  display: none;
-}
-
-/* 结果/未收录/不可用时解码框已无意义，隐藏框外压暗层。 */
-.scan-screen[data-stage="result"] .scan-roi,
-.scan-screen[data-stage="miss"] .scan-roi,
-.scan-screen[data-stage="unavailable"] .scan-roi {
-  display: none;
 }
 
 /* 矮屏（小尺寸手机横屏）固定取景框高度，保证操作区仍在首屏内。 */

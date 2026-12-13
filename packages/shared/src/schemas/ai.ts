@@ -17,6 +17,7 @@ import '../zod-config.js';
 
 import { AiCallStatus, AiCapability, AiDraftMode, SearchMode } from '../enums.js';
 import { Timestamp, UnitChain } from './common.js';
+import { ModelLibraryScope } from './model-library.js';
 import { SearchHit, SearchQuery } from './search.js';
 
 /** AI 识别草稿（照片 → 规格预填；仅建议，用户确认后走普通写接口）。 */
@@ -37,8 +38,6 @@ export const RecognizedDraft = z.object({
   tags: z.array(z.string()).default([]),
   /** 置信度（0–1）。 */
   confidence: z.number().min(0).max(1),
-  /** 建议模型 revision（可空）。 */
-  modelSuggestion: z.object({ modelId: z.string(), revision: z.number().int() }).nullable(),
   /** 建议位置（可空；仅提示，不直接落位）。 */
   locationSuggestion: z.object({ roomId: z.string().nullable(), cabinetId: z.string().nullable() }).nullable(),
   /** 可解释警告（如识别不确定、字段缺失）。 */
@@ -75,6 +74,64 @@ export const RecognizeResponse = z.object({
 });
 /** {@link RecognizeResponse} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type RecognizeResponse = z.infer<typeof RecognizeResponse>;
+
+/** 模型建议空结果的稳定原因码（不是错误码；只在 `suggestion=null` 时出现）。 */
+export const ModelSuggestionReason = z.enum([
+  'tool_not_used',
+  'no_candidate',
+  'low_confidence',
+  'invalid_model',
+]);
+/** {@link ModelSuggestionReason} 的 TypeScript 类型。 */
+export type ModelSuggestionReason = z.infer<typeof ModelSuggestionReason>;
+
+/**
+ * 模型建议：服务端把 AI 输出的短码映射回当前发布模型后的结果。
+ *
+ * @remarks 只由服务端填写 `modelId`/`modelName`/`revisionDigest`；AI 不能直接指定这些字段。
+ */
+export const ModelSuggestion = z.strictObject({
+  /** 模型 id。 */
+  modelId: z.string(),
+  /** 模型展示名。 */
+  modelName: z.string().min(1).max(80),
+  /** 模型作用域（系统/家庭），供表单预选显示作用域徽标。 */
+  scope: ModelLibraryScope,
+  /** 映射到的当前发布 revision 内容摘要。 */
+  revisionDigest: z.string().min(1),
+  /** AI 给出的选择置信度（0–1，服务端要求 ≥0.6 才采纳）。 */
+  confidence: z.number().min(0).max(1),
+  /** AI 给出的一句简短选择理由。 */
+  reason: z.string().max(200),
+});
+/** {@link ModelSuggestion} 的 TypeScript 类型。 */
+export type ModelSuggestion = z.infer<typeof ModelSuggestion>;
+
+/** 模型建议请求：合并后的草稿名称、分类与标签（AI 新建路径专用）。 */
+export const ModelSuggestionRequest = z.strictObject({
+  /** 合并后的草稿名称（1–80 字符）。 */
+  name: z.string().trim().min(1).max(80),
+  /** 合并后的分类（可空）。 */
+  category: z.string().trim().max(64).nullable().optional(),
+  /** 合并后的标签（最多 20 个，每个 ≤32 字符）。 */
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).default([]),
+});
+/** {@link ModelSuggestionRequest} 的 TypeScript 类型。 */
+export type ModelSuggestionRequest = z.infer<typeof ModelSuggestionRequest>;
+
+/**
+ * 模型建议响应：命中建议或合法空结果。
+ *
+ * @remarks `suggestion=null` 时 `reason` 必为稳定原因码；请求失败返回 Problem+JSON，不以空建议伪装失败。
+ */
+export const ModelSuggestionResponse = z.strictObject({
+  /** 建议模型；无匹配、未调用工具、低置信或短码无效时为 null。 */
+  suggestion: ModelSuggestion.nullable(),
+  /** 空建议原因；有建议时为空。 */
+  reason: ModelSuggestionReason.nullable(),
+});
+/** {@link ModelSuggestionResponse} 的 TypeScript 类型。 */
+export type ModelSuggestionResponse = z.infer<typeof ModelSuggestionResponse>;
 
 /** AI 补全字段（P1 边界：契约保留，首版前端不消费）。 */
 export const AiCompletionField = z.enum(['category', 'tags', 'color', 'material', 'specs', 'packaging']);

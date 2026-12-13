@@ -94,6 +94,76 @@ describe("HttpDataSource 请求形状", () => {
     expect(calls[0]?.headers.get("Idempotency-Key")).toBe("IDEM_KEY_1234567890");
   });
 
+  it("catalog.deleteThirdPartyProduct 发送 DELETE、If-Match 并接受 204", async () => {
+    const { fetchImpl, calls } = recordingFetch(async () => new Response(null, { status: 204 }));
+    const dataSource = createHttpDataSource({ fetchImpl });
+
+    const result = await dataSource.catalog.deleteThirdPartyProduct("prod-1", { ifMatch: 4 });
+
+    expect(calls[0]?.method).toBe("DELETE");
+    expect(calls[0]?.url).toBe("/api/v1/catalog/third-party-products/prod-1");
+    expect(calls[0]?.headers.get("If-Match")).toBe('W/"4"');
+    expect(calls[0]?.body).toBeUndefined();
+    expect(result.data).toBeUndefined();
+    expect(result.replayed).toBe(false);
+  });
+
+  it("catalog.prepare 发送只读 POST：无 If-Match、无幂等键，返回商品图与 warning", async () => {
+    const { fetchImpl, calls } = recordingFetch(async () =>
+      jsonResponse({
+        barcode: "6901028089296",
+        imageFileId: "file-product-1",
+        width: 800,
+        height: 800,
+        warning: null,
+      }),
+    );
+    const dataSource = createHttpDataSource({ fetchImpl });
+
+    const result = await dataSource.catalog.prepare({ barcode: "6901028089296" });
+
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("/api/v1/catalog/barcode/prepare");
+    expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ barcode: "6901028089296" });
+    expect(calls[0]?.headers.get("If-Match")).toBeNull();
+    expect(calls[0]?.headers.get("Idempotency-Key")).toBeNull();
+    expect(result.data.imageFileId).toBe("file-product-1");
+    expect(result.data.warning).toBeNull();
+  });
+
+  it("ai.suggestModel 发送合并草稿名称/分类/标签并返回建议", async () => {
+    const { fetchImpl, calls } = recordingFetch(async () =>
+      jsonResponse({
+        suggestion: {
+          modelId: "model-1",
+          modelName: "露营头灯",
+          scope: "system",
+          revisionDigest: `sha256:${"2".repeat(64)}`,
+          confidence: 0.88,
+          reason: "名称与标签相近",
+        },
+        reason: null,
+      }),
+    );
+    const dataSource = createHttpDataSource({ fetchImpl });
+
+    const result = await dataSource.ai.suggestModel({
+      name: "露营头灯",
+      category: "户外 / 照明",
+      tags: ["户外"],
+    });
+
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe("/api/v1/ai/model-suggestion");
+    expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
+      name: "露营头灯",
+      category: "户外 / 照明",
+      tags: ["户外"],
+    });
+    expect(result.data.suggestion?.modelId).toBe("model-1");
+    expect(result.data.suggestion?.scope).toBe("system");
+  });
+
   it("路径段编码不透明键（cellKey 含冒号）", async () => {
     const { fetchImpl, calls } = recordingFetch(async () =>
       jsonResponse({ containers: [], cell: { key: "s0:r0:c0" } }),

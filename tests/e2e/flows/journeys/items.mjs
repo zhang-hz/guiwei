@@ -280,12 +280,15 @@ export const barcode = {
       {
         name: '提交条码解析',
         action: { type: 'click', target: testId('scan-manual-submit') },
-        assert: { visible: [testId('scan-result')], text: [{ target: testId('scan-result-name'), contains: barcodeItemName }] },
-        screenshot: '条码命中商品',
+        assert: {
+          visible: [testId('barcode-product-sheet')],
+          text: [{ target: testId('barcode-product-name'), contains: barcodeItemName }],
+        },
+        screenshot: '条码商品对话框',
       },
       {
-        name: '确认进入添加页',
-        action: { type: 'click', target: testId('scan-result-confirm') },
+        name: '确认生成物品进入添加页',
+        action: { type: 'click', target: testId('barcode-product-primary') },
         assert: {
           url: { contains: '/add' },
           value: [{ target: testId('add-name'), equals: barcodeItemName }],

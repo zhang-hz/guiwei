@@ -2,7 +2,7 @@
  * 商品目录与条码 DTO（data-and-api §7.8）。
  *
  * 职责：条码解析（家庭商品 → 缓存 → 第三方 → miss 的降级结果）、商品列表、家庭商品 CRUD、
- * 商品合并/导入导出/快照列表（P1 边界，首版管理台不渲染入口）。
+ * 商品图准备请求/响应占位、商品合并/导入导出/快照列表（P1 边界，首版管理台不渲染入口）。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.8、§6.5（分页/排序）；
  * `docs/architecture/backend/inventory-and-catalog.md` §7（目录与条码规则）。
@@ -27,6 +27,10 @@ export const CatalogProduct = z.object({
   name: z.string(),
   /** 品牌（可空）。 */
   brand: z.string().nullable(),
+  /** 生产厂家（可空；第三方目录命中时随商品返回）。 */
+  manufacturer: z.string().nullable().default(null),
+  /** 商品描述（可空；来自第三方目录的公共字段）。 */
+  description: z.string().nullable().default(null),
   /** 分类（可空）。 */
   category: z.string().nullable(),
   /** 规格列表。 */
@@ -81,6 +85,30 @@ export const ResolveResponse = z.object({
 /** {@link ResolveResponse} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type ResolveResponse = z.infer<typeof ResolveResponse>;
 
+/** 商品图准备请求（只读永久缓存；不触发第三方外呼）。 */
+export const BarcodePrepareRequest = z.strictObject({
+  /** 规范化后的条码（8–14 位数字）。 */
+  barcode: z.string().min(8).max(14),
+});
+/** {@link BarcodePrepareRequest} 的 TypeScript 类型（由 Zod schema 推导）。 */
+export type BarcodePrepareRequest = z.infer<typeof BarcodePrepareRequest>;
+
+/** 商品图准备响应（无图时为 null 与可读 warning，不阻塞物品创建）。 */
+export const BarcodePrepareResponse = z.object({
+  /** 查询条码。 */
+  barcode: z.string(),
+  /** 已归档的商品图文件 id；无图时为 null。 */
+  imageFileId: z.string().nullable(),
+  /** 图片像素宽度；无图时为 null。 */
+  width: z.number().int().positive().nullable(),
+  /** 图片像素高度；无图时为 null。 */
+  height: z.number().int().positive().nullable(),
+  /** 无图原因提示（不是稳定错误码，不阻塞创建）。 */
+  warning: z.string().nullable(),
+});
+/** {@link BarcodePrepareResponse} 的 TypeScript 类型（由 Zod schema 推导）。 */
+export type BarcodePrepareResponse = z.infer<typeof BarcodePrepareResponse>;
+
 /** 商品列表查询参数（游标分页 + 作用域/关键词筛选）。 */
 export const CatalogProductsQuery = z.strictObject({
   ...CursorQuery.shape,
@@ -113,6 +141,10 @@ export const FamilyProductRequest = z.strictObject({
   name: z.string().trim().min(1).max(80),
   /** 品牌（≤80 字符，可空）。 */
   brand: z.string().max(80).nullable().optional(),
+  /** 生产厂家（≤80 字符，可空）。 */
+  manufacturer: z.string().max(80).nullable().optional(),
+  /** 商品描述（≤2000 字符，可空）。 */
+  description: z.string().max(2000).nullable().optional(),
   /** 分类（≤80 字符，可空）。 */
   category: z.string().max(80).nullable().optional(),
   /** 规格列表。 */

@@ -164,6 +164,17 @@ const TAXONOMY_WRITE_ROOTS: readonly QueryKey[] = [
   QK.roots.codes,
 ];
 
+/**
+ * 商品目录写后失效域：目录列表与条码解析，以及依赖目录计数的管理台聚合。
+ *
+ * 第三方缓存删除后下一次解析会重新请求第三方来源，已创建物品与家庭商品不受影响；
+ * 宽根失效覆盖作用域页签与关键词分片，页面不手工拼缓存键。
+ */
+const CATALOG_WRITE_ROOTS: readonly QueryKey[] = [
+  QK.roots.catalog,
+  QK.roots.admin,
+];
+
 /** 家庭/成员/邀请/偏好/外观写入。 */
 export async function invalidateFamilyWrite(client: QueryClient): Promise<void> {
   await invalidateRoots(client, [
@@ -279,6 +290,19 @@ export async function invalidateNotifyWrite(client: QueryClient): Promise<void> 
 /** 分类/标签目录写。 */
 export async function invalidateTaxonomyWrite(client: QueryClient): Promise<void> {
   await invalidateRoots(client, TAXONOMY_WRITE_ROOTS);
+}
+
+/**
+ * 商品目录写（家庭商品创建/编辑/停用、第三方缓存硬删除）。
+ *
+ * @param client 查询客户端。
+ * @returns 失效完成后 resolve；不等待页面重新请求。
+ *
+ * 成功后失效 `catalog` 域根（列表、解析与详情派生读）与管理台聚合；已创建物品不失效，
+ * 因为目录写不改动物品快照。
+ */
+export async function invalidateCatalogWrite(client: QueryClient): Promise<void> {
+  await invalidateRoots(client, CATALOG_WRITE_ROOTS);
 }
 
 /**

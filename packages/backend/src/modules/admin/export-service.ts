@@ -4,7 +4,8 @@
  * 职责：
  * - `createFamilyExport` / `createAdminItemsExport`：家庭作用域事务内创建 `export_jobs` 行并同事务入队
  *   `export.family` 任务（进度走 `/jobs/:id/events`）；
- * - `getStatus`：读取导出任务状态并生成短期下载地址（过期按 `expired` 返回，不做隐式延长）；
+ * - `getStatus`：读取导出任务状态并生成短期私有下载地址（始终同源鉴权，复用 `privateFileUrl`；
+ *   过期按 `expired` 返回，不做隐式延长）；
  * - `process`：Worker 执行切片——读取导出投影 → 生成 CSV / JSON ZIP（deterministic store-only）→
  *   经 media 的 `MediaArchivePort.putArchive` 内容寻址落盘并登记归档文件/引用 →
  *   更新 `export_jobs` 状态/行数/过期时间 → 审计。
@@ -403,8 +404,9 @@ export class ExportService {
       status: expired ? 'expired' : exportJob.status,
       progress: exportJob.progress,
       stage: null,
+      // 导出归档是私有内容：即使部署启用 CDN 也必须走同源鉴权下载，不能生成公开能力 URL。
       downloadUrl:
-        expired || exportJob.file_id === null ? null : this.access.fileUrl(exportJob.file_id),
+        expired || exportJob.file_id === null ? null : this.access.privateFileUrl(exportJob.file_id),
       expiresAt: exportJob.expires_at?.toISOString() ?? null,
       rowCount: exportJob.row_count,
       error:

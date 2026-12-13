@@ -33,6 +33,8 @@
 
 下载与暂存由 `ops release fetch <tag>` 完成：GitHub Release 或镜像（优先级：显式 `--mirror` > `GUIWEI_RELEASE_MIRROR` > `RELEASE_MIRROR` > 默认 GitHub；顺序可配为 GitHub 优先或镜像优先）下载六资产与三份校验文件，复算摘要并执行同一 `deploy-preflight.py` 后原子移动到 `releases/<tag>/`，同时写 `fetch.json`。任一来源失败或校验不通过即丢弃该来源暂存并尝试下一来源；全部失败零残留。`ops deploy --release <release-id> --fetch` 只是显式触发该步骤；未加 `--fetch` 时本地暂存缺失会提示先执行 fetch，部署命令本身不静默联网。
 
+应用运行配置来自目标主机 `secrets/prod-api.env`（0600 root:root）：可选键 `CDN_BASE_URL` 指定媒体/模型资产公开分发的 CDN 基址（http(s) 绝对 origin，无 path/query/fragment/凭据，尾部斜杠归一化），空值保持同源私有路径；该键由 API 启动校验并在组合根注册路由前注入，不由部署写路径改写。站点资源基址仍由构建期 `VITE_ASSET_BASE_URL`（宿主 `GUIWEI_CDN_BASE` 或 Release 变量 `PRODUCTION_CDN_BASE_URL`）写入站点清单。两者可指向同一 CDN 域名，但语义独立：`CDN_BASE_URL` 不改变站点入口与 `/assets/**` 的基址，站点清单 `cdnBase` 也不推导能力 URL。
+
 ### 2.2 部署步骤
 
 ```text
@@ -66,7 +68,7 @@
 
 部署预检支持 `--dry-run`：只读取并校验 bundle、目标环境、运行面、资源与迁移版本，输出摘要后退出；不写状态/审计/历史、不加载镜像、不改 `deploy.env`、不切换站点、不重启容器。预检失败按环境/锁（退出 3）或产物/依赖（退出 4）拒绝。非 dry-run 的写路径按上表顺序执行；备份、迁移、健康与站点切换任一步失败都按失败补偿处理，不执行部分成功后的沉默继续。
 
-站点切换后以 `ops cdn verify` 做发布验收：核对入口资源引用指向 CDN、回源与 CDN 摘要一致、`/assets/**` 的 immutable 缓存头与缓存规则权重正确；br/gzip 压缩协商与 `Vary` 另行按响应头复核。CDN 不改域名、不切 DNS，也不属于部署写路径；它只消费按内容 hash 发布的新资源，因此不需要随每次部署手工刷新整站缓存。验收失败按 CDN 专题处置，不回滚已经通过健康门禁的应用与站点，除非入口资源本身引用错误。
+站点切换后以 `ops cdn verify` 做发布验收：核对入口资源引用指向 CDN、回源与 CDN 摘要一致、`/assets/**` 的 immutable 缓存头与缓存规则权重正确；缓存规则还必须包含 `/api/v1/cdn/` 的一年 immutable 规则。公开媒体/模型资产能力 URL 不随站点切换，部署不刷新它们；删除后的边缘失效由 `ops cdn refresh` 处置。br/gzip 压缩协商与 `Vary` 另行按响应头复核。CDN 不改域名、不切 DNS，也不属于部署写路径；它只消费按内容 hash 发布的新资源与按内容标识寻址的公开资产，因此不需要随每次部署手工刷新整站缓存。验收失败按 CDN 专题处置，不回滚已经通过健康门禁的应用与站点，除非入口资源本身引用错误。
 
 部署预检清单：
 
@@ -134,7 +136,7 @@ ops deploy --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db
 发布产物是控制面的唯一来源，但全新主机没有 `ops` 入口，必须先用 bundle 做一次最小引导：
 
 ```text
-1. 准备目标根目录、`/etc/example*/ops-env` 环境标识、`deploy.env` 与 root-only secrets（不来自 bundle）。
+1. 准备目标根目录、`/etc/example*/ops-env` 环境标识、`deploy.env` 与 root-only secrets（不来自 bundle）；`prod-api.env` 可选配置 `CDN_BASE_URL`（空值保持同源私有路径），`deploy.env` 的 `GUIWEI_CDN_BASE` 只用于站点资源基址。
 2. 在目标主机解包 `control-plane-<release-id>.tar.gz` 到过程目录，执行其中的
    `control-plane-install.py --bundle <bundle> --release <release-id> --root <根目录>`；
    安装器复核归档并写入 `app/infra/prod/{scripts,systemd}`、compose 文件与 env 模板。

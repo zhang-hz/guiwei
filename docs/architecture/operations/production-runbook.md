@@ -56,7 +56,7 @@ ops doctor --json
 | CDN 证书状态 | `ops cdn cert-status`（只读；不强制续期） |
 | CDN 配置 | `ops cdn set-origin` / `ops cdn set-cache`（幂等；不改 DNS） |
 | CDN 证书 | `ops cdn cert-issue` → `ops cdn cert-deploy`；续期 `ops cdn cert-renew` |
-| CDN 缓存刷新 | `ops cdn refresh <url...>` |
+| CDN 缓存刷新 | `ops cdn refresh <url...>`（CDN 域名下 `/assets/` 或 `/api/v1/cdn/`；用于站点资源与已删除媒体/模型资产的边缘失效） |
 | 构建本地包 | `ops ci`（开发/构建机） |
 
 ## 3. 发布
@@ -102,7 +102,7 @@ GitHub Release 链启用时，`release` profile 构建的 bundle 就是上传 Re
 
 控制面脚本只随控制面归档安装生效，不得手改宿主脚本。部署前核对已安装控制面 revision 与 bundle 归档；宿主 revision 落后时，先部署包含新控制面的 bundle 让安装器升级。控制面契约 `revision=5` 不包含入口反向代理配置：已安装 revision 4 的主机升级到 5 时，安装器按旧 `files` 清单备份并剪枝旧受管入口配置文件（旧安装路径位于 `app/infra/` 子树），允许该次能力缩减；同一 revision 内仍拒绝能力缩减。之后控制面升级只由 `ops deploy` 或 `ops rollback --with-control-plane` 安装。
 
-发布后核对：命令退出为成功、部署历史记录完整、`ops status --json` 显示新 release 与健康状态、首页与关键 API 可用、站点资源摘要为新版本；随后执行 `ops cdn verify`，确认入口资源指向 CDN、回源摘要一致、`/assets/**` 命中 immutable 缓存且缓存规则权重正确；br 编码与 `Vary` 按响应头另行复核。
+发布后核对：命令退出为成功、部署历史记录完整、`ops status --json` 显示新 release 与健康状态、首页与关键 API 可用、站点资源摘要为新版本；随后执行 `ops cdn verify`，确认入口资源指向 CDN、回源摘要一致、`/assets/**` 命中 immutable 缓存、缓存规则包含 `/api/v1/cdn/` 一年 immutable 且权重正确；br 编码与 `Vary` 按响应头另行复核。公开媒体/模型资产不随站点切换，不需要在部署后刷新；删除后的边缘失效单独执行 `ops cdn refresh`。
 
 发布前检查：
 
@@ -121,7 +121,7 @@ GitHub Release 链启用时，`release` profile 构建的 bundle 就是上传 Re
 | 命令结果 | 退出成功，部署历史写入，来源字段与实际一致 |
 | 状态 | `ops status --json` 显示新 release、容器健康、备份新鲜 |
 | 入口 | 首页、关键 API、静态资源摘要正确 |
-| CDN | `ops cdn verify` 通过：入口引用、回源摘要、缓存头与规则权重一致；br/`Vary` 另行复核 |
+| CDN | `ops cdn verify` 通过：入口引用、回源摘要、缓存头与规则权重一致，规则包含 `/api/v1/cdn/` 一年 immutable；br/`Vary` 另行复核 |
 | 冒烟 | 关键只读旅程通过，短窗口错误率无异常 |
 | 回滚点 | previous 站点与上一 release 镜像仍可用 |
 
@@ -294,7 +294,7 @@ ops gc --bundles --images
 ```
 
 - 入口 TLS 证书由服务器 ops 的宿主 Caddy 签发与续期；`ops doctor`/`ops status` 不检查入口证书、80/443 归属或 Caddy 续期链路，入口异常按服务器 ops 的流程处置。
-- CDN 证书由 certbot 签发，`ops cdn` 上传、部署与续期；其 ACME webroot 由服务器 ops 的宿主 Caddy 响应，guiwei `ops` 不创建或修改该挑战路由。`ops status` 的 `certificate` 段只表示 CDN 证书。`ops cdn` 同时管理 CDN 域名状态、回源与缓存规则：`status`/`verify` 查看状态与一致性，`cert-status` 只读检查证书与续期状态，`set-origin`/`set-cache` 幂等更新回源与缓存，`cert-issue`/`cert-deploy`/`cert-renew` 维护证书，`refresh <url...>` 刷新资源；不改 DNS、不删除域名。站点基址由构建写入清单，不在主机侧手工改写；缓存刷新不通过删改文件绕过版本切换。`verify` 与 `set-origin` 回源自检统一解析入口资源引用：绝对 CDN URL 只提取路径，相对路径按 CDN 基址拼接，非法引用 fail-closed。
+- CDN 证书由 certbot 签发，`ops cdn` 上传、部署与续期；其 ACME webroot 由服务器 ops 的宿主 Caddy 响应，guiwei `ops` 不创建或修改该挑战路由。`ops status` 的 `certificate` 段只表示 CDN 证书。`ops cdn` 同时管理 CDN 域名状态、回源与缓存规则：`status`/`verify` 查看状态与一致性，`cert-status` 只读检查证书与续期状态，`set-origin`/`set-cache` 幂等更新回源与缓存，`cert-issue`/`cert-deploy`/`cert-renew` 维护证书，`refresh <url...>` 刷新站点 `/assets/**` 与公开能力 URL；不改 DNS、不删除域名。站点资源基址由构建写入清单，不在主机侧手工改写；API 运行配置 `CDN_BASE_URL` 决定媒体/模型资产能力 URL，空值保持同源私有路径。缓存刷新不通过删改文件绕过版本切换。`verify` 与 `set-origin` 回源自检统一解析入口资源引用：绝对 CDN URL 只提取路径，相对路径按 CDN 基址拼接，非法引用 fail-closed；本地模拟的 `verify` 还校验 `/api/v1/cdn/` 缓存规则存在。
 - 压缩链路：构建为 `/assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求宿主 Caddy 的 `/assets/*` 以 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退；该入口配置由服务器 ops 维护。CDN 必须把 `Accept-Encoding` 传到边缘/源站或自行启用 Brotli，并按编码变体缓存（保留 `Vary: Accept-Encoding`）；`ops cdn verify` 确认 `/assets/**` 缓存为 `immutable`、缓存规则权重正确；br 编码与 `Vary` 需按响应头另行复核。缓存与压缩配置只经 `ops cdn` 变更。
 - 磁盘水位以 df 口径 `used/(used+avail)` 判断：≥75% 告警、≥85% 严重、≥88% 阻断部署；部署另要求可用 ≥ max(2×bundle + 4 GiB, 12% 容量)。可用空间不足时先 `ops status --json` 查看构成，再执行 `ops gc --dry-run --bundles --images` 核对计划后执行 `ops gc --bundles --images`；清理只删保留窗口外的 release bundle 与镜像 tag，`current`、容器引用镜像、数据、媒体、secrets 与 OSS 备份永远受保护。
 - 发布产物清理有两道自动触发：每次 `ops deploy` 成功并释放变更锁后执行一次；`ops-gc.timer` 每日 04:15（晚于 03:30 备份、早于 05:10 自检）兜底。清理期间持 `.gc.lock`，其它变更进行中时跳过；结果写入 `ops/gc.json`、审计与 `ops status`。
@@ -310,6 +310,7 @@ ops gc --bundles --images
 | 入口 TLS 异常或证书过期 | 由服务器 ops 检查宿主 Caddy、DNS 与 80/443 | 在 guiwei 交付面手工替换证书或跳过 HTTPS |
 | CDN 证书异常 | `ops cdn cert-status` → 按固定动作 `cert-renew`/`cert-deploy`；确认 ACME webroot 由服务器 ops 的宿主 Caddy 正常响应 | 绕过 `ops cdn` 上传证书、改 DNS 或删除 CDN 域名 |
 | CDN 回源 502、证书或缓存异常 | `ops cdn status`/`ops cdn verify` 定位；按固定动作 `set-origin`/`cert-renew` 修复后 `ops cdn refresh` | 手工改 DNS、删除 CDN 域名或绕过 `ops cdn` 改配置 |
+| 媒体/模型删除后 CDN 边缘仍命中 | 确认源站已 404 → `ops cdn refresh` 对应 `/api/v1/cdn/` URL → 复核响应头与缓存状态 | 改 DNS、删除域名、手工改回源 |
 | 备份过期或校验失败 | `ops backup`、`ops verify`；修复 OSS 链路 | 用本机目录当作恢复点 |
 | 磁盘接近满 | `ops status --json` 查看构成 → `ops gc --dry-run --bundles --images` → 执行；仍高则扩容 | 删除卷、删除唯一备份、`docker system prune` 全局清理 |
 | 问题状态不可用 | `ops status --json` 与 systemd journal 交叉确认 | 把空状态当作健康 |
@@ -354,7 +355,7 @@ ops gc --bundles --images
 | 恢复演练 | 选择备份 → `ops drill --latest --yes` → 计数/引用对账 → 记录 RTO/RPO | 演练目标接生产流量、省略清理 |
 | 生产恢复 | 停写 → 安全点备份 → `ops restore` → 校验 → 启动兼容 release → 恢复流量 | 自动猜测备份、失败后自动重试覆盖现场 |
 | CDN 证书/磁盘异常 | `ops status` / `ops cdn cert-status` → 固定 `ops` 子命令处置 → 复核；入口证书异常转服务器 ops | 直接删卷、清空问题状态、绕过审计 |
-| CDN 配置/刷新 | `ops cdn status` → `ops cdn verify` → 固定动作 `set-origin`/`set-cache`/`cert-renew` → `ops cdn refresh` → 复核 | 改 DNS、删除域名、手工改回源 |
+| CDN 配置/刷新 | `ops cdn status` → `ops cdn verify` → 固定动作 `set-origin`/`set-cache`/`cert-renew` → `ops cdn refresh <url>`（仅 `/assets/` 或 `/api/v1/cdn/`）→ 复核 | 改 DNS、删除域名、手工改回源、刷新白名单外 URL |
 | 日常检查 | `ops status --json` → `ops doctor --json` → 查看告警与备份新鲜度 | 把空页面/过期快照当作健康 |
 
 所有操作先确认目标环境、回滚点与证据位置；任何失败保留现场并按对应专题的失败语义处理，不以“重试成功”覆盖原失败。

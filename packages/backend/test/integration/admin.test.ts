@@ -166,6 +166,8 @@ beforeAll(async () => {
     uow,
     config: { root: storeRoot, uploadMaxBytes: 20 * 1024 * 1024, quotaBytes: 20 * 1024 * 1024 * 1024 },
     jobs,
+    // 导出下载必须始终走私有路由：即使部署启用 CDN，也不能生成公开能力 URL。
+    cdnBaseUrl: 'https://cdn.example.test',
   });
   const items = new ItemService({
     uow,
@@ -569,7 +571,8 @@ describe('导出任务', () => {
     const status = await context.admin.exports.getStatus(context.family.familyId, created.exportJobId);
     expect(status.status).toBe('ready');
     expect(status.rowCount).toBe(1);
-    expect(status.downloadUrl).toContain('/api/v1/media/');
+    expect(status.downloadUrl).toMatch(/^\/api\/v1\/media\//);
+    expect(status.downloadUrl).not.toContain('cdn.example.test');
     expect(status.expiresAt).not.toBeNull();
 
     const file = await context.pool.query<{ id: string; kind: string; storage_key: string; mime: string }>(

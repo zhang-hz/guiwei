@@ -1,6 +1,6 @@
 # 数据与接口契约（Data & API Contracts）
 
-本文回答归位 GUIWEI 服务端“数据如何组织、接口如何暴露、失败如何表达”：PostgreSQL 数据约束与状态机、枚举、家庭设置 schema、HTTP 端点、错误码、幂等/分页/上传/SSE，以及 14 个管理台视图的服务端契约。它位于实现级契约层，是服务端数据语义与 HTTP 契约的唯一详细来源；逐列 DDL 以迁移文件与[生成字典](../backend/schema.generated.md)为准。它向上承接[系统架构](../system-architecture.md)、[后端设计](../backend/index.md)与[领域模型](../backend/domain-model.md)，相邻文档：模块、事务与 Worker 见[后端实现](./backend.md)，前端消费与页面映射见[前端实现](./frontend.md)与[UI 契约矩阵](./ui-contract-matrix.md)，模型语义见[模型系统](../backend/model-system.md)与 [Clay 模型生成器详细设计](./clay-model-generator-design.md)；模型库端点、事务、发行链与 Profile 切换的完整语义以[模型库实现级详细设计](./model-library.md)为唯一详细来源，本文只保留端点组索引、全局约定与错误码注册。运维命令与发布流程见[运维与交付](../operations/README.md)。
+本文回答归位 GUIWEI 服务端“数据如何组织、接口如何暴露、失败如何表达”：PostgreSQL 数据约束与状态机、枚举、家庭设置 schema、HTTP 端点、错误码、幂等/分页/上传/SSE，以及 16 个管理台视图的服务端契约。它位于实现级契约层，是服务端数据语义与 HTTP 契约的唯一详细来源；逐列 DDL 以迁移文件与[生成字典](../backend/schema.generated.md)为准。它向上承接[系统架构](../system-architecture.md)、[后端设计](../backend/index.md)与[领域模型](../backend/domain-model.md)，相邻文档：模块、事务与 Worker 见[后端实现](./backend.md)，前端消费与页面映射见[前端实现](./frontend.md)与[UI 契约矩阵](./ui-contract-matrix.md)，模型语义见[模型系统](../backend/model-system.md)与 [Clay 模型生成器详细设计](./clay-model-generator-design.md)；模型库端点、事务、发行链与 Profile 切换的完整语义以[模型库实现级详细设计](./model-library.md)为唯一详细来源，本文只保留端点组索引、全局约定与错误码注册。运维命令与发布流程见[运维与交付](../operations/README.md)。
 
 > 权威层级：[需求分析](../requirements-analysis.md)与[后端开发需求](../backend/requirements.md) > 架构知识 > 本文件 > 概念说明。端点与错误码只在本文件展开一次；DDL 由 `packages/backend/migrations/` 与[生成字典](../backend/schema.generated.md)表达；其他文档引用而不复制。
 >
@@ -19,7 +19,7 @@
 | 家庭设置与部署配置的 JSON 形状 | 配置项运行方式与部署（[运维与交付](../operations/README.md)） |
 | 端点路径、权限、请求/响应 DTO 语义与端点级边界（模型库端点语义见[模型库详细设计](./model-library.md) §11） | 模块 service 签名与 UoW 编排（[后端实现](./backend.md)） |
 | 错误码注册表、Problem+JSON、幂等/分页/上传/SSE 语义 | 前端文案、缓存与页面映射（[前端实现](./frontend.md)、[UI 契约矩阵](./ui-contract-matrix.md)） |
-| 14 个管理台视图的服务端契约 | 管理台壳层、键盘与布局（[管理台实现](./admin-console.md)、[UI 布局体系](./ui-layout-system.md)） |
+| 16 个管理台视图的服务端契约 | 管理台壳层、键盘与布局（[管理台实现](./admin-console.md)、[UI 布局体系](./ui-layout-system.md)） |
 
 **依据**：需求分析、后端开发需求与共享 schema。[架构决策登记](../decisions.md)只用于追溯历史，不作为当前契约依据。
 
@@ -32,7 +32,7 @@
 5. **库存只能通过原子处理器变更**：取用、补货、盘点写流水；不接受负库存；库存型物品的剩余量由批次汇总同步；并发使用行锁与版本。
 6. **写操作可重放**：可变实体带 `version`，条件写使用 `If-Match`；创建类与库存类操作使用幂等键；冲突返回 409 与当前资源，不做自动合并。
 7. **异步任务不占用 HTTP 生命周期**：长任务写 `jobs`，Worker 单并发执行；模型生产写 `runs`/`run_steps` 与工作内容；进度经 SSE，断线可续传。
-8. **AI 只产建议**：AI 结果经 schema 校验后作为草稿、建议或质量证据返回；用户确认后才写业务数据；AI 不确认、不审核、不绑定物品、不发布。
+8. **AI 只产建议**：AI 结果经 schema 校验后作为草稿、建议或质量证据返回；用户确认后才写业务数据；AI 不确认、不审核、不直接写物品绑定、不发布；AI 新建物品的模型绑定由物品域在创建成功后 best-effort 执行。
 9. **模型只有一种运行格式**：受限 Clay TSX Source 编译为 Clay Scene IR v2；客户端、后台渲染、测量与视觉自检只消费 IR，客户端不编译、不执行 Source；不保存 GLB、外部网格、贴图或几何引擎内容。
 10. **revision 只增不改，预览确认与当前指针同事务**：模型内容以不可变 revision 登记；家庭模型由成员预览确认，同一事务内批准 revision、设置当前发布指针并切换被生成物品的绑定；系统模型由管理员审核并发布；模型库只保留当前指针，没有目录条目、发布记录或快照。
 11. **失败可解释且不静默降级**：外部能力（AI、商品目录、联网搜索）失败不阻塞录入、查看与关键词找物；错误使用 RFC 9457 + 稳定错误码，前端按错误码映射文案。运行时 AI 不得以 `degraded`/`fallback` 的 200 成功形状掩盖失败。
@@ -116,6 +116,7 @@ packages/shared/src/
 | `SearchMode` | `hybrid` `keyword` `fuzzy` `empty` | 检索结果模式；AI 找物成功时仍可为 `hybrid`/`empty`，不得是关键词降级 |
 | `CatalogLookupStatus` | `hit` `miss` `unavailable` | 商品目录解析状态 |
 | `ModelResolveStatus` | `exact` `unavailable` | 物品精确模型内容读取结果；不可用时显式报错，不静默替换 |
+| `ModelSuggestionReason` | `tool_not_used` `no_candidate` `low_confidence` `invalid_model` | `POST /ai/model-suggestion` 空建议的稳定原因；不是错误码 |
 | `NotificationKind` | `low_stock` `expiring` `expired` `inbox` `system`；`borrow_due` `seasonal` 为扩展值，当前不产生 | `notifications.kind` |
 | `NotificationState` | `unread` `read` `dismissed` `handled` | `notifications.state`；`dismissed` 触发免打扰窗口 |
 | `ReminderType` | `low_stock` `expiring` `expired` `inbox`；`borrow_due` `seasonal` 为扩展值，当前不产生 | `reminders.type` |
@@ -125,6 +126,7 @@ packages/shared/src/
 | `StackPreset` | `side_by_side` `one_over_two` `two_over_one` `one_over_four` `two_by_two` | 叠放预设（`buildStackPreset`） |
 
 - 枚举以共享 `enums.ts` 为唯一机器可读源；DDL 的 CHECK 与 API Zod 必须同源生成，不允许文档、DDL、代码三套取值。
+- `POST /ai/model-suggestion` 不新增 `AiCapability`：模型建议的 AI 用量记入 `add_item`，配额与限流按该能力结算；`ModelSuggestionReason` 只表达空建议原因，不进入错误码注册表。
 - 兼容值（`child`、`AiMode` 的历史取值等）只用于读取历史数据或解析旧客户端请求，不产生新的业务语义。
 
 ### 3.2 状态机
@@ -229,7 +231,13 @@ Run:    queued → running → succeeded / failed / cancelled
 
 表：`catalog_products`、`product_barcodes`、`catalog_lookup_cache`。
 
-建表与变更：`0006_catalog.sql`、`0026_backend_contracts.sql`。商品目录只承载商品资料、条码映射与第三方缓存，不承载模型目录或发布状态；模型目录是[模型库](./model-library.md)的当前态查询投影，没有独立表。
+建表与变更：`0006_catalog.sql`、`0026_backend_contracts.sql`、`0040_catalog_showapi_cache.sql`。
+
+- `catalog_products` 以 `scope` 区分系统、家庭与第三方缓存；第三方缓存行固定 `scope='third_party_cache'`、`source_ref='showapi:<barcode>'`。`0040` 增加 `source_image_url text NULL`、`source_image_fetched_at timestamptz NULL`、`manufacturer text NULL`、`description text NULL`，并建立 `uq_catalog_products_third_party_source_ref` 部分唯一索引（`WHERE scope='third_party_cache' AND source_ref IS NOT NULL`）。源图 URL 与抓取时间只服务服务端图片准备与新鲜度判断，不进入客户端 DTO。
+- 第三方正缓存永久有效、无版本历史：同一 `source_ref` 始终一行，刷新时整条覆盖商品字段与 `source_image_url`/`source_image_fetched_at`，并推进 `version` 供条件写；不设过期时间，不保留历史版本，也不安排后台补录。
+- `catalog_lookup_cache` 只保存未收录负缓存，`expires_at` 固定 7 天；正缓存不写该表，也不存在正缓存的过期或清理语义。
+- 商品目录只承载商品资料、条码映射与第三方缓存，不承载模型目录或发布状态；模型目录是[模型库](./model-library.md)的当前态查询投影，没有独立表。
+- 迁移改变表结构后，[生成字典](../backend/schema.generated.md)、OpenAPI、共享 DTO 与 `docs/reference` 由生成脚本重新产出，不手改这些生成物。
 
 ### 4.6 媒体、模型库、渲染客户端与上传（`media` / `models` / `ai` 模块拥有）
 
@@ -261,6 +269,8 @@ Run:    queued → running → succeeded / failed / cancelled
 11. **单一事实源**：家庭时区权威在 `families.settings.timezone`，`families` 顶层 `timezone` 如存在只作为写入快捷方式，禁止双写；`cabinets.generator_version` 是结构 JSON `generatorVersion` 的镜像列，由 service 写入并做一致性校验；`items.last_moved_at` 随位置变更更新。
 12. **分类/标签实体化与导入批次**：分类/标签以实体目录为唯一读取来源（系统分类只读、家庭分类/标签可维护），物品写入的 `categoryId`/`tagIds` 必须属于系统或当前家庭，否则 422 且不静默丢弃；历史 `attributes.categoryLabel/tagLabels` 文字在扩张迁移中幂等回填为实体层级与关联。同一物品最多一条未归还借出记录由部分唯一索引保证；CSV 导入以 `item_import_batches` 记录批次与逐行物品版本，`(family_id, content_hash)` 唯一保证同内容只导入一次。
 13. **文件去重范围**：`files.storage_key` 与 `uq_files_sha_committed` 当前为全局唯一（单家庭部署）。同家庭秒传命中复用 `files` 行；跨家庭相同 `sha256` 上传返回 409 `CONFLICT` 且不泄露 `fileId`。启用多家庭前必须迁移为 family-scoped 唯一索引（`(family_id, sha256)` 与相应 `storage_key` 策略），该迁移不属于当前模型。
+14. **第三方商品缓存是永久单行**：`catalog_products(scope='third_party_cache')` 以 `source_ref='showapi:<barcode>'` 标识外部来源，部分唯一索引保证同一来源每商品一行；正缓存不设过期时间、无版本历史，刷新整条覆盖字段与源图信息。`catalog_lookup_cache` 只保存未收录负缓存（7 天）；外部失败不写负缓存，避免失败被当成“未收录”。
+
 ### 4.9 标签域（`labels` 模块拥有）
 
 表：`code_namespaces`、`codes`、`code_bindings`、`label_templates`、`label_prints`；建表与回填：`0028_codes_labels.sql`。
@@ -337,7 +347,7 @@ export const FamilySettings = z.object({
 
 | 项 | 约定 |
 |---|---|
-| Base URL | `https://<domain>/api/v1`；PWA、SSE 与 API 同源，无 CORS |
+| Base URL | `https://<domain>/api/v1`；业务 API、PWA 与 SSE 同源；公开 CDN 能力 URL 允许跨源无凭据读取 |
 | 认证 | `__Host-guiwei_sid` Cookie（HttpOnly、Secure、SameSite=Lax、Path=/）；服务端会话；模型与 AI 密钥永不下发 |
 | 内容类型 | 请求/响应 `application/json; charset=utf-8`；上传 `application/octet-stream`；SSE `text/event-stream`；错误 `application/problem+json` |
 | 命名 | JSON 一律 `camelCase`；时间 ISO-8601 UTC（`YYYY-MM-DDTHH:mm:ssZ`）；日期 `YYYY-MM-DD`；尺寸 cm；容量件位；金额分 |
@@ -349,7 +359,7 @@ export const FamilySettings = z.object({
 | 查询布尔参数 | 只接受 `0/1/true/false`（共享 `BooleanQuery`，其余 422）；示例统一写显式值，如 `?trash=1`、`?inbox=1` |
 | 响应状态码 | 资源创建 201、动作/计算 200、无响应体成功 204、上传 201、异步导出 202 |
 
-- **204 与 `EmptyResponse` 边界**：成功且无响应体的操作用 204（删会话/登出/移除成员/撤销邀请/转移 owner/取消注销/删除空房间/彻底删除物品或容器/停用商品/中止上传）；`EmptyResponse`（`{ok:true}`）只保留给兼容或扩展场景，当前端点不需要。客户端不得依赖 204 的响应体，也不得把 204 当 200 解析 JSON。
+- **204 与 `EmptyResponse` 边界**：成功且无响应体的操作用 204（删会话/登出/移除成员/撤销邀请/转移 owner/取消注销/删除空房间/彻底删除物品或容器/停用商品/删除第三方缓存/中止上传）；`EmptyResponse`（`{ok:true}`）只保留给兼容或扩展场景，当前端点不需要。客户端不得依赖 204 的响应体，也不得把 204 当 200 解析 JSON。
 
 ### 6.2 Problem+JSON 与扩展字段
 
@@ -405,7 +415,7 @@ export const Problem = z.object({
 | 缓存读 | `GET /cabinets/:id/scene`、`GET /locations/tree`、`GET /items`、`GET /items/:id`、`GET /notify/notifications` 支持 `If-None-Match` → 304（无响应体，保留 ETag 与缓存头） |
 | ETag 资源 | 所有带 `version` 的单资源响应返回 `W/"<version>"`；聚合读返回内容哈希 ETag。写回必须带 `If-Match` |
 | 缓存头 | `Cache-Control: private, no-cache`（浏览器复验）；离线只读由 Service Worker 缓存读响应 |
-| 内容寻址 | 图片与模型 revision 资产（IR、预览、证据）内容 URL 不可变，可长期缓存；业务数据不进入共享 CDN |
+| 内容寻址 | 图片与模型 revision 资产（IR、预览、证据）内容 URL 不可变；公开能力 URL 进入共享 CDN 并长期缓存，私有路由保持 `private`；业务数据不进入共享 CDN |
 | 软删除/恢复 | 软删（DELETE）与恢复（POST restore）都递增 `version` 并在响应中返回新版本；恢复后的写入使用新 `If-Match` |
 
 ### 6.5 分页、排序与筛选
@@ -435,7 +445,7 @@ export const Page = <T extends z.ZodTypeAny>(item: T) => z.object({
 
 | 标签 | 允许角色 | 行为 |
 |---|---|---|
-| `公开` | 未登录 | 仅挑战、邀请预校验/接受、扫码配对 start/status、健康检查 |
+| `公开` | 未登录 | 仅挑战、邀请预校验/接受、扫码配对 start/status、健康检查、公开 CDN 媒体/模型资产能力 URL |
 | `成员` | owner/admin/editor/viewer | 读全部家庭数据；viewer 可读可用 AI（若获授权） |
 | `编辑` | owner/admin/editor | 业务写：物品/结构/容器/库存/照片/批次；收藏是成员级个人动作，不在编辑权限内（viewer 也可收藏） |
 | `管理` | owner/admin | 成员、邀请、家庭设置、导出、回收站彻底删除、批量、模型库系统作用域治理 |
@@ -531,19 +541,23 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 
 ### 6.10 图片与缩略图访问
 
-- DTO 中 `url`/`thumbUrl` 直接指向 `GET /api/v1/media/:fileId/content`；`<img src>` 同源携带会话 Cookie 可用，无需 blob 下载。
-- 响应头：`Cache-Control: private, max-age=31536000, immutable`、`ETag: W/"<sha256前16>"`、`Content-Disposition: inline`（照片）/`attachment`（导出包）、`X-Content-Type-Options: nosniff`。
+- DTO 中 `url`/`thumbUrl` 直接由服务端生成：配置 `CDN_BASE_URL` 时为 `${CDN_BASE_URL}/api/v1/cdn/media/:fileId/content`，空值时为同源 `/api/v1/media/:fileId/content`；`<img src>` 直接消费，无需 blob 下载，客户端不拼接基址。
+- 公开能力 URL 响应头：`Cache-Control: public, max-age=31536000, immutable`、`ETag: W/"<sha256前16>"`（支持 `If-None-Match` 304）、`Content-Disposition: inline`、`Access-Control-Allow-Origin: *`（无凭据，允许 GET/HEAD）、`Cross-Origin-Resource-Policy: cross-origin`、`X-Content-Type-Options: nosniff`。
+- 未配置 CDN 或私有读取（导出归档、参考源、导入文件）保持 `GET /api/v1/media/:fileId/content`：会话 + 同家庭作用域，未认证 401、跨家庭 404；响应 `Cache-Control: private, max-age=31536000, immutable`、同一 ETag、`nosniff`；导出为 `attachment`。
+- 模型资产：公开路由 `/api/v1/cdn/model-assets/:sha256` 与私有 `/api/v1/model-assets/:sha256` 使用同一内容摘要 ETag；公开路由不校验会话与模型可见性，按摘要读取已提交资产并拒绝 `export_archive`/`import_csv`/`reference_source`；私有路由保留可见性校验。
 - 缩略图档位固定在服务端：卡片/列表用 400w `item_photo_thumb`；详情用 1600w `item_photo_display`；模型预览与五视图由 revision 资产清单提供，按内容摘要寻址。
-- 未授权或跨家庭请求 404；不暴露磁盘路径。
+- 不再被任何业务引用后源站立即 404；CDN 边缘可能保留至 TTL，`ops cdn refresh` 提供按 URL 失效能力。能力 URL 不写入应用日志与审计。
+- 不暴露磁盘路径。
 
 ### 6.11 失败与替代路径边界
 
 | 能力 | 失败行为 | 不允许 |
 |---|---|---|
-| AI 草稿/补全/找物 | 返回明确的 Problem+JSON；用户可主动改用手动或关键词 | 200 `degraded`/`fallback`、自动切换 Provider、自动进入手动流程 |
+| AI 草稿/补全/找物/模型建议 | 返回明确的 Problem+JSON；用户可主动改用手动或关键词；模型建议失败不阻塞物品保存 | 200 `degraded`/`fallback`、自动切换 Provider、自动进入手动流程、把无建议当 AI 成功 |
 | 模型生成 | 每个阶段失败返回结构化问题；模型库把 Run 置为失败并记录错误码；评价不可用标记检查未完成并允许同一 Run 重试检查 | 自动放行、降级为模板/占位模型、把任务完成当成质量通过 |
 | 模型内容 | 目录/manifest 读取返回稳定不可用状态；运行时明确报“模型不可用” | 静默替换占位、其他 revision 或近似模型 |
-| 商品目录 | 第三方失败返回 `status=unavailable` 或明确的 503，不阻塞手动录入 | 编造商品信息、把缓存旧数据当成新查询 |
+| 商品目录 | 第三方失败返回 200 `status=unavailable`（`fallback=manual`）或保留永久缓存旧字段，不阻塞手动录入；一次逻辑查询失败即停，不自动再查 | 编造商品信息、把缓存旧数据当成新查询、超过一次自动重试或对 429/4xx 重试 |
+| 商品图准备 | 缓存无图、URL 过期、下载或校验失败时返回 `warning` 与无图，不阻塞物品创建 | 编造图片、以下载失败阻塞保存、把源图 URL 下发给客户端 |
 | 检索 | 关键词/模糊检索可用；AI 失败不影响普通检索 | 把关键词结果伪装成 AI 结果 |
 | 媒体派生 | 缩略图任务失败时回退展示原图或明确占位 | 伪造派生资产、覆盖原文件 |
 
@@ -795,11 +809,11 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - `POST /items/:id/move` 必须带 `If-Match: W/"<item.version>"`；`{to:{inbox:true}}` 清空位置并派生为待归位；响应中的 `capacity` 只是展示值。
 - `POST /items/:id/split` 拆分集合物品；请求 `{splitCount:1–999}`，响应 `{sourceItem, newItems[]}`；库存型物品或数量不足返回 422 `ITEM_NOT_SPLITTABLE`；拆出的物品继承位置、分类、照片引用与模型绑定，历史通过 `split_from_item_id` 关联。
 - `ItemDeleteResponse { ok:true, version, deletedAt }`；`ItemMoveResponse { item, from:{cabinetId,cellKey,containerId}, capacity, version }`；`PhotosResponse { photos[] }`；`HistoryResponse { items[], nextCursor, hasMore }`。
-- 照片：`sortOrder=0` 为主图；删除主图后最小 `sortOrder` 自动提升；`isPrimary=true` 会把该照片置 0 并整体重排；每物品含主图合计 ≤10，超出 422 `PHOTO_LIMIT_EXCEEDED`，不做部分写入。
+- 照片：`sortOrder=0` 为主图；删除主图后最小 `sortOrder` 自动提升；`isPrimary=true` 会把该照片置 0 并整体重排；每物品含主图合计 ≤10，超出 422 `PHOTO_LIMIT_EXCEEDED`，不做部分写入。条码商品图由 `POST /catalog/barcode/prepare` 取得 `imageFileId`，客户端把它排在 `photoFileIds` 最后；服务端只按提交顺序写 `item_photos`，商品图与其他照片同受主图规则与合计上限约束，可删除，不新增照片来源列。
 - 历史投影：`item_events`（created/status_changed/model_changed/lot_changed/inventory_changed）+ `item_moves`（moved）+ `stock_logs`（库存明细）+ `borrow_records`（lent/returned）；`split` 由 `item_events` 载荷与 `split_from_item_id` 派生。只读权限为成员，保留期随物品生命周期（≥1 年）。
 - 状态写入：`stored/lost/discarded/donated/wishlist` 可经 `PATCH status`；`lent` 只能经借出端点设置；归置回 `stored`。
 - 借出/归还（MVP）：借出请求可填家庭成员借出人或家庭外姓名（二选一）、数量（≤物品当前数量）、约定归还时间（不得早于当前时间）与备注；借出把状态置 `lent` 并写借出记录/状态事件/审计，归还写归还人/归还时间并把状态置回 `stored`。同一物品最多一条未归还记录（部分唯一索引），重复借出返回 409；无未归还记录归还返回 409。`GET /borrows` 支持未归还/逾期/已归还/全部筛选，逾期由服务端按当前时间派生。
-- 模型绑定：`PATCH /items/:id/model` 接受 `modelId`、精确 `revisionDigest` 与 `overrides { primaryColor, displaySizeCm, rotation }`；`revisionDigest` 必须是该模型当前发布 revision。服务端只读取该精确 revision 的 manifest 与资产，内容缺失、RuntimeProfile 不符或资产损坏时返回 `resolvedStatus='unavailable'` 与稳定错误，不回退到其他 revision、占位或其他模型。修复必须重新发布并重新绑定。
+- 模型绑定：`PATCH /items/:id/model` 接受 `modelId`、精确 `revisionDigest` 与 `overrides { primaryColor, displaySizeCm, rotation }`；`revisionDigest` 必须是该模型当前发布 revision。服务端只读取该精确 revision 的 manifest 与资产，内容缺失、RuntimeProfile 不符或资产损坏时返回 `resolvedStatus='unavailable'` 与稳定错误，不回退到其他 revision、占位或其他模型。修复必须重新发布并重新绑定。AI 新建路径可在创建成功后对预选模型执行一次 best-effort 绑定：复用同一模型的精确 revision 校验与 `PATCH /items/:id/model` 语义，绑定失败保留原绑定或未绑定、不回滚已创建物品；手动新建不自动选择模型。
 - 回收站：`trash=1` 仅管理角色可用；普通成员调用 403。`purge` 不可逆；柜子 purge 与清空回收站是扩展边界。
 
 ### 7.7 库存与批次（`inventory`）
@@ -833,19 +847,27 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 |---|---|---|---|---|
 | GET | `/catalog/resolve?barcode=` | 编辑 | `ResolveQuery` | `ResolveResponse` |
+| POST | `/catalog/barcode/prepare` | 编辑 | `BarcodePrepareRequest` | `BarcodePrepareResponse` |
 | GET | `/catalog/products?scope=&q=&cursor=&limit=` | 成员 | `CatalogProductsQuery` | `CatalogProductListResponse` |
 | POST | `/catalog/family-products` | 编辑 + 幂等 | `FamilyProductRequest` | `CatalogProductResponse` |
 | PATCH | `/catalog/family-products/:id` | 编辑（If-Match） | `FamilyProductRequest.partial()` | `CatalogProductResponse` |
 | DELETE | `/catalog/family-products/:id` | 管理 | `ProductIdParams` | 204（status=deprecated） |
+| DELETE | `/catalog/third-party-products/:id` | 管理（If-Match） | `ProductIdParams` | 204（硬删除） |
 | POST | `/catalog/products/:id/merge` | 管理 + 幂等（扩展） | `MergeProductsRequest` | `CatalogProductResponse` |
 | POST | `/catalog/import` | 管理 + 幂等（扩展） | `CatalogImportRequest` | `JobOrCountResponse` |
 | GET | `/catalog/export` | 管理（扩展） | `EmptyRequest` | `ExportJobResponse` |
 | GET | `/catalog/snapshots` | 管理（扩展） | `EmptyRequest` | `SnapshotListResponse` |
 
-- `CatalogProduct { id, scope, name, brand, category, specs[], packaging, color, sizeCm, suggestedStock, suggestedPlace, tags[], barcodes[], status, mergedIntoId, version }`。
-- 解析顺序：家庭商品 → 未过期缓存 → 第三方（可关闭）→ miss。第三方失败返回 200 `status=unavailable`（或调用方要求强结果时 503 `CATALOG_UNAVAILABLE`），`fallback` 只允许 `manual` 并明确标注非 AI，不阻塞录入。
-- 目录开关：部署级 `CATALOG_ENABLED` 与家庭 `settings.catalog.enabled` 同时为真才调用第三方；关闭时不发起外呼。
-- `FamilyProductRequest { barcode?, name, brand?, category?, specs[], packaging?, color?, sizeCm?, suggestedStock?, suggestedPlace?, tags[] }`；家庭商品目录为当前能力：创建/编辑=`编辑`（owner/admin/editor），停用/合并=`管理`（owner/admin）；商品目录不携带库存/价格，物品保存时对目录做快照。
+- `CatalogProduct { id, scope, name, brand, manufacturer, description, category, specs[], packaging, color, sizeCm, suggestedStock, suggestedPlace, tags[], barcodes[], status, mergedIntoId, version }`；`manufacturer`、`description` 可空（`manufacturer` ≤80 字、`description` ≤2000 字）。DTO 不暴露 `source_image_url`/`source_image_fetched_at`，源图只由服务端准备接口消费。
+- 解析顺序固定为本地目录（家庭商品 → 系统商品）→ `third_party_cache` 永久缓存 → ShowAPI。一次扫码弹窗对应一次逻辑查询，最多 2 次 HTTP 尝试：首次失败后仅对网络错误、超时与 5xx 自动重试 1 次；429 与其它 4xx 不重试。失败即停，弹窗不提供再次查询，只保留“手动生成物品”或重新扫码；AddItem 不调用本端点。缓存命中且源图 URL 新鲜（抓取时间距今约 24 小时内）时 0 次外呼。
+- 第三方缓存命中但源图 URL 缺失或超过约 24 小时：同一次逻辑查询内调用 ShowAPI，成功则整条覆盖商品字段与 `source_image_url`/`source_image_fetched_at`；失败保留旧字段、无图并仍返回 `hit`，不把刷新失败表述为新查询。正缓存永久、不设过期时间、无版本历史，刷新覆盖单行，不保留旧版本。
+- 无正缓存时先查未收录负缓存（7 天）：命中则直接 `miss`，0 次外呼；未命中才请求 ShowAPI。ShowAPI 命中写永久正缓存与条码映射；未收录写 7 天负缓存并返回 `miss`；网络/超时/5xx 重试后仍失败返回 200 `status=unavailable`，不写负缓存、不自动再查。`fallback` 只允许 `manual`，不产生 AI 替代。
+- `ResolveResponse` 不新增图片字段：响应只含 `barcode`、`format`、`status`、`product`、`fallback`、`message`；商品图由 `POST /catalog/barcode/prepare` 单独准备。
+- `BarcodePrepareRequest { barcode }`（条码规范与 `ResolveQuery` 相同）→ `BarcodePrepareResponse { barcode, imageFileId, width, height, warning }`，其中 `imageFileId`/`width`/`height` 可为 null、`warning` 为可空字符串。端点只读 `third_party_cache` 与 `product_barcodes`，不调用 ShowAPI：仅当缓存商品存在、`source_image_url` 非空且 `source_image_fetched_at` 在约 24 小时新鲜窗口内才下载；URL 缺失、过期、下载失败或校验拒绝时返回 200，`imageFileId`/`width`/`height` 为 null，`warning` 为可读原因（不是错误码，不进入 `WARNING_CODES`），不阻塞物品创建。重复调用按媒体内容寻址复用已提交文件。
+- 商品图下载限制：只允许 http/https，DNS 解析后拒绝私网、回环、链路本地与云元数据地址；重定向逐跳执行同一校验（最多 3 跳）；连接与读取超时合计 ≤5 秒；响应体 ≤10 MB；MIME、扩展名与魔数一致，只接受 JPEG/PNG/WebP/AVIF，拒绝 SVG 与其他格式；解码失败即终止。通过校验的图片经媒体服务归档为 `item_photo`（去 EXIF/GPS、生成派生图），返回归档后的 `fileId` 与像素宽高；图片作为物品照片最后一张，用户后续照片插在它前面，可删除，并与其它照片合计受 ≤10 张上限约束。
+- 目录开关：部署级 `CATALOG_ENABLED`、家庭 `settings.catalog.enabled` 与目录凭据同时就绪才允许调用 ShowAPI；关闭或未配置时不发起外呼，家庭商品、系统商品与永久缓存仍可读，无缓存时返回 `unavailable`（`fallback=manual`）。
+- `DELETE /catalog/third-party-products/:id` 只接受 `scope='third_party_cache'`，必须带 `If-Match: W/"<version>"`（缺失 428、不匹配 409）；单事务硬删除商品行与 `product_barcodes`，清理这些条码的负缓存并写审计 `catalog.third_party_product.delete`。删除后下一次解析重新请求 ShowAPI；已创建物品与家庭商品持有各自快照，不受影响；第三方缓存不提供编辑或恢复。
+- `FamilyProductRequest { barcode?, name, brand?, manufacturer?, description?, category?, specs[], packaging?, color?, sizeCm?, suggestedStock?, suggestedPlace?, tags[] }`；家庭商品目录为当前能力：创建/编辑=`编辑`（owner/admin/editor），停用/合并=`管理`（owner/admin）；商品目录不携带库存/价格，物品保存时对目录做快照。
 - 商品合并与批量导入导出是扩展边界，管理台当前不渲染对应入口。
 
 ### 7.9 检索（`search`）
@@ -865,27 +887,61 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | 方法 | 路径 | 权限 | 请求 | 响应 |
 |---|---|---|---|---|
 | POST | `/ai/recognize` | 成员（AI 可用） | `RecognizeRequest` | `RecognizeResponse`（200 仅真实草稿；失败 Problem+JSON） |
+| POST | `/ai/model-suggestion` | 成员（AI 可用） | `ModelSuggestionRequest` | `ModelSuggestionResponse`（200 建议或空建议 + reason；AI 失败 Problem+JSON） |
 | POST | `/ai/items/complete` | 成员（AI 可用；扩展端点保留） | `CompleteItemRequest` | `CompleteItemResponse` |
 | POST | `/ai/storage-advice` | 成员（AI 可用；扩展端点保留） | `StorageAdviceRequest` | `StorageAdviceResponse`（202 job；非 AI 基础统计必须显式标注） |
 | POST | `/ai/search` | 成员（AI 可用；失败 Problem+JSON，不自动降级） | `AiSearchRequest` | `AiSearchResponse`（200 仅真实 AI 结果） |
 | GET | `/ai/usage` | 成员 | `EmptyRequest` | `AiUsageResponse` |
 | POST | `/ai/voice` | 成员（AI 可用；扩展端点保留） | `VoiceRequest` | `VoiceResponse` |
 
-- `RecognizeRequest { fileId, hint? }` → `RecognizeResponse { mode, fallback, draft, usedAI }`；成功时 `mode='draft'`、`draft` 非空、`usedAI=true`、`fallback=null`（`fallback` 只作兼容字段，不得承载替代路径）。`RecognizedDraft` 含名称、分类、颜色、尺寸、规格、包装、标签、置信度、模型与位置建议及 warnings，全部是建议，不直接写入物品。
+- `RecognizeRequest { fileId, hint? }` → `RecognizeResponse { mode, fallback, draft, usedAI }`；成功时 `mode='draft'`、`draft` 非空、`usedAI=true`、`fallback=null`（`fallback` 只作兼容字段，不得承载替代路径）。`RecognizedDraft` 含名称、分类、颜色、尺寸、规格、包装、标签、置信度、位置建议及 warnings，全部是建议，不直接写入物品；`RecognizedDraft` 不含 `modelSuggestion`，模型建议由独立端点与 DTO 承载。条码分支以 prepare 返回的商品图作为 `fileId`、以名称/品牌/厂家作为 `hint` 调用识别；无商品图或下载失败时不调用视觉识别，只做目录预填；拍照分支的 `fileId` 是用户照片。
+- `ModelSuggestionRequest { name, category?, tags[] }` → `ModelSuggestionResponse { suggestion, reason }`。`suggestion` 为 `ModelSuggestion { modelId, modelName, scope, revisionDigest, confidence, reason } | null`：`scope` 是 `system|family` 的模型作用域，由服务端按短码映射附带，供表单预选显示作用域徽标；`suggestion.reason` 是 AI 给出的简短选择理由，顶层 `reason` 是 `ModelSuggestionReason | null`，只在 `suggestion=null` 时非空。AI 只输出 `{ code, confidence, reason }`，`modelId`、`modelName`、`scope` 与 `revisionDigest` 由服务端按 code 映射并校验可见、已发布、当前发布 revision 与置信度 ≥0.6；不满足时返回空建议与稳定原因。AI 关闭、配额/限流、Provider 失败按 AI 契约返回 Problem，不返回 200 降级。该端点在物品保存前调用，失败或无建议时表单不预选、保存继续；端点不写业务数据，AI 用量与运行时 Run 摘要记入 `add_item` 配额。
 - `AiSearchRequest { q, filters?, limit }` → `AiSearchResponse { query:{ intent, keywords, filters, confidence, usedAI }, results[], answer, mode, fallback, suggestions }`；成功时 `query.usedAI=true`、`fallback=null`（`fallback` 只作兼容字段），零命中是合法结果（`mode='empty'`），不是关键词降级。
 - `CompleteItemResponse`、`StorageAdviceResponse`、`VoiceResponse` 是扩展能力契约：当前客户端不渲染入口；启用前必须补齐共享 schema、权限、失败路径与测试。`StorageAdviceResponse` 的非 AI 基础统计只能作为显式标注的统计结果，不得标为 `usedAI`，也不得伪装成 AI 建议。
 - `AiUsageResponse` 与 `GET /ai/usage` 只读 `ai_usage`/`ai_quotas` 聚合，不触发 AI 调用。
+
+**`item.model.find` 工具契约（只读，`shared.read`）**：
+
+| 项 | 约定 |
+|---|---|
+| 输入 | `{ queries: string[1..3], limit?: 1..10 }`；一次提交多个互补查询，服务端合并去重；工具说明要求优先一次完成，不对同一物品逐条反复查询 |
+| 输出 | `{ candidates: [{ code, name, description, tags }] }`；不含 `category`、`scope`、`dimsCm` |
+| 索引 | 全量索引每行只有 `M001 名称`；不含分类、作用域、简介、尺寸、标签、封面、测量或 revision。497 个模型在上下文预算内，上限 800；超过上限退化为分段/分类索引 + 工具分页 |
+| 同名 | 按规范化名称去重，系统模型优先；家庭同名模型不进入自动建议，仍可手动绑定 |
+| 预算 | 一次建议最多 3 轮工具、合计 4 次工具调用、整体 8 秒；至少 1 次工具调用才允许自动绑定 |
+| 输出映射 | AI 输出 `{ code, confidence, reason }`；服务端校验 code 对应模型可见、已发布、revision 为当前发布值、置信度 ≥0.6；不满足则不返回建议 |
+| 工具声明 | 进入 `AI_TOOL_NAMES`、`AI_TOOL_REGISTRY` 与 `ai.add_item` Profile；`model.candidates` 只保留共享注册名，不作为 `ai.add_item` 的运行时工具声明，也没有可执行 handler |
+
+- 自动绑定只发生在 AI 新建路径（拍照或条码 AI 草稿）：客户端复用 AddItem 的 `modelPreselect`，在物品创建成功后按建议的精确 revision 执行一次 best-effort 绑定；绑定失败不回滚物品，保留未绑定或原绑定，可由用户重试或手动改绑。手动新建不自动选择模型。
+
+**AddItem 草稿装配的静默合并**（目录商品 + AI 草稿；用户侧不展示冲突、来源或切换）：
+
+| 字段 | 合并规则 |
+|---|---|
+| 名称 | AI 置信度 ≥0.6、非空且 ≤80 字 → AI；否则 API；API 超过 80 字截断 |
+| 分类 | AI 非空 → AI；否则 API |
+| 颜色 | AI 非空 → AI；否则 API |
+| 尺寸 | API 三边有效且 ≤300cm → API；否则 AI |
+| 品牌/厂家 | 始终 API |
+| 规格 | 按 label 合并；同 label API 优先，AI 补缺 |
+| 标签 | 并集去重 |
+| 包装/计量链 | 始终 API |
+| 描述 | API `description` 非空且 ≤2000 字；`note` 不解析、不写入 |
+| 条码 | 扫描值 |
+
+- AI 整体置信度 <0.6 时名称、分类、颜色回退 API；用户编辑后重试 AI 不覆盖已编辑字段。合并是确定性规则，服务端不存储合并结果，也不在响应中暴露字段来源。
 
 **AI HTTP 语义**：
 
 | 状态 | 响应 |
 |---|---|
-| 部署级或家庭级 AI 关闭 | `/ai/recognize`、`/ai/search` → 503 `AI_UNAVAILABLE`（Problem，`detail` 说明缺失能力或配置键）；模型库生成命令 → 503 `AI_UNAVAILABLE` |
+| 部署级或家庭级 AI 关闭 | `/ai/recognize`、`/ai/model-suggestion`、`/ai/search` → 503 `AI_UNAVAILABLE`（Problem，`detail` 说明缺失能力或配置键）；模型库生成命令 → 503 `AI_UNAVAILABLE` |
 | 成员未获管理员授予 | 403 `FORBIDDEN`（前端禁用入口并给出一句原因） |
-| 配额耗尽 / 限流 | 429 `QUOTA_EXCEEDED` / `RATE_LIMITED`（带 `retryAfter` 与 `Retry-After`） |
+| 配额耗尽 / 限流 | 429 `QUOTA_EXCEEDED` / `RATE_LIMITED`（带 `retryAfter` 与 `Retry-After`）；模型建议记入 `add_item` 配额 |
 | Provider 故障、超时、内容拒绝、输出非法 | 503 `AI_UNAVAILABLE`（Problem，`detail` 区分阶段；不返回 degraded/fallback 成功形状） |
 | 识别照片不存在或不可读 | 404 `NOT_FOUND`（Problem，不泄露媒体内部信息） |
-| 正常 | 200 且结果非空：识别 `mode='draft'`、`draft` 非空、`usedAI=true`；找物 `query.usedAI=true`、`fallback=null`、可为零命中（`mode='empty'`） |
+| 模型建议无候选、未调用工具、置信度不足或 code 无效 | 200 `{ suggestion:null, reason }`，`reason` 为稳定原因码；不自动绑定，不视为 AI 失败 |
+| 正常 | 200 且结果非空：识别 `mode='draft'`、`draft` 非空、`usedAI=true`；模型建议 `suggestion` 非空或 `reason` 非空；找物 `query.usedAI=true`、`fallback=null`、可为零命中（`mode='empty'`） |
 
 - 所有 AI 请求先校验 `AI_ENABLED`（部署）、`families.settings.ai.enabled` 与 `family_members.ai_enabled`；三者同时为真才可用。
 - AI 只返回草稿、建议、答案或质量证据，不写业务数据；用户确认后走普通写接口。
@@ -904,6 +960,9 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | POST | `/media/uploads/:id/abort` | 编辑 | `UploadIdParams` | 204 |
 | PUT | `/media/uploads/:id/parts/:partNo` | 编辑（扩展端点保留） | `UploadIdParams & { partNo }` | `UploadPartResponse` |
 | GET | `/media/:fileId/content` | 成员（同家庭） | `FileIdParams` | 二进制（见 §6.10） |
+| GET | `/cdn/media/:fileId/content` | 公开（无会话） | `FileIdParams` | 二进制（公开能力 URL，见 §6.10） |
+
+- 公开路由只接受展示类图片与已提交文件；`reference_source`、`import_csv`、`export_archive` 返回 404。私有路由保持成员鉴权与同家庭作用域。
 
 - `CreateUploadRequest { fileName, mime, sizeBytes, sha256?, kind, referenceContext? }`；`kind` 只接受 `item_photo`/`avatar`/`cabinet_photo`/`room_cover`/`reference_source`；`reference_source` 必填 `referenceContext='model_generation'`。
 - `CreateUploadResponse { uploadId, mode, maxBytes, expiresAt, contentUrl }`；`UploadContentResponse { uploadId, receivedBytes }`；`UploadStatusResponse { uploadId, status, receivedBytes, expiresAt }`。
@@ -925,6 +984,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | GET | `/models/:modelId/revisions/:contentDigest` | 可见成员（当前 revision）/ 管理者 | revision manifest：IR、预览与证据资产、RuntimeProfile、测量、评价摘要；不含 Source |
 | GET | `/models/:modelId/revisions?reviewStatus=&cursor=&limit=` | 管理者 | 工作台 revision 列表与审核当前状态 |
 | GET | `/model-assets/:sha256` | 可见成员 / 管理者 / 管理员 | 内容寻址资产读取；immutable ETag |
+| GET | `/cdn/model-assets/:sha256` | 公开（无会话） | 内容寻址资产读取；公开能力 URL，immutable ETag |
 | GET | `/models/runs/:runId` | 管理者 | Run 状态与内容生产链只读视图；不含工作内容正文 |
 | GET | `/models/:modelId/targets`、`GET /models/:modelId/references` | 管理者 | target 列表与删除前置引用清单 |
 | GET | `/model-batches`、`GET /model-batches/:batchId` | 管理者 | 生产批次列表与详情 |
@@ -960,6 +1020,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 
 **跨域约定**：
 
+- 模型资产 DTO 的读取地址由服务端生成：配置 `CDN_BASE_URL` 时指向 `/cdn/model-assets/:sha256`，空值回落 `/model-assets/:sha256`；公开路由不校验会话与模型可见性，按 `sha256` 读取已提交内容寻址资产并拒绝 `export_archive`/`import_csv`/`reference_source`，私有路由保持可见性校验。导出归档与导入文件只走私有路由。
 - 系统模型与家庭模型共用同一组 `/models` 端点与同一套状态机；差异只在执行者、作用域谓词与目录过滤，系统作用域的全部管理命令要求管理员。
 - 家庭生成、预览确认与绑定是同一流程：普通成员创建家庭模型 → 创建 target → 启动 run → 内容链登记候选 revision → 成员读取 revision manifest 预览 → `preview-confirm` 在同一事务内批准、发布当前指针并绑定被生成物品。系统模型由管理员审核并发布，发布不迁移既有绑定。
 - 目录是当前态查询，没有目录副本、发布历史、取消发布、下架、归档或恢复端点；模型删除是硬删除，`id` 不复用。
@@ -1071,9 +1132,9 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - `AdminJobsQuery` 的 `typePrefix` 必须以 `.` 结尾（如 `clay.`），否则 422；内容生产链执行任务使用 `typePrefix=clay.`，模型库工作台另行读取 `/models` 系列端点。
 - `AdminAuditResponse` 条目含 `id/action/actorName/entityType/entityId/result/failureCode/summary/requestId/createdAt`；审计只读，死信重放不提供 HTTP 端点。
 - `StorageStatsResponse { mediaBytes, fileCount, exportBytes, diskUsedRatio, mediaQuotaBytes }`；只读，不提供清理写操作。
-- 管理台资源列表复用公开读端点：柜子 `GET /cabinets`、收纳盒 `GET /containers?cabinetId=`、成员 `GET /family/members`、商品 `GET /catalog/products`、模型目录 `GET /models`、模型工作台 `GET /models/workbench`；系统模型工作台与家庭模型共用 `/models` 系列端点，管理员另有 `/admin/model-library/*` 环境级端点。不设 `/admin/{resource}` 专用列表，避免第二套查询语义。管理台表格需要的 `total` 由 `GET /admin/items` 返回，其余列表用游标。
+- 管理台资源列表复用公开读端点：柜子 `GET /cabinets`、收纳盒 `GET /containers?cabinetId=`、成员 `GET /family/members`、商品 `GET /catalog/products`（第三方目录用 `scope=third_party_cache`）、模型目录 `GET /models`、模型工作台 `GET /models/workbench`；系统模型工作台与家庭模型共用 `/models` 系列端点，管理员另有 `/admin/model-library/*` 环境级端点。不设 `/admin/{resource}` 专用列表，避免第二套查询语义。管理台表格需要的 `total` 由 `GET /admin/items` 返回，其余列表用游标。
 - CSV 导入采用「两段式上传 + 预览/应用」：`POST /admin/items/import/uploads` 声明文件名/大小/可选 sha256 并取得会话，`PUT …/content` 以 `text/csv` 字节流写入（单文件 ≤5 MiB、服务端以实际字节数与 SHA-256 裁决），成功后返回 `{ fileId, contentHash, sizeBytes }` 供既有 `ImportPreviewRequest`/`ImportApplyRequest` 使用；`GET …/uploads/:uploadId` 提供进度/失败恢复，`POST …/abort` 取消并清理暂存文件。文件登记为 `files.kind='import_csv'`、引用为 `file_refs.owner_type='import_upload'`，会话有 TTL 与每家庭并发上限；应用（`apply`）把批次行、逐行物品（含发码/标签/库存/事件/检索入队）、`item_import_batch_items`、计数汇总与审计放在**同一事务**内（逐行校验失败仍按行返回、不阻断其它行），任一行写入异常整批回滚，避免“批次已 applied 但部分物品已创建且不可续跑”的中断中间态；同一事务内消费上传会话并释放 `import_upload` owner 引用（文件无引用后由媒体 GC 宽限回收，批次行保留 `file_id` 审计）。商品目录合并与批量导入导出仍是扩展边界。
-- 家庭数据导出与 CSV 导出都产生 `jobs` 任务；进度经同一 `GET /jobs/:id/events`；`GET /family/export/:exportJobId` 读取 `export_jobs` 状态与短时效下载 URL。
+- 家庭数据导出与 CSV 导出都产生 `jobs` 任务；进度经同一 `GET /jobs/:id/events`；`GET /family/export/:exportJobId` 读取 `export_jobs` 状态与私有鉴权下载地址（过期后不再返回地址，物理文件由媒体 GC 回收）。
 
 **运维中心**：
 
@@ -1083,7 +1144,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - host 操作队列：Web 动作分别映射 `backup.start/backup.verify/ops.gc/certificate.renew`（`certificate.renew` 只续期 CDN 证书）。API 生成 UUID，内部请求 ID 为 `opreq_<UUID>`，请求者映射为 `usr_<UUID>`；代理只接受 `{ schemaVersion:1, requestId, operation, requestedBy, requestedAt, parameters:{}, expiresAt }`，UTC 毫秒时间与不超过 600 秒的 TTL 由服务生成，同请求重送保持原时间和内容。宿主代理原子写入 root 私有队列（`queue/requests|results|logs` 由 `ops bootstrap` 维护，请求/结果文件 `0600`），由 `ops agent run` 校验并消费；请求、结果与状态不挂载到 API，API 只挂载控制代理运行目录并连接 `OPS_CONTROL_SOCKET`（默认 `/run/guiwei-ops/control.sock`，`0660`）。
 - `GET /admin/ops/actions/:requestId` 由代理查询对应内部请求的结果、排队/运行状态或近期摘要；确证不存在才返回 404，代理故障返回 503。结果字段至少包含 `requestId/operation/action/status/requestedAt/startedAt/finishedAt/exitCode/message`；`operation` 是宿主白名单语义，`action` 是管理台公开枚举，两者由服务端映射。
 
-**14 个管理台视图的服务端契约**：
+**16 个管理台视图的服务端契约**：
 
 | 视图 | 主要读取 | 主要动作 | 任务/SSE | 权限与边界 |
 |---|---|---|---|---|
@@ -1092,7 +1153,9 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | 低库存 `/low-stock` | `GET /admin/items?filter=low`、`GET /admin/stats` | `POST /items/:id/inventory/restock`、`PATCH /items/:id/inventory` | — | 管理；低库存口径与首页同源 |
 | 柜子 `/cabinets` | `GET /cabinets`、`GET /cabinets/:id`、`GET /cabinets/:id/scene`、`GET /cabinets/:id/revisions` | `POST/PATCH/DELETE /cabinets`、`POST /cabinets/:id/copy`、结构 validate/apply、`POST /cabinets/:id/restore` | — | 管理；柜内 3D 由场景 DTO 驱动 |
 | 收纳盒 `/containers` | `GET /containers`、`GET /cells/:cellKey`、`GET /cells/:cellKey/containers` | `POST /cells/:cellKey/containers`、`PATCH /containers/:id`、placement/move/delete/restore/purge | — | 管理；容器嵌套最多一层 |
-| 商品目录 `/catalog` | `GET /catalog/products` | `POST/PATCH/DELETE /catalog/family-products` | — | 管理；系统目录只读，家庭商品可停用 |
+| 分类与标签 `/taxonomy` | `GET /categories`、`GET /tags` | `POST/PATCH/DELETE /categories`、`POST/PATCH/DELETE /tags` | — | 管理；系统分类只读，家庭分类可新建子类/改名/删除（子分类上移、物品变为未分类）；标签删除移除物品关联 |
+| 借还 `/borrows` | `GET /borrows?status=active\|overdue\|returned\|all&cursor=&limit=` | `POST /items/:id/return`（幂等） | — | 管理；借出在客户端物品详情完成，管理台只做行内归还；同一物品最多一条未归还记录，无记录归还 409；逾期由服务端派生 |
+| 商品目录 `/catalog` | `GET /catalog/products`（`scope=system\|family\|third_party_cache`） | `POST/PATCH/DELETE /catalog/family-products`、`DELETE /catalog/third-party-products/:id`（If-Match + 审计） | — | 管理；系统目录与第三方目录只读（第三方仅硬删除），家庭商品可创建/编辑/停用；删除后客户端失效 `QK.catalog.*`，下一次解析重新外呼 |
 | 模型工作室 `/models` | `GET /models/workbench`、`GET /models`、`GET /models/:id`、`GET /models/:id/targets`、`GET /models/:id/revisions`、`GET /models/runs/:runId`、`GET /admin/jobs?typePrefix=clay.`、`GET /model-batches` | `POST /models`、`PATCH /models/:id`、`POST /models/:id/targets`、`POST /models/:id/targets/:targetId/runs`、`POST /models/runs/:runId/continue\|check\|cancel`、`POST /models/:id/revisions/:digest/review`、`POST /models/:id/publish`、`POST /models/:id/promote`、`DELETE /models/:id` | job + SSE | 管理；系统与家庭模型共用同一工作台与端点；发布是设置当前指针，`DELETE` 为硬删除并受引用守卫；导入导出与 Profile 切换使用 `/admin/model-library/*` |
 | 导入导出 `/exchange` | `GET /jobs/:id`、`GET /family/export/:exportJobId`、`GET /admin/items` | `POST /family/export`、`POST /admin/items/exports`、`POST /admin/items/import/preview`、`POST /admin/items/import/apply` | job + SSE | 管理；CSV 上传与商品批量治理为扩展边界 |
 | 成员 `/members` | `GET /family/members`、`GET /admin/users`、`GET /admin/users/:id/security`、`GET /auth/session` | `PATCH/DELETE /family/members/:id`、`PATCH /admin/users/:id/display-name`、`POST /admin/users/:id/suspend|resume`、会话/Passkey/恢复码吊销、邀请创建/撤销 | — | 管理；last owner 保护；停用即吊销全部会话 |
@@ -1120,6 +1183,9 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | `POST /auth/invite/:token/accept`、`POST /auth/recovery/change` | 必填 | 不需要 |
 | `POST /family`（尚无家庭的已认证用户；客户端重试必须复用同一键） | 必填 | 不需要 |
 | `POST /media/uploads/:id/complete` | 必填 | 不需要 |
+| `POST /catalog/barcode/prepare` | 不使用（同图内容寻址复用） | 不需要 |
+| `DELETE /catalog/third-party-products/:id` | 不使用 | 必填（商品 `version`） |
+| `POST /ai/recognize`、`POST /ai/model-suggestion`、`POST /ai/search` | 不使用 | 不需要 |
 | `POST /family/export`、`POST /admin/items/exports`、`POST /admin/items/bulk` | 必填 | 不需要 |
 | `POST /family/ownership-transfer` | 必填 | 不需要 |
 | `POST /models`、`POST /models/:modelId/targets`、`POST .../targets/:targetId/runs`、`POST /models/runs/:runId/continue\|check\|cancel`、`POST /model-batches*`、`POST /models/:modelId/revisions/:contentDigest/review` | 必填 | 不需要 |
@@ -1231,7 +1297,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | `MODEL_RELEASE_PLAN_STALE` | 409 | apply 前目标状态变化，计划摘要不一致 |
 | `MODEL_RELEASE_LOCKED` | 409 | 全局模型库写锁被其他导入/切换占用 |
 | `JOB_NOT_CANCELABLE` | 409 | 任务已终态，不可取消 |
-| `CATALOG_UNAVAILABLE` | 503 | 第三方目录不可用且调用方要求强结果（扫码路径默认 200 unavailable，不占此码） |
+| `CATALOG_UNAVAILABLE` | 503 | 非条码解析路径的第三方目录不可用；条码解析与扫码弹窗固定返回 200 `status=unavailable`，不占用该码，也不触发自动重查 |
 | `NOT_READY` | 503 | 启动或迁移未完成（`/readyz` 与写接口短暂出现） |
 | `INTERNAL` | 500 | 未预期错误（不含堆栈，含 `requestId`） |
 
@@ -1276,6 +1342,11 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | CT-25 | 发行物双向全量替换：dry-run 0 写、冲突整包失败、后端有引用删除整包失败、no-op 不写、目标家庭作用域不被触碰 | round-trip/集成测试 |
 | CT-26 | RuntimeProfile preflight 缺口阻塞；cutover 单事务完成当前值、当前指针与绑定迁移，计划过期 409，失败整体回滚 | 事务/并发测试 |
 | CT-27 | 模型库权限：普通成员管理本家庭家庭模型并绑定；系统作用域写与管理命令 403；跨家庭 404；模型库命令不写审计 | 权限矩阵测试 |
+| CT-28 | 条码解析一次逻辑查询最多 2 次 HTTP：仅网络/超时/5xx 重试 1 次，429/4xx 不重试；正缓存命中且源图新鲜时 0 外呼；失败不自动重查、不写负缓存；未收录负缓存 7 天；正缓存永久且整条覆盖 | 外呼计数/缓存集成测试 |
+| CT-29 | 商品图 prepare 只读永久缓存、不调用 ShowAPI；SSRF/私网/重定向/超时/大小/MIME/魔数/SVG 拒绝生效；失败返回无图且不阻塞；商品图排在照片最后并计入 10 张上限 | 安全与集成测试 |
+| CT-30 | 第三方目录删除仅限 `third_party_cache`，admin + If-Match + 审计；硬删商品与条码、清负缓存；删除后下次解析重新外呼；已建物品与家庭商品不受影响 | 权限/事务/副作用测试 |
+| CT-31 | AddItem 草稿合并：名称阈值、分类/颜色 AI 优先、尺寸 API 有效优先、品牌/厂家/包装 API、规格按 label、标签并集、描述仅 API、低置信回退、已编辑字段不覆盖；用户侧无来源/冲突字段 | 纯函数 golden 测试 |
+| CT-32 | `item.model.find` 输入输出与索引约束；≤3 轮/4 次/8 秒；至少 1 次工具才自动绑定；同名去重系统优先；`POST /ai/model-suggestion` 空建议稳定 reason、失败 Problem、配额记 `add_item`；自动绑定仅 AI 新建、失败不回滚物品、手动新建不触发 | 工具/契约/集成测试 |
 
 ---
 
@@ -1286,6 +1357,8 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | 上传分片/断点续传、预签名上传 | 当前只实现 `api_stream`；DTO 与表结构预留 `mode`，启用前补齐客户端状态机、清理与配额规则 |
 | GLB/OBJ/USDZ/PLY 与扫描参考 | 当前拒绝并返回 415 `UNSUPPORTED_FORMAT`；模型形态只由 15 类基础形状与组合表达 |
 | 商品目录合并、批量导入导出 | 端点契约保留，管理台当前不渲染入口；启用前补齐权限、审计与逐行结果语义 |
+| 第三方目录编辑、版本历史与后台补录 | 不提供：第三方缓存只读 + 硬删除；正缓存永久单行覆盖，无版本历史、无后台补录或预取任务；删除后下一次解析重新外呼 |
+| 药品条码 | 不接入 ShowAPI 66-24 或其它药品条码能力；商品条码只使用 66-22 |
 | CSV 导入预览/应用 | 端点保留，当前在导入导出视图消费；真实 API 不提供 CSV 文件上传端点，`fileId` 与 `sha256` 由运维/CLI 预置 |
 | 借出/归还 | 端点、service 与事务保留，当前客户端不渲染入口；`lent` 只读展示 |
 | 家庭注销/数据删除 | 端点与冷静期契约保留，当前客户端不渲染入口；冷静期内写操作被拒绝 |

@@ -31,7 +31,6 @@ describe('normalizeRecognizedDraft', () => {
       name: '手电筒',
       sizeCm: null,
       packaging: null,
-      modelSuggestion: null,
       locationSuggestion: null,
       specs: [],
       tags: [],
@@ -39,15 +38,18 @@ describe('normalizeRecognizedDraft', () => {
     });
   });
 
-  it('把自然语言形式的建议位置/建议模型归一为 null，保留真实识别字段', () => {
+  it('把自然语言形式的建议位置归一为 null，保留真实识别字段', () => {
     const normalized = normalizeRecognizedDraft({
       ...sparseDraft,
       locationSuggestion: '玄关抽屉或应急工具收纳箱',
       modelSuggestion: '长方体收纳盒',
       sizeCm: [24, 5.5, 5.5],
     });
-    expect(RecognizedDraft.safeParse(normalized).success).toBe(true);
-    expect(normalized).toMatchObject({ locationSuggestion: null, modelSuggestion: null, name: '手电筒' });
+    const parsed = RecognizedDraft.safeParse(normalized);
+    expect(parsed.success).toBe(true);
+    expect(normalized).toMatchObject({ locationSuggestion: null, name: '手电筒' });
+    // 旧输出里的 modelSuggestion 已从共享草稿契约删除，解析时被剥离而不是作为建议保留。
+    expect(parsed.success ? parsed.data : null).not.toHaveProperty('modelSuggestion');
   });
 
   it('解包单元素 items 包裹，不丢弃字段', () => {

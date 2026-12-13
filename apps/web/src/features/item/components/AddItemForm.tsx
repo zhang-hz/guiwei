@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 添加/编辑物品表单（统一表单骨架）。
  *
  * 职责：按「身份块 → 吸顶分组大纲 → 照片 → 基本信息 → 价格与条码 → 分类与标签 →
@@ -33,7 +33,11 @@ import { AddNote } from "../../../components/screens/AddFlowPanels";
 import styles from "../../../components/screens/AddItemForm.module.css";
 import { ItemPreview } from "../../../components/ItemPreview";
 import type { Item } from "../../../data/model";
-import type { AddItemDraft, AddItemFieldErrors } from "../add-model";
+import type {
+  AddItemDraft,
+  AddItemFieldErrors,
+  AddItemPreselectedModel,
+} from "../add-model";
 import { ItemInfoAttributeFields, ItemInfoCoreFields } from "./ItemInfoFields";
 import {
   ItemLocationField,
@@ -81,14 +85,6 @@ const ERROR_FIELD_ORDER: readonly string[] = [
 /** 表单顶部反馈条：保存失败或校验提示。 */
 export type { AddItemFormFeedback } from "./AddItemActionDock";
 
-/** 添加页预选模型：只保存目录投影，不写绑定；创建成功后才 POST/PATCH 绑定。 */
-type ModelPreselectValue = {
-  modelId: string;
-  revisionDigest: string;
-  modelName: string;
-  scope: "system" | "family";
-};
-
 /** 预选模型目录 Sheet：复用共享目录选择器，选择只回传目录项，不产生写请求。 */
 function ModelPreselectSheet({
   open,
@@ -100,9 +96,9 @@ function ModelPreselectSheet({
 }: {
   open: boolean;
   online: boolean;
-  selected: ModelPreselectValue | null;
+  selected: AddItemPreselectedModel | null;
   onClose: () => void;
-  onSelect: (value: ModelPreselectValue) => void;
+  onSelect: (value: AddItemPreselectedModel) => void;
   onClear: () => void;
 }) {
   const query = useBindableModelsQuery(open);
@@ -170,9 +166,9 @@ export interface AddItemFormProps {
   /** 照片管理区（新建为本地草稿，编辑为服务端照片）。 */
   photoSection?: ReactNode;
   /** 添加页预选模型（只保存在本地，保存后由成功阶段关联）。 */
-  modelPreselect?: ModelPreselectValue | null;
+  modelPreselect?: AddItemPreselectedModel | null;
   /** 预选模型变化；null 表示移除预选。 */
-  onPreselectModel?: (value: ModelPreselectValue | null) => void;
+  onPreselectModel?: (value: AddItemPreselectedModel | null) => void;
   /** 409 冲突条（编辑模式）。 */
   conflictBar?: ReactNode;
   /** 身份块元信息（分类/状态/数量）；由页面按当前数据生成。 */

@@ -34,7 +34,9 @@ createFamilyProduct(
   brand: string | null;
   category: string | null;
   color: string | null;
+  description: string | null;
   id: string;
+  manufacturer: string | null;
   mergedIntoId: string | null;
   name: string;
   packaging:   | {
@@ -83,7 +85,9 @@ createFamilyProduct(
   `brand`: `string` \| `null`;
   `category`: `string` \| `null`;
   `color`: `string` \| `null`;
+  `description`: `string` \| `null`;
   `id`: `string`;
+  `manufacturer`: `string` \| `null`;
   `mergedIntoId`: `string` \| `null`;
   `name`: `string`;
   `packaging`:   \| \{
@@ -146,6 +150,60 @@ deleteFamilyProduct(
 
 ***
 
+### deleteThirdPartyProduct()
+
+```ts
+deleteThirdPartyProduct(
+   scope: FamilyScope, 
+   productId: string, 
+   expectedVersion: number, 
+   meta: CatalogMeta
+): Promise<void>;
+```
+
+硬删除第三方缓存商品（管理；仅 `scope='third_party_cache'`）。
+
+#### Parameters
+
+##### scope
+
+[`FamilyScope`](../interfaces/FamilyScope.md)
+
+操作者家庭作用域（写入审计归属）。
+
+##### productId
+
+`string`
+
+第三方商品 id。
+
+##### expectedVersion
+
+`number`
+
+`If-Match` 版本。
+
+##### meta
+
+[`CatalogMeta`](../interfaces/CatalogMeta.md)
+
+请求元信息。
+
+#### Returns
+
+`Promise`\<`void`\>
+
+#### Throws
+
+404 不存在、已删除或非第三方缓存；409 版本冲突（附当前版本）。
+
+#### Remarks
+
+单系统事务内锁行、校验版本、删除商品与条码、清理对应负缓存并写审计；
+删除后下一次解析重新请求 provider，已创建物品与家庭商品持有各自快照。
+
+***
+
 ### listProducts()
 
 ```ts
@@ -156,7 +214,9 @@ listProducts(scope: FamilyScope, query: CatalogListQuery): Promise<{
      brand: string | null;
      category: string | null;
      color: string | null;
+     description: string | null;
      id: string;
+     manufacturer: string | null;
      mergedIntoId: string | null;
      name: string;
      packaging:   | {
@@ -210,7 +270,9 @@ listProducts(scope: FamilyScope, query: CatalogListQuery): Promise<{
      `brand`: `string` \| `null`;
      `category`: `string` \| `null`;
      `color`: `string` \| `null`;
+     `description`: `string` \| `null`;
      `id`: `string`;
+     `manufacturer`: `string` \| `null`;
      `mergedIntoId`: `string` \| `null`;
      `name`: `string`;
      `packaging`:   \| \{
@@ -255,7 +317,9 @@ mergeProducts(
   brand: string | null;
   category: string | null;
   color: string | null;
+  description: string | null;
   id: string;
+  manufacturer: string | null;
   mergedIntoId: string | null;
   name: string;
   packaging:   | {
@@ -308,7 +372,9 @@ mergeProducts(
   `brand`: `string` \| `null`;
   `category`: `string` \| `null`;
   `color`: `string` \| `null`;
+  `description`: `string` \| `null`;
   `id`: `string`;
+  `manufacturer`: `string` \| `null`;
   `mergedIntoId`: `string` \| `null`;
   `name`: `string`;
   `packaging`:   \| \{
@@ -353,7 +419,9 @@ patchFamilyProduct(
   brand: string | null;
   category: string | null;
   color: string | null;
+  description: string | null;
   id: string;
+  manufacturer: string | null;
   mergedIntoId: string | null;
   name: string;
   packaging:   | {
@@ -410,7 +478,9 @@ patchFamilyProduct(
   `brand`: `string` \| `null`;
   `category`: `string` \| `null`;
   `color`: `string` \| `null`;
+  `description`: `string` \| `null`;
   `id`: `string`;
+  `manufacturer`: `string` \| `null`;
   `mergedIntoId`: `string` \| `null`;
   `name`: `string`;
   `packaging`:   \| \{
@@ -441,10 +511,74 @@ patchFamilyProduct(
 
 ***
 
+### prepareBarcodeImage()
+
+```ts
+prepareBarcodeImage(
+   scope: FamilyScope, 
+   barcode: string, 
+   meta?: CatalogMeta
+): Promise<{
+  barcode: string;
+  height: number | null;
+  imageFileId: string | null;
+  warning: string | null;
+  width: number | null;
+}>;
+```
+
+准备条码商品图：只读第三方永久缓存，按需下载并归档为 `item_photo`。
+
+#### Parameters
+
+##### scope
+
+[`FamilyScope`](../interfaces/FamilyScope.md)
+
+家庭作用域（归档文件归属与内容寻址去重范围）。
+
+##### barcode
+
+`string`
+
+8–14 位数字条码。
+
+##### meta?
+
+[`CatalogMeta`](../interfaces/CatalogMeta.md)
+
+请求元信息（上传审计；缺省使用稳定内部请求 ID）。
+
+#### Returns
+
+`Promise`\<\{
+  `barcode`: `string`;
+  `height`: `number` \| `null`;
+  `imageFileId`: `string` \| `null`;
+  `warning`: `string` \| `null`;
+  `width`: `number` \| `null`;
+\}\>
+
+共享 `BarcodePrepareResponse`；无缓存、源图缺失/过期、下载或归档失败时
+  `imageFileId`/`width`/`height` 为 null、`warning` 为可读原因，HTTP 仍为 200。
+
+#### Remarks
+
+- 不调用 ShowAPI，也不受部署/家庭目录开关影响：永久缓存始终可读；
+- 仅当 `source_image_url` 非空且 `source_image_fetched_at` 在约 24 小时窗口内才发起下载；
+- 网络与文件流不在数据库事务内执行；归档由可注入导入端口负责，目录服务不依赖媒体实现；
+- 日志只写失败分类与条码长度，不写源图 URL、appKey 或响应正文。
+
+***
+
 ### resolve()
 
 ```ts
-resolve(scope: FamilyScope, barcode: string): Promise<ResolveResult>;
+resolve(
+   scope: FamilyScope, 
+   barcode: string, 
+   options?: CatalogResolveOptions
+): Promise<ResolveResult>;
 ```
 
 条码解析（编辑权限；命中只做预填，不写物品）。
@@ -463,8 +597,14 @@ resolve(scope: FamilyScope, barcode: string): Promise<ResolveResult>;
 
 8–14 位数字条码。
 
+##### options?
+
+[`CatalogResolveOptions`](../interfaces/CatalogResolveOptions.md) = `{}`
+
+家庭目录开关（缺省视为开启）。
+
 #### Returns
 
 `Promise`\<[`ResolveResult`](../interfaces/ResolveResult.md)\>
 
-共享 `ResolveResponse`；第三方关闭/未命中时 200 降级。
+共享 `ResolveResponse`；第三方不可用/未收录时 200 降级。

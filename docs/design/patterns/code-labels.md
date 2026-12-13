@@ -12,7 +12,7 @@
 |---|---|---|
 | 物品详情标签行 → 标签 Sheet | [label-sheet.md](../pages/label-sheet.md) | 首个使用页（转 Preview 的判定点） |
 | 收纳盒详情标签行 → 标签 Sheet | [label-sheet.md](../pages/label-sheet.md) | 同源组件实例 |
-| 扫码结果「打印标签」 | [code-scan-result.md](../pages/code-scan-result.md) | 同源组件实例 |
+| 标签扫码结果「打印标签」 | [code-scan-result.md](../pages/code-scan-result.md) | 同源组件实例 |
 | 标签中心记录重打 | [labels-center.md](../pages/labels-center.md) | 复用标签 Sheet |
 | 批量打印 | [label-batch.md](../pages/label-batch.md) | 多页 PDF/分批照片路径 |
 | 模板编辑器预览 | [label-template-editor.md](../pages/label-template-editor.md) | 共用 preview 入口（0 写） |
@@ -41,7 +41,7 @@
 ### 2.1 适用与使用点
 
 - 首个/当前唯一使用点：`/scan/code`。
-- 下一批扩用页：`/scan`（既有商品条码扫描）——抽取共享取景/权限/失败外壳；resolve 业务分支不复用。
+- 商品条码 `/scan` 是独立流程：只复用取景、相机权限与失败外壳，解码命中后打开「条码商品」对话框，不进入本地预检、`codes.resolve` 与标签结果页；对话框规格见 [scan-barcode.md](../pages/scan-barcode.md)。
 
 ### 2.2 结构
 
@@ -68,7 +68,7 @@
 |---|---|---|
 | `LabelPaperPreview` | 纸面容器（比例 = 模板 dots）+ 图/骨架/错误三态；纸恒纯白、码恒纯黑、不叠加 App 装饰 | 标签 Sheet、批量缩略图、模板编辑器、记录快照、只读模板 |
 | `PrintGuideSheet` | 步骤清单（动态宽高 mm）+ 介质提示 + 复制清单 + 常见问题折叠 | 标签 Sheet、批量页、记录空态引导 |
-| `CodeChip` | 17 字符等宽码 + 复制（44pt 命中）；复制反馈由调用方走 Toast | 标签行、标签 Sheet、扫码结果 |
+| `CodeChip` | 17 字符等宽码 + 复制（44pt 命中）；复制反馈由调用方走 Toast | 标签行、标签 Sheet、标签扫码结果 |
 | `PrintCheckList` | 阻断/警告聚合（422 `errors[]` + 200 `warnings[]`）+ 字段定位 | 标签 Sheet、模板编辑器、批量预检 |
 | `ScanResultView` | 六类结果卡 + 主/次动作 + 位置路径 | `/scan/code`（扫码与手输同源） |
 

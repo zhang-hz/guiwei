@@ -6,14 +6,15 @@
  * 允许自有材质与动画，但只消费 token；页面层只保留脚手架接缝布局。
  *
  * 边界：不持有相机状态与识别逻辑（`features/catalog/scan-camera` 提供），
- * 不渲染结果 Sheet 内容（`ScanResult.module.css`）与目录表单（`ScanCatalog.module.css`）。
+ * 不渲染「条码商品」对话框内容（`features/catalog/components/barcode-product-sheet.module.css`）
+ * 与手动输入表单视觉（`ScanResult.module.css`）。
  *
  * 依赖方向：components → lib/icons；不导入 screens、features 或数据层。
  *
  *
  * 关键不变量：
  * - `.scan-screen` 基类唯一所有者在本 Module；功能/页面文件不得重定义取景表面；
- * - 选中/手电筒等状态只读语义属性（`aria-pressed`、`data-torch`、`data-hit`）、不用 `.is-*`；
+ * - 选中/手电筒/对话框等状态只读语义属性（`aria-pressed`、`data-torch`、`data-stage`）、不用 `.is-*`；
  * - 截图模式（`?still=1`）冻结扫描线/呼吸点动画，保证证据可复现。
  */
 
@@ -515,20 +516,11 @@
 
 /* ---------------- 命中 / 聚焦 / 动效降级 ---------------- */
 
-/* 结果卡升起时，取景框内的扫描线/状态条/说明让位给结果 Sheet。 */
-.screen[data-stage="result"] .laser,
-.screen[data-stage="result"] .caption,
-.screen[data-stage="result"] .status {
+/* 条码商品对话框升起时，取景框内的扫描线/状态条/说明让位给对话框。 */
+.screen[data-stage="dialog"] .laser,
+.screen[data-stage="dialog"] .caption,
+.screen[data-stage="dialog"] .status {
   display: none;
-}
-
-/* 识别成功、进入目录解析时，扫描框四角转为绿色；结果卡仍承担主要信息展示。 */
-.screen[data-hit="1"] .corner {
-  border-color: rgba(168, 201, 168, 0.95);
-  box-shadow: 0 0 14px rgba(168, 201, 168, 0.28);
-}
-.screen[data-hit="1"] .frameGlow {
-  background: radial-gradient(60% 62% at 50% 50%, rgba(168, 201, 168, 0.24), transparent 76%);
 }
 
 .screen button:focus-visible {

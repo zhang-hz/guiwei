@@ -43,6 +43,12 @@ describe('Profile 注册表', () => {
     expect(AiProfileIdSchema.safeParse('ai.add_item').success).toBe(true);
     expect(AiProfileIdSchema.safeParse('ai.unknown').success).toBe(false);
   });
+
+  it('ai.add_item 使用 item.model.find，不再声明旧 model.candidates', () => {
+    const tools = AI_PROFILE_REGISTRY['ai.add_item'].tools;
+    expect(tools).toContain('item.model.find');
+    expect(tools).not.toContain('model.candidates');
+  });
 });
 
 describe('Skill 注册表与工具解析', () => {

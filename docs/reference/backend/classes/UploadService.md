@@ -302,6 +302,45 @@ getStatus(scope: FamilyScope, uploadId: string): Promise<{
 
 ***
 
+### importImage()
+
+```ts
+importImage(scope: FamilyScope, input: ImportImageInput): Promise<ImportedImage>;
+```
+
+服务端导入图片：复用上传三段式归档为 `item_photo`，返回文件 ID 与像素尺寸。
+
+#### Parameters
+
+##### scope
+
+[`FamilyScope`](../interfaces/FamilyScope.md)
+
+家庭作用域（文件归属与内容寻址去重范围）。
+
+##### input
+
+[`ImportImageInput`](../interfaces/ImportImageInput.md)
+
+已校验的字节、MIME、文件名与请求 ID。
+
+#### Returns
+
+`Promise`\<[`ImportedImage`](../interfaces/ImportedImage.md)\>
+
+已提交文件 ID 与像素宽高；同家庭相同内容复用既有文件。
+
+#### Throws
+
+[MediaError](MediaError.md) 配额/格式/大小/存储失败；失败时尽力中止上传会话释放临时文件。
+
+#### Remarks
+
+供商品图准备等「服务端来源」复用上传协议，不经过 HTTP 上传端点；
+文件流与解码仍在数据库事务外执行，完成事务只写 `files`、审计与缩略图任务。
+
+***
+
 ### writeContent()
 
 ```ts

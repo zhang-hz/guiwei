@@ -1,5 +1,5 @@
 /**
- * AI 能力路由（data-and-api §7.10 P0 子集）：识别、AI 找物、用量。
+ * AI 能力路由（data-and-api §7.10 P0 子集）：识别、模型建议、AI 找物、用量。
  *
  * 职责：鉴权/限流 → 解析三层可用性（部署 + 家庭 + 成员）→ 调用 AI 能力服务；AI 只返回草稿/建议，
  * 不写业务数据；AI 关闭/未配置/Provider 失败/输出非法/限流/额度不足一律返回 Problem+JSON 错误，
@@ -7,12 +7,14 @@
  *
  * 边界：路由不读 process.env；Provider 由后端 `createDefaultAiProvider` 从注入配置惰性装配
  * （运行时 AI 禁用自动 Provider 回退）；识别所需图片经媒体模块鉴权读取后转 data URL
- * （不落日志、不写业务表）。
+ * （不落日志、不写业务表）；模型建议的请求内模型索引经模型库只读目录投影装配，不写模型库。
  */
-import { AiSearchRequest, RecognizeRequest } from '@guiwei/shared';
+import { AiSearchRequest, ModelSuggestionRequest, RecognizeRequest } from '@guiwei/shared';
 import {
+  AI_MODEL_SNAPSHOT_READ_LIMIT,
   AiCapabilityService,
   AiUsageService,
+  clay,
   createAiCapabilityService,
   createAiUsageService,
   createDefaultAiProvider,
@@ -22,6 +24,7 @@ import {
   createSearchService,
   type AiAvailability,
   type AiImageLoaderPort,
+  type AiModelSnapshotPort,
   type AiProviderPort,
 } from '@guiwei/backend';
 import type { FastifyInstance } from 'fastify';
@@ -77,6 +80,54 @@ function createMediaImageLoader(deps: ApiDependencies, scope: { familyId: string
   };
 }
 
+/**
+ * 构造请求内模型索引端口：复用模型库目录投影的可见性谓词（可见、已发布、当前 RuntimeProfile、
+ * 资产完整），一次读取系统与当前家庭模型，并用多读一条判断是否超过快照上限。
+ *
+ * @param deps API 依赖容器。
+ * @returns 只读模型索引端口；不写任何表、不缓存跨请求结果。
+ * @remarks 家庭隔离只来自服务端会话（`FamilyScope`），不接受客户端家庭标识；读取上限为
+ * `AI_MODEL_SNAPSHOT_READ_LIMIT`，截断时由 AI 服务显式失败而不是静默生成不完整索引。
+ */
+function createModelSnapshotPort(deps: ApiDependencies): AiModelSnapshotPort {
+  return {
+    async read(scope) {
+      return deps.uow.run(scope, { requestId: 'ai.model-snapshot' }, async (tx) => {
+        const rows = await clay.selectCatalogPage(
+          tx,
+          {
+            userId: scope.userId,
+            memberId: scope.memberId,
+            familyId: scope.familyId,
+            role: scope.role,
+          },
+          {
+            scope: null,
+            q: null,
+            category: null,
+            tag: null,
+            cursor: null,
+            fetchLimit: AI_MODEL_SNAPSHOT_READ_LIMIT + 1,
+          },
+        );
+        const visible = rows.slice(0, AI_MODEL_SNAPSHOT_READ_LIMIT);
+        return {
+          models: visible.map((row) => ({
+            modelId: row.model.id,
+            scope: row.model.scope,
+            name: row.model.name,
+            description: row.model.description,
+            category: row.model.category,
+            tags: row.model.tags,
+            revisionDigest: row.contentDigest,
+          })),
+          truncated: rows.length > AI_MODEL_SNAPSHOT_READ_LIMIT,
+        };
+      });
+    },
+  };
+}
+
 /** 读取/创建 AI 服务（检索端口绑定当前家庭作用域，命中真实索引）。 */
 function aiServices(deps: ApiDependencies, scope: { familyId: string }): AiServices {
   const projections = createItemProjectionReader({
@@ -90,6 +141,7 @@ function aiServices(deps: ApiDependencies, scope: { familyId: string }): AiServi
     provider: aiProvider(deps),
     search,
     imageLoader: createMediaImageLoader(deps, scope),
+    modelSnapshot: createModelSnapshotPort(deps),
     ...(deps.clock === undefined ? {} : { now: deps.clock }),
     logger: deps.logger,
   });
@@ -147,6 +199,24 @@ export function registerAiRoutes(app: FastifyInstance): void {
         scope,
         availability,
         context.input.body as { fileId: string; hint?: string | null },
+      );
+    },
+  });
+
+  defineRoute(app, {
+    method: 'POST',
+    path: '/ai/model-suggestion',
+    operation: 'ai.modelSuggestion',
+    auth: 'member',
+    body: ModelSuggestionRequest,
+    rateLimit: { limit: 10, windowMs: 60_000 },
+    handler: async (context) => {
+      const scope = currentScope(context);
+      const availability = await resolveAvailability(context.deps, context.session as SessionContext);
+      return aiServices(context.deps, scope).capability.suggestModel(
+        scope,
+        availability,
+        context.input.body as { name: string; category?: string | null; tags: readonly string[] },
       );
     },
   });

@@ -2,7 +2,7 @@
 
 本文是共享 UI 组件库的唯一权威清单：登记 `components/ui`、`components/layout`、`components/fields`、`components/patterns` 中允许存在的组件、所属能力族、准入状态、唯一职责与禁止重复规则；同时登记 feature 私有领域组合与未准入待合并组件。任何新增组件默认拒绝，必须经提案、独立对抗评审与 Lead 批准后才能出现在本表。
 
-<!-- ui-framework-registry-fingerprint:1a4eb4df292f -->
+<!-- ui-framework-registry-fingerprint:c8e6b5547a27 -->
 
 ## 1. 准入规则（默认拒绝）
 
@@ -17,37 +17,37 @@
 
 | 能力族 | 组件（导出） | 准入状态 | 视觉归属 | 审批/评审 | 消费文件数 | 唯一职责 |
 |---|---|---|---|---|---|---|
-| 按钮与点击触发 | `Button` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 103 | 填充/描边/幽灵/危险/文字链按钮的唯一公共入口；三档尺寸与 loading/disabled 契约。 |
-| 按钮与点击触发 | `IconButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 7 | 纯图标按钮的唯一入口；视觉尺寸 28/34/40，命中区由 L1 扩到 44。 |
+| 按钮与点击触发 | `Button` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 104 | 填充/描边/幽灵/危险/文字链按钮的唯一公共入口；三档尺寸与 loading/disabled 契约。 |
+| 按钮与点击触发 | `IconButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 8 | 纯图标按钮的唯一入口；视觉尺寸 28/34/40，命中区由 L1 扩到 44。 |
 | 按钮与点击触发 | `LinkButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 23 | 行内文字链式动作的唯一入口（行尾“查看/管理”等次级动作）。 |
 | 按钮与点击触发 | `TableRowAction` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 8 | 表格/列表行内 28px 动作的唯一形态；命中区由 L1 扩到 44。 |
 | 按钮与点击触发 | `RowButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 7 | 整行/整卡可点按钮的唯一入口；四种固定布局，替代页面自拼原生按钮行（`className=row`）。 |
 | 按钮与点击触发 | `ChipButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 5 | 胶囊切换按钮的唯一入口（筛选项/视图选择/预检项）；aria-pressed 状态由组件维护。 |
-| 卡片与内容块 | `CardSection` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 19 | 标题 + 卡片区块的唯一结构；替代 section-header + settings-card 手工拼装。 |
-| 卡片与内容块 | `MediaCard` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 3 | 服务端缩略图 + 名称 + 位置的可点媒体卡唯一实现。 |
+| 卡片与内容块 | `CardSection` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 18 | 标题 + 卡片区块的唯一结构；替代 section-header + settings-card 手工拼装。 |
+| 卡片与内容块 | `MediaCard` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 服务端缩略图 + 名称 + 位置的可点媒体卡唯一实现。 |
 | 卡片与内容块 | `RoomCard` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 房间插画 + 名称 + 柜子数的可点卡片唯一实现。 |
 | 卡片与内容块 | `ActionTile` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 图标 + 标签的行动瓦片唯一实现（拍照/扫码/新建等入口）。 |
 | 卡片与内容块 | `StatBlock` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 数值 + 标签的统计块唯一实现（家庭/空间概览）。 |
-| 媒体展示槽 | `MediaStage` | canonical（已批准） | 零视觉（结构/几何/纯组合） | 评审（私有进度记录） | 1 | 展示区主媒体的固定比例槽唯一实现；只提供比例 + 填充几何，不渲染状态/设置动作。 |
+| 媒体展示槽 | `MediaStage` | canonical（已批准） | 零视觉（结构/几何/纯组合） | 评审（私有进度记录） | 2 | 展示区主媒体的固定比例槽唯一实现；只提供比例 + 填充几何，不渲染状态/设置动作。 |
 | 行与设置项 | `ListRow` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 7 | 列表行原语（行首视觉 + 主体 + 尾部动作）的唯一实现。 |
-| 行与设置项 | `SettingsRow` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 11 | 标签 + 值/控件的设置行唯一实现（含父开关下 dependent 子参数变体）；标签不换行、控件右侧可收缩。 |
+| 行与设置项 | `SettingsRow` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 12 | 标签 + 值/控件的设置行唯一实现（含父开关下 dependent 子参数变体）；标签不换行、控件右侧可收缩。 |
 | 行与设置项 | `ReminderRow` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 3 | 色点 + 标题/说明的提醒行唯一实现，可选尾部控件。 |
 | 切换器与选项 | `Segmented` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 22 | 视图内切换的唯一公共入口（三层页签中的 Segmented 层）。 |
-| 切换器与选项 | `Chip` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 8 | 筛选/分类标签的唯一公共入口（三层页签中的 Chips 层）。 |
+| 切换器与选项 | `Chip` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 11 | 筛选/分类标签的唯一公共入口（三层页签中的 Chips 层）。 |
 | 切换器与选项 | `ChipsScroller` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 6 | 横向选项（≥5 或宽度不定）的唯一样式与滚动入口。 |
 | 切换器与选项 | `Switch` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 7 | 开关状态的唯一公共入口（iOS 风格拨动开关）。 |
 | 切换器与选项 | `Checkbox` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 0 | 受控勾选的唯一公共入口。 |
 | 切换器与选项 | `Radio` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 1 | 受控单选的唯一公共入口。 |
 | 状态与反馈 | `StatePanel` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 3 | 七态（loading/empty/error/offline-readonly/permission-denied/conflict 等）的唯一呈现入口。 |
-| 状态与反馈 | `Badge` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 15 | 短状态标签的唯一公共入口；tone 只取语义色。 |
-| 状态与反馈 | `Banner` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 11 | 页面顶部细条提示（离线只读/能力边界/反馈结果）的唯一实现。 |
+| 状态与反馈 | `Badge` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 16 | 短状态标签的唯一公共入口；tone 只取语义色。 |
+| 状态与反馈 | `Banner` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 12 | 页面顶部细条提示（离线只读/能力边界/反馈结果）的唯一实现。 |
 | 页头与区块标题 | `PageHeader` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 4 | tab 页固定页头的唯一结构（display 标题 + caption + 工具槽）。 |
-| 页头与区块标题 | `SectionHeader` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 6 | 区块标题 + 可选单个文字动作的唯一结构。 |
-| 底部与操作区 | `ActionBar` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 18 | 整行底部操作区的唯一实现（跨页主/次操作）。 |
+| 页头与区块标题 | `SectionHeader` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 5 | 区块标题 + 可选单个文字动作的唯一结构。 |
+| 底部与操作区 | `ActionBar` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 20 | 整行底部操作区的唯一实现（跨页主/次操作）。 |
 | 底部与操作区 | `ActionDock` | canonical（已批准） | 拥有共享视觉 | 评审（私有进度记录） | 4 | 悬浮胶囊操作入口的唯一样式与布局；form 变体承担表单页唯一主操作 + 文字次操作 + 原因 notice。 |
-| 面板与确认层 | `Sheet` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 43 | 底部面板的唯一公共入口（detent/标题/动作槽）。 |
+| 面板与确认层 | `Sheet` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 46 | 底部面板的唯一公共入口（detent/标题/动作槽）。 |
 | 面板与确认层 | `SheetSection` | canonical（已批准） | 拥有共享视觉 | 评审（私有进度记录） | 4 | Sheet 内区块标题 + 内容的唯一间距结构（field 档 gap）。 |
-| 面板与确认层 | `ConfirmDialog` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 14 | 确认表面原语；仅供 ConfirmFlow 内部组合，不从 layout/index 暴露给页面。 |
+| 面板与确认层 | `ConfirmDialog` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 15 | 确认表面原语；仅供 ConfirmFlow 内部组合，不从 layout/index 暴露给页面。 |
 | 面板与确认层 | `ConfirmFlow` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 7 | 确认流程模板（触发 → 确认层 → pending → 失败内联 → 关闭）的唯一入口。 |
 | 面板与确认层 | `AccountMenu` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 1 | 账号菜单浮层的唯一实现。 |
 | 面板与确认层 | `NotificationBell` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 1 | 通知入口（铃铛 + 未读徽标）的唯一实现。 |
@@ -57,7 +57,7 @@
 | 表单控件与字段 | `SelectField` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 受控单选（可搜索 combobox 变体）的唯一入口。 |
 | 表单控件与字段 | `SliderField` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 带数值读数的比例/区间滑杆唯一入口（可选快捷档位）。 |
 | 表单控件与字段 | `NumberStepper` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 4 | 受控整数控件的唯一入口（− / 数值 / +）。 |
-| 表单控件与字段 | `Input` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 受控单行文本输入的唯一公共入口。 |
+| 表单控件与字段 | `Input` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 3 | 受控单行文本输入的唯一公共入口。 |
 | 表单控件与字段 | `Textarea` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 4 | 受控多行文本输入的唯一公共入口。 |
 | 表单控件与字段 | `SearchField` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 3 | 列表/目录页搜索框的唯一公共入口。 |
 | 表单控件与字段 | `DateField` | deprecated（拒绝 canonical，冻结消费） | 拥有共享视觉 | 评审（私有进度记录） | 1 | 日期字段的唯一入口；只接受 YYYY-MM-DD 字符串契约并保留原生日期选择器。 |
@@ -107,6 +107,7 @@
 | model-library | `features/model-library/components/BatchPanel.tsx` | `BatchPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader` | `screens/ModelsScreen.tsx` |
 | model-library | `features/model-library/components/model-facts.tsx` | `DigestLabel`、`HealthCount`、`MetricFact` | feature 私有视觉 | Lead 评审（私有进度记录） | `Stack` | `features/model-library/components/ModelDetailPanel.tsx`、`features/model-library/components/RevisionPreviewPanel.tsx`、`features/model-library/components/RunPanel.tsx` |
 | item | `features/item/components/ModelBindingSheet.tsx` | `ModelBindingPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`RowButton`、`StatePanel` | `features/item/components/ModelEditSheet.tsx` |
+| catalog | `features/catalog/components/BarcodeProductSheet.tsx` | `BarcodeProductSheet` | feature 私有视觉 | Lead 评审（私有进度记录） | `Sheet`、`ActionBar` | `screens/Scan.tsx`、`screens/AddItem.tsx` |
 
 ## 4. 未准入待合并（冻结新增消费）
 

@@ -2,8 +2,8 @@
  * AI 运行时领域错误：成员未授予、配额/限流耗尽、AI 不可用与照片不可读。
  *
  * 职责：把 AI 失败映射为共享稳定错误码的 Problem+JSON（API 错误处理器按
- * `{statusCode,code,detail}` 识别）。运行时 AI 只有两种合法结果：真实结果或明确错误；
- * 因此这里不存在「降级成功」的返回形状。
+ * `{statusCode,code,detail}` 识别），并提供 Provider 失败/结构化输出非法的统一映射入口。
+ * 运行时 AI 只有两种合法结果：真实结果或明确错误；因此这里不存在「降级成功」的返回形状。
  *
  * 错误码选择（不新增共享错误码，保持契约封闭）：
  * - AI 关闭/未配置视觉/Provider 失败/超时/输出非法 → 503 `AI_UNAVAILABLE`；
@@ -16,6 +16,8 @@
  * 契约变更，需 contracts 协同与用户批准，当前用 `detail` 区分原因且不改变错误码语义。
  */
 import { ERROR_CATALOG, type ErrorCode } from '@guiwei/shared';
+
+import type { AiProviderFailure } from './types.js';
 
 /** AI 域错误。 */
 export class AiDomainError extends Error {
@@ -79,4 +81,36 @@ export function aiRateLimited(retryAfterSeconds = 60): AiDomainError {
  */
 export function aiImageUnreadable(): AiDomainError {
   return new AiDomainError('NOT_FOUND', 'AI 识别所需的照片不存在或不可读');
+}
+
+/**
+ * Provider 失败 → 稳定错误码。
+ *
+ * @param failure Provider 失败结果（分类来自 Harness 网关）。
+ * @returns 429 `RATE_LIMITED` 或 503 `AI_UNAVAILABLE`；不携带上游正文。
+ */
+export function providerFailureError(failure: AiProviderFailure): AiDomainError {
+  if (failure.kind === 'rate_limited') {
+    return aiRateLimited();
+  }
+  if (failure.kind === 'invalid_response') {
+    return aiUnavailable('AI 模型输出不符合契约（输出非法）');
+  }
+  return aiUnavailable('AI Provider 调用失败或超时');
+}
+
+/**
+ * 结构化输出非法 → 503。
+ *
+ * @param stage `json` 解析失败、`schema` 结构不符合契约、`empty-answer` 模型未生成有效答案。
+ * @returns 503 `AI_UNAVAILABLE`。
+ */
+export function outputInvalidError(stage: 'json' | 'schema' | 'empty-answer'): AiDomainError {
+  const detail =
+    stage === 'json'
+      ? 'AI 输出不是合法 JSON，未返回结果'
+      : stage === 'schema'
+        ? 'AI 输出不符合结构契约，未返回结果'
+        : 'AI 未生成有效答案，未返回结果';
+  return aiUnavailable(detail);
 }

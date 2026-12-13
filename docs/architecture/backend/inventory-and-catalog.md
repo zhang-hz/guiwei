@@ -44,7 +44,7 @@
 Item 1 ── 0..1 ItemInventory 1 ── 0..N InventoryLot
                  └── 0..N StockLog
 catalog_products（system / third_party_cache / family）── product_barcodes
-catalog_lookup_cache 按条码缓存第三方查询；Item.barcode 只是快照，不建外键
+catalog_lookup_cache 只缓存未收录结果（7 天）；Item.barcode 只是快照，不建外键
 ```
 
 - 一个 `Item` 至多一条库存记录（`item_inventory.item_id` 唯一），便于行级锁与乐观锁。
@@ -139,17 +139,25 @@ interface CatalogProduct {
   id: string;
   scope: "system" | "third_party_cache" | "family";  // family 必须有 familyId
   familyId?: string;
-  name: string; brand?: string; category?: string;
+  name: string; brand?: string; manufacturer?: string;
+  category?: string; description?: string;
   specs: { label: string; value: string }[];
   packaging?: UnitChain;          // 建议包装
   suggestedStock?: number; suggestedPlace?: string;
   color?: string; sizeCm?: [number, number, number]; tags?: string[];
   status: "active" | "deprecated" | "merged"; mergedIntoId?: string;
+  sourceRef?: string;             // third_party_cache: `showapi:<barcode>`
+  sourceImageUrl?: string;        // 仅服务端使用，不进入客户端 DTO
+  sourceImageFetchedAt?: string;  // 商品图 URL 取得时间，ISO-8601 UTC
 }
 ```
 
 - 全局缓存、第三方缓存与家庭商品**同表分 scope**：家庭修正不污染其他家庭、不回写第三方；`product_barcodes` 维护条码映射（一商品可多条码）。
-- 查询优先级：家庭商品 → 缓存（未过期）→ provider 实时查询；同一条码可对应多条物品记录，条码不携带剩余量/有效期/价格（FR-603）。
+- 查询优先级：家庭商品 → 系统/第三方正缓存 → ShowAPI 66-22 实时查询；同一条码可对应多条物品记录，条码不携带剩余量/有效期/价格（FR-603）。
+- 第三方正缓存写入 `scope='third_party_cache'` 且 `source_ref='showapi:<barcode>'`，永久有效，不设过期时间、年龄上限或版本历史；`source_ref` 在 `third_party_cache` 上由 partial unique index 保证同一条码只有一条正缓存。
+- `manufacturer` 与 `description` 是商品公共字段，随命中返回；`source_image_url` 与 `source_image_fetched_at` 是服务端内部字段，用于商品图下载与时效判定，不对外暴露源图地址。
+- 命中正缓存且 `source_image_url` 有效时不外呼；图片 URL 缺失或超过约 24 小时，在同一次逻辑查询内调用 ShowAPI，成功则整条覆盖商品字段与图片 URL，失败保留旧字段、无图。`catalog_lookup_cache` 只保存未收录负缓存，7 天有效。
+- 第三方目录在管理台只读并可硬删除：仅 `third_party_cache`，要求 admin、`If-Match` 与审计；删除后下次查询重新请求 ShowAPI，已创建物品与家庭商品不受影响；同时清理该条码的未收录负缓存；不提供编辑。
 
 ## 4. 不变量
 
@@ -165,6 +173,13 @@ interface CatalogProduct {
 | INV-STOCK-8 | 过期/临期是派生状态，不改变数量；默认仅提示，不阻止取用 | 读取时派生 | —（可提示） |
 | INV-STOCK-9 | 有批次时未指定批次按 FEFO 自动分配；无可用批次则拒绝 | 取用事务 | 409 `STOCK_INSUFFICIENT` |
 | INV-STOCK-10 | 同一物品库存记录唯一；跨家庭资源按不存在处理 | 唯一约束 + 家庭作用域 | 404（见 [domain-model.md](./domain-model.md) INV-TEN-1） |
+| INV-CAT-1 | 条码 EAN-13/EAN-8/UPC-A/UPC-E 校验通过才查询；条码只标识商品型号，不携带剩余量/价格/有效期 | 扫码入口与目录读取 | 422 `BARCODE_SYMBOLOGY_UNSUPPORTED` / `BARCODE_CHECKSUM_FAILED` |
+| INV-CAT-2 | 物品创建时对目录做快照；目录更新或删除不改历史物品 | 物品写路径与目录删除 | 物品保留原快照 |
+| INV-CAT-3 | 家庭自建优先；第三方不可用回退手动；未收录负缓存 7 天 | 适配器与缓存测试 | 返回 `fallback:"manual"` |
+| INV-CAT-4 | `third_party_cache` 正缓存永久有效，`source_ref` 内唯一；同一条码最多一条正缓存 | partial unique index + 查询测试 | 拒绝重复写入 |
+| INV-CAT-5 | 正缓存命中且图片 URL 有效时不外呼；图片 URL 缺失或超过约 24 小时在同一逻辑查询刷新并整条覆盖；刷新失败保留旧字段、无图 | 外呼计数 + 缓存测试 | 降级为无图预填 |
+| INV-CAT-6 | 第三方目录只读 + 硬删除只作用于 `third_party_cache`；删除写审计，不触碰家庭商品与已创建物品 | 权限、事务与审计测试 | 删除后下次查询重新外呼 |
+| INV-CAT-7 | 一次扫码弹窗只发起一次逻辑查询，最多 2 次 HTTP 尝试；自动重试只针对网络/超时/5xx，429/4xx 不重试；失败不再查询 | 外呼计数测试 | 仅保留手动生成/重扫 |
 
 > 批次口径：采用「批次剩余量」口径（`Σ lot.quantity = remaining`）。若改用「批次累计入库量」口径，则对应不变量为 `total ≤ Σ lot.received`；两种口径不得混用，切换需一次性迁移并审计。
 
@@ -278,14 +293,20 @@ Worker 定时器每 15 分钟触发 notify.reminder.scan（见 jobs-and-events�
 ### 7.2 查询流程与快照
 
 ```text
-扫到条码 → 规范化/校验 → GET /catalog/resolve?barcode=
- → 家庭商品（scope=family）→ 系统/缓存未过期 → provider 实时查询 → 写缓存
- → 未收录 → 200 {status:"miss", product:null, fallback:"manual"}
- → provider 失败/超时/限流 → 200 {status:"unavailable", fallback:"manual"}
-用户确认 → 写 Item + packaging + inventory 初值（目录快照 + 用户修改）
+商品条码解码命中 → 立即打开「条码商品」对话框（顶部重绘条码）
+ → 自动发起一次逻辑查询：GET /catalog/resolve?barcode=
+   → 家庭商品/系统商品 → 正缓存（图片 URL 有效，0 次外呼）
+   → 正缓存图片 URL 缺失/超过约 24 小时 → 同一次逻辑查询调用 ShowAPI，成功整条覆盖
+   → 无正缓存 → ShowAPI 实时查询 → 写永久正缓存
+   → 未收录 → 200 {status:"miss", product:null, fallback:"manual"} + 7 天负缓存
+   → provider 失败/超时/限流 → 200 {status:"unavailable", fallback:"manual"}；不再查询
+ → 命中：填充名称/品牌/厂家三列表格，底部主按钮「确认生成物品」；未收录或不可用：「手动生成物品」
+ → 确认生成物品 → 关闭弹窗进入 AddItem（不再调用 ShowAPI，也不重复 resolve）
 ```
 
-- 命中只返回**可编辑的预填快照**；用户确认后的值以物品为准，不反向写目录；响应为 `{barcode, format, status(hit|miss|unavailable), product?, fallback}`（细节以[数据与接口契约](../implementation/data-and-api.md) §7 为准）。
+- 弹窗顶部按条码制式重绘 EAN-13/EAN-8/UPC 图形与数字，下方为名称/品牌/厂家三列表格，空值显示「—」。一个弹窗算一次生成；关闭弹窗或重新扫码是新的一次生成。一次逻辑查询最多 2 次 HTTP 尝试：首次 + 自动重试 1 次；自动重试仅网络、超时或 5xx，429 与其他 4xx 不重试。查询失败不提供再次查询，只保留「手动生成物品」与重新扫码。
+- 正缓存永久；未收录负缓存写入 `catalog_lookup_cache` 并保留 7 天。命中只返回**可编辑的预填快照**，用户确认后的值以物品为准，不反向写目录；响应为 `{barcode, format, status(hit|miss|unavailable), product?, fallback}`（细节以[数据与接口契约](../implementation/data-and-api.md) §7 为准）。
+- AddItem 通过 `POST /catalog/barcode/prepare` 读取永久缓存并下载商品图，该端点不调用 ShowAPI；商品图作为物品照片最后一张，用户新增的拍照/相册照片插在它前面，可删除并计入 10 张上限，下载失败不阻塞创建。直接深链 `/add?barcode=` 没有弹窗结果时，使用同一共享弹窗完成一次查询后再继续。
 - 再次扫码优先提示「家里已有同款 N 件」，允许直接取用/补货而非强制新建。
 
 ### 7.3 第三方目录适配器
@@ -301,21 +322,27 @@ interface CatalogAdapter { lookup(barcode: string): Promise<CatalogLookupResult>
 
 | 关注点 | 设计 |
 |--------|------|
-| 调用方 | 仅用户扫码/管理台补录时按需调用；后台不批量预取（成本与隐私） |
-| 超时 | 总预算 ≤900ms：连接 300ms、单 provider 600ms；到点中止并降级 |
-| 重试 | 用户路径 ≤1 次（仅网络/5xx），429 不重试；后台补录 3 次退避 |
+| provider | ShowAPI 66-22 商品条码；`source_ref='showapi:<barcode>'`；条码只按规范化结果外发 |
+| 调用方 | 仅扫码弹窗打开时按需调用；AddItem、家庭商品与管理台不触发外呼；不批量预取 |
+| 外呼预算 | 每个弹窗 1 次逻辑查询、最多 2 次 HTTP 尝试（首次 + 自动重试 1 次）；缓存命中 0 次；AddItem 0 次 |
+| 超时 | 单次 HTTP 尝试 ≤2.5s（连接 1s），自动重试最多 1 次，总 ≤5s；到点中止并降级；429/4xx 不重试 |
+| 重试 | 自动重试仅网络、超时或 5xx；429 与其他 4xx 不重试；失败不提供再次查询 |
 | 熔断 | 连续 5 次失败/60s 或失败率 >50% → 打开 5 分钟，期间走缓存/手动 |
 | 限流 | 每家庭 30 次/分钟；provider 配额不足时降级并告警 |
-| 缓存 | 正命中 90 天；未收录负缓存 7 天；家庭商品永久直到停用 |
-| 一致性 | 缓存只是加速；过期重查；provider 变化不回溯已保存物品 |
-| 可观测 | 命中率、字段缺失率、超时率、熔断状态、provider 错误码；只记条码长度/哈希 |
+| 正缓存 | 写入 `catalog_products(scope='third_party_cache')` + `product_barcodes`；永久有效，无过期时间与版本历史；管理台硬删除 |
+| 负缓存 | 仅未收录写 `catalog_lookup_cache`，7 天；命中负缓存不再外呼 |
+| 图片时效 | 图片 URL 缺失或超过约 24 小时，在同一次逻辑查询调用 ShowAPI；成功整条覆盖商品字段与图片 URL，失败保留旧字段、无图 |
+| 一致性 | provider 变化不回溯已保存物品；刷新整条覆盖、不保留版本；删除正缓存后下次查询重新外呼 |
+| 可观测 | 命中率、字段缺失率、超时率、重试率、熔断状态、provider 错误码；只记条码长度/哈希 |
 | 失败回退 | 永远返回可手动填写的降级结果；不因目录不可用阻塞新增物品 |
 
-### 7.4 隐私与数据出境
+### 7.4 隐私、商品图与数据出境
 
 - **最小化外发**：只发送规范化条码；不发送照片、物品名、位置、家庭成员、备注。目录查询不调用 AI。
-- **披露与开关**：隐私说明列出第三方商品库用途与数据出境事实；家庭级 `CATALOG_ENABLED` 可关闭，关闭后仅用家庭商品 + 缓存 + 手动。
-- **条款与生命周期**：接入前确认商用许可、缓存条款、数据留存与再分发限制（provider 列表与协议版本纳入配置与审计）；缓存只含公共字段，家庭商品随家庭导出/注销处理，缓存按 TTL 清理。
+- **披露与开关**：隐私说明列出第三方商品库用途与数据出境事实；家庭级 `CATALOG_ENABLED` 可关闭，关闭后仅用家庭商品 + 正缓存 + 手动。
+- **商品图下载**：`POST /catalog/barcode/prepare` 只读取永久缓存，并在 `source_image_url` 存在且 `source_image_fetched_at` 处于约 24 小时新鲜窗口内时下载；不调用 ShowAPI。下载在服务端执行 SSRF 防护（拒绝私网、回环、链路本地与元数据地址，重定向逐跳校验）、大小/超时限制、MIME 与魔数校验、拒绝 SVG。失败返回 warning 且不阻塞物品创建。
+- **照片顺序**：商品图作为物品照片最后一张；用户新增的拍照/相册照片插在它前面，商品图可删除，全部照片合计不超过 10 张。
+- **条款与生命周期**：接入前确认商用许可、缓存条款、数据留存与再分发限制（provider 列表与协议版本纳入配置与审计）；正缓存只含公共字段且永久有效，删除只经管理台硬删除并写审计；未收录负缓存 7 天；家庭商品随家庭导出/注销处理。
 
 ### 7.5 家庭商品 CRUD 与管理台边界
 
@@ -327,13 +354,15 @@ interface CatalogAdapter { lookup(barcode: string): Promise<CatalogLookupResult>
 | 合并重复 | `POST /catalog/products/{id}/merge {intoId}` | 仅同 scope=family；迁移条码映射，写审计 |
 | 条码冲突 | 新增时同条码已有家庭商品 | 409 `PRODUCT_BARCODE_EXISTS`，提供「使用已有/另建」 |
 | 同款提示 | 条码或「名称+品牌+规格」相似度 | 只提示不阻止；给数量与跳转链接 |
-| 补录未收录 | 查无结果 → 手动填写 → 保存家庭商品 | 后台标记待补录清单 |
+| 补录未收录 | 查无结果 → 手动填写 → 保存家庭商品 | 保存为家庭商品，不写回第三方正缓存 |
+| 第三方目录只读 | 管理台「商品目录 → 第三方目录」列表/详情 | 仅 `scope=third_party_cache`；不提供编辑 |
+| 删除第三方缓存 | `DELETE /catalog/third-party-products/:id` | admin + `If-Match` + 审计；仅 `third_party_cache`；删除后下次查询重新请求 ShowAPI；已创建物品/家庭商品不受影响；清理对应负缓存 |
 
-- 管理台可只读浏览全局/第三方缓存，纠错一律落在家庭商品层；写操作要求 `editor` 以上，合并/停用要求 `admin` 并写审计。
+- 管理台可只读浏览系统与第三方缓存；纠错一律落在家庭商品层。写操作要求 `editor` 以上；家庭商品合并/停用与第三方缓存删除要求 `admin` 并写审计。
 
-### 7.6 识别输入与字段映射（合并自旧条码/商品文档）
+### 7.6 识别输入与字段映射
 
-**识别输入**：识别只输出 `barcode` 字符串，后续流程与具体采集方式无关。
+**识别输入**：识别只输出 `barcode` 字符串，下游流程与具体采集方式无关。
 
 | 方式 | 适用 | 说明 |
 |------|------|------|
@@ -346,14 +375,33 @@ interface CatalogAdapter { lookup(barcode: string): Promise<CatalogLookupResult>
 
 | 商品字段 | Item 字段 | 规则 |
 |----------|-----------|------|
-| `name` / `brand` / `category` | 同名 | 直接预填，可编辑；保存时对目录做快照 |
-| `specs` | `Item.specs` | 原样写入并在详情展示 |
+| `name` / `brand` / `manufacturer` / `category` | 同名字段 | 预填后可编辑；保存时对目录做快照；与 AI 草稿按下方合并规则处理 |
+| `description` | `Item.description` | 仅目录 `description` 可写入；长度 ≤2000 字；不解析 `note` |
+| `specs` | `Item.specs` | 按 label 合并；同 label 以目录值优先，AI 补缺 |
 | `packaging`（UnitChain） | `Item.packaging` | 写入包装层级；`inventory.unit` 必须等于 `level` 所指层的标签值 |
 | `suggestedStock` | `item_inventory.total / remaining` 初值 | 默认两者相等；用户可改总量 |
-| `color` / `sizeCm` | 模型建议与 `dimensionsCm` | 用户确认后绑定；`sizeCm` 转 cm 存储 |
+| `color` / `sizeCm` | 颜色与 `dimensionsCm` | 按合并规则取值；`sizeCm` 转 cm 存储 |
+| `sourceImage` | `ItemPhoto` 最后一张 | 通过 `POST /catalog/barcode/prepare` 下载；失败跳过，不阻塞 |
 | `barcode` | `Item.barcode` | 保留以便下次扫码复用；同款提示「家里已有 N 件」 |
 | `suggestedPlace` | 位置选择器默认值 | 仅提示，不直接落位，不校验真实格位 |
-| `tags` | `Item.tags` | 预填可编辑 |
+| `tags` | `Item.tags` | 与 AI 标签并集去重，预填可编辑 |
+
+**目录商品与 AI 草稿的静默合并**：条码分支有商品图时做视觉 AI（商品图 + 名称/品牌/厂家 hint），无商品图或下载失败只做目录预填；拍照分支仍识别用户照片。用户侧不展示冲突、来源或切换控件；AddItem 以确定性纯函数按字段语义合并，服务端只提供目录与 AI 草稿，不存储合并结果，也不在响应中暴露来源：
+
+| 字段 | 合并规则 |
+|------|----------|
+| 名称 | AI 置信度 ≥0.6 且非空、≤80 字 → AI；否则用目录值；目录值超 80 字截断 |
+| 分类 | AI 非空 → AI；否则目录值 |
+| 颜色 | AI 非空 → AI；否则目录值 |
+| 尺寸 | 目录三边有效且 ≤300cm → 目录值；否则 AI |
+| 品牌 / 厂家 | 始终目录值 |
+| 规格 | 按 label 合并；同 label 目录值优先，AI 补缺 |
+| 标签 | 并集去重 |
+| 包装 / 计量链 | 始终目录值 |
+| 描述 | 仅目录 `description` 非空且 ≤2000 字；`note` 不解析、不写入 |
+| 条码 | 扫描值 |
+
+- AI 整体置信度低于 0.6 时，名称/分类/颜色回退目录值；用户编辑字段后重试 AI 不覆盖已编辑字段。
 
 - 保存后 Item 与手动录入完全一致，扫码不是特殊物品类型；目录变更不回溯历史物品。
 - 商品字段：`specs`（label/value）、`packaging`、`suggestedStock`、`suggestedPlace` 均只作建议；目录本身不携带剩余量/有效期/价格。
@@ -386,6 +434,8 @@ interface CatalogAdapter { lookup(barcode: string): Promise<CatalogLookupResult>
 | 单位链 | 固定三层 vs 任意 N 层 | **固定三层** | 家庭语言稳定、换算简单、UI 可控 | 出现「箱→提→包→抽→片」真实需求 |
 | 取用并发 | 行锁 vs 纯乐观 | **行锁 + 版本号** | 防丢失更新；版本号用于冲突提示 | 单物品热点极高时考虑异步扣减（不预期） |
 | 目录来源 | 第三方为主 vs 自建为主 | **自建优先、第三方补全** | 家庭商品可纠正本地化差异；第三方条款不可控 | provider 覆盖高且条款稳定后降低自建成本 |
+| 第三方正缓存 | 永久 vs 定期过期 / 版本历史 | **永久，管理台硬删除** | 商品资料稳定、避免重复外呼；图片 URL 时效由同次查询刷新，删除受权限与审计控制 | provider 数据强时效或法规要求定期删除时 |
+| 图片 URL 过期 | 直接无图 vs 同次逻辑查询刷新 | **同次逻辑查询刷新并整条覆盖** | 保证商品图可用且不增加弹窗外呼次数；失败保留旧字段、无图 | 图片时效或外呼预算变化时 |
 | 提醒渠道 | 站内 vs Web Push | **站内（首页卡）** | 自托管环境通知权限不稳定 | 用户明确要求推送且真机验收通过 |
 | 批量导入 | 同步 vs 异步 | **>500 行异步，≤500 行同步** | 交互与超时折中；报告可追溯 | 常态超过万行时全异步 |
 
@@ -398,10 +448,11 @@ interface CatalogAdapter { lookup(barcode: string): Promise<CatalogLookupResult>
 3. 批次是否强制「批次号 + 有效期」唯一？散装/自灌装物品没有批号时如何表达？
 4. 家庭商品与第三方缓存同名冲突时是否自动推荐合并（相似度阈值）？
 5. CSV 导入列契约是否版本化（表头映射配置）？多语言表头如何处理？
-6. 第三方 provider 组合与授权尚未确认；是否需要 provider 之外的「人工补录」队列？
+6. ShowAPI 66-22 的价格、配额与商用条款如何复核？provider 故障时的熔断与降级阈值是否需要按家庭调整？
 7. 盘点差异是否生成「损耗」报表？是否按成员统计取用流水？
-8. 家庭注销/导出时流水与批次是否全量导出？负缓存是否清理？
+8. 家庭注销/导出时流水、批次与目录快照是否全量导出？
 9. 低库存与到期提醒的静音策略跨设备是否同步（按用户还是按家庭）？
+10. 药品条码（ShowAPI 66-24）是否纳入条码能力范围？
 
 ## 11. 交叉引用
 

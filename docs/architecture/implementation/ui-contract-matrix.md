@@ -1,6 +1,6 @@
 # UI↔接口契约矩阵
 
-> 本文回答「每个视图、每个可见交互分别读写哪个接口、落在哪个缓存键、受什么权限约束、在七种页面态下如何表现」；它位于实现契约层，是空 UI 清零与实现拆解的核对表。客户端页面路由与 PC 管理台 17 个视图按能力面逐项列出（页面路由矩阵见 [frontend.md](./frontend.md) §4）；模型库的领域与端点语义以[模型库实现级详细设计](./model-library.md)为唯一来源；问题中心只有设计契约，没有对应视图。
+> 本文回答「每个视图、每个可见交互分别读写哪个接口、落在哪个缓存键、受什么权限约束、在七种页面态下如何表现」；它位于实现契约层，是空 UI 清零与实现拆解的核对表。客户端页面路由与 PC 管理台 16 个视图按能力面逐项列出（页面路由矩阵见 [frontend.md](./frontend.md) §4）；模型库的领域与端点语义以[模型库实现级详细设计](./model-library.md)为唯一来源；问题中心只有设计契约，没有对应视图。
 >
 > 相邻文档：端点、DTO 与错误码以[数据与接口契约](./data-and-api.md)为权威；数据层与状态分层见[前端实现级详细设计](./frontend.md)；壳层与布局见[UI 布局系统](./ui-layout-system.md)；管理台壳层与键盘模型见[管理台实现设计](./admin-console.md)；交互语义见[交互规格](../../design/04-interaction-spec.md)与[系统流程](../../design/05-system-flows.md)。
 >
@@ -199,38 +199,48 @@
 
 ## 10. 添加/编辑物品 `/add`
 
+页面结构、状态与文案以[添加物品设计](../../design/pages/add-item.md)为准；本表规定实现侧的接口、缓存键与失效关系。
+
 | 页面/元素 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |-----------|----|----|----------|--------|------|-------------|------|
 | 入口页（拍照/相册/扫条码/手动） | — | — | — | — | 编辑 | 纯客户端导航 | 相册/拍照进入上传流程 |
 | 拍照/相册选择 | — | `POST /media/uploads` → `PUT .../content` → `POST .../complete` | 上传会话 | — | 编辑 | uploading/processing/failed；失败重试 | 前台完成；§10.3 |
-| AI 识别（生成草稿） | — | `POST /ai/recognize {fileId,hint?}` | 同步（可能短任务） | — | 编辑（AI 可用） | loading→ready；不可用→「手动填写」 | 返回 confidence 与建议字段 |
+| AI 识别（生成草稿） | — | `POST /ai/recognize {fileId,hint?}` | 同步（可能短任务） | — | 编辑（AI 可用） | loading→ready；不可用→「手动填写」 | 返回 confidence 与建议字段；条码分支只有拿到商品图才请求视觉识别，无图只做目录预填 |
 | 识别失败/超时 | — | 同上 | — | — | 编辑 | 内联提示 + 保留照片 + 手动表单 | 不阻塞保存 |
+| 模型建议（仅 AI 新建） | — | `POST /ai/model-suggestion`（合并后的名称/分类/标签） | — | `QK.ai.modelSuggestion` | 编辑 | 失败/无匹配→空预选；内联提示，不阻塞 | AI 新建请求；手动新建与条码无图路径不请求、不预选 |
 | 表单：名称/分类/数量/标签/颜色/备注 | — | — | — | — | 编辑 | 字段校验内联 | 选项来自共享枚举 |
-| 表单：规格/品牌/条码/包装 | `GET /catalog/resolve`（扫码回填）或手填 | — | — | — | 编辑 | 只读/可编辑（以契约为准） | 扫码回填 |
+| 条码商品准备 | — | `POST /catalog/barcode/prepare {barcode}` | — | `QK.catalog.prepare` | 编辑 | 图片下载失败→warning；不阻塞 | 只读永久缓存，不调用 ShowAPI；返回商品图 fileId（可为空）/尺寸/warning |
+| 商品图照片 | 准备结果 fileId | — | — | 同上 | 编辑 | 下载失败无图；可删除 | 固定最后一张；用户照片插在前；合计 10 张（有商品图时用户照片最多 9 张） |
 | 表单：库存/批次 | — | 创建物品时随 `POST /items` 提交初始值；编辑时走 inventory/lots 端点 | — | — | 编辑 | 非库存型可只填批次 | ADR-140 |
 | 位置选择器（房间→柜子→格位→收纳盒） | `GET /locations/tree?withContainers=1` | — | — | `QK.locations.tree` | 编辑 | loading/空树；**容量只提示不阻止** | 不允许阻止提交（ADR-131） |
-| 照片管理（主图/附图/排序） | — | 上传 + `POST /items/:id/photos`（或创建时 photoFileIds） | 上传会话 | — | 编辑 | 上传中/失败；主图删除顺延 | 照片总量 ≤10（含主图）；创建时 `photoFileIds` 第一张为主图 |
-| 保存并归位 | — | `POST /items`（新建）、`PATCH /items/:id`（编辑） | — | 失效 items、场景、home、locations、inbox、admin | 编辑 | submitting→ready/conflict；字段错误内联 | 幂等键 + If-Match |
+| 照片管理（主图/附图/排序） | — | 上传 + `POST /items/:id/photos`（或创建时 photoFileIds） | 上传会话 | — | 编辑 | 上传中/失败；主图删除顺延 | 照片总量 ≤10（含主图与商品图）；创建时 `photoFileIds` 第一张为主图、商品图最后 |
+| 保存并归位 | — | `POST /items`（新建）、`PATCH /items/:id`（编辑） | — | 失效 items、场景、home、locations、inbox、admin | 编辑 | submitting→ready/conflict；字段错误内联 | 幂等键 + If-Match；模型建议失败不阻塞保存 |
+| 保存成功后自动绑定（仅 AI 新建且已预选） | — | `PATCH /items/:id/model`（`modelId`/`revisionDigest`） | — | 失效 `QK.item.detail`、`QK.cabinet.scene`、`QK.items.*` | 编辑 | 绑定失败→物品已保存 + 重试/手动选择 | best-effort 一次；不回滚物品；不改模型当前指针 |
 | 保存成功页（查看物品/3D/继续添加/回首页） | `GET /items/:id` | — | — | `QK.item.detail` | 编辑 | 纯客户端导航 | 展示真实服务端结果 |
 | 编辑模式回填 | `GET /items/:id` | — | — | `QK.item.detail` | 编辑 | loading/error；不存在→404 | `/add?edit=` |
-| 扫码回填 | `GET /catalog/resolve?barcode=` | — | — | `QK.catalog.resolve` | 编辑 | hit/miss/unavailable 三态 | 命中回填字段；未收录→手动 |
+| 条码深链（无弹窗交接） | 共享「条码商品」弹窗完成一次查询 | — | — | `QK.catalog.resolve` | 编辑 | 查询失败→手动生成 | `/add?barcode=`；不直接回填，不在 AddItem 重复 `resolve` |
 | 取消/返回 | — | — | — | — | 编辑 | 有未保存修改时二次确认 | 草稿可恢复（sessionStorage） |
 
 ## 11. 扫码 `/scan`
 
+页面结构、状态与文案以[商品条码扫码设计](../../design/pages/scan-barcode.md)为准；本表规定实现侧的查询、缓存与导航关系。
+
 | 页面/元素 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |-----------|----|----|----------|--------|------|-------------|------|
 | 相机取景/手电筒 | — | — | — | — | 编辑 | permission-denied（无摄像头权限）+ 手动输入替代 | 仅调用浏览器相机 API；不接第三方扫描 App |
-| 自动/手动识别条码 | `GET /catalog/resolve?barcode=` | — | — | `QK.catalog.resolve` | 编辑 | loading→hit/miss/unavailable | 服务端校验 EAN-13/UPC |
-| 手动输入条码 | 同上 | — | — | 同上 | 编辑 | 字段错误内联（校验位/格式） | 非法条码 422 文案映射 |
-| 商品结果卡（名称/品牌/分类/规格/包装/建议库存/建议位置/尺寸/颜色） | 商品 DTO（`CatalogProduct`） | — | — | 同上 | 编辑 | miss→未收录态；unavailable→手动 | 商品图不请求上传；`sizeCm` 直接为 cm |
-| 「确认并填写」 | — | — | — | — | 编辑 | 纯客户端导航 | 携带 barcode 跳 `/add` |
-| 重新扫描/关闭 | — | — | — | — | 编辑 | 纯客户端 | — |
-| 未收录「加入家庭商品目录」 | — | `POST /catalog/family-products`（barcode/name/brand/category/specs/packaging/color/sizeCm/tags…） | — | 失效 `QK.catalog.products` | 编辑 | 保存成功后回填；`PRODUCT_BARCODE_EXISTS` 提示修改 | 家庭目录写为 P0 基础能力；合并/批量导入为 P1 |
+| 解码命中 → 打开「条码商品」对话框 | — | — | — | — | 编辑 | 弹窗立即可见；重绘条码 | 一个弹窗算一次生成；打开即发起一次逻辑查询；关闭/重新扫码是新的一次 |
+| 条码商品查询 | `GET /catalog/resolve?barcode=` | — | — | `QK.catalog.resolve` | 编辑 | loading→命中/未收录/不可用；失败→手动生成/重新扫码 | 一次逻辑查询最多 2 次 HTTP 尝试；自动重试仅网络/超时/5xx，429/4xx 不重试；失败不提供再次查询 |
+| 自动/手动识别条码 | 同上 | — | — | 同上 | 编辑 | 字段错误内联（校验位/格式） | 服务端校验 EAN-13/UPC；手动输入与取景解码共用弹窗 |
+| 弹窗：重绘条码 | 扫描值 | — | — | — | 编辑 | EAN-13/EAN-8/UPC 图形 + 数字 | 纯客户端图形；不采用商品结果卡的分类/规格/包装布局 |
+| 弹窗：名称/品牌/厂家三列表格 | 查询响应 | — | — | 同上 | 编辑 | 空值「—」；未收录/不可用显示提示 | 只展示名称、品牌、厂家三列 |
+| 「确认生成物品」 | — | — | — | — | 编辑 | 纯客户端导航 | 关闭弹窗进入 `/add`；不重复 `GET /catalog/resolve`，AddItem 不调用 ShowAPI |
+| 「手动生成物品」 | — | — | — | — | 编辑 | 未收录/不可用唯一行动 | 关闭弹窗进入 `/add`，保留条码 |
+| 关闭/重新扫码 | — | — | — | — | 编辑 | 纯客户端 | 下一次命中重新打开弹窗并重新查询 |
+| 深链 `/add?barcode=` 无弹窗结果 | 共享「条码商品」弹窗完成一次查询 | — | — | `QK.catalog.resolve` | 编辑 | 查询失败→手动生成 | 不直接回填；同一弹窗与同一查询预算 |
 
 ## 12. 模型库 `/models`、生成入口 `/import` 与管理台模型库
 
-模型库在客户端与管理台共享同一套页面组件、URL 状态与端点：客户端 `/models` 是推入页，管理台 `/admin/models` 以桌面表格 + Inspector 渲染同一工作台；`/admin/library` 承载环境级发行链与 RuntimeProfile。系统模型与家庭模型共用全部行，权限列区分管理员与普通成员，viewer 的只读按身份域状态标注。目录/详情/工作台读取使用模型库实现级详细设计的 `SystemCatalogView`/`FamilyCatalogView`、`ModelDetailView` 与 `WorkbenchModelView`（架构文档 `WorkbenchView` 的映射名）；端点路径、字段与事务语义以其 §11 为唯一来源。
+模型库在客户端与管理台共享同一套页面组件、URL 状态与端点：客户端 `/models` 是推入页，管理台 `/admin/models` 以桌面表格 + Inspector 渲染同一工作台；`/admin/exchange?tab=system` 承载系统集发行物，`/admin/ops/center` 承载 RuntimeProfile 与模型库健康。系统模型与家庭模型共用全部行，权限列区分管理员与普通成员，viewer 的只读按身份域状态标注。目录/详情/工作台读取使用模型库实现级详细设计的 `SystemCatalogView`/`FamilyCatalogView`、`ModelDetailView` 与 `WorkbenchModelView`（架构文档 `WorkbenchView` 的映射名）；端点路径、字段与事务语义以其 §11 为唯一来源。
 
 | 页面/元素 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |-----------|----|----|----------|--------|------|-------------|------|
@@ -245,18 +255,18 @@
 | revision 审核 | `GET /models/:modelId/revisions/:contentDigest` | `POST /models/:modelId/revisions/:contentDigest/review {decision, note?, expectedReviewStatus}` + 幂等键 | — | 失效 `QK.model.detail`、`QK.model.revision`、`QK.models.workbench` | 管理员（系统）/家庭写成员（家庭） | 409 `MODEL_REVIEW_CONFLICT` 重载审核材料 | 审核当前状态；同决定 no-op；审核不发布；不保留审核记录 |
 | 发布当前指针 | — | `POST /models/:modelId/publish {contentDigest}` + `If-Match` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail`、`QK.model.revision` | 管理员（系统）/家庭写成员（家庭） | 409 `MODEL_REVISION_NOT_PUBLISHABLE` 列未满足项；412/409 版本冲突重载 | 同一 revision no-op；再次发布另一 approved revision 直接覆盖当前指针；不迁移既有绑定 |
 | 家庭预览确认 | — | `POST /models/:modelId/preview-confirm {contentDigest, instance?}` + `If-Match` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail`、`QK.model.run`、`QK.item.detail`、`QK.cabinet.scene` | 家庭写成员（仅 `scope=family`） | 发布门禁失败与冲突就地提示；失败保留原绑定 | 同事务批准 revision、设置当前指针并在关联物品时切换绑定；未关联物品只发布 |
-| 编辑公开元数据 | `GET /models/:modelId` | `PATCH /models/:modelId` + `If-Match` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail` | 管理者 | 409 冲突重载 | 立即生效并推进目录版本；不产生 revision、不触发审核 |
+| 编辑公开元数据 | `GET /models/:modelId` | `PATCH /models/:modelId` + `If-Match` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail` | 管理者 | 409 冲突重载 | 立即生效并推进目录版本；不产生 revision、不触发审核；简介编辑提示用于 AI 匹配 |
 | 家庭 → 系统提升 | — | `POST /models/:modelId/promote` + `If-Match` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail` | 管理员（仅 family scope） | 409 `MODEL_NOT_PROMOTABLE` 说明前置 | 原地提升；同一 id/revision/当前指针/绑定；无反向入口 |
 | 硬删除 | `GET /models/:modelId/references` | `DELETE /models/:modelId` + `If-Match` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail`、`QK.model.references` | 管理员（系统）/家庭写成员（家庭） | 409 `MODEL_IN_USE` 附绑定数/活跃 target/run 数；404 | 无回收站、无强制删除；删除后不可恢复 |
 | 生成入口 `/import` | — | `POST /media/uploads`（`reference_source`）→ `POST /models` → `POST /models/:modelId/targets` → `POST .../runs` + 幂等键 | 上传任务 + job + SSE | 失效 `QK.models.*`、`QK.model.run` | 家庭写成员 | 上传 failed 重试；表单错误内联 | 提交后进入 `/models?run=` 的 Run 面板；不承担确认发布；不接收外部网格参考 |
 | 模型工作室（管理台） | 复用上述读行 | 复用上述写行 | 同上 | 同上 | owner/admin（模型库动作再按模型作用域判定） | 桌面表格 + Inspector；URL `tab/scope/status/q/model/revision/run/batch` | 与客户端同一组件、同一版本与同一状态；管理台只提供桌面布局与键盘操作 |
-| 发行链与运行时·当前状态与健康（管理台） | `GET /admin/model-library/state`、`GET /admin/model-library/health` | — | — | `QK.admin.library.state`、`QK.admin.library.health` | 管理员 | loading/partial/error；状态不可用显式说明 | 只读；展示当前 RuntimeProfile、目录版本、当前发行摘要与计数；无历史记录 |
-| 发行链与运行时·导出 | — | `POST /admin/model-library/releases/export` | — | — | 管理员 | 409 `MODEL_REVISION_NOT_PUBLISHABLE` 附缺口清单；不产生部分发行物 | 只读；响应返回发行物与 `manifestDigest`；无发行记录 |
-| 发行链与运行时·导入预演 | — | `POST /admin/model-library/releases/import/preview {manifest}` | — | — | 管理员 | 422 `MODEL_RELEASE_INVALID` 逐项原因；409 `MODEL_RELEASE_LOCKED` | 0 写；返回新增/更新/移除/冲突、`action`（noop/apply）与 `planDigest` |
-| 发行链与运行时·导入资产 | — | `PUT /model-assets/:sha256` | — | — | 管理员 | 422 `MODEL_ASSET_INVALID` | 内容寻址暂存；同摘要同内容 no-op；缺失资产在预演清单列出 |
-| 发行链与运行时·导入应用 | — | `POST /admin/model-library/releases/import/apply {manifest, planDigest}` + 幂等键 | — | 失效 `QK.models.*`、`QK.admin.library.*` | 管理员 | 409 `MODEL_RELEASE_CONFLICT`/`MODEL_RELEASE_PLAN_STALE`/`MODEL_RELEASE_LOCKED`；no-op 返回 `applied:false` | 破坏性全量替换；显式确认；冲突整包失败；不触碰家庭作用域 |
-| 发行链与运行时·Profile 预演 | — | `POST /admin/model-library/profile/preflight {targetProfile}` | — | — | 管理员 | 缺口阻塞切换，按缺口类型列出 | 0 写；返回映射、缺口、`canApply` 与 `planDigest` |
-| 发行链与运行时·Profile 切换 | — | `POST /admin/model-library/profile/cutover {targetProfile, planDigest, revisionMappings}` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail`、`QK.item.*`、`QK.admin.library.*` | 管理员 | 422 `MODEL_PROFILE_PREFLIGHT_GAP`；409 `MODEL_PROFILE_PLAN_STALE`；同 profile no-op | 单事务原子切换当前值、当前指针与绑定；失败整体回滚；无回退与兼容矩阵 |
+| 环境级模型库·当前状态与健康（管理台） | `GET /admin/model-library/state`、`GET /admin/model-library/health` | — | — | `QK.admin.library.state`、`QK.admin.library.health` | 管理员 | loading/partial/error；状态不可用显式说明 | 只读；展示当前 RuntimeProfile、目录版本、当前发行摘要与计数；无历史记录 |
+| 环境级模型库·导出 | — | `POST /admin/model-library/releases/export` | — | — | 管理员 | 409 `MODEL_REVISION_NOT_PUBLISHABLE` 附缺口清单；不产生部分发行物 | 只读；响应返回发行物与 `manifestDigest`；无发行记录 |
+| 环境级模型库·导入预演 | — | `POST /admin/model-library/releases/import/preview {manifest}` | — | — | 管理员 | 422 `MODEL_RELEASE_INVALID` 逐项原因；409 `MODEL_RELEASE_LOCKED` | 0 写；返回新增/更新/移除/冲突、`action`（noop/apply）与 `planDigest` |
+| 环境级模型库·导入资产 | — | `PUT /model-assets/:sha256` | — | — | 管理员 | 422 `MODEL_ASSET_INVALID` | 内容寻址暂存；同摘要同内容 no-op；缺失资产在预演清单列出 |
+| 环境级模型库·导入应用 | — | `POST /admin/model-library/releases/import/apply {manifest, planDigest}` + 幂等键 | — | 失效 `QK.models.*`、`QK.admin.library.*` | 管理员 | 409 `MODEL_RELEASE_CONFLICT`/`MODEL_RELEASE_PLAN_STALE`/`MODEL_RELEASE_LOCKED`；no-op 返回 `applied:false` | 破坏性全量替换；显式确认；冲突整包失败；不触碰家庭作用域 |
+| 环境级模型库·Profile 预演 | — | `POST /admin/model-library/profile/preflight {targetProfile}` | — | — | 管理员 | 缺口阻塞切换，按缺口类型列出 | 0 写；返回映射、缺口、`canApply` 与 `planDigest` |
+| 环境级模型库·Profile 切换 | — | `POST /admin/model-library/profile/cutover {targetProfile, planDigest, revisionMappings}` + 幂等键 | — | 失效 `QK.models.*`、`QK.model.detail`、`QK.item.*`、`QK.admin.library.*` | 管理员 | 422 `MODEL_PROFILE_PREFLIGHT_GAP`；409 `MODEL_PROFILE_PLAN_STALE`；同 profile no-op | 单事务原子切换当前值、当前指针与绑定；失败整体回滚；无回退与兼容矩阵 |
 
 说明：生成运行固定六阶段与受限作者工具（系统内部 render），基础形状库固定 15 类；前端只读 Clay Scene IR v2、五视图与评价证据，不编译或执行 Source。目录与详情只消费当前发布版本；revision 是内容身份而非用户历史，不渲染 revision 列表、发布记录、目录快照、发行记录、回滚或下架入口。模型库页面与管理台工作台使用同一组件；系统模型与家庭模型不拆两套契约。
 
@@ -324,7 +334,7 @@
 
 | 页面/元素 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |-----------|----|----|----------|--------|------|-------------|------|
-| 侧栏导航/计数 | `GET /auth/session`、`GET /admin/stats` | — | — | `QK.session`、`QK.admin.stats` | 管理（无家庭：`FamilyGate` 转家庭入口；非管理角色：permission-denied） | loading/error | 17 视图：总览/物品/低库存/柜子/收纳盒/分类与标签/借还/商品目录/模型工作室/发行链与运行时/导入导出/成员/运维中心/任务/审计/存储/设置；导航与命令面板从 `route-model.ts` 派生；运维中心不提供任意命令入口；问题中心只保留设计契约（[问题中心](../backend/problem-center.md)），当前运行面不新增独立存储/API/页面，无问题页面 |
+| 侧栏导航/计数 | `GET /auth/session`、`GET /admin/stats` | — | — | `QK.session`、`QK.admin.stats` | 管理（无家庭：`FamilyGate` 转家庭入口；非管理角色：permission-denied） | loading/error | 16 视图：总览/物品/低库存/柜子/收纳盒/分类与标签/借还/商品目录/模型工作室/导入导出/成员/运维中心/任务/审计/存储/设置；导航与命令面板从 `route-model.ts` 派生；系统集发行物与运行时状态分别并入导入导出与运维中心，不单独占视图；运维中心不提供任意命令入口；问题中心只保留设计契约（[问题中心](../backend/problem-center.md)），当前运行面不新增独立存储/API/页面，无问题页面 |
 | 低库存视图（独立视图） | `GET /admin/items?filter=low`、`GET /admin/stats.lowStock` | — | — | `QK.admin.items`、`QK.admin.stats` | 管理 | loading/empty「无低库存」/error | G 序列 `G L`；低库存与临期口径与首页/物品详情共用派生（BR-504） |
 | 总览 KPI | `GET /admin/stats` | — | — | `QK.admin.stats` | 管理 | loading 骨架/empty 家庭/error | KPI 与详情口径一致 |
 | 房间/分类分布 | `GET /admin/stats` | — | — | `QK.admin.stats` | 管理 | 点击→物品表筛选 | 不在本地聚合全量 |
@@ -347,15 +357,17 @@
 | 柜内 3D 检视 | `GET /cabinets/:id/scene` | — | — | `QK.cabinet.scene` | 管理 | loading/error | 复用 CabinetScene |
 | 收纳盒列表/布局 | `GET /containers?cabinetId=`（或场景） | `PATCH /containers/:id`、placement/order、删除 | — | 失效容器、场景、items | 管理 | 冲突重载 | 隔板与叠放复用共享编辑器 |
 | 成员列表/邀请 | `GET /family/members`、`GET /family/invitations` | `POST /family/invitations`、`PATCH/DELETE /family/members/:id` | — | 失效 family.members、invitations、admin.stats | 管理 | 表单错误；邀请链接展示 | 邀请字段仅 `role/ttlDays/maxUses`（无邮箱），可邀请角色为 editor/viewer（admin 不能经邀请授予）；成员 DTO 无「最近活跃」字段；角色变更/移除二次确认；邀请可撤销（链接立即失效） |
-| 商品目录列表 | `GET /catalog/products` | — | — | `QK.catalog.products` | 管理 | loading/empty/error | P0 基础治理；合并/批量导入导出/快照为 P1（不渲染） |
-| 商品新增/编辑（家庭目录 P0） | — | `POST /catalog/family-products`、`PATCH /catalog/family-products/:id` | — | 失效 catalog.products | 编辑 | 表单校验；`PRODUCT_BARCODE_EXISTS` 提示 | 契约权限：创建/编辑=编辑+；管理台入口仅 owner/admin |
-| 商品停用 | — | `DELETE /catalog/family-products/:id`（软停用 status=deprecated） | — | 失效 catalog.products | 管理 | 二次确认 | 合并/批量导入导出为 P1 |
+| 商品目录列表 | `GET /catalog/products?scope=` | — | — | `QK.catalog.products` | 管理 | loading/empty/error | 系统目录只读 + 家庭商品编辑/停用 + 第三方目录只读/删除；不提供第三方编辑 |
+| 商品新增/编辑（家庭目录） | — | `POST /catalog/family-products`、`PATCH /catalog/family-products/:id` | — | 失效 catalog.products、admin | 编辑 | 表单校验；`PRODUCT_BARCODE_EXISTS` 提示 | 创建/编辑=编辑+；管理台入口仅 owner/admin |
+| 商品停用（家庭目录） | — | `DELETE /catalog/family-products/:id`（软停用 status=deprecated） | — | 失效 catalog.products、admin | 管理 | 二次确认 | 家庭商品可编辑/停用；第三方目录不可编辑、不可停用 |
+| 第三方目录列表 | `GET /catalog/products?scope=third_party_cache` | — | — | `QK.catalog.products` | 管理 | loading/empty/error；无新增/编辑入口 | 只读；显示条码/名称/品牌/厂家；不显示源图状态或 URL |
+| 第三方目录删除 | — | `DELETE /catalog/third-party-products/:id` + `If-Match` | — | 失效 `QK.catalog.products`、`QK.admin.*` | 管理 | 二次确认；428/409 冲突重载；404 | 仅 `third_party_cache`；硬删除并写审计；下次查询重新请求 ShowAPI；已创建物品/家庭商品不受影响 |
 | 模型工作室：目录与模型详情 | `GET /models`、`GET /models/:modelId` | — | — | `QK.models.list`、`QK.model.detail` | 管理 | loading/empty/error；跨家庭 404 | 系统/家庭同构；草稿与审核材料仅管理者；页面与 §12 共用同一组件与状态 |
 | 模型工作室：生产工作台与 Run | `GET /models/workbench`、`GET /models/:modelId/targets`、`GET /model-batches`、`GET /models/runs/:runId` | `POST /models/:modelId/targets`、`POST /model-batches`、`POST /model-batches/:batchId/targets`、`POST .../targets/:targetId/runs`、`POST /models/runs/:runId/continue\|check\|cancel` | job + SSE | `QK.models.workbench`、`QK.model.targets`、`QK.model.run`、`QK.model.batch` | 管理 | 409 `MODEL_TARGET_CONFLICT` 指向当前运行；loading/empty/error | 不复制内容链状态、不返回工作内容；批次不进入目录；见 §12 |
 | 模型工作室：revision 预览与审核 | `GET /models/:modelId/revisions/:contentDigest` | `POST /models/:modelId/revisions/:contentDigest/review {decision, note?, expectedReviewStatus}` | — | `QK.model.detail`、`QK.model.revision` | 管理 | 409 `MODEL_REVIEW_CONFLICT`；资产不可用显式 | 审核材料仅管理者；审核不发布；不保留审核记录 |
 | 模型工作室：发布 / 编辑元数据 / 提升 / 删除 | `GET /models/:modelId/references` | `POST /models/:modelId/publish`、`PATCH /models/:modelId`、`POST /models/:modelId/promote`、`DELETE /models/:modelId`（`If-Match` + 幂等） | — | 失效 `QK.models.*`、`QK.model.detail`、`QK.model.references` | 管理 | 409 发布门禁 / `MODEL_IN_USE` 删除引用 / `MODEL_NOT_PROMOTABLE`；409/412 版本冲突 | 发布 = 当前指针；硬删除受引用守卫；提升单向家庭 → 系统 |
-| 发行链与运行时：状态、导出与导入 | `GET /admin/model-library/state`、`GET /admin/model-library/health` | `POST /admin/model-library/releases/export`、`POST .../import/preview`、`POST .../import/apply`、`PUT /model-assets/:sha256`（幂等） | — | `QK.admin.library.state`、`QK.admin.library.health`；失效 `QK.models.*` | 管理 | 422 `MODEL_RELEASE_INVALID`、409 `MODEL_RELEASE_CONFLICT`/`PLAN_STALE`/`LOCKED`；no-op 可读 | 环境级全量替换；无发行记录、发行物副本或回滚；见 §12 |
-| 发行链与运行时：Profile preflight / cutover | — | `POST /admin/model-library/profile/preflight`、`POST .../profile/cutover`（幂等） | — | `QK.admin.library.state`；失效 `QK.models.*`、`QK.model.detail`、`QK.item.*` | 管理 | 422 `MODEL_PROFILE_PREFLIGHT_GAP`；409 `MODEL_PROFILE_PLAN_STALE`；同 profile no-op | 单事务原子切换；失败整体回滚；无兼容矩阵与回退 |
+| 环境级模型库：状态、导出与导入 | `GET /admin/model-library/state`、`GET /admin/model-library/health` | `POST /admin/model-library/releases/export`、`POST .../import/preview`、`POST .../import/apply`、`PUT /model-assets/:sha256`（幂等） | — | `QK.admin.library.state`、`QK.admin.library.health`；失效 `QK.models.*` | 管理 | 422 `MODEL_RELEASE_INVALID`、409 `MODEL_RELEASE_CONFLICT`/`PLAN_STALE`/`LOCKED`；no-op 可读 | 环境级全量替换；无发行记录、发行物副本或回滚；见 §12 |
+| 环境级模型库：Profile preflight / cutover | — | `POST /admin/model-library/profile/preflight`、`POST .../profile/cutover`（幂等） | — | `QK.admin.library.state`；失效 `QK.models.*`、`QK.model.detail`、`QK.item.*` | 管理 | 422 `MODEL_PROFILE_PREFLIGHT_GAP`；409 `MODEL_PROFILE_PLAN_STALE`；同 profile no-op | 单事务原子切换；失败整体回滚；无兼容矩阵与回退 |
 | 导入导出视图 | 导入：本地 CSV 预检 + `POST /admin/items/import/preview`；导出：`POST /family/export`、`POST /admin/items/exports` | 导入：`POST /admin/items/import/apply`（幂等键，逐行结果） | job（导出）；导入为同步预览/应用 | `QK.export.job`、`QK.job` | 管理 | 导入：文件预检错误/预览差异/逐行结果；导出：任务卡 | CSV 上传不经过媒体上传（白名单仅图片，ADR-158），真实 API 预览/应用需运维/CLI 提供 `fileId` 与 sha256；DEV 预览可用本地文件；商品目录合并/批量导入导出为 P1（不渲染） |
 | 命令面板/快捷键/密度 | — | — | — | — | 管理 | 纯客户端 | 命令只调用已有路由/动作，不新增业务路径 |
 | 行右键菜单 | — | 同 Inspector/批量端点 | — | — | 管理 | 纯客户端菜单 + 对应操作 | 删除二次确认 |
@@ -390,8 +402,8 @@
 | `/find` | 搜索中 | 无结果+添加 | 重试/降级 | 缓存最近结果只读 | — | — | AI 降级为内联提示 |
 | `/cabinets/:id` | poster/骨架 | 空柜子 | 重试/404 | 缓存只读 | — | 结构/布局冲突 | — |
 | `/items/:id` | 骨架 | 字段缺失不空转 | 重试/404 | 缓存只读 | viewer 禁用写 | 409 重载/重做 | — |
-| `/add` | 识别中 | — | 保存失败/识别降级 | 写禁用 | viewer 不可进入 | 409 | 表单草稿保留 |
-| `/scan` | 识别中 | miss/unavailable | 重试/手动 | 写禁用（无网） | — | — | — |
+| `/add` | 识别中/商品图准备/模型建议中 | — | 保存失败/识别失败；准备 warning 非阻断 | 写禁用 | viewer 不可进入 | 409 | 商品图下载与模型建议失败不阻塞保存；表单草稿保留 |
+| `/scan` | 弹窗查询中 | 未收录 | 手动生成/重新扫码（不提供再次查询） | 写禁用（无网） | — | — | 一个弹窗算一次生成；≤2 次 HTTP 尝试；确认/手动生成进入 `/add` |
 | `/models` 模型库 | 目录/工作台骨架 | 无已发布模型、筛选空、无可管理工作台 | 目录/详情错误态 + 重试；越权 404 | 缓存只读 | viewer 不渲染工作台 | 发布门禁/审核状态/删除引用/计划过期冲突 | 系统/家庭同构；目录只显示当前版本；工作台按权限渲染 |
 | `/import` 生成入口 | 提交/上传中 | 输入为空 | 上传失败、生成失败、检查未完成 | 写禁用 | viewer 不可进入 | 工作状态冲突（Run 状态/版本） | 提交后进入 `/models?run=`；不在本页确认或发布 |
 | `/new-cabinet` | 回填/保存中 | — | 校验错误/保存失败 | 写禁用 | viewer 不可进入 | 409/迁移冲突 | — |
@@ -416,8 +428,9 @@
 | 多家庭切换 | 不渲染工作区切换；会话固定活动家庭 | ADR-138 边界 |
 | 审计/任务/存储视图 | 管理台运维组按只读/取消能力提供数据看板；死信重放无 HTTP 端点（运维 CLI 或来源视图重新发起）；模型库工作台不并入任务看板 | D1、ADR-138 |
 | 内部只读端点：`GET /admin/ops/storage` | 存储视图只读展示配额/文件数/磁盘水位（内部运维数据，不提供写操作） | data-and-api §7.16 |
-| 问题中心页面 | 只保留设计契约（来源/指纹/状态/保留期、无远程告警，见[问题中心](../backend/problem-center.md)）；当前运行面不新增独立存储/API/页面，管理台不渲染问题页面；管理台视图固定 17 个 | [问题中心](../backend/problem-center.md) |
+| 问题中心页面 | 只保留设计契约（来源/指纹/状态/保留期、无远程告警，见[问题中心](../backend/problem-center.md)）；当前运行面不新增独立存储/API/页面，管理台不渲染问题页面；管理台视图固定 16 个 | [问题中心](../backend/problem-center.md) |
 | 内部只读端点：`GET /containers/:id`、`GET /cells/:cellKey`、`GET /cabinets/:id/revisions` | 无独立路由/页面：容器与格位详情由场景 DTO 派生；结构修订历史为 P1 入口，不渲染 | data-and-api §7.4/§7.5 |
+| 第三方目录编辑/新增/恢复 | 不渲染入口：第三方目录只读 + 硬删除；删除仅限 `third_party_cache`，删除后下次查询重新请求 ShowAPI | [数据与接口](./data-and-api.md) §7.9 |
 | CSV 上传端点 / 商品目录合并与批量导入导出 | 导入导出视图的「导入」页签已挂载 CSV 预览/应用（见 §18）；CSV 上传端点、商品目录合并/批量治理为 P1，不渲染对应入口；真实 API 需运维/CLI 提供 `fileId` | D1、ADR-138/ADR-158 |
 | 商品目录合并/批量导入导出 | 商品视图不渲染合并/批量按钮 | D1 |
 | 多版本运行时、Profile 兼容矩阵、回退渲染 | 不渲染入口：环境只有一个当前 RuntimeProfile；只显示当前 profile 的内容，升级经 preflight 与原子 cutover | [模型库](../backend/model-library.md) §4.6 |
@@ -429,7 +442,7 @@
 | 用户可选 revision 历史、模型回滚、Clay Kit/Library 管理 | 不渲染入口：revision 是内容身份而非用户历史，预览确认只绑定精确 revision 并发布当前指针；Kit/Library 管理不进家庭端与管理台；存储视图为只读配额/文件数/磁盘水位看板 | [模型库](./model-library.md) §6、data-and-api §7.16 |
 | 访客分享链接复制 | 邀请链接仅成员邀请，不提供访客链接 | ADR-141 |
 
-验收检查：全路由与全页面 grep 以上关键词（分享/访客/多家庭/审计/任务看板/导入 CSV/合并/语音/推送/儿童/GLB/扫描导入/发布历史/目录快照/发行记录/下架/取消发布/清空回收站/柜子彻底删除/借出到期/季节提醒/家庭注销）应 0 命中用户可见入口（除「不渲染」注释与文档）。
+验收检查：全路由与全页面 grep 以上关键词（分享/访客/多家庭/审计/任务看板/导入 CSV/合并/语音/推送/儿童/GLB/扫描导入/发布历史/目录快照/发行记录/下架/取消发布/清空回收站/柜子彻底删除/第三方目录编辑/借出到期/季节提醒/家庭注销）应 0 命中用户可见入口（除「不渲染」注释与文档）。
 
 ## 22. 视图覆盖索引
 
@@ -443,15 +456,15 @@
 | 找物 | §7 |
 | 柜体 3D | §8 |
 | 物品详情与添加 | §9–§10 |
-| 扫码 | §11 |
+| 扫码与条码商品弹窗 | §11 |
 | 模型库、生成入口与管理台模型库 | §12 |
 | 新建/编辑柜子 | §13 |
 | 待归位/回收站/提醒 | §14–§16 |
 | 安装/PWA | §17 |
-| PC 管理台（17 视图） | §18 |
+| PC 管理台（16 视图） | §18 |
 | 共享交互组件与页面态 | §19–§20 |
 
-覆盖口径：客户端页面路由（端入口重定向之外的全部页面，含模型库 `/models`）与 PC 管理台 17 个视图按能力面覆盖；模型库在 §12 单列，家庭设置、我的账号并入家庭/账号能力面行；管理台不含问题视图；`/s/:token` 等未渲染边界不建立页面行。
+覆盖口径：客户端页面路由（端入口重定向之外的全部页面，含模型库 `/models`）与 PC 管理台 16 个视图按能力面覆盖；模型库在 §12 单列，家庭设置、我的账号并入家庭/账号能力面行；管理台不含问题视图；`/s/:token` 等未渲染边界不建立页面行。
 
 ## 23. 空 UI 清零验收口径
 
@@ -468,6 +481,10 @@
 9. **P1 不渲染**：§21 清单逐项 grep 为 0；对应端点不在生产 bundle 的可见调用路径中（含借还、发布历史/目录快照/发行记录、多版本 Profile、CSV 上传端点/商品目录批量治理、死信重放、柜子彻底删除/清空回收站、家庭注销、borrow_due/seasonal 提醒）；管理台导入导出视图的 CSV 预览/应用属 P0，只调用对应 admin 端点。
 10. **无假数据**：页面不导入 mock；所有计数/路径/时间来自 DTO 或共享格式化；无硬编码统计、日期、姓名、用量。
 11. **可访问性**：Sheet/Dialog focus trap；3D 页面有列表等价视图；错误与动态消息对屏幕阅读器可读。
+12. **条码弹窗与交接**：解码命中即打开「条码商品」弹窗并自动查询一次；一次逻辑查询最多 2 次 HTTP 尝试，仅网络/超时/5xx 重试，429/4xx 不重试；失败不提供再次查询；确认/手动生成进入 `/add`；AddItem 不调用 `GET /catalog/resolve` 或 ShowAPI；深链复用同一弹窗。
+13. **商品图与视觉分支**：prepare 只读永久缓存、不调用 ShowAPI；商品图固定最后一张、用户照片在前、可删除、计入 10 张；下载失败不阻塞；无商品图时条码分支只做目录预填，不请求视觉 AI。
+14. **模型建议与绑定**：AI 新建请求建议并预选，手动新建为空；建议失败不阻塞保存且不以 200 降级；成功阶段 best-effort 绑定一次，失败不回滚物品、可重试/手动选择；绑定不移动模型当前指针。
+15. **第三方目录**：管理台只读 + 删除；删除要求 admin、`If-Match` 与审计，仅 `third_party_cache`，成功后失效 catalog 查询；不提供编辑；已创建物品/家庭商品不受影响。
 
 ## 24. 需求追溯
 

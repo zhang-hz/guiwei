@@ -4,7 +4,7 @@
 function createHarnessAiProvider(gateway: LlmGateway, options?: HarnessAiProviderOptions): AiProviderPort;
 ```
 
-创建 Harness 网关适配器（含单轮 web.search 只读工具循环）。
+创建 Harness 网关适配器（含可配置轮次的只读工具循环）。
 
 ## Parameters
 
@@ -28,5 +28,8 @@ Provider 端口。
 
 ## Remarks
 
-只有声明了工具且模型返回 `web.search` 调用时才执行搜索；搜索失败/未配置返回降级提示
-交给模型继续（不阻塞本轮结构化输出）。未知工具不执行、不进入上下文（模型不可越权）。
+工具循环默认 1 轮，可由请求 `maxToolRounds` 提高；总调用不超过 `maxToolRounds + 1`。
+只有声明在 `tools` 中的工具才允许执行：`web.search` 由内置端口执行，其余工具只执行请求
+`toolHandlers` 中登记的同名 handler。未知/未声明工具或缺少 handler 的调用不执行、不进入上下文
+（模型不可越权）；handler 异常返回结构化 tool 消息，不阻塞最终结构化输出。最后一轮模型调用
+只接收输出，不再执行工具。

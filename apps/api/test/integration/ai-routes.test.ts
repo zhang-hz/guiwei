@@ -54,6 +54,25 @@ describe('AI 端点（部署级关闭 → 明确错误）', () => {
     expect(body).not.toHaveProperty('query');
   });
 
+  it('POST /ai/model-suggestion → 503 AI_UNAVAILABLE Problem，不返回 200 空建议', async () => {
+    const response = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/ai/model-suggestion',
+      payload: { name: '煎炒锅', category: '厨房', tags: ['锅具'] },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(response.headers['content-type']).toContain('application/problem+json');
+    const body = response.json() as Record<string, unknown>;
+    expect(body).toMatchObject({
+      code: 'AI_UNAVAILABLE',
+      status: 503,
+      detail: expect.stringContaining('未开启'),
+      requestId: expect.any(String),
+    });
+    expect(body).not.toHaveProperty('suggestion');
+    expect(body).not.toHaveProperty('reason');
+  });
+
   it('GET /ai/usage → 200 配额快照（enabled=false，不调用 AI）', async () => {
     const response = await context.app.inject({ method: 'GET', url: '/api/v1/ai/usage' });
     expect(response.statusCode).toBe(200);
@@ -81,5 +100,18 @@ describe('AI 端点（部署级关闭 → 明确错误）', () => {
       payload: { q: 'x', limit: 999 },
     });
     expect(tooMany.statusCode).toBe(422);
+
+    const missingName = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/ai/model-suggestion',
+      payload: { tags: ['锅具'] },
+    });
+    expect(missingName.statusCode).toBe(422);
+    const tooManyTags = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/ai/model-suggestion',
+      payload: { name: '煎炒锅', tags: Array.from({ length: 21 }, () => '锅具') },
+    });
+    expect(tooManyTags.statusCode).toBe(422);
   });
 });

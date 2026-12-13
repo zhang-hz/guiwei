@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   AdminItemsResponse,
   AdminStatsResponse,
+  BarcodePrepareResponse,
   CabinetListResponse,
+  CatalogProductListResponse,
   CompleteUploadResponse,
   ContainerListResponse,
   ContainerResponse,
@@ -12,6 +14,7 @@ import {
   ItemResponse,
   JobResponse,
   LocationTreeResponse,
+  ModelSuggestionResponse,
   PreferencesResponse,
   RecognizeResponse,
   ResolveResponse,
@@ -237,6 +240,76 @@ describe("dev-preview fixtures", () => {
     );
     expect(unavailable.status).toBe("unavailable");
     expect(unavailable.fallback).toBe("manual");
+  });
+
+  it("商品图准备与模型建议夹具覆盖有图/无图/AI 关闭", async () => {
+    const catalog = createPreviewCatalogApi("auto");
+    const withImage = BarcodePrepareResponse.parse(
+      (await catalog.prepare({ barcode: "6901028089296" })).data,
+    );
+    expect(withImage.imageFileId).toBeTruthy();
+    expect(withImage.width).toBeGreaterThan(0);
+
+    const withoutImage = BarcodePrepareResponse.parse(
+      (await catalog.prepare({ barcode: "6904423901187" })).data,
+    );
+    expect(withoutImage.imageFileId).toBeNull();
+    expect(withoutImage.warning).toBeTruthy();
+
+    const draftAi = createPreviewAiApi("draft");
+    const suggestion = ModelSuggestionResponse.parse(
+      (await draftAi.suggestModel({ name: "露营头灯", tags: ["户外"] })).data,
+    );
+    expect(suggestion.suggestion?.modelId).toBe("model-preview-system-box");
+    expect(suggestion.suggestion?.scope).toBe("system");
+
+    const disabledAi = createPreviewAiApi("disabled");
+    const empty = ModelSuggestionResponse.parse(
+      (await disabledAi.suggestModel({ name: "露营头灯", tags: [] })).data,
+    );
+    expect(empty.suggestion).toBeNull();
+    expect(empty.reason).toBe("tool_not_used");
+  });
+
+  it("第三方目录夹具校验 If-Match 并删除后从列表移除", async () => {
+    const catalog = createPreviewCatalogApi("auto");
+    const before = CatalogProductListResponse.parse(
+      (await catalog.listProducts({ limit: 20, scope: "third_party_cache" })).data,
+    );
+    expect(before.items.length).toBeGreaterThan(1);
+    const target = before.items[0]!;
+    const survivor = before.items[1]!;
+
+    // 缺少 If-Match 与版本不匹配都必须在写前拒绝。
+    const withoutVersion = catalog.deleteThirdPartyProduct as unknown as (
+      productId: string,
+      options?: { ifMatch?: number },
+    ) => Promise<unknown>;
+    await expect(withoutVersion(target.id, {})).rejects.toMatchObject({ status: 428 });
+    await expect(
+      catalog.deleteThirdPartyProduct(target.id, { ifMatch: target.version + 1 }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    const deleted = await catalog.deleteThirdPartyProduct(target.id, {
+      ifMatch: target.version,
+    });
+    expect(deleted.data).toBeUndefined();
+
+    const after = CatalogProductListResponse.parse(
+      (await catalog.listProducts({ limit: 20, scope: "third_party_cache" })).data,
+    );
+    expect(after.items.map((item) => item.id)).not.toContain(target.id);
+    expect(after.items.map((item) => item.id)).toContain(survivor.id);
+
+    // 第三方删除端点不接受家庭商品。
+    const family = CatalogProductListResponse.parse(
+      (await catalog.listProducts({ limit: 20, scope: "family" })).data,
+    );
+    await expect(
+      catalog.deleteThirdPartyProduct(family.items[0]!.id, {
+        ifMatch: family.items[0]!.version,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
   it("管理台统计/物品/任务/导出进度与 CSV 预览应用", async () => {

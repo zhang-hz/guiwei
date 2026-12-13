@@ -8,7 +8,7 @@ function selectProductByBarcode(
 ): Promise<CatalogProductRow | null>;
 ```
 
-按条码解析商品（家庭商品优先于系统商品；只返回 active）。
+按条码解析商品（家庭商品 → 系统商品 → 第三方永久缓存；只返回 active）。
 
 ## Parameters
 

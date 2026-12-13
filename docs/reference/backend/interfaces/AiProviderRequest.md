@@ -65,6 +65,20 @@ readonly topP?: number;
 
 ***
 
+### maxToolRounds?
+
+```ts
+readonly maxToolRounds?: number;
+```
+
+工具循环的最大轮数（缺省 1）；Provider 总调用次数不超过 `maxToolRounds + 1`。
+
+#### Remarks
+
+最后一轮只接收模型输出，不再执行工具；0 表示不执行任何工具调用。
+
+***
+
 ### messages
 
 ```ts
@@ -118,13 +132,28 @@ readonly responseSchema: Record<string, unknown> | null;
 
 ***
 
+### toolHandlers?
+
+```ts
+readonly toolHandlers?: Readonly<Record<string, (argumentsJson: string) => Promise<string>>>;
+```
+
+工具名 → 只读执行器；入参是模型生成的原始 JSON 文本，返回值是回填给模型的工具消息。
+
+#### Remarks
+
+只有同时声明在 `tools` 且在此提供 handler 的工具才会执行；handler 异常由 Provider
+转成结构化 tool 消息，不中断循环。`web.search` 由 Provider 内置执行，优先级高于同名 handler。
+
+***
+
 ### tools?
 
 ```ts
 readonly tools?: readonly LlmToolDeclaration[];
 ```
 
-可声明的工具（运行时 AI 只执行只读 `web.search`，单轮工具循环；未知工具不执行）。
+可声明的工具（运行时 AI 只执行只读工具；未知工具不执行）。
 
 #### Remarks
 

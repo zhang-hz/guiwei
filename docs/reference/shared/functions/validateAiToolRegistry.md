@@ -10,6 +10,7 @@ function validateAiToolRegistry(tools?: readonly (
   | "location.candidates"
   | "container.candidates"
   | "model.candidates"
+  | "item.model.find"
   | "location.read"
   | "inventory.read"
   | "capacity.read"
@@ -46,6 +47,7 @@ readonly (
   \| `"location.candidates"`
   \| `"container.candidates"`
   \| `"model.candidates"`
+  \| `"item.model.find"`
   \| `"location.read"`
   \| `"inventory.read"`
   \| `"capacity.read"`

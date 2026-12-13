@@ -27,7 +27,7 @@
 | ADR-112 | 拍照→模型在服务端异步处理；不生成网格模型 | 当前有效 | [模型生成](./backend/model-generation.md)、[媒体与模型](./backend/media-and-models.md) |
 | ADR-113 | 3D 资产以程序化参数模型为主，覆盖常见家庭物品 | 部分退出（覆盖目标与形状库以模型文档为准） | [模型资产](./backend/model-assets.md) |
 | ADR-114 | 库存采用剩余量 + 批次 + 流水模型 | 当前有效 | [库存与商品](./backend/inventory-and-catalog.md) |
-| ADR-115 | 扫码依赖第三方商品目录适配器，家庭自建目录优先 | 当前有效 | [库存与商品](./backend/inventory-and-catalog.md) |
+| ADR-115 | 扫码接入 ShowAPI 66-22 商品条码；家庭自建目录优先，第三方正缓存永久、未收录负缓存 7 天，管理台只读 + 硬删除 | 当前有效 | [库存与商品](./backend/inventory-and-catalog.md) |
 | ADR-116 | API 采用 REST/JSON + SSE，OpenAPI 契约 | 当前有效 | [API](./backend/api.md) |
 | ADR-117 | 前后端共享 schema 与确定性纯函数 | 当前有效 | [领域模型](./backend/domain-model.md)、[实现级详细设计](./implementation/index.md) |
 | ADR-118 | 单家庭为主，多家庭与 RLS 预留（当前不启用 RLS） | 当前有效 | [持久化](./backend/persistence.md) |
@@ -50,13 +50,13 @@
 | ADR-135 | AI 采用归位专用 Harness：单一内核 + 产品能力 Profile + DSH 工具发现 | 当前有效 | [AI Harness](./backend/ai-harness.md) |
 | ADR-136 | Harness 按 2 人规模实施：API + 单 Worker、单包、单 PostgreSQL；无事件溯源/租约/outbox | 当前有效 | [AI Harness](./backend/ai-harness.md) |
 | ADR-137 | AI 添加/补全与模型生成可联网搜索；主/备路由；用户预览确认；无扫描/GLB 参考 | 当前有效 | [AI Harness](./backend/ai-harness.md)、[模型生成](./backend/model-generation.md) |
-| ADR-138 | 首版范围按需求 §8.1 的 P0；部分能力为 P1 且不渲染入口 | 部分退出（范围以需求 §8.1 与后续范围条目为准） | [需求分析](./requirements-analysis.md) §8.1 |
+| ADR-138 | 首版范围按需求 §8.1 的 P0；部分能力为 P1 且不渲染入口 | 部分退出（范围以需求 §8.1 与范围条目为准） | [需求分析](./requirements-analysis.md) §8.1 |
 | ADR-139 | 不设儿童模式；角色为 owner/admin/editor/viewer，`child` 仅数据兼容 | 当前有效 | [认证与安全](./backend/auth-and-security.md) |
 | ADR-140 | 所有物品都可记录批次；库存型剩余量由批次汇总，取用按 FEFO 建议 | 当前有效 | [库存与商品](./backend/inventory-and-catalog.md) |
 | ADR-141 | 不做访客只读分享；访客分享列为 P1 边界 | 当前有效 | [需求分析](./requirements-analysis.md) §8.1 |
 | ADR-142 | 模型生产状态收敛：执行状态在 jobs/runs；目录发布与内容状态分列 | 部分退出（执行状态在 jobs/runs 保留；发布以当前指针语义为准） | [模型库](./backend/model-library.md)、[模型与 AI 实现](./implementation/model-and-ai.md) |
 | ADR-143 | 管理台鉴权 = 家庭 owner/admin；不设 Web ops 账号与独立域名 | 当前有效 | [认证与安全](./backend/auth-and-security.md) |
-| ADR-144 | 早期根目录领域文档合并进 backend 权威文档 | 当前有效 | [架构文档索引](./index.md) |
+| ADR-144 | 根目录领域文档合并进 backend 权威文档 | 当前有效 | [架构文档索引](./index.md) |
 | ADR-145 | 收藏按成员保存；最近搜索按成员隔离 | 当前有效 | [数据与接口契约](./implementation/data-and-api.md) |
 | ADR-146 | `jobs` 统一使用 `queued`；幂等键与去重唯一键修正 NULL 语义 | 当前有效 | [任务与事件](./backend/jobs-and-events.md) |
 | ADR-147 | SSE 只承载任务/导出/模型生成进度与终态；不做业务数据失效推送 | 当前有效 | [B/S 架构](./browser-server-architecture.md) §7.6 |
@@ -93,6 +93,7 @@
 | ADR-178 | 问题中心九类来源；严重性 `info/warning/critical`；不以任务优先级代替严重性 | 当前有效 | [问题中心](./backend/problem-center.md) |
 | ADR-179 | 非 root API 经本机受控代理提交固定运维请求；root 控制目录私有 | 当前有效 | [控制面设计](./operations/control-plane-design.md)、[运行时安全](./operations/runtime-security-design.md) |
 | ADR-180 | 用户确认但尚未创建物品的模型在用户明确放弃时释放；业务引用继续受保护 | 当前有效 | [模型管理](./backend/model-management.md) |
+| ADR-181 | AI 新建物品（拍照/条码草稿）默认预选并 best-effort 自动绑定模型；手动新建不自动选；绑定失败不回滚物品；模型生成与预览确认的绑定语义不变 | 当前有效 | [后端开发需求](./backend/requirements.md) §4.10、[AI 使用](./backend/ai-usage.md) |
 
 ## 2. 已退出当前设计的主要条目
 

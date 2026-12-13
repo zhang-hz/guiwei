@@ -12,6 +12,8 @@ import {
   AiUsageResponse,
   CompleteItemRequest,
   CompleteItemResponse,
+  ModelSuggestionRequest,
+  ModelSuggestionResponse,
   RecognizeRequest,
   RecognizeResponse,
   StorageAdviceRequest,
@@ -31,7 +33,6 @@ const draftSample = {
   packaging: null,
   tags: ['消耗品'],
   confidence: 0.92,
-  modelSuggestion: null,
   locationSuggestion: null,
   warnings: [],
 };
@@ -40,6 +41,8 @@ describe('AI 域字段对照', () => {
   it('请求/响应字段与文档一致', () => {
     expectShapeKeys(RecognizeRequest, ['fileId', 'hint']);
     expectShapeKeys(RecognizeResponse, ['mode', 'fallback', 'draft', 'usedAI']);
+    expectShapeKeys(ModelSuggestionRequest, ['name', 'category', 'tags']);
+    expectShapeKeys(ModelSuggestionResponse, ['suggestion', 'reason']);
     expectShapeKeys(CompleteItemRequest, ['itemId', 'fields']);
     expectShapeKeys(CompleteItemResponse, ['mode', 'suggestions']);
     expectShapeKeys(StorageAdviceRequest, ['scope']);
@@ -52,6 +55,53 @@ describe('AI 域样例与边界', () => {
     parseSample(RecognizeResponse, { mode: 'disabled', fallback: 'manual', draft: null, usedAI: false });
     parseSample(RecognizeResponse, { mode: 'degraded', fallback: 'manual', draft: null, usedAI: false });
     expectRejects(RecognizeResponse, [{ mode: 'draft' }]);
+  });
+
+  it('识别草稿不再携带 modelSuggestion：旧字段被剥离，模型建议由独立 DTO 承载', () => {
+    const parsed = RecognizeResponse.parse({
+      mode: 'draft',
+      fallback: null,
+      draft: { ...draftSample, modelSuggestion: { modelId: 'model-1', revision: 2 } },
+      usedAI: true,
+    });
+    expect(parsed.draft).not.toHaveProperty('modelSuggestion');
+  });
+
+  it('模型建议请求/响应：空建议带稳定原因，命中建议含服务端映射字段', () => {
+    expect(ModelSuggestionRequest.parse({ name: '煎炒锅' }).tags).toEqual([]);
+    expectRejects(ModelSuggestionRequest, [
+      { name: '' },
+      { name: '锅', tags: Array.from({ length: 21 }, () => 'x') },
+    ]);
+    parseSample(ModelSuggestionResponse, { suggestion: null, reason: 'no_candidate' });
+    parseSample(ModelSuggestionResponse, { suggestion: null, reason: 'tool_not_used' });
+    parseSample(ModelSuggestionResponse, { suggestion: null, reason: 'low_confidence' });
+    parseSample(ModelSuggestionResponse, { suggestion: null, reason: 'invalid_model' });
+    parseSample(ModelSuggestionResponse, {
+      suggestion: {
+        modelId: 'model-1',
+        modelName: '煎炒锅',
+        scope: 'system',
+        revisionDigest: 'sha256:abc',
+        confidence: 0.82,
+        reason: '名称与形态一致',
+      },
+      reason: null,
+    });
+    expectRejects(ModelSuggestionResponse, [{ suggestion: null, reason: 'unknown' }]);
+    expectRejects(ModelSuggestionResponse, [
+      {
+        suggestion: {
+          modelId: 'model-1',
+          modelName: '煎炒锅',
+          scope: 'third_party',
+          revisionDigest: 'sha256:abc',
+          confidence: 0.82,
+          reason: '作用域非法',
+        },
+        reason: null,
+      },
+    ]);
   });
 
   it('补全、收纳建议与语音边界', () => {

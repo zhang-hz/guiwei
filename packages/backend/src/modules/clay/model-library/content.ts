@@ -1,12 +1,14 @@
 /**
- * 模型库内容身份与视图派生纯函数：摘要规范化、资产清单校验、目录/详情/工作台视图组装。
+ * 模型库内容身份与视图派生函数：摘要规范化、资产清单校验、目录/详情/工作台视图组装，
+ * 以及部署级模型资产公开 URL 配置。
  *
  * 职责：把「内容身份必须由登记环境按规范化口径计算」「revision 资产清单完整」「目录/详情/工作台
- * 视图字段派生」固化为纯函数，服务层只做查询与事务编排，路由层不复制派生规则。
+ * 视图字段派生」固化为纯函数，服务层只做查询与事务编排，路由层不复制派生规则；
+ * 模型资产 URL 由 API 组合根在注册路由前配置公开基址，其余进程保持同源路径。
  *
  * 边界：不读写数据库、不访问媒体存储；不计算评价/测量语义（内容链拥有）；不做权限判定。
  *
- * 依赖方向：只依赖 `node:crypto` 与 `@guiwei/shared` 的模型库 DTO 类型。
+ * 依赖方向：只依赖 `node:crypto` 与 `@guiwei/shared`（模型库 DTO 类型与 API 基路径常量）。
  *
  * 关键不变量：
  * - `content_digest = "sha256:" + SHA-256(canonical(content))`，规范化覆盖 runtimeProfile、
@@ -20,12 +22,13 @@
  */
 import { createHash } from 'node:crypto';
 
-import type {
-  ModelAssetDigest,
-  ModelCatalogItem,
-  ModelDetailRevision,
-  ModelRevisionAsset,
-  WorkbenchModelView,
+import {
+  API_BASE_PATH,
+  type ModelAssetDigest,
+  type ModelCatalogItem,
+  type ModelDetailRevision,
+  type ModelRevisionAsset,
+  type WorkbenchModelView,
 } from '@guiwei/shared';
 
 import { assetInvalid, validationFailed } from './errors.js';
@@ -288,13 +291,41 @@ export function resolvableAssetShas(assets: readonly ModelRevisionAsset[]): read
 }
 
 /**
- * 模型资产内容地址（同源、受鉴权）。
+ * 已配置的公开模型资产基址（部署级；`undefined` 表示保持同源私有路径）。
  *
- * @param digest 内容寻址摘要。
- * @returns 形如 `/api/v1/model-assets/<sha256>` 的相对地址。
+ * @remarks 仅由 API 组合根在注册路由前配置；Worker/CLI 不读取部署 CDN 配置，避免模型资产 URL 在
+ * 无客户端消费方的进程中固化。
+ */
+let configuredModelAssetBaseUrl: string | undefined;
+
+/**
+ * 配置模型资产内容地址的公开基址（API 组合根调用）。
+ *
+ * @param baseUrl 公开 CDN 基址；`undefined` 或空字符串表示恢复同源私有路径。
+ * @remarks 尾部斜杠会归一化；本函数设置模块级不可变配置，同一进程内后续 URL 生成全部生效。
+ * API 组合根必须在注册路由前调用，测试默认不配置。
+ */
+export function configureModelAssetBaseUrl(baseUrl?: string): void {
+  const normalized = baseUrl?.trim().replace(/\/+$/u, '');
+  configuredModelAssetBaseUrl =
+    normalized === undefined || normalized === '' ? undefined : normalized;
+}
+
+/**
+ * 模型资产内容地址。
+ *
+ * @param digest 内容寻址摘要（`sha256:<hex>` 或裸 64 位十六进制）。
+ * @returns 配置公开基址时形如 `https://cdn.example/api/v1/cdn/model-assets/<sha256>`；
+ * 未配置时形如 `/api/v1/model-assets/<sha256>` 的同源私有地址。
+ * @remarks URL 不含存储路径；公开能力 URL 由 API 的 CDN 路由提供无会话只读读取。
  */
 export function modelAssetUrl(digest: string): string {
-  return `/api/v1/model-assets/${digest.startsWith('sha256:') ? digest.slice('sha256:'.length) : digest}`;
+  const sha256Hex = digest.startsWith('sha256:')
+    ? digest.slice('sha256:'.length)
+    : digest;
+  return configuredModelAssetBaseUrl === undefined
+    ? `${API_BASE_PATH}/model-assets/${sha256Hex}`
+    : `${configuredModelAssetBaseUrl}${API_BASE_PATH}/cdn/model-assets/${sha256Hex}`;
 }
 
 /**

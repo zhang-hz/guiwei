@@ -9,6 +9,7 @@ const AiToolNameSchema: ZodEnum<{
   "family.lexicon": "family.lexicon";
   "family.snapshot.read": "family.snapshot.read";
   "inventory.read": "inventory.read";
+  "item.model.find": "item.model.find";
   "item.read": "item.read";
   "location.candidates": "location.candidates";
   "location.read": "location.read";

@@ -18,15 +18,19 @@
  *
  * 维护归属：平台域后端（backend-platform）。
  */
+import { createHash } from 'node:crypto';
+
+import type { CreateUploadRequest, CreateUploadResponse, UploadContentResponse, UploadStatusResponse } from '@guiwei/shared';
+
 import type { FamilyScope } from '../../db/scope.js';
 import type { SqlExecutor } from '../../db/query.js';
 import type { UnitOfWork } from '../../db/uow.js';
 import type { AppLogger } from '../../observability/logger.js';
-import type { CreateUploadRequest, CreateUploadResponse, UploadContentResponse, UploadStatusResponse } from '@guiwei/shared';
 
 import { MediaError, isMediaError, notFound, payloadTooLarge, unsupportedFormat, uploadStateInvalid } from './errors.js';
 import type { ImageCodec } from './image-codec.js';
-import { isUploadImageMime, UPLOAD_IMAGE_MIMES } from './image-sniff.js';import { storageKeyForSha, type MediaStore } from './media-store.js';
+import { isUploadImageMime, UPLOAD_IMAGE_MIMES, type UploadImageMime } from './image-sniff.js';
+import { storageKeyForSha, type MediaStore } from './media-store.js';
 import type { QuotaService } from './quota-service.js';
 import {
   countOpenUploadSessions,
@@ -37,6 +41,7 @@ import {
   insertMediaRejectionAudit,
   markUploadSessionCompleted,
   mapUploadSessionRow,
+  selectAccessibleFile,
   selectCommittedFileBySha,
   selectUploadSession,
   selectUploadSessionForUpdate,
@@ -106,6 +111,28 @@ export interface MediaJobPort {
     tx: SqlExecutor & { readonly scope: FamilyScope | null },
     input: { readonly fileId: string; readonly familyId: string },
   ): Promise<string>;
+}
+
+/** 服务端导入图片的归档入参（已通过来源侧校验的字节）。 */
+export interface ImportImageInput {
+  /** 完整图片字节；调用方负责来源侧大小上限。 */
+  readonly bytes: Buffer;
+  /** 由文件头归一出的 MIME；必须在上传白名单内。 */
+  readonly mime: UploadImageMime;
+  /** 归档后的原始文件名（仅展示/审计）。 */
+  readonly fileName: string;
+  /** 关联请求 ID（上传审计使用）。 */
+  readonly requestId: string;
+}
+
+/** 服务端导入图片的归档结果。 */
+export interface ImportedImage {
+  /** 已提交文件 ID（同家庭内容寻址复用）。 */
+  readonly fileId: string;
+  /** 图片像素宽度。 */
+  readonly width: number;
+  /** 图片像素高度。 */
+  readonly height: number;
 }
 
 /** 上传服务构造选项。 */
@@ -579,6 +606,52 @@ export class UploadService {
   }
 
   /**
+   * 服务端导入图片：复用上传三段式归档为 `item_photo`，返回文件 ID 与像素尺寸。
+   *
+   * @param scope 家庭作用域（文件归属与内容寻址去重范围）。
+   * @param input 已校验的字节、MIME、文件名与请求 ID。
+   * @returns 已提交文件 ID 与像素宽高；同家庭相同内容复用既有文件。
+   * @throws {@link MediaError} 配额/格式/大小/存储失败；失败时尽力中止上传会话释放临时文件。
+   *
+   * @remarks 供商品图准备等「服务端来源」复用上传协议，不经过 HTTP 上传端点；
+   * 文件流与解码仍在数据库事务外执行，完成事务只写 `files`、审计与缩略图任务。
+   */
+  public async importImage(scope: FamilyScope, input: ImportImageInput): Promise<ImportedImage> {
+    const sha256Hex = createHash('sha256').update(input.bytes).digest('hex');
+    let uploadId: string | null = null;
+    try {
+      const created = await this.createUpload(
+        scope,
+        {
+          fileName: input.fileName,
+          mime: input.mime,
+          sizeBytes: input.bytes.length,
+          sha256: sha256Hex,
+          kind: 'item_photo',
+        },
+        input.requestId,
+      );
+      uploadId = created.uploadId;
+      await this.writeContent(scope, uploadId, bufferChunks(input.bytes), input.requestId);
+      const completed = await this.complete(scope, uploadId, sha256Hex, input.requestId);
+      const file = await this.uow.run(
+        scope,
+        { requestId: `media.import.committed:${completed.fileId}`, timeoutMs: 5_000 },
+        async (tx) => selectAccessibleFile(tx, completed.fileId, scope.familyId),
+      );
+      if (file === null || file.width === null || file.height === null) {
+        throw new MediaError('INTERNAL', '导入图片归档后缺少尺寸信息');
+      }
+      return { fileId: file.id, width: file.width, height: file.height };
+    } catch (error: unknown) {
+      if (uploadId !== null) {
+        await this.abort(scope, uploadId, `${input.requestId}:import-abort`).catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * 记录一次上传拒绝审计。
    *
    * 审计在业务事务之外以系统事务追加：业务事务失败会回滚，但仍需留下拒绝证据。
@@ -670,6 +743,14 @@ export class UploadService {
         status: state.displayFileId !== null && state.thumbFileId !== null ? 'ready' : state.status,
       },
     };
+  }
+}
+
+/** 把已完整读入内存的图片切成上传服务可消费的字节流。 */
+async function* bufferChunks(bytes: Buffer): AsyncGenerator<Uint8Array> {
+  const chunkSize = 64 * 1024;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    yield bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
   }
 }
 

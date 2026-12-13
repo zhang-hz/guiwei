@@ -13,6 +13,7 @@
 | 改认证、权限或上传 | [认证与安全](./auth-and-security.md) → [API](./api.md) §4 → [领域模型](./domain-model.md) §4 |
 | 改异步任务或 AI 生产 | [任务与事件](./jobs-and-events.md) → [AI 系统架构](./ai-usage.md) → [AI Harness](./ai-harness.md) |
 | 改检索或 AI 网关 | [检索与 AI](./search-and-ai.md) → [AI 接入架构](./ai-integration.md) |
+| 改扫码、条码商品或第三方目录 | [库存与商品](./inventory-and-catalog.md) §7 → [API](./api.md) → [持久化](./persistence.md) |
 | 改模型库、格式或生成 | [模型库](./model-library.md) → [模型系统](./model-system.md) → [模型格式规范](./model-format.md) → [模型生成](./model-generation.md) → [模型管理](./model-management.md) |
 | 改部署、备份或恢复 | [可观测与运维](./observability-and-ops.md) → [问题中心](./problem-center.md) |
 | 改测试或质量门禁 | [测试与质量](./testing-and-quality.md) → [自动化测试安全](../test-automation-safety.md) |
@@ -28,7 +29,7 @@
 | [domain-model.md](./domain-model.md) | 领域实体、聚合边界、不变量、状态机、生命周期 |
 | [persistence.md](./persistence.md) | 数据表、约束、索引、事务、并发、迁移、保留与备份 |
 | [database-principles.md](./database-principles.md) | 数据库定位、五条原则、迁移规则、自愈边界、文档/生成物维护 |
-| [database-invariants.md](./database-invariants.md) | 6 条数据库不变量、只读检查 SQL 映射、输出约定与执行面 |
+| [database-invariants.md](./database-invariants.md) | 7 条数据库不变量、只读检查 SQL 映射、输出约定与执行面 |
 | [migration-checklist.md](./migration-checklist.md) | 每次结构变更的 8 项检查单、破坏性变更附加项与证据口径 |
 | [schema.generated.md](./schema.generated.md) | 运行库结构快照：表、列、键、约束、索引（脚本生成，禁止手写） |
 | [api.md](./api.md) | HTTP 契约、资源与端点、错误、幂等、分页、上传、SSE、版本与兼容 |
@@ -50,7 +51,7 @@
 | [ai-integration.md](./ai-integration.md) | AI 接入架构：能力编排器、工具层、上下文/产物、运行时与生产接入、人机反馈闭环 |
 | [ai-harness.md](./ai-harness.md) | AI Harness 软件架构：API/Worker 宿主、Profile/Skill、工具契约与结果栈、运行模型、状态与恢复 |
 | [model-assets.md](./model-assets.md) | 21 个 canonical 模型（IR v2 回归基线）、工程内容库与开放覆盖度 |
-| [inventory-and-catalog.md](./inventory-and-catalog.md) | 库存/批次/有效期、出入库流水、低库存；商品目录与条码查询适配 |
+| [inventory-and-catalog.md](./inventory-and-catalog.md) | 库存/批次/有效期、出入库流水、低库存；商品目录、ShowAPI 66-22 条码查询、永久正缓存/7 天负缓存、商品图与管理台硬删除 |
 | [placement-and-capacity.md](./placement-and-capacity.md) | 结构生成、叠放布局、容量展示、结构迁移、并发控制 |
 | [observability-and-ops.md](./observability-and-ops.md) | 日志/指标/追踪、SLO 与问题检测、构建发布、备份恢复、容量规划与 runbook |
 | [problem-center.md](./problem-center.md) | 安全问题、备份、发布、迁移、健康检查与系统异常的设计契约与只读边界 |
@@ -78,7 +79,7 @@
 - 离线为**只读**；多人并发使用**乐观锁 + 冲突提示**；通知为**站内提醒**，不依赖 Web Push。
 - AI 默认开启、服务端调用、Provider 可切换；成员可用性由后台管理员配置；AI 添加/补全/收纳建议/快速找物/模型生成由服务端能力提供。
 - 模型只有一种原生内容格式：受限 Clay TSX Source 编译为 **Clay Scene IR v2**；形态表达限定为 15 类基础形状的组合与参数，不做布尔/扫掠/曲面等几何运算。开放家庭物品通过基础形状创作，21 个 canonical 模型作为风格与渲染回归基线。模型库是模型身份、revision、生产工作台、当前发布指针、目录读投影与系统模型发行链的唯一边界；系统与家庭由 `scope` 属性区分，共用同一流程；生成、评价、渲染与编译是外部端口。系统模型由管理员生产、审核与发布；家庭模型由成员生成与预览确认，确认即发布当前 revision 并绑定物品；普通成员浏览已发布内容并按精确 revision 绑定到物品。没有发布记录、目录副本或取消发布，硬删除受引用守卫约束。见[模型库](./model-library.md)。
-- 库存支持**批次与有效期**；扫码录入依赖**第三方商品目录 API**（扩展边界）并提供管理端 CRUD。
+- 库存支持**批次与有效期**；扫码录入接入 **ShowAPI 66-22 商品条码**：扫码弹窗一次逻辑查询、第三方正缓存永久、未收录负缓存 7 天，管理台只读 + 硬删除。
 
 ### 3.2 实现基线
 

@@ -71,8 +71,12 @@
 | 磁盘 | `disk_used_ratio` / `disk_inodes_used_ratio` | gauge | `mount` | 磁盘与 inode |
 | 主机 | `cpu_used_ratio` / `memory_used_ratio` / `load1` / `swap_used_ratio` | gauge | — | USE（1.7 GiB 内存需关注 swap） |
 | 存储 | `media_bytes` / `media_files` | gauge | `kind` | 照片/模型/导出增长 |
-| AI | `ai_calls_total` / `ai_cost_micros` / `ai_errors_total` / `ai_quota_used` | counter | `kind, provider, status` | 成本与可用性 |
-| 目录 | `catalog_lookups_total` / `catalog_hit_ratio` / `catalog_cache_hits` | counter/gauge | `source, result` | 命中率/降级 |
+| AI | `ai_calls_total` / `ai_cost_micros` / `ai_errors_total` / `ai_quota_used` | counter | `kind, provider, status, stage` | 成本与可用性；stage 区分草稿与模型建议 |
+| AI 工具 | `ai_tool_calls_total` / `ai_tool_duration_seconds` | counter/histogram | `tool, result` | 工具轮次、超时与无调用 |
+| 物品模型 | `item_model_bind_total` | counter | `mode, result` | 自动绑定成功率；失败不回滚物品 |
+| 目录 | `catalog_lookups_total` / `catalog_hit_ratio` / `catalog_cache_hits` | counter/gauge | `source, result, attempt` | 外呼次数、命中率与超时 |
+| 目录缓存/图片 | `catalog_cache_refresh_total` / `catalog_image_fetch_total` | counter | `result` | 图片 URL 过期刷新与商品图下载失败 |
+| 第三方目录 | `catalog_third_party_deletes_total` | counter | `result` | 管理台硬删除与审计 |
 | 模型 | `runs_total` / `runs_failed_total` / `run_stage_duration_seconds` | counter/histogram | `stage, reason` | 生成/渲染/评价阶段失败率与 Run 健康度 |
 | 渲染器 | `render_jobs_total` / `render_failures_total` / `renderer_memory_bytes` | counter/gauge | `kind` | 独立 renderer 容器健康度 |
 | 搜索 | `search_duration_seconds` / `search_zero_results_total` | histogram/counter | `mode` | 检索质量与延迟 |
@@ -125,6 +129,9 @@
 | 渲染器失败 | renderer 容器重启或渲染失败率 >10% 持续 10 分钟 | warning | §9.11 |
 | AI 供应商故障 | 熔断打开或错误率 >50% 持续 5 分钟 | warning | §9.7 |
 | 商品目录降级 | 熔断打开持续 >10 分钟 | info | 检查 provider/配置 |
+| 扫码外呼异常 | 单次逻辑查询进入第 2 次尝试后仍失败的比例 >20% 持续 15 分钟 | warning | 检查 provider/网络；确认 429/4xx 未被重试 |
+| 商品图下载失败 | `catalog_image_fetch_total{result!="ok"}` 比例 >10% 持续 15 分钟 | warning | 检查图片源地址、防护规则与大小/MIME 限制 |
+| 模型自动绑定失败 | `item_model_bind_total{result="failed"}` 比例 >10% 持续 15 分钟 | info | 检查模型可见性、当前 revision 与绑定事务 |
 | CDN 证书到期 | 剩余 <14 天 | warning（<3 天为 critical） | §9.8 |
 | 备份失败 | 任意一次备份任务失败或远端校验失败 | critical | §9.9；阻断依赖新备份的发布 |
 | 恢复演练过期 | 距上次成功演练 >100 天 | warning | 安排 `ops drill` |
@@ -269,7 +276,7 @@ VPS: ops deploy --release vX.Y.Z
 
 | 触发条件（持续 2 周以上或明确趋势） | 动作 | 不改变的契约 |
 |--------------------------------------|------|--------------|
-| 磁盘 >70% 且月度增长 >5% | 扩容数据卷/迁移媒体到对象存储（`MediaStore` S3 适配器） | 文件 ID、下载鉴权、内容寻址键 |
+| 磁盘 >70% 且月度增长 >5% | 扩容数据卷/迁移媒体到对象存储（`MediaStore` S3 适配器） | 文件 ID、公开/私有分发边界、内容寻址键 |
 | 内存持续 >80% 或 swap 持续 >50% | 先降并发/优化查询与渲染，再评估升级主机 | 进程模型、容器职责 |
 | DB >50GB 或备份窗口使 RTO 逼近 4h | 归档历史流水/审计到冷存储；评估托管 PG 或垂直扩容 | 表结构、查询契约 |
 | API CPU 长期 >70% 且 P95 超标 | 先优化查询/缓存；再把 worker 拆到独立主机 | 无状态 API、会话在 PG |

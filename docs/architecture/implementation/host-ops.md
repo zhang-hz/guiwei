@@ -86,7 +86,7 @@ infra/prod/scripts/
 | `ops-preview.sh`、`preview-seed.py` | dev 预览站点的安装/切换/终检/失败恢复、预览账号与演示数据幂等播种、只读状态汇总 | `preview`（仅 dev；构建见 `scripts/ci/preview-build.mjs`） |
 | `ops-ci.sh`、`ops-doctor.sh`、`ops-bootstrap.sh` | 旧构建 hook 转发、自检、主机初始化 | `ci`（转发）、`doctor`、`bootstrap` |
 | `redact.py` | 审计摘要/目标的文本脱敏；被 `_lib.sh` 的 `ops_audit_append` 在落盘前调用，不读取 secrets | `_lib.sh`、宿主单元测试 |
-| `cdn.sh`、`cdn-cache-rules.py`、`cdn-asset-url.py`、`cdn-verify.py` | CDN provider（生产 aliyun / dev local-simulation）、域名状态、回源 Host/SNI 与缓存规则、CDN 证书检查/签发/部署/续期、资源刷新与一致性校验；证书签发依赖服务器 ops 的宿主 Caddy 响应 ACME webroot；缓存规则表/权重校验、Functions 载荷与回读对账；入口资源引用 URL 规范化（绝对 URL 只提取路径，相对路径按基址拼接）；浏览器风格 GET 的 200/编码/缓存命中/Age/摘要与入口 HTML `no-cache` 断言 | `cdn` |
+| `cdn.sh`、`cdn-cache-rules.py`、`cdn-asset-url.py`、`cdn-verify.py` | CDN provider（生产 aliyun / dev local-simulation）、域名状态、回源 Host/SNI 与缓存规则、CDN 证书检查/签发/部署/续期、站点 `/assets/` 与公开能力 `/api/v1/cdn/` 的资源刷新与一致性校验；证书签发依赖服务器 ops 的宿主 Caddy 响应 ACME webroot；缓存规则表/权重校验、Functions 载荷与回读对账；入口资源引用 URL 规范化（绝对 URL 只提取路径，相对路径按基址拼接）；浏览器风格 GET 的 200/编码/缓存命中/Age/摘要与入口 HTML `no-cache` 断言 | `cdn` |
 
 控制面契约 `revision=5`：归档包含 `ops` 脚本、systemd 单元、compose、非密钥 env 模板与 SQL，不含入口反向代理配置；能力集合不包含 `bundle-caddyfile`（revision 4 的入口配置能力）。已安装 revision 4 的主机升级到 revision 5 时，安装器允许该次能力缩减，并按旧 `files` 清单备份、剪枝旧受管入口配置文件（旧安装路径位于 `app/infra/` 子树）；同一 revision 内仍拒绝能力缩减。目标 revision 低于已安装记录时安装器与守卫拒绝（退出 4），因此已安装 revision 5 的主机不能回退到 revision 4 控制面；应用与站点回滚默认保持当前控制面，仍可正常执行。`ops doctor` 不检查宿主 Caddy、80/443 归属或入口证书。
 
@@ -195,16 +195,16 @@ infra/prod/scripts/
 | 子命令 | 参数 | 职责与副作用 | 幂等 | 主要退出 | 审计 |
 |---|---|---|---|---|---|
 | `cdn` | `status` | 查询 CDN 域名详情：源站、CNAME 与域名状态 | 是 | 0/1/3 | 否（只读） |
-| `cdn` | `verify` | 从 `current/index.html` 解析首个带 hash 资源，经统一 URL 解析（绝对 URL 只校验协议/主机并提取路径，相对路径按 CDN 基址拼接）后，用浏览器 `Accept-Encoding` 连续 3 次 GET：断言 200 且无 `Content-Range`、后续 `X-Cache` HIT、`Age` 增长、`X-Swift-CacheTime` 为正、解压后 SHA-256 与源站一致；入口 HTML 断言 `no-cache`；回读 `path_based_ttl_set` 规则并核对权重/路径优先级，输出 `OPS_CDN_CACHE_WEIGHTS` | 是 | 0/1/3/4 | 是 |
+| `cdn` | `verify` | 从 `current/index.html` 解析首个带 hash 资源，经统一 URL 解析（绝对 URL 只校验协议/主机并提取路径，相对路径按 CDN 基址拼接）后，用浏览器 `Accept-Encoding` 连续 3 次 GET：断言 200 且无 `Content-Range`、后续 `X-Cache` HIT、`Age` 增长、`X-Swift-CacheTime` 为正、解压后 SHA-256 与源站一致；入口 HTML 断言 `no-cache`；回读 `path_based_ttl_set` 规则并核对权重/路径优先级，输出 `OPS_CDN_CACHE_WEIGHTS`；本地模拟同时校验 `/api/v1/cdn/` 规则存在，生产验收以入口首个 `/assets/**` 摘要为内容样本，公开媒体/模型资产不硬编码样本、只回读缓存规则 | 是 | 0/1/3/4 | 是 |
 | `cdn` | `set-origin` | 回源改为 HTTPS:443，回源 Host 与回源 SNI 均设为主站域名；成组更新后做一次回源自检（资源引用先经统一解析，再按 HTTP 请求 CDN） | 是 | 0/1/3 | 是 |
-| `cdn` | `set-cache` | 按路径设置缓存 TTL 与权重：`/assets/*` 一年 immutable，入口/`sw.js`/挑战路径 0，`/static/*` 一天，其余 0；具体路径权重高于兜底 `/`。写入前回读对账，一致时 0 变更；写入后轮询回读核对，存在未受管或重复规则时拒绝写入 | 是（规则一致时不写） | 0/1/3 | 是 |
+| `cdn` | `set-cache` | 按路径设置缓存 TTL 与权重：`/assets/` 一年 immutable（权重 99），`/api/v1/cdn/` 一年 immutable（权重 98），入口/`sw.js`/挑战路径 0，`/static/` 一天，其余 0；具体路径权重高于兜底 `/`。写入前回读对账，一致时 0 变更；写入后轮询回读核对，存在未受管或重复规则时拒绝写入 | 是（规则一致时不写） | 0/1/3 | 是 |
 | `cdn` | `cert-status` | 只读检查 CDN 证书有效期与自动续期状态；不检查入口证书，不强制续期、不上传证书 | 是 | 0/1/3/4 | 否（只读） |
 | `cdn` | `cert-issue` / `cert-deploy` / `cert-renew` | 经服务器 ops 宿主 Caddy 响应的 webroot 签发 CDN 证书、上传并启用 HTTPS、续期后重新部署；证书文件不进入仓库与日志 | 是 | 0/1/3/4 | 是 |
-| `cdn` | `refresh <url...>` | 提交指定站点资源的 CDN 刷新；拒绝空参数与任意域名 | 是（重复提交等价） | 0/1/2/4 | 是 |
+| `cdn` | `refresh <url...>` | 提交 CDN 域名下 `https://<cdn>/assets/...` 或 `https://<cdn>/api/v1/cdn/...` 完整 URL 的刷新；拒绝空参数、其它域名/路径、query/fragment、上跳与重复斜杠；用于站点资源与已删除媒体/模型资产的边缘失效 | 是（重复提交等价） | 0/1/2/4 | 是 |
 
-约束：`cdn` 的 `verify`/`set-origin`/`set-cache`/`cert-*`/`refresh` 在退出时写一条脱敏审计（成功与失败；只读 `status`/`cert-status` 不写），摘要只含 provider 与退出码。`cdn` 只操作 CDN 域名配置，不删除域名、不改 DNS；凭据只从 root-only secrets 读取，不打印访问密钥；`set-origin` 的源站端口、回源 Host 与回源 SNI 必须成组更新，缺失 SNI 时 HTTPS 回源会因握手无 SNI 失败。入口资源引用由 `cdn-asset-url.py` 统一解析：只接受 `/assets/**` 与同协议的绝对 URL；绝对 URL 不再拼接 CDN 域名，跨主机/跨协议、query/fragment、显式端口、空值与路径穿越一律 fail-closed；`verify` 与回源自检复用同一规则。`verify` 的浏览器 GET 断言覆盖 br/gzip 编码变体与缓存命中：HEAD、identity 或首次 MISS 都不能作为通过证据；206/`Content-Range`、未命中、`Age` 不增长、缺少 `X-Swift-CacheTime`、摘要不一致或入口 HTML 非 `no-cache` 均失败，并输出 URL、尝试序号与关键响应头。CDN 配置与证书状态进入 `status` 投影。未启用 CDN 的环境（dev）由 local-simulation provider 处理只读动作：`status` 输出本地配置与能力摘要，`verify` 校验站点 `/assets/**` 内容 hash 与缓存 profile 并记录摘要幂等性，`cert-status` 只写未启用 CDN 的明确状态，不读取开发入口证书；`set-*`/`cert-issue`/`cert-deploy`/`cert-renew`/`refresh` 返回前置条件（退出 4），不访问生产 CDN、不伪造成功。生产 provider 为 `aliyun`，其凭据、域名、回源、缓存与回切需在公网环境验证。
+约束：`cdn` 的 `verify`/`set-origin`/`set-cache`/`cert-*`/`refresh` 在退出时写一条脱敏审计（成功与失败；只读 `status`/`cert-status` 不写），摘要只含 provider 与退出码。`cdn` 只操作 CDN 域名配置，不删除域名、不改 DNS；凭据只从 root-only secrets 读取，不打印访问密钥；`set-origin` 的源站端口、回源 Host 与回源 SNI 必须成组更新，缺失 SNI 时 HTTPS 回源会因握手无 SNI 失败。入口资源引用由 `cdn-asset-url.py` 统一解析：只接受 `/assets/**` 与同协议的绝对 URL；绝对 URL 不再拼接 CDN 域名，跨主机/跨协议、query/fragment、显式端口、空值与路径穿越一律 fail-closed；`verify` 与回源自检复用同一规则。`refresh` 的参数另按 CDN 域名下 `https://<cdn>/assets/` 与 `https://<cdn>/api/v1/cdn/` 完整 URL 校验，拒绝 query/fragment、上跳、重复斜杠与非法字符，不复用入口资源解析。公开能力 URL 删除后的边缘失效由 `refresh` 完成；传播完成前边缘仍可能返回旧副本，源站已按 404 处理。`verify` 的浏览器 GET 断言覆盖 br/gzip 编码变体与缓存命中：HEAD、identity 或首次 MISS 都不能作为通过证据；206/`Content-Range`、未命中、`Age` 不增长、缺少 `X-Swift-CacheTime`、摘要不一致或入口 HTML 非 `no-cache` 均失败，并输出 URL、尝试序号与关键响应头。CDN 配置与证书状态进入 `status` 投影。未启用 CDN 的环境（dev）由 local-simulation provider 处理只读动作：`status` 输出本地配置与能力摘要，`verify` 校验站点 `/assets/**` 内容 hash 与缓存 profile 并记录摘要幂等性，`cert-status` 只写未启用 CDN 的明确状态，不读取开发入口证书；`set-*`/`cert-issue`/`cert-deploy`/`cert-renew`/`refresh` 返回前置条件（退出 4），不访问生产 CDN、不伪造成功。生产 provider 为 `aliyun`，其凭据、域名、回源、缓存与回切需在公网环境验证。
 
-缓存规则权重：`path_based_ttl_set` 的权重取 1–99，数值越大优先级越高，不是规则顺序；具体路径必须高于兜底 `/`，更长路径必须高于其路径前缀。规则表、权重校验、Functions 载荷与回读对账统一由 `cdn-cache-rules.py` 维护，`cdn.sh` 不保留第二份权重；`set-cache` 在写入前对账、写入后轮询回读，`verify` 把规则回读纳入失败门禁。配置档案 `cacheRules` 含权重，`ops/cdn.json` 的 `lastAction.detail` 记录权重摘要，供审计复核。
+缓存规则权重：`path_based_ttl_set` 的权重取 1–99，数值越大优先级越高，不是规则顺序；具体路径必须高于兜底 `/`，更长路径必须高于其路径前缀。规则表、权重校验、Functions 载荷与回读对账统一由 `cdn-cache-rules.py` 维护，`cdn.sh` 不保留第二份权重；`set-cache` 在写入前对账、写入后轮询回读，`verify` 把规则回读纳入失败门禁。配置档案 `assetScope`、`mediaScope` 与 `cacheRules`（含权重）写入 `ops/cdn.json`，`lastAction.detail` 记录权重摘要，供审计复核。
 
 ## 5. 状态、历史与审计文件
 

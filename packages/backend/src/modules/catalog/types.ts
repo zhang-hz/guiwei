@@ -2,7 +2,11 @@
  * 商品目录模块内部类型：数据库行映射、条码制式与查询/写入参数。
  *
  * 职责：把 `catalog_products`/`product_barcodes` 行映射为共享 `CatalogProduct` DTO（唯一对外契约
- * 来自 `@guiwei/shared`，本文件不定义第二套 DTO）；提供条码格式判定（EAN-8/13、UPC-A/E）。
+ * 来自 `@guiwei/shared`，本文件不定义第二套 DTO）；提供条码格式判定（EAN-8/13、UPC-A/E）；
+ * 承载第三方正缓存 upsert 与负缓存读写所需的内部字段。
+ *
+ * 边界：`source_image_url`/`source_image_fetched_at` 只在本模块与商品图准备路径内使用，
+ * 不进入 `CatalogProduct` DTO；本文件不实现第三方 HTTP 协议。
  *
  * 权威文档：`data-and-api.md` §7.8、§4.5（catalog_products/product_barcodes）；`inventory-and-catalog.md` §7。
  *
@@ -10,13 +14,15 @@
  */
 import type { CatalogProduct } from '@guiwei/shared';
 
-/** `catalog_products` 查询行（含聚合条码）。 */
+/** `catalog_products` 查询行（含聚合条码与服务端内部源图字段）。 */
 export interface CatalogProductRow {
   readonly id: string;
   readonly scope: 'system' | 'family' | 'third_party_cache';
   readonly family_id: string | null;
   readonly name: string;
   readonly brand: string | null;
+  readonly manufacturer: string | null;
+  readonly description: string | null;
   readonly category: string | null;
   readonly specs: unknown;
   readonly packaging: unknown;
@@ -25,6 +31,9 @@ export interface CatalogProductRow {
   readonly suggested_stock: string | number | null;
   readonly suggested_place: string | null;
   readonly tags: string[] | null;
+  readonly source_ref: string | null;
+  readonly source_image_url: string | null;
+  readonly source_image_fetched_at: Date | null;
   readonly status: 'active' | 'deprecated' | 'merged';
   readonly merged_into_id: string | null;
   readonly version: number;
@@ -81,6 +90,8 @@ export function toCatalogProduct(row: CatalogProductRow): CatalogProduct {
     scope: row.scope,
     name: row.name,
     brand: row.brand,
+    manufacturer: row.manufacturer,
+    description: row.description,
     category: row.category,
     specs: toSpecs(row.specs),
     packaging: (row.packaging ?? null) as CatalogProduct['packaging'],
@@ -109,6 +120,8 @@ export interface CatalogListQuery {
 export interface FamilyProductFields {
   readonly name: string;
   readonly brand?: string | null | undefined;
+  readonly manufacturer?: string | null | undefined;
+  readonly description?: string | null | undefined;
   readonly category?: string | null | undefined;
   readonly specs?: readonly CatalogSpec[] | undefined;
   readonly packaging?: unknown;
@@ -118,4 +131,28 @@ export interface FamilyProductFields {
   readonly suggestedPlace?: string | null | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly barcode?: string | null | undefined;
+}
+
+/** 第三方正缓存写入字段（已完成 provider 归一，不含源图下载结果）。 */
+export interface ThirdPartyProductFields {
+  /** 来源键，固定为 `showapi:<barcode>`。 */
+  readonly sourceRef: string;
+  /** 条码（写入 `product_barcodes`）。 */
+  readonly barcode: string;
+  readonly name: string;
+  readonly brand: string | null;
+  readonly manufacturer: string | null;
+  readonly description: string | null;
+  readonly category: string | null;
+  readonly specs: readonly CatalogSpec[];
+  /** 服务端内部源图地址；不进入客户端 DTO。 */
+  readonly sourceImageUrl: string | null;
+  /** 源图 URL 取得时间；无图时为 null。 */
+  readonly sourceImageFetchedAt: Date | null;
+}
+
+/** 未收录负缓存行（`catalog_lookup_cache`）。 */
+export interface NegativeCacheRow {
+  readonly payload: unknown;
+  readonly expires_at: Date;
 }

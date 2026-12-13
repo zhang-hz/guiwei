@@ -4,7 +4,7 @@
  * 职责：为 Harness、API、Worker、前端与管理台提供**唯一的工具名/命名空间/副作用/保留策略**定义，
  * 替换各包内的字符串投影；工具实现仍由领域模块注册，本文件只定义静态契约。
  *
- * 权威文档：`docs/architecture/implementation/model-and-ai.md` §3.4（工具契约与结果栈）与
+ * 权威文档：`docs/architecture/implementation/model-and-ai.md` §3.2/§3.4（工具契约与结果栈）与
  * `docs/architecture/backend/ai-harness.md` §10（工具契约与结果；§10.2 命名空间、§10.3 结果栈）；
  * 边界：`docs/architecture/backend/ai-usage.md`、`ai-integration.md` §5。
  *
@@ -94,6 +94,64 @@ export function isRegistrableSideEffect(effect: AiToolSideEffect): boolean {
   return effect !== 'publish';
 }
 
+/** 物品 AI 模型检索工具名（只读、`shared.read`；与旧注册名 `model.candidates` 并存）。 */
+export const ITEM_MODEL_FIND_TOOL_NAME = 'item.model.find';
+
+/** 物品 AI 模型检索工具对模型可见的用途说明（进入 Provider 工具声明）。 */
+export const ITEM_MODEL_FIND_TOOL_DESCRIPTION =
+  '在本次请求可见模型索引中检索候选模型，返回短码、名称、简介与标签；一次提交多个互补查询，候选去重后按相关度返回。';
+
+/**
+ * `item.model.find` 输入契约。
+ *
+ * @remarks `queries` 是同一物品的互补检索词（名称、别名、材质/形态等），服务端合并去重；
+ * `limit` 是合并后的候选总量上限，缺省由调用方选择默认值。
+ */
+export const ItemModelFindInput = z.strictObject({
+  /** 互补检索词（1–3 个，每个 1–100 字符）。 */
+  queries: z.array(z.string().trim().min(1).max(100)).min(1).max(3),
+  /** 合并去重后的候选返回上限（1–10）。 */
+  limit: z.number().int().min(1).max(10).optional(),
+});
+/** {@link ItemModelFindInput} 的 TypeScript 类型。 */
+export type ItemModelFindInput = z.infer<typeof ItemModelFindInput>;
+
+/** `item.model.find` 候选：短码 + 模型公开元数据摘要。 */
+export const ItemModelFindCandidate = z.strictObject({
+  /** 本次请求内有效的模型短码（`M001` 起）。 */
+  code: z.string().regex(/^M\d{3}$/u),
+  /** 模型展示名（1–80 字符）。 */
+  name: z.string().min(1).max(80),
+  /** 模型简介（截断到 200 字符；无简介为空串）。 */
+  description: z.string().max(200),
+  /** 模型标签。 */
+  tags: z.array(z.string().max(32)).max(20),
+});
+/** {@link ItemModelFindCandidate} 的 TypeScript 类型。 */
+export type ItemModelFindCandidate = z.infer<typeof ItemModelFindCandidate>;
+
+/** `item.model.find` 输出契约；不包含分类、作用域与尺寸。 */
+export const ItemModelFindOutput = z.strictObject({
+  /** 候选列表（服务端已合并去重并按相关度排序）。 */
+  candidates: z.array(ItemModelFindCandidate).max(10),
+});
+/** {@link ItemModelFindOutput} 的 TypeScript 类型。 */
+export type ItemModelFindOutput = z.infer<typeof ItemModelFindOutput>;
+
+/**
+ * `item.model.find` 输入 JSON Schema（Provider 工具声明）。
+ *
+ * @remarks 由共享 Zod schema 派生，避免工具声明与运行时校验出现第二套字段定义。
+ */
+export const ITEM_MODEL_FIND_INPUT_JSON_SCHEMA: Readonly<Record<string, unknown>> = (() => {
+  const schema = z.toJSONSchema(ItemModelFindInput, { io: 'input', target: 'draft-2020-12' }) as Record<
+    string,
+    unknown
+  >;
+  delete schema.$schema;
+  return Object.freeze(schema);
+})();
+
 /** 工具结果保留策略（仅影响模型上下文，不改变 canonical value）。 */
 export const AiToolRetentionSchema = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('none') }),
@@ -154,6 +212,7 @@ export const AI_TOOL_NAMES = [
   'location.candidates',
   'container.candidates',
   'model.candidates',
+  'item.model.find',
   'location.read',
   'inventory.read',
   'capacity.read',
@@ -207,7 +266,8 @@ export const AI_TOOL_REGISTRY: Readonly<Record<AiToolName, AiToolDefinition>> = 
   'catalog.candidates': { name: 'catalog.candidates', namespace: 'shared.read', sideEffect: 'read', summary: '目录/分类候选查询' },
   'location.candidates': { name: 'location.candidates', namespace: 'shared.read', sideEffect: 'read', summary: '位置候选（房间/柜体/格位）' },
   'container.candidates': { name: 'container.candidates', namespace: 'shared.read', sideEffect: 'read', summary: '收纳盒候选' },
-  'model.candidates': { name: 'model.candidates', namespace: 'shared.read', sideEffect: 'read', summary: '模型候选与默认参数' },
+  'model.candidates': { name: 'model.candidates', namespace: 'shared.read', sideEffect: 'read', summary: '模型候选与默认参数（旧注册名，不进入 ai.add_item 运行时白名单）' },
+  'item.model.find': { name: 'item.model.find', namespace: 'shared.read', sideEffect: 'read', summary: '请求内模型索引检索（短码/名称/简介/标签；不含分类/作用域/尺寸）' },
   'location.read': { name: 'location.read', namespace: 'shared.read', sideEffect: 'read', summary: '位置树/格位容量只读' },
   'inventory.read': { name: 'inventory.read', namespace: 'shared.read', sideEffect: 'read', summary: '库存/批次只读摘要' },
   'capacity.read': { name: 'capacity.read', namespace: 'shared.read', sideEffect: 'read', summary: '容量展示值只读（不裁决写入）' },

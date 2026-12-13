@@ -40,6 +40,9 @@ describe('loadConfig', () => {
     expect(config.authSecurity.lockBaseSeconds).toBe(30);
     expect(config.authSecurity.lockMaxSeconds).toBe(900);
     expect(config.observability.logLevel).toBe('info');
+    expect(config.catalog.enabled).toBe(true);
+    expect(config.catalog.baseUrl).toBe('https://route.showapi.com/66-22');
+    expect(config.catalog.apiKey).toBeUndefined();
     expect(config.jobs.pollIntervalMs).toBe(500);
     expect(config.models.workerConcurrency).toBe(1);
     expect(config.search.embeddingEnabled).toBe(false);
@@ -165,6 +168,28 @@ describe('loadConfig', () => {
     for (const expected of ['DATABASE_URL', 'AI_API_KEY', 'AI_PRIMARY_API_KEY', 'tokenHash', 'authorization']) {
       expect(LOG_REDACT_PATHS).toContain(expected);
       expect(redactPaths).toContain(expected);
+    }
+  });
+
+  it('CDN_BASE_URL 默认未配置；空字符串视为未配置，尾部斜杠归一化', () => {
+    expect(loadConfig(apiEnv()).cdnBaseUrl).toBeUndefined();
+    expect(loadConfig(apiEnv({ CDN_BASE_URL: '' })).cdnBaseUrl).toBeUndefined();
+    expect(loadConfig(apiEnv({ CDN_BASE_URL: '   ' })).cdnBaseUrl).toBeUndefined();
+    expect(
+      loadConfig(apiEnv({ CDN_BASE_URL: 'https://cdn.abcde.example.invalid/' })).cdnBaseUrl,
+    ).toBe('https://cdn.abcde.example.invalid');
+  });
+
+  it('CDN_BASE_URL 只接受无 path/query/fragment/凭据的 http(s) 绝对 origin', () => {
+    for (const invalid of [
+      'ftp://cdn.example.test',
+      'cdn.example.test',
+      'https://cdn.example.test/prefix',
+      'https://cdn.example.test?version=1',
+      'https://cdn.example.test#fragment',
+      'https://user:pass@cdn.example.test',
+    ]) {
+      expect(() => loadConfig(apiEnv({ CDN_BASE_URL: invalid })), invalid).toThrow(/CDN_BASE_URL/);
     }
   });
 

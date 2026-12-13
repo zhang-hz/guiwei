@@ -129,3 +129,26 @@ describe('配置：任务兜底超时', () => {
     expect(() => loadConfig(baseEnv({ JOB_TIMEOUT_MS: 'not-a-number' }), 'api')).toThrow();
   });
 });
+
+describe('配置：公开 CDN 基址', () => {
+  it('默认未配置；空值视为未配置；origin 尾斜杠归一化', () => {
+    expect(loadConfig(baseEnv(), 'api').cdnBaseUrl).toBeUndefined();
+    expect(loadConfig(baseEnv({ CDN_BASE_URL: '' }), 'api').cdnBaseUrl).toBeUndefined();
+    expect(
+      loadConfig(baseEnv({ CDN_BASE_URL: 'https://cdn.example.test/' }), 'api').cdnBaseUrl,
+    ).toBe('https://cdn.example.test');
+  });
+
+  it('拒绝非 http(s)、带 path/query/fragment/凭据的基址', () => {
+    for (const invalid of [
+      'ftp://cdn.example.test',
+      'cdn.example.test',
+      'https://cdn.example.test/prefix',
+      'https://cdn.example.test?version=1',
+      'https://cdn.example.test#fragment',
+      'https://user:pass@cdn.example.test',
+    ]) {
+      expect(() => loadConfig(baseEnv({ CDN_BASE_URL: invalid }), 'api')).toThrow(/CDN_BASE_URL/);
+    }
+  });
+});

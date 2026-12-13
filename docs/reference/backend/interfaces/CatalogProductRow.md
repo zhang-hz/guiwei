@@ -1,6 +1,6 @@
 # Interface: CatalogProductRow
 
-`catalog_products` 查询行（含聚合条码）。
+`catalog_products` 查询行（含聚合条码与服务端内部源图字段）。
 
 ## Properties
 
@@ -36,6 +36,14 @@ readonly color: string | null;
 
 ***
 
+### description
+
+```ts
+readonly description: string | null;
+```
+
+***
+
 ### family\_id
 
 ```ts
@@ -48,6 +56,14 @@ readonly family_id: string | null;
 
 ```ts
 readonly id: string;
+```
+
+***
+
+### manufacturer
+
+```ts
+readonly manufacturer: string | null;
 ```
 
 ***
@@ -88,6 +104,30 @@ readonly scope: "family" | "system" | "third_party_cache";
 
 ```ts
 readonly size_cm: unknown;
+```
+
+***
+
+### source\_image\_fetched\_at
+
+```ts
+readonly source_image_fetched_at: Date | null;
+```
+
+***
+
+### source\_image\_url
+
+```ts
+readonly source_image_url: string | null;
+```
+
+***
+
+### source\_ref
+
+```ts
+readonly source_ref: string | null;
 ```
 
 ***

@@ -9,10 +9,6 @@ const RecognizedDraft: ZodObject<{
      cabinetId: ZodNullable<ZodString>;
      roomId: ZodNullable<ZodString>;
   }, $strip>>;
-  modelSuggestion: ZodNullable<ZodObject<{
-     modelId: ZodString;
-     revision: ZodNumber;
-  }, $strip>>;
   name: ZodNullable<ZodString>;
   packaging: ZodNullable<ZodObject<{
      base: ZodString;

@@ -374,13 +374,15 @@ help_cdn() {
   verify                     比对 CDN 与源站的站点资源摘要、CORS 与缓存头；dev 做本地模拟校验
   cert-status                只读检查证书有效期与自动续期状态（不强制续期）
   set-origin                 回源改为 HTTPS:443，回源 Host/SNI 成组更新
-  set-cache                  按路径设置缓存 TTL（/assets/* 一年 immutable）
+  set-cache                  按路径设置缓存 TTL（/assets/* 与 /api/v1/cdn/* 一年 immutable）
   cert-issue                 申请并安装 CDN 证书
   cert-deploy                上传并启用证书
   cert-renew                 续期并重新部署证书（生产；dev 返回前置条件）
-  refresh <url...>           刷新指定站点资源（仅 CDN 域名下的 /assets/ 资源）
+  refresh <url...>           刷新 CDN 域名下 /assets/ 或 /api/v1/cdn/ 的资源（完整 URL）
 
 约束：不改 DNS、不删除域名；凭据只从 root-only secrets 读取，不打印。
+refresh 只接受 https://<CDN 域名>/assets/ 与 /api/v1/cdn/ 下的资源 URL；其它路径、空白、
+上跳片段、query/fragment 按用法错误拒绝。
 dev 未启用 CDN/无凭据时，只读动作返回本地模拟摘要并以 exit 0 标明未验证生产；配置变更
 返回 exit 4 前置条件，不伪造生产成功。生产 CDN 状态/凭据在 Step 3 验证。
 退出码：0 成功；1 失败；2 用法；3 环境/权限拒绝；4 CDN 未配置/凭据或依赖不可用
@@ -616,6 +618,26 @@ has_flag() {
     [ "$arg" = "$target" ] && return 0
   done
   return 1
+}
+
+# `ops cdn refresh` 的 URL 白名单：只接受 CDN 域名下已配置长缓存的资源。
+# 站点静态资源与公开媒体/模型资产同属 CDN 分发面，但其它源站路径（含私有媒体路由）
+# 不得进入云厂商刷新调用；query/fragment、反斜杠与重复斜杠会改变 CDN 对象身份，
+# 空白与 `..` 属于非法输入，全部拒绝。
+cdn_refresh_url_allowed() {
+  local url="$1" path
+  case "$url" in
+    "https://$OPS_ENV_CDN_DOMAIN"/*) path="${url#"https://$OPS_ENV_CDN_DOMAIN"}" ;;
+    *) return 1 ;;
+  esac
+  case "$path" in
+    /assets/*|/api/v1/cdn/*) : ;;
+    *) return 1 ;;
+  esac
+  case "$path" in
+    *[[:space:]]*|*..*|*\\*|*[?]*|*[#]*|*//*|*%2[Ee]*|*%2[Ff]*|*%5[Cc]*) return 1 ;;
+  esac
+  return 0
 }
 
 require_tag() {
@@ -1195,13 +1217,8 @@ case "$CMD" in
     # 不在此处按环境拒绝，否则无法在 dev 验证命令面与参数校验。
     if [ "$CDN_ACTION" = "refresh" ] && [ "$OPS_ENV_CDN_ENABLED" = "1" ]; then
       for url in "$@"; do
-        case "$url" in
-          "https://$OPS_ENV_CDN_DOMAIN/assets/"*) : ;;
-          *) usage_error "cdn refresh 只接受 https://$OPS_ENV_CDN_DOMAIN/assets/ 下的资源 URL" cdn ;;
-        esac
-        case "$url" in
-          *[[:space:]]*|*..*) usage_error "cdn refresh URL 含非法字符" cdn ;;
-        esac
+        cdn_refresh_url_allowed "$url" \
+          || usage_error "cdn refresh 只接受 https://$OPS_ENV_CDN_DOMAIN/assets/ 或 /api/v1/cdn/ 下的资源 URL" cdn
       done
     fi
     exec bash "$SCRIPT_DIR/cdn.sh" "$CDN_ACTION" "$@"

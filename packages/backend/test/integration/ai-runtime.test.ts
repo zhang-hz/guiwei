@@ -209,7 +209,6 @@ function recognizeSuccessResponse(): FakeTransportResponse {
     packaging: null,
     tags: ['收纳', '测试'],
     confidence: 0.91,
-    modelSuggestion: null,
     locationSuggestion: null,
     warnings: [],
   });

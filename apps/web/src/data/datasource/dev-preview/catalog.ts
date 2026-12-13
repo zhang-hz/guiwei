@@ -5,14 +5,19 @@
  * - 命中（hit）→ 结果卡 → 跳转创建；
  * - 未收录（miss）→ 手动填写；
  * - 目录不可用（unavailable，`?catalog=unavailable`）→ 手动兜底；
- * - 家庭商品新建/编辑/停用（管理台商品目录）。
+ * - 商品图准备（prepare）→ 有图/无图两种条码交接；
+ * - 家庭商品新建/编辑/停用（管理台商品目录）；
+ * - 第三方目录只读与缓存删除（管理台商品目录）。
  *
- * 边界：条码只做精确匹配；不实现第三方目录、缓存与商品合并。写状态只存在当前会话。
+ * 边界：条码只做精确匹配；第三方目录使用会话内夹具演示只读与删除，不实现 ShowAPI、缓存刷新
+ * 或商品合并。写状态只存在当前会话。
  */
 import {
+  BarcodePrepareResponse,
   CatalogProductListResponse,
   CatalogProductResponse,
   ResolveResponse,
+  type BarcodePrepareRequest,
   type CatalogProduct,
   type CatalogProductsQuery,
   type FamilyProductPatchRequest,
@@ -25,13 +30,15 @@ import type { CatalogApi } from "../types";
 /** 商品目录预览模拟状态。 */
 export type PreviewCatalogMode = "auto" | "miss" | "unavailable";
 
-/** 三个演示商品：条码与 P0 种子目录一致，便于手工联调。 */
+/** 演示商品：系统与家庭条目对齐 P0 种子目录，第三方条目演示缓存删除。 */
 const PRODUCTS: CatalogProduct[] = [
   {
     id: "product-preview-lamp",
     scope: "system",
     name: "山力士露营头灯",
     brand: "山力士",
+    manufacturer: null,
+    description: null,
     category: "户外 / 照明",
     specs: [
       { label: "亮度", value: "400lm" },
@@ -53,6 +60,8 @@ const PRODUCTS: CatalogProduct[] = [
     scope: "system",
     name: "旅行保温杯",
     brand: "膳魔师",
+    manufacturer: null,
+    description: null,
     category: "厨房 / 饮用",
     specs: [{ label: "容量", value: "500ml" }],
     packaging: null,
@@ -71,6 +80,8 @@ const PRODUCTS: CatalogProduct[] = [
     scope: "system",
     name: "USB-C 编织数据线",
     brand: "绿联",
+    manufacturer: null,
+    description: null,
     category: "数码 / 线材",
     specs: [{ label: "长度", value: "1m" }],
     packaging: null,
@@ -89,6 +100,8 @@ const PRODUCTS: CatalogProduct[] = [
     scope: "family",
     name: "家庭装透明胶带",
     brand: "得力",
+    manufacturer: null,
+    description: null,
     category: "文具 / 耗材",
     specs: [{ label: "宽度", value: "18mm" }],
     packaging: null,
@@ -102,16 +115,72 @@ const PRODUCTS: CatalogProduct[] = [
     mergedIntoId: null,
     version: 2,
   },
+  {
+    id: "product-preview-third-party-coffee",
+    scope: "third_party_cache",
+    name: "冷萃咖啡液",
+    brand: "永璞",
+    manufacturer: "上海永璞文化创意有限公司",
+    description: "即饮冷萃咖啡液，常温保存。",
+    category: "食品 / 饮品",
+    specs: [{ label: "规格", value: "10 条" }],
+    packaging: null,
+    color: null,
+    sizeCm: null,
+    suggestedStock: null,
+    suggestedPlace: null,
+    tags: ["咖啡", "即饮"],
+    barcodes: ["6900000000017"],
+    status: "active",
+    mergedIntoId: null,
+    version: 3,
+  },
+  {
+    id: "product-preview-third-party-tissue",
+    scope: "third_party_cache",
+    name: "原生木浆抽纸",
+    brand: "维达",
+    manufacturer: "维达纸业（中国）有限公司",
+    description: null,
+    category: "纸品",
+    specs: [{ label: "规格", value: "3 层 100 抽" }],
+    packaging: null,
+    color: null,
+    sizeCm: null,
+    suggestedStock: null,
+    suggestedPlace: null,
+    tags: ["纸品"],
+    barcodes: ["6900000000024"],
+    status: "active",
+    mergedIntoId: null,
+    version: 2,
+  },
 ];
+
+/** 预览商品图：有图条目演示「商品图末位照片」，未列出的条目演示无图降级。 */
+const PRODUCT_IMAGES: Record<string, { fileId: string; width: number; height: number }> = {
+  "product-preview-lamp": {
+    fileId: "file-preview-product-lamp",
+    width: 800,
+    height: 800,
+  },
+  "product-preview-third-party-coffee": {
+    fileId: "file-preview-product-coffee",
+    width: 960,
+    height: 960,
+  },
+};
 
 /** 创建预览目录端口。 */
 export function createPreviewCatalogApi(mode: PreviewCatalogMode): Pick<
   CatalogApi,
   | "resolve"
+  | "prepare"
   | "listProducts"
   | "createFamilyProduct"
   | "patchFamilyProduct"
   | "deprecateFamilyProduct"
+  | "deleteThirdPartyProduct"
 > {
   let products = PRODUCTS.map((product) => ({ ...product }));
   let sequence = 0;
@@ -142,6 +211,21 @@ export function createPreviewCatalogApi(mode: PreviewCatalogMode): Pick<
     if (version !== null && version !== product.version) {
       throw new AppError({ code: "CONFLICT", status: 409, title: "商品已被其他成员修改" });
     }
+  };
+
+  /** 删除前的版本必填校验：与真实端点一致，缺失 If-Match 返回 428。 */
+  const requireVersion = (options: {
+    ifMatch?: number | string | null;
+  }): number => {
+    const version = versionOf(options);
+    if (version === null) {
+      throw new AppError({
+        code: "PRECONDITION_REQUIRED",
+        status: 428,
+        title: "缺少商品版本",
+      });
+    }
+    return version;
   };
 
   return {
@@ -175,6 +259,50 @@ export function createPreviewCatalogApi(mode: PreviewCatalogMode): Pick<
       };
     },
 
+    async prepare(input: BarcodePrepareRequest) {
+      const barcode = input.barcode.trim();
+      const product =
+        mode === "auto" ? products.find((entry) => entry.barcodes.includes(barcode)) : undefined;
+      if (!product) {
+        return {
+          data: BarcodePrepareResponse.parse({
+            barcode,
+            imageFileId: null,
+            width: null,
+            height: null,
+            warning: "商品图没能下载，仍可保存",
+          }),
+          etag: null,
+          replayed: false,
+        };
+      }
+      const image = PRODUCT_IMAGES[product.id];
+      if (!image) {
+        return {
+          data: BarcodePrepareResponse.parse({
+            barcode,
+            imageFileId: null,
+            width: null,
+            height: null,
+            warning: "这条商品没有可用的商品图",
+          }),
+          etag: null,
+          replayed: false,
+        };
+      }
+      return {
+        data: BarcodePrepareResponse.parse({
+          barcode,
+          imageFileId: image.fileId,
+          width: image.width,
+          height: image.height,
+          warning: null,
+        }),
+        etag: null,
+        replayed: false,
+      };
+    },
+
     async listProducts(query?: CatalogProductsQuery) {
       const keyword = query?.q?.trim().toLowerCase() ?? "";
       const items = products.filter((product) => {
@@ -204,6 +332,8 @@ export function createPreviewCatalogApi(mode: PreviewCatalogMode): Pick<
         scope: "family",
         name: input.name,
         brand: input.brand ?? null,
+        manufacturer: input.manufacturer ?? null,
+        description: input.description ?? null,
         category: input.category ?? null,
         specs: input.specs,
         packaging: input.packaging ?? null,
@@ -236,6 +366,8 @@ export function createPreviewCatalogApi(mode: PreviewCatalogMode): Pick<
         ...current,
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.brand === undefined ? {} : { brand: input.brand }),
+        ...(input.manufacturer === undefined ? {} : { manufacturer: input.manufacturer }),
+        ...(input.description === undefined ? {} : { description: input.description }),
         ...(input.category === undefined ? {} : { category: input.category }),
         ...(input.specs === undefined ? {} : { specs: input.specs }),
         ...(input.packaging === undefined ? {} : { packaging: input.packaging ?? null }),
@@ -268,6 +400,28 @@ export function createPreviewCatalogApi(mode: PreviewCatalogMode): Pick<
           ? { ...entry, status: "deprecated" as const, version: entry.version + 1 }
           : entry,
       );
+      return { data: undefined, etag: null, replayed: false };
+    },
+
+    async deleteThirdPartyProduct(
+      productId: string,
+      options: { ifMatch: number | string },
+    ) {
+      const version = requireVersion(options);
+      const current = products.find(
+        (entry) => entry.id === productId && entry.scope === "third_party_cache",
+      );
+      if (!current) {
+        throw new AppError({
+          code: "NOT_FOUND",
+          status: 404,
+          title: "第三方缓存条目不存在",
+        });
+      }
+      if (current.version !== version) {
+        throw new AppError({ code: "CONFLICT", status: 409, title: "商品已被其他成员修改" });
+      }
+      products = products.filter((entry) => entry.id !== productId);
       return { data: undefined, etag: null, replayed: false };
     },
   };

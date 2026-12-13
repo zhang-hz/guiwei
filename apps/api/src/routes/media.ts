@@ -10,6 +10,10 @@ import type { FastifyInstance } from 'fastify';
 
 import type { ApiDependencies, SessionContext } from '../deps.js';
 import { HttpError } from '../plugins/errors.js';
+import {
+  applyPublicContentHeaders,
+  isPublicContentNotModified,
+} from '../plugins/public-content.js';
 import { authenticate, requireScope } from '../plugins/session.js';
 import { defineRoute, parseInput } from '../plugins/validation.js';
 
@@ -22,10 +26,12 @@ import { defineRoute, parseInput } from '../plugins/validation.js';
  * - `GET /media/uploads/:id`（编辑，仅创建者）：上传状态；
  * - `POST /media/uploads/:id/complete`（编辑 + 幂等）：哈希/格式校验后提交文件并排队缩略图；
  * - `POST /media/uploads/:id/abort`（编辑，仅创建者）：取消上传；
- * - `GET /media/:fileId/content`（成员，同家庭）：内容寻址二进制访问（ETag/长期缓存/nosniff）。
+ * - `GET /media/:fileId/content`（成员，同家庭）：内容寻址二进制访问（ETag/长期缓存/nosniff）；
+ * - `GET /cdn/media/:fileId/content`（公开能力 URL，无会话）：只允许家庭图片类文件，
+ *   长期公共缓存 + CORS/CORP；导出归档等敏感 kind 返回 404。
  *
  * 边界：路由只做鉴权标签、入参校验、流式响应与状态码；不写 SQL、不读 `process.env`；
- * 媒体服务按依赖容器懒装配（组合根在 `createMediaServices`）。
+ * 媒体服务按依赖容器懒装配（组合根在 `createMediaServices`）；公开路由不读取 Cookie。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.11、§6.8、§6.10；
  * `docs/architecture/backend/media-and-models.md` §5。ADR-158（HEIC/MIME/去重口径）。
@@ -49,6 +55,7 @@ export function mediaServices(deps: ApiDependencies): MediaServices {
     uow: deps.uow,
     config: deps.config.media,
     jobs: deps.jobs,
+    ...(deps.config.cdnBaseUrl === undefined ? {} : { cdnBaseUrl: deps.config.cdnBaseUrl }),
     ...(deps.logger === undefined ? {} : { logger: deps.logger }),
     ...(deps.clock === undefined ? {} : { now: deps.clock }),
   });
@@ -155,6 +162,27 @@ export function registerMediaRoutes(app: FastifyInstance): void {
         .header('x-content-type-options', 'nosniff')
         .header('content-type', handle.file.mime)
         .header('content-disposition', handle.file.kind === 'export_archive' ? 'attachment' : 'inline');
+      return handle.stream;
+    });
+    return stream;
+  });
+
+  // ---------- 公开 CDN 媒体内容（能力 URL；无会话；只允许家庭图片类） ----------
+  // 与私有路由共用同一文件行与存储读取，但跳过会话解析：URL 中的不可枚举 UUID 即读取权限。
+  // 响应使用长期公共缓存与 CORS/CORP，供 <img> 与 CDN 边缘直接消费；导出归档等 kind 由服务层 404。
+  app.get(`${API_BASE_PATH}/cdn/media/:fileId/content`, async (request, reply) => {
+    const stream = await runWithRequestContext({ requestId: request.id }, async () => {
+      const params = parseInput(FileIdParams, request.params, 'path');
+      const handle = await mediaServices(app.deps).access.openPublicContent(params.fileId);
+      applyPublicContentHeaders(reply, handle.etag);
+      if (isPublicContentNotModified(request, handle.etag)) {
+        await reply.code(304).send();
+        return undefined;
+      }
+      reply
+        .header('content-type', handle.file.mime)
+        .header('content-length', String(handle.file.size_bytes))
+        .header('content-disposition', 'inline');
       return handle.stream;
     });
     return stream;

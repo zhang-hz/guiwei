@@ -21,6 +21,7 @@ function resolveProfileTools(
   | "location.candidates"
   | "container.candidates"
   | "model.candidates"
+  | "item.model.find"
   | "location.read"
   | "inventory.read"
   | "capacity.read"
@@ -49,6 +50,7 @@ function resolveProfileTools(
   | "location.candidates"
   | "container.candidates"
   | "model.candidates"
+  | "item.model.find"
   | "location.read"
   | "inventory.read"
   | "capacity.read"
@@ -104,6 +106,7 @@ readonly (`"model.batch"` \| `"model.shape-gap"` \| `"model.sampling"`)[] = `[]`
   \| `"location.candidates"`
   \| `"container.candidates"`
   \| `"model.candidates"`
+  \| `"item.model.find"`
   \| `"location.read"`
   \| `"inventory.read"`
   \| `"capacity.read"`
@@ -137,6 +140,7 @@ readonly (
   \| `"location.candidates"`
   \| `"container.candidates"`
   \| `"model.candidates"`
+  \| `"item.model.find"`
   \| `"location.read"`
   \| `"inventory.read"`
   \| `"capacity.read"`

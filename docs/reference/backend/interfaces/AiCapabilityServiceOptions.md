@@ -22,6 +22,16 @@ readonly logger?: AppLogger;
 
 ***
 
+### modelSnapshot?
+
+```ts
+readonly modelSnapshot?: AiModelSnapshotPort;
+```
+
+模型索引端口（模型建议需要请求内可见模型快照；缺省时建议返回 503，不降级）。
+
+***
+
 ### now?
 
 ```ts

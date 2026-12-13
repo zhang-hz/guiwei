@@ -56,7 +56,7 @@ export function ScanTopBar({
       </button>
       <div className={styles.topTitles}>
         <span className={styles.topTitle}>扫商品条码</span>
-        <span className={styles.topCaption}>EAN-13 / UPC-A / Code 128 / 二维码</span>
+        <span className={styles.topCaption}>EAN-13 / EAN-8 / UPC-A / UPC-E</span>
       </div>
       <div className={styles.topActions}>
         {torchSupported && (

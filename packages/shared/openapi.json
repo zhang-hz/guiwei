@@ -3,7 +3,7 @@
   "info": {
     "title": "归位 GUIWEI API",
     "version": "1.0.0",
-    "description": "归位 GUIWEI 服务端 HTTP 契约。由 `packages/shared` 的 Zod schema 生成（ADR-150）；权威文档：docs/architecture/implementation/data-and-api.md。REST/JSON + SSE，同源 Cookie 会话。操作计数：239 = 237 个业务端点 + 2 个运维健康端点（/healthz、/readyz，不属于业务 API）。"
+    "description": "归位 GUIWEI 服务端 HTTP 契约。由 `packages/shared` 的 Zod schema 生成（ADR-150）；权威文档：docs/architecture/implementation/data-and-api.md。REST/JSON + SSE，同源 Cookie 会话。操作计数：242 = 240 个业务端点 + 2 个运维健康端点（/healthz、/readyz，不属于业务 API）。"
   },
   "servers": [
     {
@@ -2667,6 +2667,78 @@
         }
       }
     },
+    "/ai/model-suggestion": {
+      "post": {
+        "operationId": "suggestItemModel",
+        "summary": "模型建议（请求内模型索引 + item.model.find；空建议带稳定原因）",
+        "tags": [
+          "ai"
+        ],
+        "x-permission": "member",
+        "responses": {
+          "200": {
+            "description": "模型建议或合法空建议",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSuggestionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN：成员未获 AI 授予",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "QUOTA_EXCEEDED/RATE_LIMITED：配额耗尽或限流",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE：AI 关闭、Provider 失败或输出非法",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem+JSON 错误响应（code 来自错误码注册表）。",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelSuggestionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/ai/recognize": {
       "post": {
         "operationId": "recognizePhoto",
@@ -5308,6 +5380,48 @@
         }
       }
     },
+    "/catalog/barcode/prepare": {
+      "post": {
+        "operationId": "prepareBarcodeImage",
+        "summary": "商品图准备（只读永久缓存并下载商品图；不调用 ShowAPI，无图返回 warning）",
+        "tags": [
+          "catalog"
+        ],
+        "x-permission": "editor",
+        "responses": {
+          "200": {
+            "description": "商品图已归档，或无图 warning",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodePrepareResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem+JSON 错误响应（code 来自错误码注册表）。",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BarcodePrepareRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalog/export": {
       "get": {
         "operationId": "exportCatalogProducts",
@@ -5762,6 +5876,52 @@
             }
           }
         }
+      }
+    },
+    "/catalog/third-party-products/{id}": {
+      "delete": {
+        "operationId": "deleteThirdPartyProduct",
+        "summary": "硬删除第三方目录缓存（If-Match + 审计；仅 third_party_cache）",
+        "tags": [
+          "catalog"
+        ],
+        "x-permission": "admin",
+        "responses": {
+          "204": {
+            "description": "第三方缓存已硬删除"
+          },
+          "default": {
+            "description": "Problem+JSON 错误响应（code 来自错误码注册表）。",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "条件写：`W/\"<version>\"`；缺失 428，不匹配 409。",
+            "schema": {
+              "type": "string",
+              "pattern": "^W/\"\\d+\"$"
+            }
+          }
+        ],
+        "x-if-match-required": true
       }
     },
     "/categories": {
@@ -20695,6 +20855,73 @@
           "failure"
         ]
       },
+      "BarcodePrepareRequest": {
+        "description": "商品图准备请求",
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 14
+          }
+        },
+        "required": [
+          "barcode"
+        ],
+        "additionalProperties": false
+      },
+      "BarcodePrepareResponse": {
+        "description": "商品图准备响应",
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": "string"
+          },
+          "imageFileId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "barcode",
+          "imageFileId",
+          "width",
+          "height",
+          "warning"
+        ]
+      },
       "BatchPreflightItem": {
         "description": "批量预检逐项结果",
         "type": "object",
@@ -25493,6 +25720,20 @@
               "null"
             ]
           },
+          "manufacturer": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "category": {
             "type": [
               "string",
@@ -25678,6 +25919,20 @@
                   "type": "string"
                 },
                 "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "manufacturer": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "default": null,
                   "type": [
                     "string",
                     "null"
@@ -25888,6 +26143,20 @@
                 "type": "string"
               },
               "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "manufacturer": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "default": null,
                 "type": [
                   "string",
                   "null"
@@ -32995,6 +33264,28 @@
               }
             ]
           },
+          "manufacturer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "category": {
             "anyOf": [
               {
@@ -33158,6 +33449,28 @@
               {
                 "type": "string",
                 "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manufacturer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -47109,6 +47422,171 @@
         ],
         "additionalProperties": false
       },
+      "ModelSuggestion": {
+        "description": "模型建议（服务端映射后的模型、作用域与当前 revision）",
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string"
+          },
+          "modelName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "system",
+              "family"
+            ]
+          },
+          "revisionDigest": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "modelId",
+          "modelName",
+          "scope",
+          "revisionDigest",
+          "confidence",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "ModelSuggestionReason": {
+        "description": "模型建议空结果原因码",
+        "type": "string",
+        "enum": [
+          "tool_not_used",
+          "no_candidate",
+          "low_confidence",
+          "invalid_model"
+        ]
+      },
+      "ModelSuggestionRequest": {
+        "description": "模型建议请求（合并后的草稿名称/分类/标签）",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "ModelSuggestionResponse": {
+        "description": "模型建议响应（建议或合法空结果）",
+        "type": "object",
+        "properties": {
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "modelId": {
+                    "type": "string"
+                  },
+                  "modelName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "system",
+                      "family"
+                    ]
+                  },
+                  "revisionDigest": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "modelId",
+                  "modelName",
+                  "scope",
+                  "revisionDigest",
+                  "confidence",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tool_not_used",
+                  "no_candidate",
+                  "low_confidence",
+                  "invalid_model"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "suggestion",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "ModelTargetListQuery": {
         "description": "target 列表查询参数（状态/limit）",
         "type": "object",
@@ -50792,30 +51270,6 @@
                     "minimum": 0,
                     "maximum": 1
                   },
-                  "modelSuggestion": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "modelId": {
-                            "type": "string"
-                          },
-                          "revision": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "modelId",
-                          "revision"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "locationSuggestion": {
                     "anyOf": [
                       {
@@ -50859,7 +51313,6 @@
                   "sizeCm",
                   "packaging",
                   "confidence",
-                  "modelSuggestion",
                   "locationSuggestion"
                 ]
               },
@@ -51000,30 +51453,6 @@
             "minimum": 0,
             "maximum": 1
           },
-          "modelSuggestion": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "modelId": {
-                    "type": "string"
-                  },
-                  "revision": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "modelId",
-                  "revision"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "locationSuggestion": {
             "anyOf": [
               {
@@ -51067,7 +51496,6 @@
           "sizeCm",
           "packaging",
           "confidence",
-          "modelSuggestion",
           "locationSuggestion"
         ]
       },
@@ -51691,6 +52119,20 @@
                     "type": "string"
                   },
                   "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "manufacturer": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "description": {
+                    "default": null,
                     "type": [
                       "string",
                       "null"

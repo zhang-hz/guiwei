@@ -1,9 +1,11 @@
 /**
- * 管理台「商品目录」视图：作用域页签 + 搜索/分类筛选 + 表格 + 详情 + 家庭商品编辑/停用。
+ * 管理台「商品目录」视图：作用域页签 + 搜索/分类筛选 + 表格 + 详情 + 家庭商品编辑/停用
+ * + 第三方缓存删除。
  *
  * 数据：`GET /catalog/products`（游标分页，服务端 scope/q 过滤）。
- * 写：`POST/PATCH/DELETE /catalog/family-products`（家庭商品；If-Match）。
- * 系统目录与第三方缓存只读：不渲染编辑入口，详情只展示字段。
+ * 写：`POST/PATCH/DELETE /catalog/family-products`（家庭商品；If-Match）；
+ *     `DELETE /catalog/third-party-products/:id`（仅第三方缓存；If-Match 硬删除）。
+ * 系统目录与第三方缓存只读：不渲染编辑/停用入口，第三方详情只提供「删除缓存条目」。
  */
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -25,18 +27,26 @@ import {
   type AdminRowController,
 } from "../../app/admin-runtime";
 import { useAdminCatalogProductsQuery } from "../../../features/admin/queries";
-import { useDeprecateFamilyProductMutation } from "../../../features/catalog/mutations";
+import {
+  useDeleteThirdPartyProductMutation,
+  useDeprecateFamilyProductMutation,
+} from "../../../features/catalog/mutations";
 import { describeAdminError } from "../../../features/admin/model";
 import { TableRowAction } from "../../../components/ui";
 import { ProductDialog } from "./ProductDialog";
 import {
   CATALOG_TABS,
+  THIRD_PARTY_DELETE_CONFIRMATION,
   barcodeText,
+  canDeleteThirdPartyProduct,
   catalogCategoryOptions,
   catalogCountLabel,
+  catalogRowTestIdPrefix,
   catalogStatusText,
   catalogSuggestionText,
   catalogTabLabel,
+  catalogTabTestId,
+  describeThirdPartyDeleteFailure,
   filterCatalogRows,
   isCatalogEditable,
   parseCatalogViewState,
@@ -65,10 +75,12 @@ export default function CatalogView() {
     ...(state.q ? { q: state.q } : {}),
   });
   const deprecate = useDeprecateFamilyProductMutation();
+  const removeThirdParty = useDeleteThirdPartyProductMutation();
 
   const [searchInput, setSearchInput] = useState(state.q);
   const [dialog, setDialog] = useState<{ product: CatalogProduct | null } | null>(null);
   const [deprecateTarget, setDeprecateTarget] = useState<CatalogProduct | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CatalogProduct | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "notice" | "error"; text: string } | null>(
     null,
   );
@@ -134,6 +146,43 @@ export default function CatalogView() {
     );
   };
 
+  const openThirdPartyDelete = (product: CatalogProduct) => {
+    if (!canDeleteThirdPartyProduct(product)) return;
+    if (!online) {
+      setFeedback({ tone: "error", text: "离线时只能查看，联网后才能删除缓存。" });
+      return;
+    }
+    setFeedback(null);
+    setDeleteTarget(product);
+  };
+
+  const confirmThirdPartyDelete = () => {
+    if (!deleteTarget || !canDeleteThirdPartyProduct(deleteTarget) || removeThirdParty.isPending) {
+      return;
+    }
+    const target = deleteTarget;
+    removeThirdParty.mutate(
+      { productId: target.id, version: target.version },
+      {
+        onSuccess: () => {
+          setDeleteTarget(null);
+          update({ detailId: null });
+          setFeedback({
+            tone: "notice",
+            text: `已删除缓存「${target.name}」，下次查询会重新请求 ShowAPI；已创建物品与家庭商品不受影响。`,
+          });
+        },
+        onError: (cause) => {
+          const failure = describeThirdPartyDeleteFailure(cause);
+          setDeleteTarget(null);
+          if (failure.clearSelection) update({ detailId: null });
+          if (failure.reload) void query.refetch();
+          setFeedback({ tone: "error", text: failure.text });
+        },
+      },
+    );
+  };
+
   const commands = useMemo<AdminCommand[]>(() => {
     const list: AdminCommand[] = [
       {
@@ -162,6 +211,18 @@ export default function CatalogView() {
           keys: ["E"],
           disabled: !online,
           run: () => setDialog({ product: selected }),
+        });
+      } else if (canDeleteThirdPartyProduct(selected)) {
+        list.push({
+          id: "delete-cache",
+          label: `删除缓存「${selected.name}」`,
+          group: "操作",
+          icon: "trash",
+          disabled: !online,
+          run: () => {
+            setFeedback(null);
+            setDeleteTarget(selected);
+          },
         });
       }
       list.push({
@@ -316,7 +377,7 @@ export default function CatalogView() {
             aria-selected={state.tab === tab.value}
             className="chip cat-tabs__item"
             onClick={() => update({ tab: tab.value, category: "", detailId: null })}
-            data-testid={`admin-catalog-tab-${tab.value}`}
+            data-testid={catalogTabTestId(tab.value)}
           >
             {tab.label}
             {tab.value !== "family" && <span className={styles.tabsReadonly}>只读</span>}
@@ -429,6 +490,7 @@ export default function CatalogView() {
           onRowOpen={(product) => openDetail(product)}
           ariaLabel="商品目录"
           rowLabel={(product) => `商品 ${product.name}`}
+          rowTestIdPrefix={catalogRowTestIdPrefix(state.tab)}
           minWidth={1080}
           empty={
             <EmptyState
@@ -474,7 +536,18 @@ export default function CatalogView() {
         onClose={() => update({ detailId: null })}
         actions={
           selected ? (
-            isCatalogEditable(selected) ? (
+            canDeleteThirdPartyProduct(selected) ? (
+              <button
+                type="button"
+                className="btn btn--danger btn--sm"
+                disabled={!online || removeThirdParty.isPending}
+                onClick={() => openThirdPartyDelete(selected)}
+                data-testid="admin-catalog-third-party-delete"
+              >
+                <Icon name="trash" size={14} strokeWidth={2} />
+                删除缓存条目
+              </button>
+            ) : isCatalogEditable(selected) ? (
               <>
                 <button
                   type="button"
@@ -495,7 +568,9 @@ export default function CatalogView() {
                 </button>
               </>
             ) : (
-              <span className={styles.inspectorReadonly}>该作用域只读，不提供编辑入口。</span>
+              <span className={styles.inspectorReadonly}>
+                该作用域只读，不提供编辑、停用或删除入口。
+              </span>
             )
           ) : undefined
         }
@@ -505,6 +580,7 @@ export default function CatalogView() {
             <DesktopInspectorSection id="summary" title="基本信息">
               <MetaRow label="作用域">{catalogTabLabel(selected.scope)}</MetaRow>
               <MetaRow label="品牌">{selected.brand ?? "—"}</MetaRow>
+              <MetaRow label="厂家">{selected.manufacturer ?? "—"}</MetaRow>
               <MetaRow label="分类">{selected.category ?? "未分类"}</MetaRow>
               <MetaRow label="条码">{barcodeText(selected)}</MetaRow>
               <MetaRow label="颜色">{selected.color ?? "—"}</MetaRow>
@@ -513,6 +589,9 @@ export default function CatalogView() {
                   ? `${selected.sizeCm[0]} × ${selected.sizeCm[1]} × ${selected.sizeCm[2]} cm`
                   : "—"}
               </MetaRow>
+              {selected.description && (
+                <MetaRow label="描述">{selected.description}</MetaRow>
+              )}
             </DesktopInspectorSection>
 
             <DesktopInspectorSection id="specs" title="规格">
@@ -597,6 +676,43 @@ export default function CatalogView() {
       >
         <p className={styles.note} data-testid="admin-product-deprecate-dialog">
           已创建物品不受影响；停用只影响后续条码解析与目录建议。合并/批量治理为 P1 边界，本页不提供。
+        </p>
+      </DesktopDialog>
+
+      <DesktopDialog
+        open={deleteTarget !== null}
+        size="sm"
+        title={`删除缓存条目「${deleteTarget?.name ?? ""}」`}
+        subtitle="仅删除第三方缓存，不删除物品，也不改动家庭商品。"
+        onClose={() => {
+          if (!removeThirdParty.isPending) setDeleteTarget(null);
+        }}
+        testId="admin-catalog-third-party-dialog"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setDeleteTarget(null)}
+              disabled={removeThirdParty.isPending}
+              data-testid="admin-dialog-cancel"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger btn--sm"
+              onClick={confirmThirdPartyDelete}
+              disabled={removeThirdParty.isPending || !online}
+              data-testid="admin-catalog-third-party-confirm"
+            >
+              {removeThirdParty.isPending ? "正在删除…" : "确认删除缓存"}
+            </button>
+          </>
+        }
+      >
+        <p className={styles.note} data-testid="admin-catalog-third-party-note">
+          {THIRD_PARTY_DELETE_CONFIRMATION}
         </p>
       </DesktopDialog>
     </div>

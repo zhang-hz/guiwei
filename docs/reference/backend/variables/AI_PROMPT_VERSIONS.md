@@ -3,6 +3,7 @@
 ```ts
 const AI_PROMPT_VERSIONS: {
   answer: "find-answer.v1";
+  modelSuggestion: "model-suggestion.v1";
   parse: "find-parse.v1";
   recognize: "recognize.v2";
 };
@@ -16,6 +17,12 @@ Prompt/Schema 版本常量（参与缓存键与 callVersion；变更需提升）
 
 ```ts
 readonly answer: "find-answer.v1" = 'find-answer.v1';
+```
+
+### modelSuggestion
+
+```ts
+readonly modelSuggestion: "model-suggestion.v1" = 'model-suggestion.v1';
 ```
 
 ### parse

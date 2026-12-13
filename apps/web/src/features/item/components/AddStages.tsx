@@ -25,6 +25,7 @@ import { Sheet } from "../../../components/layout";
 import { Button } from "../../../components/ui";
 import { AddNote } from "../../../components/screens/AddFlowPanels";
 import { useBindModelToItemMutation } from "../mutations";
+import type { AddItemPreselectedModel } from "../add-model";
 import { ModelBindingPanel } from "./ModelBindingSheet";
 import flowStyles from "../../../components/screens/AddFlow.module.css";
 import cameraStyles from "../../../components/screens/AddCameraStage.module.css";
@@ -342,12 +343,7 @@ export function SuccessStage({
   /** 绑定/解绑成功后回传最新 item DTO。 */
   onModelBound?: (next: ItemDTO) => void;
   /** 添加页预选模型；成功阶段自动绑定一次。 */
-  preselectedModel?: {
-    modelId: string;
-    revisionDigest: string;
-    modelName: string;
-    scope: "system" | "family";
-  } | null;
+  preselectedModel?: AddItemPreselectedModel | null;
 }) {
   const inbox = locationText === "待归位";
   const [bindOpen, setBindOpen] = useState(false);

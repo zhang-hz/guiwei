@@ -125,8 +125,8 @@ export const keyScreens = {
       {
         name: '提交条码解析',
         action: { type: 'click', target: testId('scan-manual-submit') },
-        assert: { visible: [css('[data-testid="scan-miss"], [data-testid="scan-unavailable"], [data-testid="scan-result"]')] },
-        screenshot: '条码解析结果',
+        assert: { visible: [css('[data-testid="barcode-product-sheet"]')] },
+        screenshot: '条码商品对话框',
       },
       {
         name: '读取真实物品（API 选第一条）',

@@ -16,7 +16,7 @@
 │  共享：Onboarding/Join/Home/Spaces/Rooms/Find/Family/          │
 │        Cabinet/Item/Add/Scan/Import/NewCabinet/Inbox/Trash/    │
 │        Notifications/Install                                   │
-│  平台专属：PC 管理台（17 视图 + 共享桌面组件 + Inspector）     │
+│  平台专属：PC 管理台（16 视图 + 共享桌面组件 + Inspector）     │
 ├──────────────────────────────────────────────────────────────┤
 │ Platform Layer（平台抽象）                                      │
 │  device.ts：DeviceKind → DeviceProfile                         │
@@ -134,7 +134,7 @@
 
 ### 7.3 平台专属页面
 
- - PC 管理台 `/admin`：同一 SPA 内的独立入口路由与独立管理台壳层（设备壳之外，代码随首屏构建产物加载）。17 个视图：总览、物品、低库存、柜子、收纳盒、分类与标签、借还、商品目录、模型工作室、发行链与运行时、导入导出、成员、运维中心、任务、审计、存储、设置；问题中心只保留设计契约，当前运行面不新增独立问题页；运维中心提供状态展示、固定低风险操作与按任务分组的 CLI 命令交接（只复制不执行），应用升级、恢复、演练、回滚、维护与账号恢复仍由 `ops` CLI 执行；死信任务重试经 `POST /admin/jobs/:id/retry`（仅 dead）。模型任务列表消费 `GET /admin/jobs?typePrefix=clay.`；导入导出视图的「导入」页签提供 CSV 预检→预览→应用（真实 API 需运维/CLI 提供 `fileId`）。模型库工作台（管理台「模型工作室」视图）负责系统模型与家庭模型的目录、生产工作台、revision 预览与审核、发布当前指针、提升与删除；发行物导入导出、RuntimeProfile preflight/cutover 与库健康属于「发行链与运行时」视图。普通成员在家庭端完成家庭模型的生成、预览确认与绑定，家庭模型的确认即设置模型当前发布 revision。系统目录是已发布系统模型的读投影，对所有成员只读；家庭模型由所属家庭具备写权限的成员管理。模型内容发布与应用发布是两条链，后者只经 `ops`。管理台只编排 Core/DataSource，不复制业务规则。权威实现契约见 [admin-console.md](./implementation/admin-console.md) 与[模型库](./backend/model-library.md)。
+ - PC 管理台 `/admin`：同一 SPA 内的独立入口路由与独立管理台壳层（设备壳之外，代码随首屏构建产物加载）。16 个视图：总览、物品、低库存、柜子、收纳盒、分类与标签、借还、商品目录、模型工作室、导入导出、成员、运维中心、任务、审计、存储、设置；问题中心只保留设计契约，当前运行面不新增独立问题页；运维中心提供状态展示、固定低风险操作与按任务分组的 CLI 命令交接（只复制不执行），应用升级、恢复、演练、回滚、维护与账号恢复仍由 `ops` CLI 执行；死信任务重试经 `POST /admin/jobs/:id/retry`（仅 dead）。模型任务列表消费 `GET /admin/jobs?typePrefix=clay.`；导入导出视图的「导入」页签提供 CSV 预检→预览→应用（真实 API 需运维/CLI 提供 `fileId`）。模型库工作台（管理台「模型工作室」视图）负责系统模型与家庭模型的目录、生产工作台、revision 预览与审核、发布当前指针、提升与删除；系统集发行物导入导出属于「导入导出」视图的「系统集」页签，RuntimeProfile preflight/cutover 与模型库健康属于「运维中心」视图的「运行时状态」区。普通成员在家庭端完成家庭模型的生成、预览确认与绑定，家庭模型的确认即设置模型当前发布 revision。系统目录是已发布系统模型的读投影，对所有成员只读；家庭模型由所属家庭具备写权限的成员管理。模型内容发布与应用发布是两条链，后者只经 `ops`。管理台只编排 Core/DataSource，不复制业务规则。权威实现契约见 [admin-console.md](./implementation/admin-console.md) 与[模型库](./backend/model-library.md)。
 - 手机与平板页面全部共享；布局差异由容器查询与 `.app--<profile>` 类控制。
 
 ### 7.4 能力矩阵
@@ -165,11 +165,11 @@
 | `packages/shared` + `core` | 领域纯函数、schema/DTO、枚举、错误码与派生口径 | 依赖设备/网络/React |
 | `features/<feature>/` | 表单状态、校验、保存编排、查询与命令封装、共享选项 | 引用平台壳层或页面 |
 | `screens/<PlatformPage>` | 只组合 feature hook 与平台渲染 | 重新实现校验/保存/结构生成 |
-| `admin/**` | PC 管理台壳层、17 视图编排与 `adm-*` 布局，只编排 Core/DataSource 与 `features/admin` hooks | 复制业务规则、另起写接口 |
+| `admin/**` | PC 管理台壳层、16 视图编排与 `adm-*` 布局，只编排 Core/DataSource 与 `features/admin` hooks | 复制业务规则、另起写接口 |
 | `components/desktop/**`（含 `<Name>.module.css`）+ `styles/desktop.css` | 可跨 PC 页面复用的桌面通用组件与浮层骨架 | 绑定管理台业务状态 |
 
 - **柜子定义**：模板、结构生成、校验与迁移只在 `features/cabinet/`；手机 `/new-cabinet` 与 PC `CabinetEditorDialog` 共用 hook，只改布局与输入控件（PC 保存后留在管理台）。
-- **物品编辑**：分类/颜色/形状/标签等选项唯一来源；手机添加页与 PC 物品编辑对话框共用编辑状态、校验与 Item 构造。
+- **物品编辑**：分类/颜色/标签等选项唯一来源；手机添加页与 PC 物品编辑对话框共用编辑状态、校验与 Item 构造。
 - **容器与叠放布局**：布局数据、归一化、边界调整与预设属于 feature 模块；同一套可视化编辑器被手机、平板与管理台复用，平台只传 `variant` 与尺寸。
 - **3D 与管理台原生能力**：柜内 3D 复用共享 `CabinetScene`，PC 只提供 HUD/关闭/键盘行为；CSV 导出、家庭导出、邀请与批量移动复用共享 DataSource 命令。
 - **跨端任务**：依赖手机摄像头等端能力的任务必须显式标注目标端，不允许隐式跳转到另一端的页面伪装完整。

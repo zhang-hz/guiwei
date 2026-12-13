@@ -34,6 +34,7 @@ export { QK, matchesKeyPrefix } from "./query/query-keys";
 export type { QueryKey } from "./query/query-keys";
 export {
   invalidateCabinetWrite,
+  invalidateCatalogWrite,
   invalidateContainerWrite,
   invalidateFamilyWrite,
   invalidateFavoriteWrite,

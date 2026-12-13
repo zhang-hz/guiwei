@@ -3,7 +3,8 @@
 职责：验证 `cdn-cache-rules.py` 的路径优先级校验（具体路径高于兜底 `/`、更长路径高于
 前缀路径）、权重/TTL 取值范围、非法配置拒绝、`BatchSetCdnDomainConfig` 载荷、配置档案
 与审计摘要，以及 `DescribeCdnDomainConfigs` 回读对账；同时做 `cdn.sh` 的静态接线检查，
-确保权重只有一个权威来源。不调用云厂商 API、不读写生产。
+确保权重只有一个权威来源，并校验配置档案的 `/api/v1/cdn/` 媒体范围、本地模拟 verify 的
+规则检查、`set-cache` 日志与 `ops.sh` 的 refresh URL 白名单。不调用云厂商 API、不读写生产。
 
 运行方式：由 `ops test --profile ci` 的 unit 适配器经 `tests/unit/host-control-scripts.test.ts`
 统一执行，或手工 `python3 -m unittest discover -s infra/prod/tests -p 'test_*.py'`。
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,7 @@ sys.dont_write_bytecode = True
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 SCRIPT = SCRIPTS / "cdn-cache-rules.py"
 CDN_SH = SCRIPTS / "cdn.sh"
+OPS_SH = SCRIPTS / "ops.sh"
 HOST_OPS_DOC = Path(__file__).resolve().parents[3] / "docs" / "architecture" / "implementation" / "host-ops.md"
 
 
@@ -41,6 +44,7 @@ def load_module():
 cache = load_module()
 
 # 生产 DescribeCdnDomainConfigs 取证（只保留 path/ttl/weight；权重倒置的现场）。
+# 样本不含公开媒体/模型资产规则 `/api/v1/cdn/`；对账必须把它记为缺失而不是忽略。
 PRODUCTION_RULES = [
     {"path": "/", "ttl": 0, "weight": 99},
     {"path": "/static/", "ttl": 86400, "weight": 30},
@@ -98,7 +102,7 @@ class RuleContractTests(unittest.TestCase):
     def test_default_rules_are_valid_and_specific_paths_win(self) -> None:
         rules = cache.default_rules()
         cache.validate_rules(rules)
-        self.assertEqual(6, len(rules))
+        self.assertEqual(7, len(rules))
         fallback = next(rule for rule in rules if rule["path"] == "/")
         self.assertEqual(1, fallback["weight"])
         for rule in rules:
@@ -108,6 +112,23 @@ class RuleContractTests(unittest.TestCase):
         self.assertEqual(31536000, assets["ttl"])
         self.assertTrue(assets["immutable"])
         self.assertEqual(99, assets["weight"])
+        media = next(rule for rule in rules if rule["path"] == "/api/v1/cdn/")
+        self.assertEqual(31536000, media["ttl"])
+        self.assertTrue(media["immutable"])
+        self.assertEqual(98, media["weight"])
+        self.assertLess(media["weight"], assets["weight"])
+
+    def test_media_scope_outranks_broader_prefix_and_fallback(self) -> None:
+        base = [
+            {"path": "/", "ttl": 0, "weight": 1},
+            {"path": "/api/v1/", "ttl": 0, "weight": 50},
+            {"path": "/api/v1/cdn/", "ttl": 31536000, "weight": 98, "immutable": True},
+        ]
+        cache.validate_rules(base)
+        inverted = [dict(rule) for rule in base]
+        inverted[2]["weight"] = 40
+        with self.assertRaises(cache.RuleError):
+            cache.validate_rules(inverted)
 
     def test_nested_path_must_outrank_its_prefix(self) -> None:
         base = [
@@ -170,12 +191,16 @@ class PayloadAndSummaryTests(unittest.TestCase):
 
     def test_functions_payload_carries_path_ttl_and_weight(self) -> None:
         payload = cache.functions_payload(cache.default_rules())
-        self.assertEqual(6, len(payload))
+        self.assertEqual(7, len(payload))
         self.assertEqual("/assets/", payload[0]["functionArgs"][0]["argValue"])
         self.assertEqual("99", payload[0]["functionArgs"][2]["argValue"])
         self.assertEqual(
             [("path", "/assets/"), ("ttl", "31536000"), ("weight", "99")],
             [(arg["argName"], arg["argValue"]) for arg in payload[0]["functionArgs"]],
+        )
+        self.assertEqual(
+            [("path", "/api/v1/cdn/"), ("ttl", "31536000"), ("weight", "98")],
+            [(arg["argName"], arg["argValue"]) for arg in payload[1]["functionArgs"]],
         )
         self.assertEqual("/", payload[-1]["functionArgs"][0]["argValue"])
         self.assertEqual("1", payload[-1]["functionArgs"][2]["argValue"])
@@ -186,15 +211,22 @@ class PayloadAndSummaryTests(unittest.TestCase):
         profile = cache.profile_rules(cache.default_rules())
         self.assertEqual(99, profile[0]["weight"])
         self.assertTrue(profile[0]["immutable"])
+        self.assertEqual("/api/v1/cdn/", profile[1]["path"])
+        self.assertEqual(31536000, profile[1]["ttl"])
+        self.assertEqual(98, profile[1]["weight"])
+        self.assertTrue(profile[1]["immutable"])
         self.assertEqual(1, profile[-1]["weight"])
         self.assertNotIn("immutable", profile[-1])
 
     def test_summary_orders_weights_and_marks_fallback_last(self) -> None:
         summary = cache.rules_summary(cache.default_rules())
-        self.assertTrue(summary.startswith("/assets/=99"))
+        self.assertTrue(summary.startswith("/assets/=99 > /api/v1/cdn/=98 > "))
         self.assertTrue(summary.endswith("/=1"))
         weights = cache.weights_csv(cache.default_rules())
-        self.assertEqual("/assets/=99,/.well-known/=92,/sw.js=91,/index.html=90,/static/=80,/=1", weights)
+        self.assertEqual(
+            "/assets/=99,/api/v1/cdn/=98,/.well-known/=92,/sw.js=91,/index.html=90,/static/=80,/=1",
+            weights,
+        )
 
 
 class ReadbackTests(unittest.TestCase):
@@ -225,10 +257,12 @@ class ReadbackTests(unittest.TestCase):
         result = cache.diff_rules(cache.default_rules(), cache.parse_domain_configs(api_configs(PRODUCTION_RULES)))
         self.assertFalse(result["ok"])
         self.assertTrue(result["changed"])
-        self.assertEqual(6, len(result["drift"]))
+        self.assertEqual(7, len(result["drift"]))
         paths = {item["path"] for item in result["drift"]}
-        self.assertEqual({rule["path"] for rule in PRODUCTION_RULES}, paths)
+        self.assertEqual({rule["path"] for rule in cache.default_rules()}, paths)
         self.assertEqual([], result["extra"])
+        media = next(item for item in result["drift"] if item["path"] == "/api/v1/cdn/")
+        self.assertEqual("missing", media["problem"])
 
     def test_second_apply_reports_no_drift_after_correction(self) -> None:
         first = cache.diff_rules(cache.default_rules(), cache.parse_domain_configs(api_configs(PRODUCTION_RULES)))
@@ -276,10 +310,18 @@ class CliTests(unittest.TestCase):
     def test_profile_and_functions_are_valid_json(self) -> None:
         profile = run_cli("profile")
         self.assertEqual(0, profile.returncode, profile.stderr)
-        self.assertEqual(6, len(json.loads(profile.stdout)))
+        self.assertEqual(7, len(json.loads(profile.stdout)))
         functions = run_cli("functions")
         self.assertEqual(0, functions.returncode, functions.stderr)
-        self.assertEqual(6, len(json.loads(functions.stdout)))
+        self.assertEqual(7, len(json.loads(functions.stdout)))
+
+    def test_summary_and_weights_include_media_scope(self) -> None:
+        summary = run_cli("summary")
+        self.assertEqual(0, summary.returncode, summary.stderr)
+        self.assertIn("/api/v1/cdn/=98", summary.stdout)
+        weights = run_cli("weights")
+        self.assertEqual(0, weights.returncode, weights.stderr)
+        self.assertIn("/api/v1/cdn/=98", weights.stdout)
 
     def test_diff_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -319,7 +361,24 @@ class CdnShWiringTests(unittest.TestCase):
     def test_uses_single_python_rule_source(self) -> None:
         self.assertIn('CDN_RULES_PY="$SCRIPT_DIR/cdn-cache-rules.py"', self.source)
         self.assertIn("CACHE_RULES=$(cdn_cache_rules_profile)", self.source)
+        self.assertIn('MEDIA_SCOPE="/api/v1/cdn/"', self.source)
         self.assertNotIn('"weight","argValue"', self.source)
+
+    def test_profile_and_state_declare_media_scope(self) -> None:
+        self.assertIn("'mediaScope': media_scope", self.source)
+        self.assertIn("'mediaScope': profile.get('mediaScope')", self.source)
+
+    def test_local_verify_checks_media_scope_rule(self) -> None:
+        body = self.function_body("local_verify")
+        self.assertIn('case ",$weights," in', body)
+        self.assertIn('*",$MEDIA_SCOPE="*)', body)
+        self.assertIn("缓存规则缺少公开媒体/模型资产路径", body)
+        self.assertIn("公开媒体/模型资产缓存范围", body)
+
+    def test_set_cache_log_mentions_media_scope(self) -> None:
+        body = self.function_body("cmd_set_cache")
+        self.assertIn("/api/v1/cdn/*", body)
+        self.assertIn("1 年 immutable", body)
 
     def test_set_cache_reads_back_before_and_after_write(self) -> None:
         body = self.function_body("cmd_set_cache")
@@ -349,6 +408,180 @@ class CdnShWiringTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         doc = HOST_OPS_DOC.read_text(encoding="utf-8")
         self.assertIn("cdn-cache-rules.py", doc)
+
+
+class ProfileJsonTests(unittest.TestCase):
+    """配置档案必须同时声明站点资源与公开媒体/模型资产范围。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source = CDN_SH.read_text(encoding="utf-8")
+        cls.cache_rules = json.dumps(cache.profile_rules(cache.default_rules()), ensure_ascii=False)
+
+    def function_body(self, name: str) -> str:
+        """提取 shell 函数体（包含结尾换行与 `}`）。"""
+        marker = f"{name}() {{"
+        start = self.source.index(marker)
+        end = self.source.index("\n}\n", start) + 3
+        return self.source[start:end]
+
+    def test_profile_json_declares_media_scope_and_rule(self) -> None:
+        script = "\n".join(
+            (
+                "set -euo pipefail",
+                "OPS_ENV_CDN_ENABLED=1",
+                "OPS_ENV_NAME=production",
+                "OPS_ENV_CDN_DOMAIN=cdn.example",
+                "OPS_ENV_CDN_ORIGIN=guiwei.example",
+                "OPS_ENV_BASE_URL=https://guiwei.example",
+                "ASSET_SCOPE=/assets/",
+                "MEDIA_SCOPE=/api/v1/cdn/",
+                f"CACHE_RULES={shlex.quote(self.cache_rules)}",
+                "OPS_ENV_CERT_MODE=acme",
+                "OPS_ENV_CDN_CERT_NAME=cdn-cert",
+                self.function_body("cdn_provider_name"),
+                self.function_body("cdn_profile_json"),
+                "cdn_profile_json",
+            )
+        )
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        profile = json.loads(result.stdout)
+        self.assertEqual("aliyun", profile["provider"])
+        self.assertEqual("/assets/", profile["assetScope"])
+        self.assertEqual("/api/v1/cdn/", profile["mediaScope"])
+        rules = {rule["path"]: rule for rule in profile["cacheRules"]}
+        self.assertEqual(7, len(rules))
+        media = rules["/api/v1/cdn/"]
+        self.assertEqual(31536000, media["ttl"])
+        self.assertEqual(98, media["weight"])
+        self.assertTrue(media["immutable"])
+
+
+class StateRecordTests(unittest.TestCase):
+    """ops/cdn.json 的状态摘要必须同时记录站点资源与公开媒体/模型资产范围。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        source = CDN_SH.read_text(encoding="utf-8")
+        start = source.index("cdn_record_state() {")
+        heredoc_end = source.index("\nPY\n", start) + len("\nPY\n")
+        end = source.index("\n}\n", heredoc_end) + 3
+        cls.record_state = source[start:end]
+
+    def test_state_records_media_scope(self) -> None:
+        profile = {
+            "provider": "aliyun",
+            "environment": "production",
+            "cdnDomain": "cdn.example",
+            "originHost": "guiwei.example",
+            "mainOrigin": "https://guiwei.example",
+            "assetScope": "/assets/",
+            "mediaScope": "/api/v1/cdn/",
+            "cacheRules": cache.profile_rules(cache.default_rules()),
+            "certMode": "acme",
+            "certName": "cdn-cert",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            script = "\n".join(
+                (
+                    "set -euo pipefail",
+                    f"OPS_DIR={shlex.quote(directory)}",
+                    f"CDN_PROFILE_JSON={shlex.quote(json.dumps(profile, ensure_ascii=False))}",
+                    "export CDN_PROFILE_JSON",
+                    self.record_state,
+                    "cdn_record_state ok local-simulation test-digest 0",
+                )
+            )
+            result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+            self.assertEqual(0, result.returncode, result.stderr)
+            state = json.loads((Path(directory) / "cdn.json").read_text(encoding="utf-8"))
+        self.assertEqual("/assets/", state["assetScope"])
+        self.assertEqual("/api/v1/cdn/", state["mediaScope"])
+        self.assertEqual("aliyun", state["provider"])
+        self.assertEqual("ok", state["lastAction"]["status"])
+
+
+class RefreshScopeTests(unittest.TestCase):
+    """ops.sh 的 refresh URL 白名单：只允许 CDN 域名下的 `/assets/` 与 `/api/v1/cdn/`。"""
+
+    DOMAIN = "cdn.example"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source = OPS_SH.read_text(encoding="utf-8")
+        marker = "cdn_refresh_url_allowed() {"
+        start = cls.source.index(marker)
+        end = cls.source.index("\n}\n", start) + 3
+        cls.validator = cls.source[start:end]
+
+    def allows(self, url: str) -> bool:
+        """在独立 bash 中执行从 ops.sh 提取的白名单函数，返回是否放行。"""
+        script = (
+            "set -u\n"
+            f"OPS_ENV_CDN_DOMAIN={shlex.quote(self.DOMAIN)}\n"
+            f"{self.validator}\n"
+            'cdn_refresh_url_allowed "$1"\n'
+        )
+        result = subprocess.run(
+            ["bash", "-c", script, "_", url], capture_output=True, text=True, check=False
+        )
+        return result.returncode == 0
+
+    def test_accepts_asset_and_media_urls(self) -> None:
+        for url in (
+            f"https://{self.DOMAIN}/assets/js/index-BpaxBb-9.js",
+            f"https://{self.DOMAIN}/assets/fonts/font-abc12345.woff2",
+            f"https://{self.DOMAIN}/api/v1/cdn/media/6f1c2f6e-3f3a-4e5c-9f5a-1b2c3d4e5f60/content",
+            f"https://{self.DOMAIN}/api/v1/cdn/model-assets/{'a' * 64}",
+        ):
+            with self.subTest(url=url):
+                self.assertTrue(self.allows(url), url)
+
+    def test_rejects_other_paths_hosts_and_illegal_characters(self) -> None:
+        cases = {
+            "static": f"https://{self.DOMAIN}/static/js/a.js",
+            "private_media": f"https://{self.DOMAIN}/api/v1/media/6f1c2f6e/content",
+            "cdn_scope_without_slash": f"https://{self.DOMAIN}/api/v1/cdn",
+            "root": f"https://{self.DOMAIN}/",
+            "http": f"http://{self.DOMAIN}/assets/js/a.js",
+            # 外部域刻意不用项目/占位命名：脱敏导出会把项目域名前缀映射成通用占位，
+            # 若这里沿用同一占位域，公开树里会与 DOMAIN 重合，失去“外部主机”语义。
+            "other_host": "https://other.example/assets/js/a.js",
+            "whitespace": f"https://{self.DOMAIN}/assets/js/a b.js",
+            "leading_space": f" https://{self.DOMAIN}/assets/js/a.js",
+            "trailing_space": f"https://{self.DOMAIN}/assets/js/a.js ",
+            "parent": f"https://{self.DOMAIN}/assets/../secret",
+            "encoded_parent": f"https://{self.DOMAIN}/assets/%2e%2e/secret",
+            "query": f"https://{self.DOMAIN}/assets/js/a.js?v=1",
+            "fragment": f"https://{self.DOMAIN}/assets/js/a.js#top",
+            "backslash": f"https://{self.DOMAIN}/assets/js\\a.js",
+            "double_slash": f"https://{self.DOMAIN}/assets//a.js",
+        }
+        for name, url in cases.items():
+            with self.subTest(case=name):
+                self.assertFalse(self.allows(url), url)
+
+    def test_dispatch_uses_shared_validator_and_documents_scopes(self) -> None:
+        start = self.source.index('if [ "$CDN_ACTION" = "refresh" ]')
+        end = self.source.index("\n    fi\n", start) + len("\n    fi\n")
+        block = self.source[start:end]
+        self.assertIn('cdn_refresh_url_allowed "$url"', block)
+        self.assertIn("usage_error", block)
+        self.assertIn("/assets/", block)
+        self.assertIn("/api/v1/cdn/", block)
+
+        help_start = self.source.index("help_cdn() {")
+        help_end = self.source.index("\n}\n", help_start)
+        help_text = self.source[help_start:help_end]
+        self.assertIn("/api/v1/cdn/*", help_text)
+        self.assertIn("/api/v1/cdn/ 下的资源 URL", help_text)
+
+    def test_ops_sh_syntax(self) -> None:
+        result = subprocess.run(
+            ["bash", "-n", str(OPS_SH)], capture_output=True, text=True, check=False
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
 
 
 if __name__ == "__main__":

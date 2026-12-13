@@ -8,6 +8,8 @@ import type {
   AiSearchRequest,
   AiSearchResponse,
   AiUsageResponse,
+  BarcodePrepareRequest,
+  BarcodePrepareResponse,
   CatalogProductListResponse,
   CatalogProductResponse,
   CatalogProductsQuery,
@@ -18,6 +20,8 @@ import type {
   ExportJobResponse,
   FamilyProductPatchRequest,
   FamilyProductRequest,
+  ModelSuggestionRequest,
+  ModelSuggestionResponse,
   RecognizeRequest,
   RecognizeResponse,
   ResolveResponse,
@@ -35,6 +39,11 @@ import { HttpGroup, segment } from "./base";
 export class CatalogApiHttp extends HttpGroup implements CatalogApi {
   resolve(barcode: string, options?: ReadOptions) {
     return this.read<ResolveResponse>("/catalog/resolve", { barcode }, options);
+  }
+
+  prepare(input: BarcodePrepareRequest, options?: WriteOptions) {
+    // 只读 POST：不触发第三方外呼，也不需要 If-Match/幂等键。
+    return this.write<BarcodePrepareResponse>("POST", "/catalog/barcode/prepare", input, options);
   }
 
   listProducts(query?: CatalogProductsQuery, options?: ReadOptions) {
@@ -68,6 +77,18 @@ export class CatalogApiHttp extends HttpGroup implements CatalogApi {
     );
   }
 
+  deleteThirdPartyProduct(
+    productId: string,
+    options: WriteOptions & { ifMatch: number | string },
+  ) {
+    return this.write<void>(
+      "DELETE",
+      `/catalog/third-party-products/${segment(productId)}`,
+      undefined,
+      options,
+    );
+  }
+
   exportProducts(options?: ReadOptions) {
     return this.read<ExportJobResponse>("/catalog/export", undefined, options);
   }
@@ -90,6 +111,10 @@ export class AiApiHttp extends HttpGroup implements AiApi {
 
   recognize(input: RecognizeRequest, options?: WriteOptions) {
     return this.write<RecognizeResponse>("POST", "/ai/recognize", input, options);
+  }
+
+  suggestModel(input: ModelSuggestionRequest, options?: WriteOptions) {
+    return this.write<ModelSuggestionResponse>("POST", "/ai/model-suggestion", input, options);
   }
 
   usage(options?: ReadOptions) {

@@ -32,7 +32,6 @@ const DRAFT_FIELDS = [
   'packaging',
   'tags',
   'confidence',
-  'modelSuggestion',
   'locationSuggestion',
   'warnings',
 ] as const;

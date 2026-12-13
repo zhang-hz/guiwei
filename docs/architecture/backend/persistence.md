@@ -41,7 +41,7 @@
 | 家庭与权限 | `users` `auth_challenges` `auth_pair_requests` `passkeys` `password_credentials` `recovery_codes` `sessions` `auth_login_attempts` `families` `family_members` `invitations` `user_preferences` `item_favorites` | 身份、会话、扫码配对票据、登录限流状态、家庭/成员/邀请、成员偏好与收藏 |
 | 空间与摆放 | `rooms` `cabinets` `cabinet_structure_revisions` `cells` `containers` | 房间/柜体/结构修订/物化格位/容器 |
 | 物品与库存 | `items` `item_photos` `item_moves` `item_events` `categories` `tags` `item_tags` `borrow_records` `item_inventory` `item_lots` `stock_logs` `item_favorites` | 物品、照片、移动与事件历史、分类标签、借还、库存聚合、批次、流水、成员收藏 |
-| 商品目录 | `catalog_products` `product_barcodes` `catalog_lookup_cache` | 商品资料、条码映射与第三方缓存；不承载模型目录 |
+| 商品目录 | `catalog_products` `product_barcodes` `catalog_lookup_cache` | 商品资料、条码映射、第三方永久正缓存（`scope='third_party_cache'`）与 7 天未收录负缓存；不承载模型目录 |
 | 模型库 | `models` `model_revisions` `model_targets` `model_batches` `model_runs` `library_state` | 模型身份与作用域、不可变 revision 与审核当前状态、生产工作台 target/batch/run、当前发布指针、目录版本与当前发行摘要 |
 | 媒体与渲染 | `files` `file_refs` `upload_sessions` `upload_parts` `clay_render_clients` `clay_render_tasks` `model_sessions` `tool_artifacts` | 内容寻址文件与引用保护、上传会话/分片、客户端渲染租约与内容生产链会话/工具产物 |
 | 检索 | `item_search_index` | 物品种子索引（全文/trigram/可选向量） |
@@ -64,6 +64,8 @@
 | 库存不变量 | `CHECK (0 ≤ remaining ≤ total)`；库存型且有批次时 `remaining = Σ item_lots.quantity`（service 断言） |
 | 每次数量变化恰有流水 | 库存写与 `stock_logs` 同事务；跨批次每批一条并共享 `request_id` |
 | 批次只增删不并发冲突 | `item_lots` 行锁/版本；归零删除写 `adjust` |
+| 第三方正缓存唯一 | `catalog_products.source_ref` 在 `scope='third_party_cache'` 上 partial unique；`product_barcodes` 维护条码映射；正缓存永久，无版本历史 |
+| 商品目录生命周期 | `catalog_products(scope='third_party_cache')` 为永久数据，不设过期时间；`catalog_lookup_cache` 仅保存 7 天未收录负缓存；第三方目录删除是硬删除并写审计 |
 | 模型引用完整 | revision 资产清单与媒体引用一致；物品绑定 `model_revision_digest` 指向存在的 revision；模型当前指针通过复合外键指向本模型 revision |
 | 状态权威分离 | 模型发布指针在 `models.current_revision_digest`；审核状态在 `model_revisions.review_status`；jobs/runs 表达执行；内容链内部工作内容状态不表达发布，也不进入目录 |
 | 审计与业务同事务 | 审计写入与业务变更同事务；审计只追加 |
@@ -85,6 +87,7 @@
 | 检索 | `item_search_index` 的 GIN(tsv)、GIN(search_text gin_trgm_ops)、`(family_id, updated_at)`；向量 HNSW 仅在启用语义检索时建 |
 | 任务/Run/SSE | `jobs(priority DESC, run_at) WHERE status='queued'`；`runs(family_id, status, created_at)`；`run_steps(run_id, seq)`；`job_events(job_id, seq)` |
 | 通知/提醒/审计/用量 | `notifications(family_id, member_id, state, created_at DESC)`；`reminders(next_run_at) WHERE enabled`；`audit_logs(family_id, created_at DESC)`；`ai_usage(family_id, created_at DESC)` |
+| 条码与商品目录 | `product_barcodes(barcode)`；`catalog_products(scope, source_ref) WHERE scope='third_party_cache'`（partial unique）；`catalog_lookup_cache(expires_at)` |
 | 模型库目录与工作台 | `models(scope, updated_at DESC) WHERE current_revision_digest IS NOT NULL`、`(family_id, updated_at DESC)`；`model_revisions(model_id, created_at DESC)`、`(runtime_profile) WHERE review_status='approved'`；`model_targets(model_id, created_at DESC)`；`model_runs(target_id, created_at DESC)` 与活跃 run 部分唯一索引 |
 | 文件引用 | `files(sha256)`、`file_refs(owner_type, owner_id)`、`item_photos(item_id, sort_order)` |
 
@@ -113,6 +116,7 @@
 | 业务实体（房间/柜子/物品/容器） | 长期 | 软删 → 回收站 30 天 → `items-trash`/`spaces-trash` 清理目标物理删除（先检查文件/模型引用；被 RESTRICT 引用阻塞的柜子/收纳盒跳过并计数，不强删） |
 | 结构修订 / 移动历史 / 物品事件 / 库存流水 / 借还记录 | 长期 / 365 天 / ≥1 年 / 365 天 / 365 天（已归还） | 结构修订随柜子生命周期；移动/库存流水与**已归还**借还记录由 `history-retention` 分批清理；物品事件长期保留（模型回退依赖）；未归还借还记录是当前借出状态，任何年龄都保留 |
 | 批次 / 会话 / 邀请 / 恢复授权 | 随物品 / 30 天滑动 / 终态 30 天 / 过期后 30 天 | 批次随物品；会话过期清理；邀请终态（已用尽/已撤销/已过期）由 `lifecycle-expired` 按 `expires_at` + 30 天宽限物理清理，默认列表只返回待处理，历史仅在「全部记录」中查看；账号恢复授权过期后 30 天由同一目标清理；导入上传会话过期或完成未消费由 `admin-import` 清理并释放文件引用 |
+| 第三方商品正缓存 / 未收录负缓存 | 永久 / 7 天 | 正缓存只在管理台硬删除时删除（admin + `If-Match` + 审计），不参与 `lifecycle-expired`；删除后下一次查询重新请求 ShowAPI，已创建物品与家庭商品不受影响。负缓存由 `lifecycle-expired` 按 `expires_at` 清理 |
 | 任务 / Run / 过程日志 | 30 天 / 90 天 / 随 Run（90 天） | `jobs-retention`/`runs-retention` 分批清理；`run_steps`/`job_events` 随任务/Run 级联删除；进行中与人工闸门保留 |
 | 事件 `job_events` / `ai_cache` | 随任务（终态 30 天）/ TTL | `job_events` 随 `jobs` 级联；`ai_cache` 由 `lifecycle-expired` 按到期时刻清理 |
 | 通知 / AI 用量 / 配额 | 已读 90 天、未读 180 天 / 365 天 / 12 个月 | `notifications-retention` 与 `history-retention` 分批清理；配额按周期行保留 |

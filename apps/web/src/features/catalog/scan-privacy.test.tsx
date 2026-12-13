@@ -54,7 +54,7 @@ describe("扫码隐私脚注视图", () => {
       <ScanPrivacyNote onDismiss={vi.fn()} />
     );
     expect(html).toContain('data-testid="scan-privacy-note"');
-    expect(html).toContain("条码查询可关闭；照片不上传商品目录");
+    expect(html).toContain("商品条码只用于查询商品资料。");
     expect(html).toContain('data-testid="scan-privacy-dismiss"');
     expect(html).toContain('aria-label="关闭隐私提示"');
   });

@@ -6,6 +6,8 @@ const FamilyProductPatchRequest: ZodObject<{
   brand: ZodOptional<ZodOptional<ZodNullable<ZodString>>>;
   category: ZodOptional<ZodOptional<ZodNullable<ZodString>>>;
   color: ZodOptional<ZodOptional<ZodNullable<ZodString>>>;
+  description: ZodOptional<ZodOptional<ZodNullable<ZodString>>>;
+  manufacturer: ZodOptional<ZodOptional<ZodNullable<ZodString>>>;
   name: ZodOptional<ZodString>;
   packaging: ZodOptional<ZodOptional<ZodNullable<ZodObject<{
      base: ZodString;

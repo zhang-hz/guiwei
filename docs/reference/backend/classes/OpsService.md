@@ -177,7 +177,7 @@ getStatus(): Promise<{
         dbBytes: number | null;
         mediaFiles: number | null;
         remoteDir: string | null;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
         verified: boolean;
      }[];
      lastBackup:   | {
@@ -191,7 +191,7 @@ getStatus(): Promise<{
         ossBytes: number | null;
         ossObjects: number | null;
         remoteDir: string | null;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
         verified: boolean;
       }
         | null;
@@ -200,7 +200,7 @@ getStatus(): Promise<{
         counts: Record<string, number>;
         message?: string;
         rtoSeconds: number | null;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
         thawSeconds: number | null;
       }
         | null;
@@ -214,7 +214,7 @@ getStatus(): Promise<{
         backupId: string | null;
         message: string | null;
         rtoSeconds: number | null;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
       }
         | null;
      lastVerify:   | {
@@ -223,7 +223,7 @@ getStatus(): Promise<{
         message?: string;
         objects: number | null;
         remoteDir: string | null;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
       }
         | null;
      lastVerifyFailure?:   | {
@@ -246,7 +246,7 @@ getStatus(): Promise<{
      message?: string | null;
      mode?: "acme" | "internal-ca" | null;
      notAfter: string | null;
-     status: "failed" | "warning" | "unknown" | "ok" | "not-enabled";
+     status: "unknown" | "failed" | "warning" | "ok" | "not-enabled";
    }
      | null;
   generatedAt: string;
@@ -275,12 +275,12 @@ getStatus(): Promise<{
         checkedAt: string | null;
         enabled: boolean;
         message: string | null;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
       }
         | null;
      ci:   | {
         at: string | null;
-        lastResult: "failed" | "success" | "unknown";
+        lastResult: "unknown" | "success" | "failed";
         lastSha: string | null;
         tag: string | null;
       }
@@ -288,7 +288,7 @@ getStatus(): Promise<{
      deploy?:   | {
         at: string | null;
         failureReason: string | null;
-        result: "failed" | "success" | "unknown";
+        result: "unknown" | "success" | "failed";
         sha: string | null;
         tag: string | null;
       }
@@ -296,7 +296,7 @@ getStatus(): Promise<{
      deployHistory?: {
         at: string | null;
         failureReason: string | null;
-        result: "failed" | "success" | "unknown";
+        result: "unknown" | "success" | "failed";
         sha: string | null;
         tag: string | null;
      }[];
@@ -306,7 +306,7 @@ getStatus(): Promise<{
         checkedAt: string | null;
         failingChecks: number;
         message: string | null;
-        status: "failed" | "warning" | "unknown" | "ok";
+        status: "unknown" | "failed" | "warning" | "ok";
       }
         | null;
      maintenance?:   | {
@@ -319,7 +319,7 @@ getStatus(): Promise<{
         checkedAt: string | null;
         message: string | null;
         name: string;
-        status: "failed" | "unknown" | "ok";
+        status: "unknown" | "failed" | "ok";
      }[];
      timers: {
         active: boolean;
@@ -365,7 +365,7 @@ getStatus(): Promise<{
         `dbBytes`: `number` \| `null`;
         `mediaFiles`: `number` \| `null`;
         `remoteDir`: `string` \| `null`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
         `verified`: `boolean`;
      \}[];
      `lastBackup`:   \| \{
@@ -379,7 +379,7 @@ getStatus(): Promise<{
         `ossBytes`: `number` \| `null`;
         `ossObjects`: `number` \| `null`;
         `remoteDir`: `string` \| `null`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
         `verified`: `boolean`;
       \}
         \| `null`;
@@ -388,7 +388,7 @@ getStatus(): Promise<{
         `counts`: `Record`\<`string`, `number`\>;
         `message?`: `string`;
         `rtoSeconds`: `number` \| `null`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
         `thawSeconds`: `number` \| `null`;
       \}
         \| `null`;
@@ -402,7 +402,7 @@ getStatus(): Promise<{
         `backupId`: `string` \| `null`;
         `message`: `string` \| `null`;
         `rtoSeconds`: `number` \| `null`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
       \}
         \| `null`;
      `lastVerify`:   \| \{
@@ -411,7 +411,7 @@ getStatus(): Promise<{
         `message?`: `string`;
         `objects`: `number` \| `null`;
         `remoteDir`: `string` \| `null`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
       \}
         \| `null`;
      `lastVerifyFailure?`:   \| \{
@@ -434,7 +434,7 @@ getStatus(): Promise<{
      `message?`: `string` \| `null`;
      `mode?`: `"acme"` \| `"internal-ca"` \| `null`;
      `notAfter`: `string` \| `null`;
-     `status`: `"failed"` \| `"warning"` \| `"unknown"` \| `"ok"` \| `"not-enabled"`;
+     `status`: `"unknown"` \| `"failed"` \| `"warning"` \| `"ok"` \| `"not-enabled"`;
    \}
      \| `null`;
   `generatedAt`: `string`;
@@ -463,12 +463,12 @@ getStatus(): Promise<{
         `checkedAt`: `string` \| `null`;
         `enabled`: `boolean`;
         `message`: `string` \| `null`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
       \}
         \| `null`;
      `ci`:   \| \{
         `at`: `string` \| `null`;
-        `lastResult`: `"failed"` \| `"success"` \| `"unknown"`;
+        `lastResult`: `"unknown"` \| `"success"` \| `"failed"`;
         `lastSha`: `string` \| `null`;
         `tag`: `string` \| `null`;
       \}
@@ -476,7 +476,7 @@ getStatus(): Promise<{
      `deploy?`:   \| \{
         `at`: `string` \| `null`;
         `failureReason`: `string` \| `null`;
-        `result`: `"failed"` \| `"success"` \| `"unknown"`;
+        `result`: `"unknown"` \| `"success"` \| `"failed"`;
         `sha`: `string` \| `null`;
         `tag`: `string` \| `null`;
       \}
@@ -484,7 +484,7 @@ getStatus(): Promise<{
      `deployHistory?`: \{
         `at`: `string` \| `null`;
         `failureReason`: `string` \| `null`;
-        `result`: `"failed"` \| `"success"` \| `"unknown"`;
+        `result`: `"unknown"` \| `"success"` \| `"failed"`;
         `sha`: `string` \| `null`;
         `tag`: `string` \| `null`;
      \}[];
@@ -494,7 +494,7 @@ getStatus(): Promise<{
         `checkedAt`: `string` \| `null`;
         `failingChecks`: `number`;
         `message`: `string` \| `null`;
-        `status`: `"failed"` \| `"warning"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"warning"` \| `"ok"`;
       \}
         \| `null`;
      `maintenance?`:   \| \{
@@ -507,7 +507,7 @@ getStatus(): Promise<{
         `checkedAt`: `string` \| `null`;
         `message`: `string` \| `null`;
         `name`: `string`;
-        `status`: `"failed"` \| `"unknown"` \| `"ok"`;
+        `status`: `"unknown"` \| `"failed"` \| `"ok"`;
      \}[];
      `timers`: \{
         `active`: `boolean`;

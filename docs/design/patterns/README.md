@@ -15,8 +15,8 @@ Pattern 不是组件清单：组件回答「这个控件长什么样」，Patter
 | PAT-STATS-01 | 统计与摘要（区块内统计/身份卡摘要行） | [stats-summary.md](./stats-summary.md) | `StatBlock`、摘要行、`CardSection`/`SectionHeader` | 首页（宽屏总览）、空间页、家庭页 | Preview |
 | PAT-SETTING-01 | 设置分组、父子依赖与数值参数行 | [settings-row.md](./settings-row.md) | `SettingsRow`（含 dependent 变体）、`NumberStepper`、`SliderField`、`Switch` | 家庭设置（提醒默认） | Preview |
 | PAT-ZONE-01 | 展示 / 设置 / 操作三区分离：只读展示、管理 Sheet、浮动操作区 | [display-settings.md](./display-settings.md) | `MediaStage`、`CardSection`、`SettingsRow`、`Sheet`、`ActionDock` | 物品详情（首个完整样板）；收纳盒/柜子/家庭设置/模型库按同一原则抽查 | Preview |
-| PAT-CODE-PRINT-01 | 单件标签：生成→校验→渠道→分享/导出→记录→贴好确认 | [code-labels.md](./code-labels.md) §1 | `LabelsSheet`、`LabelPaperPreview`、`PrintCheckList`、`PrintGuideSheet` | 物品详情、收纳盒详情、扫码结果、标签中心记录、批量页 | Draft（首个使用页：物品详情标签 Sheet） |
-| PAT-CODE-SCAN-01 | 标签扫码：取景→本地识别→resolve→结果/异常/手输 | [code-labels.md](./code-labels.md) §2 | 共享取景/解码、`ScanResultView`、手输 Sheet | `/scan/code`（扩用页 `/scan`） | Draft（首个使用页：`/scan/code`） |
+| PAT-CODE-PRINT-01 | 单件标签：生成→校验→渠道→分享/导出→记录→贴好确认 | [code-labels.md](./code-labels.md) §1 | `LabelsSheet`、`LabelPaperPreview`、`PrintCheckList`、`PrintGuideSheet` | 物品详情、收纳盒详情、标签扫码结果、标签中心记录、批量页 | Draft（首个使用页：物品详情标签 Sheet） |
+| PAT-CODE-SCAN-01 | 标签扫码：取景→本地识别→resolve→结果/异常/手输 | [code-labels.md](./code-labels.md) §2 | 共享取景/解码、`ScanResultView`、手输 Sheet | `/scan/code`（商品条码 `/scan` 只共享取景/权限/失败外壳，非本 Pattern 扩用页） | Draft（首个使用页：`/scan/code`） |
 
 状态含义：
 

@@ -17,6 +17,7 @@ import type { UploadTask } from "../../data/index";
 import {
   applyRecognizedDraft,
   type AddItemDraft,
+  type AddItemMergeField,
 } from "./add-model";
 import {
   manualRecognitionOutcome,
@@ -53,11 +54,11 @@ export interface AddItemPhotoFlowDeps {
   isEdit: boolean;
   /** 扫码页带来的照片 fileId（URL 参数）。 */
   photoParam: string;
-  /** 是否带扫码页交接 state（交接时由调用方决定是否识别）。 */
-  hasRouteHandoff: boolean;
   recognize: RecognizeCommand;
   uploader: PhotoUploader;
   draft: AddItemDraft;
+  /** 用户已编辑字段；重新识别只填充未编辑字段。 */
+  editedFieldsRef: MutableRefObject<ReadonlySet<AddItemMergeField>>;
   selectedFile: File | null;
   upload: UploadTask | null;
   uploadAbortRef: MutableRefObject<AbortController | null>;
@@ -93,10 +94,10 @@ export function useAddItemPhotoFlow(deps: AddItemPhotoFlowDeps): AddItemPhotoFlo
     online,
     isEdit,
     photoParam,
-    hasRouteHandoff,
     recognize,
     uploader,
     draft,
+    editedFieldsRef,
     selectedFile,
     upload,
     uploadAbortRef,
@@ -122,7 +123,11 @@ export function useAddItemPhotoFlow(deps: AddItemPhotoFlowDeps): AddItemPhotoFlo
           setStage("recognize-error");
           return;
         }
-        setDraft((current) => applyRecognizedDraft(current, outcome.draft as RecognizedDraft));
+        setDraft((current) =>
+          applyRecognizedDraft(current, outcome.draft as RecognizedDraft, {
+            skipFields: editedFieldsRef.current,
+          }),
+        );
         setRecognition(outcome);
         setStage("form");
       } catch (error) {
@@ -131,17 +136,17 @@ export function useAddItemPhotoFlow(deps: AddItemPhotoFlowDeps): AddItemPhotoFlo
         setStage("recognize-error");
       }
     },
-    [recognize, setDraft, setRecognition, setStage],
+    [editedFieldsRef, recognize, setDraft, setRecognition, setStage],
   );
 
   // 扫码页拍照链路只传已上传的 fileId：在这里补识别，不重复上传；识别失败会进入明确错误态，
   // 由用户选择重试/手动/条码，照片仍保留。
   useEffect(() => {
-    if (isEdit || !photoParam || hasRouteHandoff) return;
+    if (isEdit || !photoParam) return;
     if (photoApplied.current === photoParam) return;
     photoApplied.current = photoParam;
     void runRecognize(photoParam);
-  }, [hasRouteHandoff, isEdit, photoParam, runRecognize]);
+  }, [isEdit, photoParam, runRecognize]);
 
   const startUpload = async (file: File, resumeFrom?: UploadTask) => {
     uploadAbortRef.current?.abort();

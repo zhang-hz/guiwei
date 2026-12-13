@@ -103,7 +103,7 @@ export const AI_PROFILE_REGISTRY: Readonly<Record<AiProfileId, AiProfileDefiniti
       'catalog.candidates',
       'location.candidates',
       'container.candidates',
-      'model.candidates',
+      'item.model.find',
       'web.search',
     ],
     deferredSkills: [],

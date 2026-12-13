@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 describe('系统商品与条码解析', () => {
-  it('种子 24 条且重复执行幂等；系统条码命中且格式正确；未知条码 miss', async () => {
+  it('种子 24 条且重复执行幂等；系统条码命中且格式正确；第三方未配置时未知条码降级', async () => {
     const count = await context.pool.query("SELECT count(*)::int AS count FROM catalog_products WHERE scope = 'system'");
     expect(count.rows[0]?.count).toBe(SYSTEM_CATALOG_PRODUCT_SEEDS.length);
     expect(SYSTEM_CATALOG_PRODUCT_SEEDS.length).toBeGreaterThanOrEqual(20);
@@ -62,8 +62,8 @@ describe('系统商品与条码解析', () => {
     expect(hit.product).toMatchObject({ scope: 'system', name: '塑料收纳盒' });
     expect(hit.product?.barcodes).toContain('6900000000001');
 
-    const miss = await service().resolve(context.family.scope, '6999999999999');
-    expect(miss).toMatchObject({ status: 'miss', product: null, fallback: 'manual' });
+    const unavailable = await service().resolve(context.family.scope, '6999999999999');
+    expect(unavailable).toMatchObject({ status: 'unavailable', product: null, fallback: 'manual' });
 
     const disabled = createProductCatalogService({ uow: context.uow, catalogEnabled: false });
     expect(await disabled.resolve(context.family.scope, '6999999999999')).toMatchObject({
@@ -94,10 +94,25 @@ describe('家庭商品 CRUD/版本/条码/合并/隔离', () => {
   it('创建/条码冲突/版本冲突/patch 后版本递增', async () => {
     const created = await service().createFamilyProduct(
       context.family.scope,
-      { name: '家庭收纳盒', barcode: '6900000000101', tags: ['家庭'], sizeCm: [10, 10, 10] },
+      {
+        name: '家庭收纳盒',
+        brand: '品牌A',
+        manufacturer: '厂家A',
+        description: '描述A',
+        barcode: '6900000000101',
+        tags: ['家庭'],
+        sizeCm: [10, 10, 10],
+      },
       meta,
     );
-    expect(created).toMatchObject({ scope: 'family', version: 1, status: 'active' });
+    expect(created).toMatchObject({
+      scope: 'family',
+      version: 1,
+      status: 'active',
+      brand: '品牌A',
+      manufacturer: '厂家A',
+      description: '描述A',
+    });
     expect(created.barcodes).toEqual(['6900000000101']);
 
     await expect(
@@ -108,10 +123,15 @@ describe('家庭商品 CRUD/版本/条码/合并/隔离', () => {
       context.family.scope,
       created.id,
       1,
-      { name: '改名收纳盒', tags: ['家庭', '改名'] },
+      { name: '改名收纳盒', manufacturer: '厂家B', description: null, tags: ['家庭', '改名'] },
       meta,
     );
-    expect(patched).toMatchObject({ version: 2, name: '改名收纳盒' });
+    expect(patched).toMatchObject({
+      version: 2,
+      name: '改名收纳盒',
+      manufacturer: '厂家B',
+      description: null,
+    });
 
     await expect(
       service().patchFamilyProduct(context.family.scope, created.id, 1, { name: '旧版本' }, meta),
@@ -147,7 +167,7 @@ describe('家庭商品 CRUD/版本/条码/合并/隔离', () => {
       { name: '他家商品', barcode: '6900000000104' },
       meta,
     );
-    expect(await service().resolve(context.family.scope, '6900000000104')).toMatchObject({ status: 'miss' });
+    expect(await service().resolve(context.family.scope, '6900000000104')).toMatchObject({ status: 'unavailable' });
     const list = await service().listProducts(context.family.scope, { scope: 'family', limit: 100 });
     expect(list.items.find((item) => item.id === familyProduct.id)).toBeUndefined();
     await expect(service().patchFamilyProduct(context.family.scope, familyProduct.id, 1, { name: '越权' }, meta)).rejects.toBeInstanceOf(

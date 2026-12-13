@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 目标环境 CDN 能力入口：生产走阿里云，未启用 CDN 的 dev 走本地配置模拟（只读）。
 #
-# 背景：CDN 源站=主站域名，只分发带内容 hash 的 `/assets/**`；入口 index.html / sw.js /
-# manifest / posters 留在主站。源站为 HTTPS，回源需 443 且回源 Host/SNI 必须为主站域名；
-# `/assets/*` 需 CORS 放行主站 Origin。
+# 背景：CDN 源站=主站域名，分发站点带内容 hash 的 `/assets/**` 与公开媒体/模型资产
+# `/api/v1/cdn/**`；入口 index.html / sw.js / manifest / posters 留在主站。源站为 HTTPS，
+# 回源需 443 且回源 Host/SNI 必须为主站域名；`/assets/*` 需 CORS 放行主站 Origin。
 #
 # 职责：按环境选择 provider（production=aliyun，dev=local-simulation），执行固定动作
 # `status`/`verify`/`cert-status` 与受控变更 `set-origin`/`set-cache`/`cert-issue`/
@@ -17,7 +17,8 @@
 #
 # 关键不变量：
 # - 固定动作白名单；未知动作退出 2；dev 变更动作退出 4（前置条件），只读动作退出 0；
-# - CDN 只分发 `/assets/**`；源站必须为主站域名；回源端口/Host/SNI 成组更新；
+# - CDN 分发 `/assets/**` 与公开媒体/模型资产 `/api/v1/cdn/**`；源站必须为主站域名；
+#   回源端口/Host/SNI 成组更新；
 # - 缓存规则权重越大优先级越高、具体路径高于兜底 `/`；同一配置重复执行摘要不变（幂等证据）；
 # - 入口资源引用统一经 `cdn-asset-url.py` 解析：绝对 URL 只校验并提取路径，不再拼接 CDN
 #   域名；相对路径按 CDN 基址拼接；空值/跨主机/非 `/assets/` 引用 fail-closed；
@@ -34,8 +35,12 @@ ACTION="${1:-}"
 [ -n "$ACTION" ] || { sed -n '2,30p' "${BASH_SOURCE[0]}"; exit 2; }
 [ "$#" -gt 0 ] && shift
 
-# 只分发 /assets/** 是 CDN 的稳定边界；缓存规则与证书策略同属 profile，参与幂等摘要。
+# `/assets/**` 与 `/api/v1/cdn/**` 是 CDN 的稳定分发范围；缓存规则与证书策略同属 profile，
+# 参与幂等摘要。
 ASSET_SCOPE="/assets/"
+# 公开媒体/模型资产的内容寻址 URL 前缀：fileId 为 UUID、模型资产为 sha256，均不可枚举；
+# 与 `/assets/` 一样按一年 immutable 缓存，权重低 1 以保持 `/assets/` 的既有优先级。
+MEDIA_SCOPE="/api/v1/cdn/"
 # 缓存规则表（含权重）由同目录 Python 模块维护：阿里云权重数值越大优先级越高，具体路径
 # 必须高于兜底 `/`。profile、写入载荷、回读对账与摘要都从同一张表派生，禁止在 shell 里
 # 另写一份权重，避免再次出现路径优先级倒置。
@@ -108,9 +113,10 @@ cdn_validate_asset_hash() {
 # 输出配置档案 JSON（不含凭据）；用于本地模拟、幂等摘要和生产配置记录。
 cdn_profile_json() {
   python3 - "$(cdn_provider_name)" "$OPS_ENV_NAME" "$OPS_ENV_CDN_DOMAIN" "$OPS_ENV_CDN_ORIGIN" \
-    "$OPS_ENV_BASE_URL" "$ASSET_SCOPE" "$CACHE_RULES" "$OPS_ENV_CERT_MODE" "$OPS_ENV_CDN_CERT_NAME" <<'PY'
+    "$OPS_ENV_BASE_URL" "$ASSET_SCOPE" "$MEDIA_SCOPE" "$CACHE_RULES" "$OPS_ENV_CERT_MODE" "$OPS_ENV_CDN_CERT_NAME" <<'PY'
 import json, sys
-(provider, environment, domain, origin, main_origin, asset_scope, cache_rules, cert_mode, cert_name) = sys.argv[1:10]
+(provider, environment, domain, origin, main_origin, asset_scope, media_scope,
+ cache_rules, cert_mode, cert_name) = sys.argv[1:11]
 print(json.dumps({
     'provider': provider,
     'environment': environment,
@@ -118,6 +124,7 @@ print(json.dumps({
     'originHost': origin or None,
     'mainOrigin': main_origin,
     'assetScope': asset_scope,
+    'mediaScope': media_scope,
     'cacheRules': json.loads(cache_rules),
     'certMode': cert_mode,
     'certName': cert_name or None,
@@ -140,6 +147,7 @@ payload = {
     'domain': profile.get('cdnDomain'),
     'origin': profile.get('originHost'),
     'assetScope': profile.get('assetScope'),
+    'mediaScope': profile.get('mediaScope'),
     'profileDigest': digest,
     'profileChanged': bool(int(changed)),
     'lastAction': {'status': status, 'detail': detail, 'at': now},
@@ -195,12 +203,19 @@ local_verify() {
   [ -d "$SITE/current/assets" ] || die "站点 assets 目录不存在：$SITE/current/assets"
   weights=$(cdn_cache_rules_weights)
   summary=$(cdn_cache_rules_summary)
+  # 公开媒体/模型资产也是 CDN 的长缓存范围；本地模拟必须证明规则表包含该前缀，
+  # 否则 set-cache 会在生产漏配而 verify 的回读对账也无法暴露。
+  case ",$weights," in
+    *",$MEDIA_SCOPE="*) : ;;
+    *) die "缓存规则缺少公开媒体/模型资产路径 $MEDIA_SCOPE（cdn-cache-rules.py）" ;;
+  esac
   log "缓存规则权重（阿里云语义：数值越大优先级越高；兜底 / 最低）：$summary"
+  log "公开媒体/模型资产缓存范围：$MEDIA_SCOPE（1 年 immutable；权重见上）"
   cdn_profile_prepare
   digest=$CDN_PROFILE_DIGEST
   changed=$(cdn_profile_changed "$digest")
   mkdir -p "$OPS_DIR"
-  cdn_record_state ok "local simulation: asset=$asset weights=$weights" "$digest" "$changed"
+  cdn_record_state ok "local simulation: asset=$asset media=$MEDIA_SCOPE weights=$weights" "$digest" "$changed"
   python3 - "$OPS_DIR/cert.json" <<'PY' || true
 import json, sys
 try:
@@ -415,7 +430,7 @@ cmd_set_cache() {
   else
     log "WARN  无法回读现有缓存规则（可能尚未配置）；按契约写入后回读校验"
   fi
-  log "写入缓存规则：/assets/* 1 年 immutable；index/sw/挑战路径 0；/static/* 1 天；其余 0"
+  log "写入缓存规则：/assets/* 与 /api/v1/cdn/*（公开媒体/模型资产）1 年 immutable；index/sw/挑战路径 0；/static/* 1 天；其余 0"
   aliyun_cli cdn BatchSetCdnDomainConfig --DomainNames "$DOMAIN" --Functions "$funcs"
   if ! cdn_cache_rules_await "$tmp"; then
     cdn_record_state failed "set-cache readback mismatch weights=$weights" "$digest" "$changed"
@@ -475,7 +490,9 @@ cmd_cert_status() {
 
 cmd_refresh() {
   ensure_profile
-  [ "$#" -gt 0 ] || die "用法：cdn.sh refresh <url...>"
+  # 刷新 URL 的域名/路径白名单由公开入口 `ops.sh` 统一校验（/assets/ 与 /api/v1/cdn/）；
+  # 本动作只提交完整 URL，不在这里复制第二套域名匹配逻辑。
+  [ "$#" -gt 0 ] || die "用法：cdn.sh refresh <url...>（仅 /assets/ 与 /api/v1/cdn/ 下的 CDN URL）"
   local urls; urls=$(printf '%s\n' "$@" | tr '\n' ',')
   aliyun_cli cdn RefreshObjectCaches --ObjectType File --ObjectPath "${urls%,}"
   log "PASS  已提交刷新：${urls%,}"

@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BarcodePrepareRequest,
+  BarcodePrepareResponse,
   CatalogProduct,
   CatalogProductListResponse,
   CatalogProductResponse,
@@ -29,6 +31,8 @@ const productSample = {
   scope: 'family' as const,
   name: '抽纸 3 层',
   brand: '维达',
+  manufacturer: '维达纸业（中国）有限公司',
+  description: '3 层加厚抽纸',
   category: 'paper',
   specs: [{ label: '层数', value: '3 层' }],
   packaging: null,
@@ -50,6 +54,8 @@ describe('商品目录字段对照', () => {
       'scope',
       'name',
       'brand',
+      'manufacturer',
+      'description',
       'category',
       'specs',
       'packaging',
@@ -65,10 +71,20 @@ describe('商品目录字段对照', () => {
     ]);
     expectShapeKeys(ResolveQuery, ['barcode']);
     expectShapeKeys(ResolveResponse, ['barcode', 'format', 'status', 'product', 'fallback', 'message']);
+    expectShapeKeys(BarcodePrepareRequest, ['barcode']);
+    expectShapeKeys(BarcodePrepareResponse, [
+      'barcode',
+      'imageFileId',
+      'width',
+      'height',
+      'warning',
+    ]);
     expectShapeKeys(FamilyProductRequest, [
       'barcode',
       'name',
       'brand',
+      'manufacturer',
+      'description',
       'category',
       'specs',
       'packaging',
@@ -82,6 +98,8 @@ describe('商品目录字段对照', () => {
       'barcode',
       'name',
       'brand',
+      'manufacturer',
+      'description',
       'category',
       'specs',
       'packaging',
@@ -127,6 +145,31 @@ describe('商品目录样例与边界', () => {
     expectRejects(ResolveQuery, [{ barcode: '1234567' }, { barcode: '1'.repeat(15) }]);
     expectRejects(FamilyProductRequest, [{ name: '' }, { name: '抽纸', barcode: '123' }]);
     parseSample(FamilyProductRequest, { name: '抽纸' });
+    parseSample(FamilyProductRequest, {
+      name: '抽纸',
+      manufacturer: '维达纸业（中国）有限公司',
+      description: '3 层加厚抽纸',
+    });
+    expectRejects(FamilyProductRequest, [{ name: '抽纸', description: 'x'.repeat(2001) }]);
+  });
+
+  it('商品图准备请求/响应：无图为 null 且 warning 可读', () => {
+    parseSample(BarcodePrepareRequest, { barcode: '6901234567892' });
+    expectRejects(BarcodePrepareRequest, [{ barcode: '123' }]);
+    parseSample(BarcodePrepareResponse, {
+      barcode: '6901234567892',
+      imageFileId: 'file-1',
+      width: 800,
+      height: 600,
+      warning: null,
+    });
+    parseSample(BarcodePrepareResponse, {
+      barcode: '6901234567892',
+      imageFileId: null,
+      width: null,
+      height: null,
+      warning: '商品图已过期',
+    });
   });
 
   it('目录查询、导入与快照响应', () => {

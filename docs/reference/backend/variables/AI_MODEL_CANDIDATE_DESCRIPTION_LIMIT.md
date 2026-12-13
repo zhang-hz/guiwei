@@ -1,0 +1,7 @@
+# Variable: AI\_MODEL\_CANDIDATE\_DESCRIPTION\_LIMIT
+
+```ts
+const AI_MODEL_CANDIDATE_DESCRIPTION_LIMIT: 200 = 200;
+```
+
+工具候选简介的最大字符数。

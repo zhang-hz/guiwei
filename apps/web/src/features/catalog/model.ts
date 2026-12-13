@@ -1,10 +1,10 @@
 /**
- * 商品目录视图模型（条码解析结果 → 页面可读状态）。
+ * 商品目录视图模型（条码解析结果与失败文案）。
  *
- * 职责：把 `ResolveResponse.status`（hit/miss/unavailable）归一成结果卡文案与手动兜底标记；
- * 把命中的商品字段映射成创建物品所需的预填值（不写库存、不自动落位）。
+ * 职责：把 `ResolveResponse.status`（hit/miss/unavailable）归一成对话框可读状态。
  *
- * 边界：目录数据只做可编辑预填；容量/库存/位置仍由用户确认。
+ * 边界：目录数据只做可编辑预填，字段合并由 `features/item/barcode-draft` 的静默合并
+ * 规则承担；本模块不决定名称/分类/尺寸等字段取舍。
  */
 import type { CatalogProduct, ResolveResponse } from "@guiwei/shared";
 
@@ -15,18 +15,6 @@ export type CatalogResolveView =
   | { status: "hit"; product: CatalogProduct; message: string | null }
   | { status: "miss"; product: null; message: string }
   | { status: "unavailable"; product: null; message: string };
-
-/** 创建物品表单的预填值（字段命名与 `AddItemDraft` 对齐）。 */
-export interface CatalogPrefill {
-  name: string;
-  category: string | null;
-  brand: string | null;
-  color: string | null;
-  sizeCm: [number, number, number] | null;
-  specs: { label: string; value: string }[];
-  packaging: CatalogProduct["packaging"];
-  tags: string[];
-}
 
 /** 解析结果 → 结果卡状态；服务端已按 hit/miss/unavailable 给出降级出口。 */
 export function catalogResolveView(response: ResolveResponse): CatalogResolveView {
@@ -44,24 +32,6 @@ export function catalogResolveView(response: ResolveResponse): CatalogResolveVie
     status: "miss",
     product: null,
     message: response.message ?? "这个条码还没有收录，先手动填写，保存后会记录条码。",
-  };
-}
-
-/** 命中商品 → 创建物品预填；尺寸只接受三边数字。 */
-export function catalogPrefill(product: CatalogProduct): CatalogPrefill {
-  const size = product.sizeCm;
-  return {
-    name: product.name,
-    category: product.category,
-    brand: product.brand,
-    color: product.color,
-    sizeCm:
-      size && size.length === 3 && size.every((value) => Number.isFinite(value))
-        ? [size[0]!, size[1]!, size[2]!]
-        : null,
-    specs: product.specs,
-    packaging: product.packaging,
-    tags: product.tags,
   };
 }
 

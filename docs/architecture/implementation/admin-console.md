@@ -1,7 +1,7 @@
 # 管理台实现设计（独立管理台应用）
 
 > 定位：`/admin` 是独立入口的 PC 管理台应用，不是 PWA 客户端页面、不进入设备壳。
-> 本文规定入口架构、模块边界、路由与 URL 契约、键盘与命令模型、复用映射、组件契约与验收锚点；管理台固定 17 个视图，不包含问题页面，问题中心只保留设计契约。模型库的后端与数据契约以[模型库实现级详细设计](./model-library.md)为准，本文只承载管理台路由与复用关系。
+> 本文规定入口架构、模块边界、路由与 URL 契约、键盘与命令模型、复用映射、组件契约与验收锚点；管理台固定 16 个视图，不包含问题页面，问题中心只保留设计契约。模型库的后端与数据契约以[模型库实现级详细设计](./model-library.md)为准，本文只承载管理台路由与复用关系。
 > 视觉与信息架构以 [管理台设计](../../design/06-admin-console.md) 为准，数据契约以
 > [数据与接口契约](./data-and-api.md) §7.16、[UI 契约矩阵](./ui-contract-matrix.md) §18 为准。
 > UI 分层、优先级与治理见 [UI 架构](./ui-architecture.md)；token/组件/模式契约见 [设计系统实现契约](./design-system.md)；壳层与滚动模型见 [UI 布局系统](./ui-layout-system.md)。
@@ -90,9 +90,9 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 | 库存操作 | `features/inventory`（`InventoryPanel` 的 hooks/mutations）、`core/stock` 文案口径 |
 | 柜子 | `useCabinetsQuery`/`useCabinetSceneQuery`、`useCreateCabinetMutation`/`usePatchCabinetMutation`/`useRemoveCabinetMutation`、`CabinetLayoutDesigner`、`features/cabinet/definition`、共享 3D 检视 |
 | 收纳盒 | `features/admin/queries.useAdminContainersQuery`、`usePatchContainerMutation`/`usePatchContainerPlacementMutation`/`useMoveContainerMutation`、`ContainerLayoutDesigner`/`ContainerStackDesigner`、`adapters.containerColumns/compartmentsPayload` |
-| 商品目录 | `useAdminCatalogProductsQuery`、`useCreateFamilyProductMutation`/`usePatchFamilyProductMutation`/`useDeprecateFamilyProductMutation`、`adapters.catalog*`、`features/catalog/model` |
+| 商品目录 | `useAdminCatalogProductsQuery`、`useCreateFamilyProductMutation`/`usePatchFamilyProductMutation`/`useDeprecateFamilyProductMutation`、`useDeleteThirdPartyProductMutation`、`adapters.catalog*`、`features/catalog/model` |
 | 模型工作室 | `features/model-library` 的目录/详情查询、工作台 target/batch/run、revision 预览与审核、发布、家庭预览确认、提升与删除 mutations，以及 `ModelPreviewPanel`、五视图证据与工作台行组件；系统模型与家庭模型共用同一端点、同一组件与同一状态，差异只在权限与作用域；客户端 `/models` 推入页复用同一 feature 与组件 |
-| 发行链与运行时 | `features/model-library` 的发行物导出/导入预演与应用、RuntimeProfile preflight/cutover、库状态与健康查询；`ReleasePlanPanel`、`ProfilePlanPanel` 与冲突/缺口文案；仅管理员 |
+| 系统集发行物 / 运行时 | `features/model-library` 的发行物导出/导入预演与应用、RuntimeProfile preflight/cutover、库状态与健康查询；`ReleasePlanPanel`、`ProfilePlanPanel` 与冲突/缺口文案；分别由「导入导出 · 系统集」页签与「运维中心 · 运行时状态」区承载；仅管理员 |
 | 成员 | `features/family` 查询/写操作、`features/admin` 账号治理 queries/mutations（显示名/停用恢复/安全总览/定向吊销）、`useAdminStatsQuery` 的成员计数、邀请链接逻辑（`features/family/invite-link`） |
 | 导入 / 导出 | `useImportTemplateQuery`、`useCreateImportUploadMutation`/`useAbortImportUploadMutation`、`DataSource.admin.importContentWriter`（原始 text/csv 字节流 + 进度/取消）、`usePreviewImportMutation`/`useApplyImportMutation`/`useRollbackImportMutation`、`useAdminExportMutation`/`useFamilyExportMutation`、`useJobQuery`、`csv.ts` |
 | 任务 / 审计 / 存储 | `useAdminJobsQuery`、`useAdminCancelJobMutation`/`useRetryAdminJobMutation`、`useAdminAuditQuery`、`useAdminStorageQuery`、`model.ts` 文案 |
@@ -114,10 +114,9 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 | containers | `/containers` | 收纳盒 | 库存 | `g b` | 收纳盒列表、隔板/叠放、整体移动 |
 | taxonomy | `/taxonomy` | 分类与标签 | 库存 | `g n` | 分类层级（系统只读、家庭分类可新建子类/改名/删除上移）与标签 CRUD；删除后果在确认层说明 |
 | borrows | `/borrows` | 借还 | 库存 | `g r` | 借出中/已逾期/已归还/全部筛选、约定归还与逾期、行内归还确认 |
-| catalog | `/catalog` | 商品目录 | 数据与团队 | `g p` | 系统商品只读 + 家庭商品编辑/停用 |
+| catalog | `/catalog` | 商品目录 | 数据与团队 | `g p` | 系统只读 + 家庭编辑/停用 + 第三方只读/删除（If-Match/审计/失效 catalog）；不提供第三方编辑 |
 | models | `/models` | 模型工作室 | 数据与团队 | `g s` | 模型库工作台：系统与家庭模型共用目录、target/batch/run、revision 预览与审核、发布当前指针、预览确认、编辑元数据、提升与硬删除；系统作用域管理仅管理员可用；不展示发布记录、目录副本、回滚或下架/归档操作 |
-| library | `/library` | 发行链与运行时 | 数据与团队 | `g k` | 发行物导出、导入 dry-run/apply、RuntimeProfile preflight/cutover、库健康与目录版本；仅管理员可用；不提供发布记录、目录副本、发行记录或回滚入口 |
-| exchange | `/exchange` | 导入导出 | 数据与团队 | `g d` | Tabs：导出（物品 CSV/家庭全量）/ 导入（选择/拖拽文件→本地预检→二段式上传（进度/取消）→服务端预览（映射/错误/警告）→应用（逐行结果）→批次回滚；模板下载） |
+| exchange | `/exchange` | 导入导出 | 数据与团队 | `g d` | Tabs：导出（物品 CSV/家庭全量）/ 导入（选择/拖拽文件→本地预检→二段式上传（进度/取消）→服务端预览（映射/错误/警告）→应用（逐行结果）→批次回滚；模板下载）/ 系统集（发行物导出、导入预演与整包应用、资产暂存；`?tab=system`） |
 | members | `/members` | 成员 | 数据与团队 | `g m` | 成员列表（显示名/用户名/角色/状态/加入时间/最近登录）、详情抽屉（账号事实、登录安全总览与定向吊销、治理动作与审计深链）、角色/移除/邀请；owner 保护与 1024 固定操作列 |
 | ops-center | `/ops/center` | 运维中心 | 运维 | `g y` | 恢复就绪结论（备份成功 + 校验通过 + 近期演练成功才「可恢复」）、备份历史/恢复点、部署历史与失败原因、CDN 证书 message/mode、服务健康/维护态/自检/CDN、操作队列明细；按权限只读，owner 可经固定队列发起 `backup.start`/`backup.verify`/`gc`/`certificate.renew` 并仅对已失败操作重放；排队/运行中动作禁用新动作；发布/回滚/恢复/演练/维护/账号恢复经分组 CLI 交接（只复制不执行，参数按当前事实代入） |
 | jobs | `/ops/jobs` | 任务 | 运维 | `g j` | 任务进度、取消（queued/running）与死信重试（仅 dead）；类型筛选按家庭任务域生成，系统任务明确不在家庭视图 |
@@ -125,6 +124,7 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 | storage | `/ops/storage` | 存储 | 运维 | `g t` | 配额、文件、导出与磁盘水位（只读） |
 | settings | `/settings` | 设置 | 运维 | `g ,` | 工作区偏好（密度/外观/减少动态）、会话与版本信息 |
 
+- 模型库的环境级操作不单独占视图：系统集发行物由「导入导出 · 系统集」承载，RuntimeProfile preflight/cutover 与模型库健康由「运维中心 · 运行时状态」承载；`/admin/library` 只做兼容重定向到 `/admin/exchange?tab=system`。
 - 问题中心当前只保留设计契约（见[问题中心](../backend/problem-center.md)）：当前运行面不新增独立存储/API/页面，管理台不提供问题页面，只提供只读状态/任务/存储页与固定低风险队列操作。
 - 管理台没有发布、回滚、恢复、演练、站点切换或任意命令入口；这些操作只经宿主 `ops` CLI（运维中心提供按任务分组的命令交接，只复制、不执行，发布 tag/备份点/站点版本按状态代入，无法代入的标记为待确认）。运维中心展示的发布版本、备份与 CDN 证书状态均为只读聚合；失败重放只重新提交同一白名单动作，不提供任意命令、参数或原 requestId 复用。
 - 取消已排队的一键操作需要宿主控制面撤销协议，当前未实现：界面只展示 running/pending 明细并如实说明“不支持取消、等待执行或过期”。
@@ -216,6 +216,7 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
   目录与详情按 `catalog_version`/ETag 条件读，发布、审核、确认、提升、删除、导入与 Profile cutover 后按
   [`frontend.md`](./frontend.md) §6.3 失效模型族与相关物品/场景查询。
 - 写操作成功后按既有失效矩阵刷新；批量操作逐行结果在视图内展示，不静默重试；部分成功保留成功项并刷新列表。
+- 第三方目录删除只作用于 `scope='third_party_cache'`：请求携带 `If-Match`，成功后写审计并失效 `catalog` 域根与管理台目录列表；428/409 冲突重载当前行，删除后下一次查询重新请求 ShowAPI。系统目录仍只读，家庭商品仍编辑/停用，第三方目录不提供编辑。
 - 所有异步写显示行内进度/禁用原因；网络失败、403、409/412、422 按 `features/admin/model.describeAdminError` 映射文案。
 - 管理台自身警告（运维状态 `warnings[]`、导入预览警告等）在对应视图内联展示；只有全局作用域的跨功能区服务降级警告经共享 `WarningsToast` 轻提示（管理台保留该宿主，作用域见 [frontend.md](./frontend.md) §9.1）。
 
@@ -239,10 +240,11 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 | `[data-testid="admin-inspector"]`、`admin-inspector-close`、`admin-inspector-<section>` | Inspector |
 | `[data-testid="admin-bulk-bar"]`、`admin-bulk-result` | 批量条与逐行结果 |
 | `[data-testid="admin-dialog"]`、`admin-dialog-submit`、`admin-dialog-cancel` | 对话框 |
+| `[data-testid="admin-catalog-tab-third-party"]`、`admin-catalog-third-party-row-<id>`、`admin-catalog-third-party-delete`、`admin-catalog-third-party-confirm` | 第三方目录只读/删除 |
 | `[data-testid="admin-model-<tab>"]`、`admin-model-scope-<scope>`、`admin-model-card`、`admin-model-row-<id>` | 模型库目录/工作台 |
 | `[data-testid="admin-model-detail"]`、`admin-model-preview`、`admin-model-review`、`admin-model-publish`、`admin-model-confirm`、`admin-model-promote`、`admin-model-delete` | 模型详情与动作 |
 | `[data-testid="admin-model-run"]`、`admin-model-run-continue`、`admin-model-run-check`、`admin-model-run-cancel`、`admin-model-batch` | Run 面板与批次 |
-| `[data-testid="admin-library-tab-<release\|profile\|health>"]`、`admin-release-plan`、`admin-release-apply`、`admin-profile-plan`、`admin-profile-cutover`、`admin-library-health` | 发行链与运行时 |
+| `[data-testid="admin-system-set"]`、`admin-system-set-export`、`admin-system-set-import`、`admin-system-set-plan`、`admin-system-set-apply-impact`、`admin-ops-runtime`、`admin-ops-runtime-state`、`admin-ops-runtime-health`、`admin-ops-runtime-preflight`、`admin-ops-runtime-cutover` | 系统集发行物与运行时状态 |
 | `[data-testid="admin-feedback"]` | 行内反馈 |
 | `[data-testid="admin-view-<id>"] [data-testid="admin-*"]` | 视图内部动作（按视图约定） |
 | `[data-testid="admin-ops-action-replay"]`、`admin-ops-recent-replay-<id>`、`admin-ops-dialog-replay` | 失败操作重放（确认弹窗说明新请求与原请求关系） |
@@ -250,7 +252,8 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 E2E 必须覆盖“点击 → 输入 → 看到结果”的完整链路：导航切换、命令面板、键盘 J/K/Space/Enter/Esc、搜索输入、
 筛选/排序、分页加载、Inspector 打开与动作、对话框编辑保存、批量操作逐行结果、导入预检/应用、导出任务创建与下载态、
 任务取消/重试、模型库目录与工作台、revision 预览与审核、发布当前指针、家庭预览确认、删除引用阻塞、提升确认、
-发行物预演/应用与 Profile preflight/cutover 的计划与冲突状态、成员邀请、权限拒绝、离线提示、错误重试。
+发行物预演/应用与 Profile preflight/cutover 的计划与冲突状态、商品目录第三方只读/删除（二次确认、If-Match 冲突、
+审计记录与失效重取）、成员邀请、权限拒绝、离线提示、错误重试。
 
 ---
 
@@ -264,7 +267,8 @@ E2E 必须覆盖“点击 → 输入 → 看到结果”的完整链路：导航
   - 收纳盒在格位内新建、家庭设置（家庭名/时区/提醒阈值）：客户端负责；管理台负责布局/移动/删除与只读展示。
   - 管理台新建物品为快速登记（照片/批次/库存初始值在客户端补齐）。
 - 客户端与管理台共享同一家庭数据与会话；管理台写操作后客户端对应查询按失效矩阵自然更新。
-- 模型库是跨壳层共享页面的示范：客户端 `/models` 推入页与管理台 `/admin/models` 复用同一 feature、同一页面组件与同一 URL 状态，管理台只提供桌面表格、Inspector 与命令；`/admin/library` 的发行链与 RuntimeProfile 只属于管理台，不渲染客户端入口。
+- 第三方目录只在管理台「商品目录」中只读展示与删除；客户端不渲染第三方目录管理入口，也不提供编辑。删除是硬删除，已创建物品与家庭商品不受影响。
+- 模型库是跨壳层共享页面的示范：客户端 `/models` 推入页与管理台 `/admin/models` 复用同一 feature、同一页面组件与同一 URL 状态，管理台只提供桌面表格、Inspector 与命令；系统集发行物与 RuntimeProfile 只属于管理台，不渲染客户端入口。
 - 客户端侧栏与管理台之间是同一 SPA 内导航（`/admin` 与 `/`），离开管理台时恢复会话记忆中的设备档；管理台“返回客户端”同样走同一 SPA 导航，不整页刷新。
 - 共享桌面组件（`components/desktop/**`）默认宿主/锚点面向管理台，可通过 props 覆盖；PC 端复用时需要提供自己的宿主（如 `portalTarget` 与 testid 前缀），管理台壳层只负责提供 `[data-admin-console]` 宿主与 Inspector 插槽。
 
@@ -289,9 +293,9 @@ apps/web/src/
    │  ├─ admin-runtime.tsx                # 行控制器/命令/状态栏上下文
    │  ├─ use-admin-hotkeys.ts             # 键盘分发
    │  └─ density.ts                       # 密度偏好
-   ├─ views/                              # 17 个视图（每个视图自带 URL 状态与行控制器）
+   ├─ views/                              # 16 个视图（每个视图自带 URL 状态与行控制器）
    │  ├─ overview/ items/ low-stock/ cabinets/ containers/ taxonomy/ borrows/
-   │  ├─ catalog/ models/ library/ exchange/ members/ ops/ settings/
+   │  ├─ catalog/ models/ exchange/ members/ ops/ settings/
    └─ styles/
       ├─ base.css                          # :root/密度 token、`.adm-console` 根网格/表面/14px 上下文排版、滚动条
       ├─ sidebar.css                       # 侧栏内部（品牌/工作区/导航/账号）

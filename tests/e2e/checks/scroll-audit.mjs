@@ -190,22 +190,21 @@ const PAGES = [
     w3: { kind: 'immersive', top: '.scan-top', bottom: '.scan-controls' },
   },
   {
-    id: 'scan-result',
+    id: 'scan-product-dialog',
     path: '/scan',
-    // 条码深链直接进入命中态：覆盖结果卡、结果内操作与底部 Sheet 的安全区。
+    // 条码深链直接打开「条码商品」对话框：覆盖重绘条码、三列表格与底部 Sheet 的安全区。
     query: { barcode: '6901028089296' },
     firstBlock: null,
     settle: 1400,
     scaffoldKind: 'immersive',
     allStops: true,
     required: [
-      '[data-testid="scan-result"]',
-      '[data-testid="scan-result-name"]',
-      '[data-testid="scan-result-confirm"]',
-      '[data-testid="scan-result-rescan"]',
-      '[data-testid="scan-result-manual"]',
+      '[data-testid="barcode-product-sheet"]',
+      '[data-testid="barcode-product-name"]',
+      '[data-testid="barcode-product-table"]',
+      '[data-testid="barcode-product-primary"]',
     ],
-    w3: { kind: 'immersive', top: '.scan-top', bottom: '[data-testid="scan-result"]' },
+    w3: { kind: 'immersive', top: '.scan-top', bottom: '[data-testid="barcode-product-table"]' },
   },
   {
     id: 'notifications',

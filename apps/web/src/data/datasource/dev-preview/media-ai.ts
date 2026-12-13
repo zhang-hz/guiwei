@@ -17,12 +17,14 @@ import {
   UploadStatusResponse,
   type CompleteUploadRequest,
   type CreateUploadRequest,
+  type ModelSuggestionRequest,
   type UploadStatus,
 } from "@guiwei/shared";
 
 import { AppError } from "../../http/app-error";
 import type { UploadContentWriter } from "../../upload/upload-client";
 import type { AiApi, MediaApi } from "../types";
+import { previewDigest } from "./model-content-fixtures";
 
 /** AI 预览模式：关闭 / 降级 / 正常草稿。 */
 export type PreviewAiMode = "disabled" | "degraded" | "draft";
@@ -173,8 +175,8 @@ export function createPreviewMediaServices(options: { uploadFail: boolean }): Pr
   return { media, contentWriter };
 }
 
-/** 创建预览 AI 端口；只实现拍照识别，其余 AI 能力走默认未实现错误。 */
-export function createPreviewAiApi(mode: PreviewAiMode): Pick<AiApi, "recognize"> {
+/** 创建预览 AI 端口；只实现拍照识别与模型建议，其余 AI 能力走默认未实现错误。 */
+export function createPreviewAiApi(mode: PreviewAiMode): Pick<AiApi, "recognize" | "suggestModel"> {
   return {
     async recognize() {
       if (mode === "disabled") {
@@ -215,11 +217,40 @@ export function createPreviewAiApi(mode: PreviewAiMode): Pick<AiApi, "recognize"
             packaging: null,
             tags: ["户外", "照明"],
             confidence: 0.92,
-            modelSuggestion: null,
             locationSuggestion: { roomId: "room-bedroom", cabinetId: "cab-bedroom-wardrobe" },
             warnings: [],
           },
         }),
+        etag: null,
+        replayed: false,
+      };
+    },
+
+    async suggestModel(input: ModelSuggestionRequest) {
+      if (mode !== "draft") {
+        return {
+          data: {
+            suggestion: null,
+            reason: "tool_not_used",
+          },
+          etag: null,
+          replayed: false,
+        };
+      }
+      // 预览固定映射到已发布的系统模型；revisionDigest 与模型库夹具同源，保证成功阶段
+      // best-effort 绑定可通过预览的 revision 校验。
+      return {
+        data: {
+          suggestion: {
+            modelId: "model-preview-system-box",
+            modelName: "预览木盒",
+            revisionDigest: previewDigest("system-box"),
+            confidence: 0.88,
+            reason: `与「${input.name.slice(0, 40)}」用途相近`,
+            scope: "system",
+          },
+          reason: null,
+        },
         etag: null,
         replayed: false,
       };

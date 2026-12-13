@@ -79,6 +79,8 @@ export const DOC_TARGETS = [
       'src/modules/clay/clay-render-protocol.ts:ClayRenderImage',
       'src/modules/clay/clay-render-protocol.ts:ClayRenderReceipt',
       'src/modules/clay/clay-render-protocol.ts:ClayRenderVersionInfo',
+      // AI 模型建议的请求内模型索引复用目录查询投影；查询参数是仓储内部形状，不进入包导出面。
+      'src/modules/clay/model-library/catalog-read-repository.ts:CatalogSqlQuery',
       'src/modules/clay/authoring/ports.ts:ClayCompilePort',
       'src/modules/clay/render-client.ts:FetchLike',
       // 标签域的公开 service 签名引用模块内部 row/游标/几何输入类型；它们不是包导出面，

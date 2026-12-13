@@ -39,7 +39,7 @@ export function ScanPrivacyNoteView({ dismissed = false, onDismiss }: ScanPrivac
       <span className={styles.privacyGlyph} aria-hidden="true">
         <Icon name="shield" size={14} strokeWidth={1.9} />
       </span>
-      <span className={styles.privacyText}>条码查询可关闭；照片不上传商品目录</span>
+      <span className={styles.privacyText}>商品条码只用于查询商品资料。</span>
       <button
         type="button"
         className={`scan-privacy__close ${styles.privacyClose}`}

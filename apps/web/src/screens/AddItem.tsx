@@ -3,10 +3,14 @@
  *
  * 数据流：拍照/相册 → `features/media/upload-flow` → `features/ai/recognize`（失败给出
  * 明确原因，由用户重试或手动填写）→ 表单 → `features/item/mutations` 幂等创建/编辑 PATCH
- * → 成功页或物品详情。页面不直接 fetch，也不读取原型 store。
+ * → 成功页或物品详情。条码交接消费扫码页的 `{barcode, product, lookup}`，通过
+ * `POST /catalog/barcode/prepare` 下载商品图（固定照片末位），有图才做视觉 AI，再与目录
+ * 字段静默合并；直接深链 `/add?barcode=` 复用同一「条码商品」对话框查询一次。
+ * 页面不直接 fetch，也不读取原型 store。
  *
  * 约束：位置三选一且容量只展示不裁决；编辑态的取消/返回与导航返回共用离开守卫；
- * 保存失败/校验失败只走字段 inline 错误与底部操作区 notice，不使用阻塞弹窗。
+ * 保存失败/校验失败只走字段 inline 错误与底部操作区 notice，不使用阻塞弹窗；
+ * 用户编辑过的字段在重新识别时不被覆盖。
  *
  * 布局：根结构是 ScreenScaffold（pushed、navSize=roomy），导航固定、内容只在
  * `[data-scroll-root]` 内滚动；唯一主操作由 actionDock（ActionDock 的 form 变体）承担，
@@ -33,11 +37,9 @@ import {
 } from "../components/screens/AddEntryPanels";
 import { useDataSource } from "../data/datasource/context";
 import type { UploadTask } from "../data/index";
-import { catalogPrefill, catalogResolveView } from "../features/catalog/model";
 import { normalizeLocationTreeLabels } from "../features/catalog/location-label";
-import { useBarcodeResolveQuery } from "../features/catalog/queries";
+import { BarcodeProductSheet } from "../features/catalog/components/BarcodeProductSheet";
 import {
-  AI_MANUAL_EXIT_NOTICE,
   manualRecognitionOutcome,
   recognizeBadge,
   useRecognizeDraftMutation,
@@ -48,6 +50,7 @@ import {
   createAddItemDraft,
   createdItemPaths,
   draftFromItem,
+  draftPhotoFileIds,
   isAddItemDraftDirty,
   locationLabel,
   previewItemFromDraft,
@@ -57,13 +60,19 @@ import {
   type AddItemDraft,
   type AddItemFieldErrors,
   type AddItemLocation,
+  type AddItemMergeField,
+  type AddItemPreselectedModel,
 } from "../features/item/add-model";
+import { editedFieldsAfterPatch } from "../features/item/barcode-draft";
 import {
   initialAddItemDraft,
   initialAddItemStage,
   type AddItemRouteState,
   type AddItemStage,
 } from "../features/item/add-route-state";
+import { useAddItemBarcodeHandoff } from "../features/item/use-add-item-barcode-handoff";
+import { useAddItemDeepLinkHandoff } from "../features/item/use-add-item-deep-link-handoff";
+import { useAddItemModelSuggestion } from "../features/item/use-add-item-model-suggestion";
 import { useAddItemLeaveGuard } from "../features/item/use-add-item-leave-guard";
 import { useAddItemPhotoFlow } from "../features/item/use-add-item-photo-flow";
 import { useAddItemSave } from "../features/item/use-add-item-save";
@@ -94,14 +103,6 @@ import { createPhotoUploader } from "../features/media/upload-flow";
 import { Icon } from "../lib/icons";
 import { usePlatformBack, usePlatformNavigate } from "../platform/usePlatformNavigate";
 import "../features/item/add-page.css";
-
-/** 添加页预选模型（只保存在本地；保存创建成功后由成功阶段绑定）。 */
-type AddItemPreselectedModel = {
-  modelId: string;
-  revisionDigest: string;
-  modelName: string;
-  scope: "system" | "family";
-};
 
 export function AddItemScreen() {
   const [params] = useSearchParams();
@@ -138,35 +139,21 @@ export function AddItemScreen() {
     [dataSource],
   );
 
-  const [stage, setStage] = useState<AddItemStage>(() =>
-    initialAddItemStage(params, Boolean(routeState?.handoff)),
-  );
+  const [stage, setStage] = useState<AddItemStage>(() => initialAddItemStage(params));
   const [draft, setDraft] = useState<AddItemDraft>(() =>
     // 缓存里已有编辑目标时直接回填（深链/返回时首屏就有内容）；未命中时由下方 effect 补。
     initialAddItemDraft(params, editItem, routeState),
   );
-  const [recognition, setRecognition] = useState<RecognizeOutcome | null>(() => {
-    if (!routeState) return null;
-    if (routeState.prefill) {
-      return {
-        status: "recognized",
-        usedAI: true,
-        draft: routeState.prefill,
-        notice: routeState.notice ?? null,
-        failure: null,
-        mode: "draft",
-        fallback: null,
-        visionUnavailable: false,
-      };
-    }
-    if (!routeState.handoff) return null;
-    // 扫码页的结果卡由用户点击「带着照片继续填写」后才进入这里：这是用户显式选择的手动路径，
-    // 必须持续标注已退出 AI，而不是把降级当成成功或自动进入表单。
-    const reason = routeState.notice?.trim();
-    return manualRecognitionOutcome(
-      reason && reason.length > 0 ? `${AI_MANUAL_EXIT_NOTICE}${reason}` : AI_MANUAL_EXIT_NOTICE,
-    );
-  });
+  /** 当前草稿的同步镜像：异步交接/识别返回后合并，不依赖 React 状态更新时序。 */
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  /** 用户编辑过的字段：重新识别/条码合并时不覆盖。 */
+  const editedFieldsRef = useRef<Set<AddItemMergeField>>(new Set());
+  /** 用户手动选择/清除模型后，AI 建议不再覆盖。 */
+  const modelPreselectTouchedRef = useRef(false);
+  const [recognition, setRecognition] = useState<RecognizeOutcome | null>(null);
   const [upload, setUpload] = useState<UploadTask | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -199,11 +186,19 @@ export function AddItemScreen() {
   // 编辑目标读取失败：保留可读错误态，不回退到「新建」空白表单。
   const editLoadFailed = isEdit && editQuery.isError;
 
-  const barcodeParam = params.get("barcode") ?? "";
+  const barcodeParam = (params.get("barcode") ?? "").trim();
   const photoParam = params.get("photo") ?? "";
-  const hasRouteHandoff = Boolean(routeState?.handoff);
-  const barcodeResolve = useBarcodeResolveQuery(barcodeParam || null);
-  const barcodeApplied = useRef<string | null>(null);
+  /** 条码深链（没有扫码对话框结果）在进入页打开一次共享「条码商品」对话框。 */
+  const deepLink = useAddItemDeepLinkHandoff({
+    barcode: barcodeParam,
+    routeLookup: routeState?.lookup,
+    routeProduct: routeState?.product ?? null,
+    isEdit,
+    online,
+    draftRef,
+    setDraft,
+    onNotice: setCatalogNotice,
+  });
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const albumInputRef = useRef<HTMLInputElement>(null);
@@ -236,48 +231,31 @@ export function AddItemScreen() {
       ? "当前成员未获 AI 权限：拍照后手动填写；家庭管理员可在「家庭 → AI 与隐私」授予"
       : "AI 已开启：拍照后会尝试识别名称与分类；识别失败时会显示原因，由你选择重试或手动填写；额度见「家庭 → AI 与隐私」";
 
-  // 条码深链：`/scan` 或外部扫码 App 回跳时，命中商品目录就预填可编辑字段；
-  // 未收录/目录不可用保留条码并给出手动提示，不阻断创建。
-  useEffect(() => {
-    if (!barcodeParam || barcodeApplied.current === barcodeParam) return;
-    if (barcodeResolve.isPending) return;
-    barcodeApplied.current = barcodeParam;
-    if (!barcodeResolve.data) {
-      setCatalogNotice("条码已记录；商品目录暂时取不到，手动填写后保存即可。");
-      return;
-    }
-    const view = catalogResolveView(barcodeResolve.data);
-    if (view.status !== "hit") {
-      setCatalogNotice(view.message);
-      return;
-    }
-    const prefill = catalogPrefill(view.product);
-    setDraft((current) => ({
-      ...current,
-      name: current.name || prefill.name,
-      category: current.category || prefill.category || "",
-      color: current.color || prefill.color || current.color,
-      sizeCm: current.sizeCm ?? prefill.sizeCm,
-      specs: current.specs.length > 0 ? current.specs : prefill.specs,
-      packaging: current.packaging ?? prefill.packaging,
-      tags: current.tags.length > 0 ? current.tags : prefill.tags,
-    }));
-    setCatalogNotice(
-      `已从商品目录带入「${view.product.name}」的名称/分类/规格，确认后保存。`,
+  const aiUsable = aiEnabled && aiMemberAvailable;
+
+  const markEditedFields = (patch: Partial<AddItemDraft>) => {
+    editedFieldsRef.current = editedFieldsAfterPatch(
+      editedFieldsRef.current,
+      patch,
+      draftRef.current,
     );
-  }, [barcodeParam, barcodeResolve.data, barcodeResolve.isPending]);
+  };
 
   const updateDraft = (patch: Partial<AddItemDraft>) => {
+    markEditedFields(patch);
     setDraft((current) => {
       // 物品数量变化时让唯一的空白默认批次行跟随；用户已填批次信息后不再自动改数量。
-      if (patch.quantity === undefined || patch.quantity === current.quantity || patch.lots) {
-        return { ...current, ...patch };
-      }
-      return {
-        ...current,
-        ...patch,
-        lots: syncLotsQuantity(current.lots, patch.quantity),
-      };
+      const next =
+        patch.quantity === undefined || patch.quantity === current.quantity || patch.lots
+          ? { ...current, ...patch }
+          : {
+              ...current,
+              ...patch,
+              lots: syncLotsQuantity(current.lots, patch.quantity),
+            };
+      // 同步镜像让异步 AI 合并读到用户刚刚的编辑，避免被旧草稿覆盖。
+      draftRef.current = next;
+      return next;
     });
     setFeedback(null);
     setFieldErrors({});
@@ -287,10 +265,10 @@ export function AddItemScreen() {
     online,
     isEdit,
     photoParam,
-    hasRouteHandoff,
     recognize,
     uploader,
     draft,
+    editedFieldsRef,
     selectedFile,
     upload,
     uploadAbortRef,
@@ -302,6 +280,37 @@ export function AddItemScreen() {
     setUpload,
     setUploadError,
   });
+
+  // 条码交接：只读缓存下载商品图，有图才做视觉 AI；结果按静默合并写入当前草稿。
+  useAddItemBarcodeHandoff({
+    barcode: deepLink.handoffBarcode,
+    product: isEdit ? null : deepLink.handoffProduct,
+    online,
+    isEdit,
+    aiUsable,
+    draftRef,
+    editedFieldsRef,
+    recognize,
+    setDraft,
+    setRecognition,
+    setCatalogNotice,
+  });
+
+  // AI 新建路径在识别合并后请求模型建议；有建议才预选，失败/无建议保持未选择。
+  useAddItemModelSuggestion({
+    recognition,
+    draft,
+    isEdit,
+    online,
+    aiUsable,
+    preselectTouchedRef: modelPreselectTouchedRef,
+    setModelPreselect,
+  });
+
+  const handlePreselectModel = (value: AddItemPreselectedModel | null) => {
+    modelPreselectTouchedRef.current = true;
+    setModelPreselect(value);
+  };
 
   const { save, resetForNew } = useAddItemSave({
     draft,
@@ -585,14 +594,16 @@ export function AddItemScreen() {
           }
           photoSummary={
             <span data-testid="add-photo-count">
-              {photoCountLabel(isEdit ? (editItem?.photos.length ?? 0) : draft.photoFileIds.length)}
+              {photoCountLabel(
+                isEdit ? (editItem?.photos.length ?? 0) : draftPhotoFileIds(draft).length,
+              )}
             </span>
           }
           identityHint={
             isEdit
               ? "点击名称可直接修改"
               : badge.tone === "ai"
-                ? "AI 已帮你填好，确认一下"
+                ? "信息已填入，可以修改"
                 : recognition?.status === "manual"
                   ? "已退出 AI 能力，使用手动填写"
                   : "手动填写，保存后归位"
@@ -633,16 +644,19 @@ export function AddItemScreen() {
             ) : (
               <DraftPhotoManager
                 fileIds={draft.photoFileIds}
+                catalogFileId={draft.catalogPhotoFileId}
                 canWrite={canWrite}
                 online={online}
                 showHeading={false}
-                onChange={(photoFileIds) => updateDraft({ photoFileIds })}
+                onChange={({ fileIds, catalogPhotoFileId }) =>
+                  updateDraft({ photoFileIds: fileIds, catalogPhotoFileId })
+                }
                 onFeedback={setFeedback}
               />
             )
           }
           modelPreselect={isEdit ? null : modelPreselect}
-          onPreselectModel={isEdit ? undefined : setModelPreselect}
+          onPreselectModel={isEdit ? undefined : handlePreselectModel}
           conflictBar={
             isEdit ? (
               editSave.conflict ? (
@@ -669,9 +683,9 @@ export function AddItemScreen() {
             ) : (
               <RecognitionNotice
                 outcome={recognition}
-                hasPhoto={draft.photoFileIds.length > 0}
+                hasPhoto={draftPhotoFileIds(draft).length > 0}
                 retryBusy={recognize.isPending}
-                onRetry={() => void photoFlow.runRecognize(draft.photoFileIds[0] ?? "")}
+                onRetry={() => void photoFlow.runRecognize(draftPhotoFileIds(draft)[0] ?? "")}
                 onScan={() => navigate("/scan")}
               />
             )
@@ -689,6 +703,9 @@ export function AddItemScreen() {
           onOpenCabinet={cabinetPath ? () => navigate(cabinetPath) : undefined}
           onContinue={() => {
             setModelPreselect(null);
+            modelPreselectTouchedRef.current = false;
+            editedFieldsRef.current = new Set();
+            deepLink.reset();
             resetForNew();
           }}
           onHome={() => navigate("/")}
@@ -710,6 +727,18 @@ export function AddItemScreen() {
           }}
           canWrite={canWrite}
           onClose={() => setLabelSheetOpen(false)}
+        />
+      )}
+
+      {deepLink.dialog && (
+        <BarcodeProductSheet
+          open
+          barcode={deepLink.dialog.barcode}
+          format={deepLink.dialog.format}
+          state={deepLink.dialog.state}
+          onClose={deepLink.close}
+          onConfirm={deepLink.confirm}
+          onManual={deepLink.manual}
         />
       )}
 

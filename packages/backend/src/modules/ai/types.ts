@@ -9,6 +9,8 @@
 import type { LlmToolDeclaration } from '@guiwei/harness';
 import type { AiCapability, SearchHit } from '@guiwei/shared';
 
+import type { FamilyScope } from '../../db/scope.js';
+
 /** 本模块实现的能力（P1/P2 能力不提供入口）。 */
 export type RuntimeAiCapability = Extract<AiCapability, 'add_item' | 'find.parse' | 'find.answer'>;
 
@@ -54,13 +56,67 @@ export interface AiProviderRequest {
   /** 请求输出的 JSON schema；null 表示纯文本。 */
   readonly responseSchema: Record<string, unknown> | null;
   /**
-   * 可声明的工具（运行时 AI 只执行只读 `web.search`，单轮工具循环；未知工具不执行）。
+   * 可声明的工具（运行时 AI 只执行只读工具；未知工具不执行）。
    *
    * @remarks 省略表示不向 Provider 暴露工具（纯结构化输出轮次）。
    */
   readonly tools?: readonly LlmToolDeclaration[];
+  /**
+   * 工具循环的最大轮数（缺省 1）；Provider 总调用次数不超过 `maxToolRounds + 1`。
+   *
+   * @remarks 最后一轮只接收模型输出，不再执行工具；0 表示不执行任何工具调用。
+   */
+  readonly maxToolRounds?: number;
+  /**
+   * 工具名 → 只读执行器；入参是模型生成的原始 JSON 文本，返回值是回填给模型的工具消息。
+   *
+   * @remarks 只有同时声明在 `tools` 且在此提供 handler 的工具才会执行；handler 异常由 Provider
+   * 转成结构化 tool 消息，不中断循环。`web.search` 由 Provider 内置执行，优先级高于同名 handler。
+   */
+  readonly toolHandlers?: Readonly<Record<string, (argumentsJson: string) => Promise<string>>>;
   /** 家庭作用域。 */
   readonly familyId: string;
+}
+
+/** 请求内模型索引的源行（已按目录可见性谓词过滤：可见、已发布、当前 RuntimeProfile、资产完整）。 */
+export interface AiModelSnapshotModel {
+  /** 模型 id。 */
+  readonly modelId: string;
+  /** 作用域；家庭行只可能来自当前家庭。 */
+  readonly scope: 'system' | 'family';
+  /** 展示名。 */
+  readonly name: string;
+  /** 简介（可空）。 */
+  readonly description: string | null;
+  /** 分类（进入快照源但不进入全量索引与工具输出）。 */
+  readonly category: string | null;
+  /** 标签。 */
+  readonly tags: readonly string[];
+  /** 当前发布 revision 内容摘要。 */
+  readonly revisionDigest: string;
+}
+
+/** 模型索引读取结果。 */
+export interface AiModelSnapshotRead {
+  /** 可见模型源行。 */
+  readonly models: readonly AiModelSnapshotModel[];
+  /**
+   * 是否因读取上限截断了可见模型。
+   *
+   * @remarks 截断不是合法空结果：调用方必须显式失败，不得静默丢弃模型或生成不完整索引。
+   */
+  readonly truncated: boolean;
+}
+
+/** 模型索引端口（只读、请求内；实现由模型库目录投影适配，不写任何表）。 */
+export interface AiModelSnapshotPort {
+  /**
+   * 读取当前家庭可见的已发布模型源行。
+   *
+   * @param scope 家庭作用域（只来自服务端会话）。
+   * @returns 可见模型与截断标记。
+   */
+  read(scope: FamilyScope): Promise<AiModelSnapshotRead>;
 }
 
 /** Provider 成功结果。 */
@@ -106,6 +162,28 @@ export interface AiProviderFailure {
 
 /** Provider 调用结果。 */
 export type AiProviderResult = AiProviderSuccess | AiProviderFailure;
+
+/** 能力服务调用 Provider 的可选覆盖项（Prompt/输出 Schema/工具循环）。 */
+export interface AiProviderCallOptions {
+  /** Prompt 版本；省略时按能力默认值。 */
+  readonly promptVersion?: string;
+  /** 输出 JSON Schema；`null` 表示纯文本。省略时按能力默认值。 */
+  readonly responseSchema?: Record<string, unknown> | null;
+  /** 生成参数；省略时按能力默认值。 */
+  readonly generationParams?: {
+    readonly temperature?: number;
+    readonly maxOutputTokens?: number;
+    readonly topP?: number;
+  };
+  /** 工具声明；省略时 `add_item` 使用 `web.search`，其余能力不声明工具。 */
+  readonly tools?: readonly LlmToolDeclaration[];
+  /** 工具 handler；只有与 `tools` 同名且存在的工具才会执行。 */
+  readonly toolHandlers?: Readonly<Record<string, (argumentsJson: string) => Promise<string>>>;
+  /** 工具循环上限；省略时使用运行时默认值 1。 */
+  readonly maxToolRounds?: number;
+  /** 是否在系统提示后追加识别输出契约；省略时 `add_item` 为 true。 */
+  readonly appendOutputContract?: boolean;
+}
 
 /** Provider 端口（生产为 Harness 网关适配器；测试注入 Mock，无网络）。 */
 export interface AiProviderPort {
@@ -160,7 +238,14 @@ export const AI_PROMPT_VERSIONS = {
   recognize: 'recognize.v2',
   parse: 'find-parse.v1',
   answer: 'find-answer.v1',
+  modelSuggestion: 'model-suggestion.v1',
 } as const;
+
+/** 模型建议采纳的最低置信度（低于该值返回 `low_confidence`，不产生建议）。 */
+export const AI_MODEL_SUGGESTION_MIN_CONFIDENCE = 0.6;
+
+/** 模型建议的 Provider 工具轮次上限（合计最多 4 次模型调用：3 轮工具 + 最终输出）。 */
+export const AI_MODEL_SUGGESTION_MAX_TOOL_ROUNDS = 3;
 
 /**
  * 输出 schema 版本（同样不得含空白、`#`；`/` 允许，见 {@link AI_PROMPT_VERSIONS}）。

@@ -154,8 +154,16 @@ async function checkScanCameraFallback(page, baseUrl, checker) {
   checker.check('scan：手动条码 Sheet 打开', (await page.locator('[data-testid="scan-manual-sheet"]').count()) === 1);
   await page.locator('[data-testid="scan-manual-input"]').fill('6901028089296');
   await page.locator('[data-testid="scan-manual-submit"]').click();
-  await page.waitForSelector('[data-testid="scan-screen"][data-stage="result"]', { timeout: 20_000 });
-  checker.check('scan：手动条码真实解析进入结果（非相机伪造）', (await page.locator('[data-testid="scan-result-name"]').innerText()).trim().length > 0);
+  await page.waitForSelector('[data-testid="barcode-product-sheet"]', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="barcode-product-name"]', { timeout: 20_000 });
+  checker.check(
+    'scan：手动条码真实解析打开条码商品对话框（非相机伪造）',
+    (await page.locator('[data-testid="barcode-product-name"]').innerText()).trim().length > 0,
+  );
+  checker.check(
+    'scan：对话框主按钮为确认生成物品',
+    ((await page.locator('[data-testid="barcode-product-primary"]').innerText()) ?? '').trim() === '确认生成物品',
+  );
 }
 
 /** preview（生产构建）：sw.js 可访问且已注册；不做真实离线旅程。 */

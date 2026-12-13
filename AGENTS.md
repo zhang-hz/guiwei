@@ -28,7 +28,7 @@
 - **备份唯一权威存储在 OSS**：不保留本地全量备份、basebackup 与 PITR/WAL 归档（本地仅备份过程中的临时目录）；RPO ≤24h；恢复/演练必须从 OSS 解冻下载并校验。
 - **静态资源版本管理零手动**：站点使用不可变 release 目录、`current`/`previous` 指针、清单与保留清理；由 `ops deploy` 统一完成版本目录、清单与切换；禁止手工复制旧 assets、手工改 `releases.json` 或手工切 `current`。
 - **构建与发布分离**：GitHub Actions `release-light.yml`/`release-heavy.yml` 在语义化 tag（master HEAD、工作树干净）上构建镜像/站点/迁移包与 `SHA256SUMS`、`build-info`，草稿校验后上传 GitHub Release，并把同一批镜像按版本 tag 推送到公共 GHCR 作为附加分发；公网环境只经 `ops deploy --release <tag>` 读取、校验与部署，不从 registry 拉取。GitHub Release 链建立前，生产基线部署使用本地 `ops ci` 构建的同口径产物（`SHA256SUMS` + `build-info` 校验），发布链建立后切换为标准 Release 来源；`ops ci` 随后只作为 GitHub 不可用时的兜底。
-- **CDN 纳入交付面**：公网部署启用 CDN，只分发带内容 hash 的 `/assets/**`；CDN 域名、回源、缓存、证书与刷新一律经 `ops cdn`，不改 DNS、不删除域名，不把 CDN 凭据写入文档或日志。
+- **CDN 纳入交付面**：公网部署启用 CDN，分发带内容 hash 的 `/assets/**` 与公开能力 URL `/api/v1/cdn/**`（系统/家庭模型资产、物品与媒体图片，UUID/sha256 即读取权限）；私有 `/api/v1/media/**`、`/api/v1/model-assets/**` 与导出归档不进入公开缓存。CDN 域名、回源、缓存、证书与刷新一律经 `ops cdn`，不改 DNS、不删除域名，不把 CDN 凭据写入文档或日志。
 - **测试统一入口**：所有测试、扫描和质量门禁只能由 `ops test` 编排；profile 为 `fast`/`ci`/`preview`/`db`/`render`/`e2e`/`docs`/`release`（`preview` 只用于开发环境预览站点，不替代发布门禁）。禁止独立测试脚本、包级测试命令或直接调用 Vitest/Playwright/扫描器作为公开测试入口；`ops ci` 不是测试入口。
 - 管理台提供只读状态/任务/存储页；问题中心设计保留（来源、指纹、状态与保留期见架构文档），当前运行面不新增其数据库/API/页面；不发送远程告警。
 - 部署记录：开发环境见 p8-deploy-dryrun.md（私有进度记录）；公网环境事实见 prod-deployment.md（私有进度记录）；主机准备见 vps-host-setup.md（私有进度记录）。

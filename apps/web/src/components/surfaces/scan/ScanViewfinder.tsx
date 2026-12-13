@@ -12,7 +12,7 @@
  * 关键不变量：
  * - `data-testid="scan-camera-video"` / `scan-camera-status` / `scan-camera-retry` 是自动化锚点；
  * - 相机不可用时给出可读原因与重试动作，手动输入出口由页面底部操作区保证；
- * - 结果阶段隐藏扫描线与状态条（由 Module 的 `[data-stage]` 规则承接）。
+ * - 条码商品对话框打开时隐藏扫描线与状态条（由 Module 的 `[data-stage="dialog"]` 规则承接）。
  */
 import type { RefObject } from "react";
 

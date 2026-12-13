@@ -191,6 +191,8 @@ function conflictCodeFor(entry: RoleMatrixCase): IfMatchConflictCase['conflictCo
  */
 function versionIncrementsFor(entry: RoleMatrixCase): boolean {
   if (entry.path.includes('/lots')) return false;
+  // 204 无响应体，没有可断言的单资源 version 字段，只断言成功状态与资源消失。
+  if (entry.method === 'DELETE' && entry.path === '/catalog/third-party-products/:id') return false;
   if (entry.method === 'DELETE' && entry.path === '/containers/:id') return false;
   return true;
 }

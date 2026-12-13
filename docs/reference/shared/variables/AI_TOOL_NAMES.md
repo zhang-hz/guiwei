@@ -1,7 +1,7 @@
 # Variable: AI\_TOOL\_NAMES
 
 ```ts
-const AI_TOOL_NAMES: readonly ["family.lexicon", "family.snapshot.read", "item.read", "catalog.candidates", "location.candidates", "container.candidates", "model.candidates", "location.read", "inventory.read", "capacity.read", "storage.snapshot.read", "search.execute", "web.search", "shape.lookup", "coverage.query", "rubric.read", "memory.read", "model.validate", "model.compile", "model.diff", "model.render4", "model.createDraft", "model.patchDraft", "review.record", "review.request", "memory.write", "shape.gap.report"];
+const AI_TOOL_NAMES: readonly ["family.lexicon", "family.snapshot.read", "item.read", "catalog.candidates", "location.candidates", "container.candidates", "model.candidates", "item.model.find", "location.read", "inventory.read", "capacity.read", "storage.snapshot.read", "search.execute", "web.search", "shape.lookup", "coverage.query", "rubric.read", "memory.read", "model.validate", "model.compile", "model.diff", "model.render4", "model.createDraft", "model.patchDraft", "review.record", "review.request", "memory.write", "shape.gap.report"];
 ```
 
 全部可注册工具名。

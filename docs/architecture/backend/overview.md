@@ -53,10 +53,10 @@
 | D5 | 长耗时/易失败任务（FR-802、FR-1002） | 不能占用 HTTP 生命周期；可重试、可查、可回放 | PostgreSQL `jobs` 表 + 单 Worker + SSE 进度；AI 生产用 `runs` + `run_steps` |
 | D6 | 数据完整性优先（NFR-204、FR-203） | 事务、约束、可恢复 | PG 事务 + CHECK/唯一约束 + 生命周期动作 + 审计；模型库按引用守卫硬删除；不引入 outbox/lease |
 | D7 | 自托管、备份可恢复（NFR-203、A-10） | 数据与文件可整体备份到异地；恢复链路单一、可演练 | OSS 全量备份（DB + 媒体），每日 + 部署前各一次、保留 30 天、季度隔离演练；RPO ≤24h / RTO ≤4h；任务/会话/审计同库 |
-| D8 | 照片/参考源/Clay 内容可迁移（FR-901、FR-903） | 存储可替换；内容不可绕过鉴权 | 本地磁盘 + `MediaStore` 抽象，内容寻址 |
+| D8 | 照片/参考源/Clay 内容可迁移（FR-901、FR-903） | 存储可替换；展示类图片与模型资产按能力 URL 分发，私有读取仍需鉴权 | 本地磁盘 + `MediaStore` 抽象，内容寻址；公开 CDN 能力 URL 与私有路由并存 |
 | D9 | AI 服务端、默认开启、可切供应商（C-09） | 密钥不落前端；失败不阻塞主流程 | `packages/harness` + `ai` 网关 + DeepSeek 主路由/MiMo 回退 + 配额/熔断/降级 |
 | D10 | 中文找物、AI 关闭仍可搜（FR-701、FR-702） | 检索不依赖外部组件；可重建 | PG 全文 + `pg_trgm`（向量可选）；索引异步物化 |
-| D11 | 第三方商品目录 + 管理台 CRUD（FR-601～604、C-08） | 外部依赖可失败、可缓存、可关闭 | `catalog` 适配器 + 本地目录表 + 家庭自建优先；第三方目录 P1 |
+| D11 | 商品条码目录 ShowAPI 66-22 + 管理台只读/硬删除（FR-601～604、C-08） | 外部依赖可失败、可缓存、可关闭；正缓存永久、未收录负缓存 7 天 | `catalog` 适配器 + 本地目录表 + 家庭自建优先；扫码弹窗一次逻辑查询，AddItem 不再外呼；第三方目录只读，删除要求 admin + `If-Match` + 审计 |
 | D12 | 开放家庭物品模型平台与 21 个 canonical 模型回归基线（C-10、FR-902） | 模型可生产、可参数化、可审查 | 受限 Clay TSX Source → IR v2 + 15 类基础形状 + `@guiwei/clay-render` 五视图 + AI 6 阶段生成与评价证据；模型库拥有模型身份、revision、生产工作台、审核、当前发布指针、目录与系统模型发行链；生成、评价、渲染与编译是外部端口 |
 | D13 | 单人 + AI 协作、类型一致（C-15、NFR-401） | 契约单一来源，减少联调漂移 | TypeScript 全栈 + Zod 共享 schema + OpenAPI 生成；pnpm monorepo |
 | D14 | 禁止无需求支撑的组件（C-14） | 每个基础设施组件必须可追溯到需求 | 当前不默认引入 Redis、对象存储、独立搜索引擎、消息中间件、outbox/lease |
@@ -123,7 +123,7 @@
 | 家庭与权限 | 认证、Passkey/密码/恢复码、手机扫码登录、会话与设备、家庭/成员/角色、邀请、偏好、AI 可用性 | `users` `passkeys` `password_credentials` `recovery_codes` `sessions` `families` `family_members` `invitations` `user_preferences` | 写空间/物品数据 |
 | 空间与摆放 | 房间、柜子、结构 JSON、格位物化、结构编辑编排、位置树 | `rooms` `cabinets` `cabinet_structure_revisions` `cells` | 直接改物品/库存表 |
 | 物品/容器/库存 | 物品、集合、容器、移动、待归位/回收站、照片关联、借还、库存/批次/流水、低库存/临期派生 | `items` `item_moves` `item_photos` `categories` `tags` `containers` `item_inventory` `inventory_lots` `stock_logs` `reminders` `notifications` | 直接改模型正文/文件 |
-| 商品目录 | 家庭商品、条码解析、第三方适配与缓存 | `catalog_products` `product_barcodes` `catalog_lookup_cache` | 创建物品（只返回预填建议） |
+| 商品目录 | 家庭商品、条码解析、ShowAPI 66-22 适配、永久正缓存与 7 天负缓存、商品图准备、第三方目录只读与硬删除 | `catalog_products` `product_barcodes` `catalog_lookup_cache` | 创建物品（只返回预填建议）；编辑第三方目录 |
 | 模型与媒体 | 模型库（模型身份、revision、生产工作台、当前发布指针、目录读投影、系统模型发行链、RuntimeProfile）、模型管线编排、文件上传、MediaStore 与 GC | 模型、revision、工作台与库状态数据；文件、引用与上传会话 | 绕过模型库命令直接发布或删除模型；实现生成、评价、渲染与编译内核 |
 | 检索 | 索引物化、关键词/混合检索、建议词、找物评测 | `item_search_index` | 写 `items` 或跨模块 JOIN |
 | AI/Harness | Harness 内核、AI 网关、Provider 路由、配额/成本、Prompt/Schema 注册表、工具协议 | `ai_usage` `ai_quotas`（Run/Session 表由 Harness 管理） | 直接改业务数据（只产建议/草稿） |
@@ -194,7 +194,7 @@ AI/Harness → {空间, 物品, 库存, 模型与媒体, 检索}（只读/提交
 | 类别 | 示例键 | 来源 | 生效方式 |
 |------|--------|------|----------|
 | 密钥 | `SESSION_SECRET`、`AI_API_KEY`、`CATALOG_API_KEY` | 环境变量 / 挂载 secret（0600） | 重启生效；不写入镜像与仓库 |
-| 运行环境 | `NODE_ENV`、`PUBLIC_ORIGIN`、`DATABASE_URL`、`MEDIA_ROOT` | 环境变量 | 重启生效 |
+| 运行环境 | `NODE_ENV`、`PUBLIC_ORIGIN`、`DATABASE_URL`、`MEDIA_ROOT`、`CDN_BASE_URL` | 环境变量 | 重启生效 |
 | 调参 | `PG_POOL_SIZE`、`SSE_MAX_CONN`、`UPLOAD_MAX_BYTES`、`LOG_LEVEL` | 环境变量 | 重启生效 |
 | 功能开关 | `AI_ENABLED`、`CATALOG_ENABLED`、`MODEL_GENERATION_ENABLED`、`EMBEDDING_ENABLED` | 环境变量（部署级） | 重启生效；家庭级设置另行存 `families.settings`；完整注册表见[后端实现](../implementation/backend.md) §9 |
 | 家庭级设置 | AI 可用性/成员访问、容量默认值、时区展示 | 数据库（families.settings） | 请求内读取 |
@@ -232,7 +232,7 @@ AI/Harness → {空间, 物品, 库存, 模型与媒体, 检索}（只读/提交
 | 限流 | 入口（服务器 ops 的宿主 Caddy）粗限流 + 应用层按用户/家庭/IP 维度配额 |
 | 功能开关 | 部署级环境变量 + 家庭级设置；开关关闭必须返回明确可降级错误，不静默改行为 |
 | 可观测 | 结构化日志 + 基本 RED 指标 + 任务/Run 指标；详见 [observability-and-ops.md](./observability-and-ops.md) |
-| 脱敏 | 日志不含凭据与用户内容全文；错误信息不泄露其他家庭存在性；AI 外发前做最小化 |
+| 脱敏 | 日志不含凭据与用户内容全文；错误信息不泄露其他家庭存在性；公开能力 URL 不写入应用日志与审计；AI 外发前做最小化 |
 | 联网搜索 | 只在 AI 添加/补全与生产模型生成/自检开放；结果作为一次性参考，不写系统记忆 |
 
 ## 9. 后端不变量与失败策略
@@ -247,7 +247,7 @@ AI/Harness → {空间, 物品, 库存, 模型与媒体, 检索}（只读/提交
 | B6 | 迁移先在旧代码下安全执行（expand-contract），破坏性变更分两次发布 | 迁移测试矩阵 |
 | B7 | 错误响应不泄露其他家庭资源是否存在；越权一律 404/403 | 授权矩阵 + 安全测试 |
 | B8 | 异步副作用失败不回滚已提交业务数据，但必须可重试/可观测 | 故障注入测试 |
-| B9 | AI 只提议工具/草稿，Harness 执行；AI 不可发布/删除/写业务数据 | 工具白名单测试 + 代码审查 |
+| B9 | AI 只提议工具/草稿，Harness 执行；AI 不可发布/删除/写业务数据；AI 新建物品保存成功后的模型绑定由物品服务执行，服务端校验后 best-effort 生效，失败不回滚物品 | 工具白名单测试 + 代码审查 |
 | B10 | 生产 AI 只用 `jobs + runs + run_steps`；不存在第三套生产状态机 | 状态机测试 |
 
 失败策略：外部依赖（AI/商品目录/推送）失败一律降级且不阻塞主流程；数据库/磁盘故障进入显式不可用状态并告警（[edge-cases-and-failures.md](./edge-cases-and-failures.md)）。
@@ -273,7 +273,7 @@ AI/Harness → {空间, 物品, 库存, 模型与媒体, 检索}（只读/提交
 | 触发条件 | 演进动作 | 保持不变的契约 |
 |----------|----------|----------------|
 | 任务积压/调度精度不足 | 引入 Redis 或专用队列；`jobs` 可保留为审计 | 任务输入 schema、SSE 事件、Job DTO |
-| 文件量/多机/恢复时间不达标 | 实现 `MediaStore` 的 S3 适配器并迁移文件 | 文件 ID、下载鉴权、内容寻址键 |
+| 文件量/多机/恢复时间不达标 | 实现 `MediaStore` 的 S3 适配器并迁移文件 | 文件 ID、公开/私有分发边界、内容寻址键 |
 | 检索召回/规模不足 | 增加外部索引适配器；PG 继续做事实源 | 搜索 DTO、深链、降级路径 |
 | API 与 Worker 争抢资源 | 先给 Worker 独立资源/主机，再考虑拆服务 | 模块 service 接口与任务 schema |
 | 多家庭/SaaS | 启用 RLS、租户切换、按家庭限流与配额 | `family_id` 数据模型、授权矩阵 |

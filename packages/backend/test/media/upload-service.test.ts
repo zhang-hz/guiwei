@@ -291,3 +291,42 @@ describe('权限、配额与并发限制', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
+
+
+describe('服务端图片归档', () => {
+  it('importImage：归档 item_photo 并排队缩略图；重复导入复用同家庭 fileId', async () => {
+    const data = await uniquePng(12);
+    const first = await context.upload.importImage(context.family.scope, {
+      bytes: data,
+      mime: 'image/png',
+      fileName: 'product-image.png',
+      requestId: 'req-import-1',
+    });
+    expect(first).toMatchObject({ fileId: expect.any(String), width: 76, height: 60 });
+
+    const second = await context.upload.importImage(context.family.scope, {
+      bytes: data,
+      mime: 'image/png',
+      fileName: 'product-image.png',
+      requestId: 'req-import-2',
+    });
+    expect(second.fileId).toBe(first.fileId);
+
+    const files = await context.pool.query(
+      'SELECT family_id, kind, state, mime, width, height FROM files WHERE id = $1',
+      [first.fileId],
+    );
+    expect(files.rows).toHaveLength(1);
+    expect(files.rows[0]).toMatchObject({
+      family_id: context.family.familyId,
+      kind: 'item_photo',
+      state: 'committed',
+      mime: 'image/png',
+      width: 76,
+      height: 60,
+    });
+    expect(context.jobs.filter((job) => job.fileId === first.fileId)).toHaveLength(1);
+    const sessions = await context.pool.query('SELECT count(*)::int AS count FROM upload_sessions');
+    expect(sessions.rows[0]?.count).toBe(2);
+  });
+});

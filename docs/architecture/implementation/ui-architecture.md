@@ -38,7 +38,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 视觉取值、玻璃、字体角色、3D 材质、数据展示格式 | [设计系统](../../design/03-design-system.md)、[字体角色与控件系统](../../design/typography-and-controls.md) |
 | 壳层网格、滚动归属、安全区、`ScreenScaffold`、布局不变量 | [UI 布局系统](./ui-layout-system.md) |
 | 路由、页面矩阵、数据流、认证与 PWA | [前端实现设计](./frontend.md) |
-| 管理台入口、17 视图、键盘与命令 | [管理台实现设计](./admin-console.md) |
+| 管理台入口、16 视图、键盘与命令 | [管理台实现设计](./admin-console.md) |
 | 文件级样式归属与 L0–L4 所有权 | [CSS 所有权与分层规范](./css-ownership.md) |
 | 允许的 DIY 偏离与登记 | [UI DIY 例外登记](./ui-diy-exceptions.md) |
 | 三端共享与平台差异 | [三端平台架构](../platform-architecture.md)、`AGENTS.md` §4.1 |
@@ -125,7 +125,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 |---|---|---|
 | 领域功能 | `features/model-library`：目录查询、模型详情、revision 预览、生产工作台（target/batch/run）、审核/发布/预览确认、提升、删除、发行链与 RuntimeProfile 的 queries/mutations 与纯视图模型 | 不依赖平台壳层；不复制服务端权限判定；生成/评价/渲染内部只经内容链端口消费 |
 | 共享组件 | 目录卡片、作用域/状态徽标、工作台行、模型预览面板、revision 审核面板、Run 面板、批次面板、删除阻塞与提升确认、发行计划面板 | 客户端与管理台共用；平台差异用 `variant`/`platform`/`density`；不做“家庭版/系统版”两套 |
-| 页面编排 | 客户端 `screens/Models`（推入页）与管理台 `admin/views/models`（表格 + Inspector）、管理台 `admin/views/library`（发行链与运行时） | 两处只组合同一 feature 与组件，URL 状态结构一致；管理台增加桌面表格、Inspector、命令与密度 |
+| 页面编排 | 客户端 `screens/Models`（推入页）与管理台 `admin/views/models`（表格 + Inspector）、管理台 `admin/views/exchange`（系统集）与 `admin/views/ops`（运行时状态） | 两处只组合同一 feature 与组件，URL 状态结构一致；管理台增加桌面表格、Inspector、命令与密度 |
 | 数据与缓存 | 目录与详情使用 ETag 条件读；工作台与 Run 按键失效；发行链与 Profile 计划为会话内结果，不进入查询缓存历史 | 查询键集中在 `QK.models.*` 与 `QK.model.*`；发行链状态用 `QK.admin.library.*`；不按作用域拆两套键 |
 | 权限 | 页面按会话的管理员标志与家庭写权限显示或隐藏动作；不具备家庭写权限的成员不渲染工作台 | 不在组件内手写角色字符串；系统模型管理动作仅管理员可见 |
 
@@ -162,7 +162,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 内容词表 | `copy/lexicon.ts`（禁止词）、`copy/describe.ts`（`describe*` 术语/原始值映射） | 普通页面术语与原始值的唯一字典；页面不直出后端枚举/UA/版本标识 |
 | 时间与数字 | `lib/datetime.ts`、`lib/format.ts`、`lib/motion.ts` | 家庭时区时间、数字单位、JS 动效常量的唯一实现；页面不裸调 `toLocale*`/`toFixed` |
 | 字体与排版 | `styles/fonts.css`（生成）、`styles/tokens.css` 的 `--font-*`/`--type-*` | 不改字体系统与角色矩阵 |
-| 管理台壳层 | `admin/app/`、`admin/styles/`、`admin/views/`（17 视图） | 保留；视图只布局与编排，不复制表格/筛选/Inspector 视觉 |
+| 管理台壳层 | `admin/app/`、`admin/styles/`、`admin/views/`（16 视图） | 保留；视图只布局与编排，不复制表格/筛选/Inspector 视觉 |
 | 布局不变量 | `styles/layout-invariants.css`、`layout-primitives.css`、`shell.css` | 命中区、滚动、安全区、壳层几何的唯一实现 |
 
 逐组件的 API、状态矩阵与保留细节见[设计系统实现契约](./design-system.md) §6.3。**保留不等于冻结**：组件可以补 data 属性、受控 props、token 与样式封闭，但不得改变已消费页面的视觉结果与导出名。
@@ -305,7 +305,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 客户端 iPhone | 390×844（注入安全区） | 首页、空间、房间、找物、物品详情、添加、扫码、柜体 3D、家庭/账号、提醒、待归位、回收站、模型库 |
 | 客户端 iPad | 834×1194 | 上述页面抽查；顶部标签栏、宽屏布局与安全区 |
 | 客户端 PC 应用 | 1440×900 | 侧栏、宽屏页面、3D 与物品编辑共享页面 |
-| 管理台 | 1440×900、1280×800 | 总览、物品、低库存、柜子、收纳盒、分类与标签、借还、商品目录、模型工作室（模型库目录/工作台/详情/revision 预览/删除阻塞）、发行链与运行时（发行物预演、Profile 计划、健康）、导入导出、成员、运维中心、任务、审计、存储、设置 |
+| 管理台 | 1440×900、1280×800 | 总览、物品、低库存、柜子、收纳盒、分类与标签、借还、商品目录、模型工作室（模型库目录/工作台/详情/revision 预览/删除阻塞）、导入导出（含系统集发行物预演）、成员、运维中心（含 RuntimeProfile 计划与健康）、任务、审计、存储、设置 |
 | 主题/降级 | porcelain 全量；studio/dusk 抽查；`data-glass=opaque` 抽查玻璃密集页 | 三主题与玻璃降级下的可读性、对比度 |
 
 **确定性**：`?still=1` 冻结动效；固定数据源；等待字体就绪；截图与上一版构建产物在相同环境生成，环境不一致的截图不能作为回归证据。**本矩阵只用于发现非预期附带变化与评审对照，不构成 UI 正确、修复完成或设计质量的证据**；页面正确性按 §8.2.1 验收，截图矩阵之外必须同时覆盖零值/空/错误/离线/只读/权限与 200% 缩放状态。

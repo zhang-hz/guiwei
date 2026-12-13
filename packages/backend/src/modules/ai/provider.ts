@@ -20,6 +20,7 @@ import {
   WEB_SEARCH_TOOL_NAME,
   type LlmGateway,
   type LlmMessage,
+  type LlmToolCall,
   type WebSearchPort,
   type WebSearchToolOutput,
 } from '@guiwei/harness';
@@ -153,14 +154,23 @@ function readDetailProvider(details: unknown): string | null {
   return typeof provider === 'string' && provider.length > 0 ? provider : null;
 }
 
-/**
- * 创建 Harness 网关适配器。
- *
- * @param gateway 已装配的 Harness LlmGateway（含主/备路由、重试、熔断）。
- * @returns Provider 端口。
- */
-/** 运行时 AI 的单轮工具循环上限（web.search 只读参考，一轮足够；避免工具风暴）。 */
+/** 运行时 AI 的默认工具循环上限（web.search 只读参考，一轮足够；避免工具风暴）。 */
 const MAX_RUNTIME_TOOL_ROUNDS = 1;
+
+/**
+ * 工具 handler 异常时回填给模型的结构化消息。
+ *
+ * @param toolName 工具名（只用于定位，不含参数与内部错误）。
+ * @returns JSON 文本；模型可据此换查询或结束，不中断整个工具循环。
+ */
+function renderToolExecutionError(toolName: string): string {
+  return JSON.stringify({
+    error: {
+      code: 'TOOL_EXECUTION_FAILED',
+      message: `工具「${toolName}」执行失败，请更换参数或结束本轮`,
+    },
+  });
+}
 
 /** 运行时 Harness Provider 装配选项。 */
 export interface HarnessAiProviderOptions {
@@ -169,13 +179,16 @@ export interface HarnessAiProviderOptions {
 }
 
 /**
- * 创建 Harness 网关适配器（含单轮 web.search 只读工具循环）。
+ * 创建 Harness 网关适配器（含可配置轮次的只读工具循环）。
  *
  * @param gateway 已装配的 Harness LlmGateway（含主/备路由、重试、熔断）。
  * @param options 联网搜索端口（可选）。
  * @returns Provider 端口。
- * @remarks 只有声明了工具且模型返回 `web.search` 调用时才执行搜索；搜索失败/未配置返回降级提示
- * 交给模型继续（不阻塞本轮结构化输出）。未知工具不执行、不进入上下文（模型不可越权）。
+ * @remarks 工具循环默认 1 轮，可由请求 `maxToolRounds` 提高；总调用不超过 `maxToolRounds + 1`。
+ * 只有声明在 `tools` 中的工具才允许执行：`web.search` 由内置端口执行，其余工具只执行请求
+ * `toolHandlers` 中登记的同名 handler。未知/未声明工具或缺少 handler 的调用不执行、不进入上下文
+ * （模型不可越权）；handler 异常返回结构化 tool 消息，不阻塞最终结构化输出。最后一轮模型调用
+ * 只接收输出，不再执行工具。
  */
 export function createHarnessAiProvider(
   gateway: LlmGateway,
@@ -215,7 +228,16 @@ export function createHarnessAiProvider(
         content: message.content,
         ...(message.parts === undefined ? {} : { parts: message.parts }),
       }));
-      for (let round = 0; round <= MAX_RUNTIME_TOOL_ROUNDS; round += 1) {
+      // 工具轮次上限：默认 1 轮（web.search 只读参考），模型建议等能力显式提高；总调用次数
+      // 不超过 maxToolRounds + 1（最后一轮只接收最终输出，不再执行工具）。
+      const maxToolRounds =
+        request.maxToolRounds === undefined
+          ? MAX_RUNTIME_TOOL_ROUNDS
+          : Math.max(0, Math.trunc(request.maxToolRounds));
+      // 只有本次请求声明过的工具才允许执行：模型幻觉出的未声明工具（包括 web.search）
+      // 一律不执行、不进入上下文。
+      const declaredToolNames = new Set((request.tools ?? []).map((tool) => tool.name));
+      for (let round = 0; round <= maxToolRounds; round += 1) {
         const result = await gateway.call({
           capability: request.capability,
           messages,
@@ -232,30 +254,52 @@ export function createHarnessAiProvider(
           return classifyFailure(result);
         }
         const toolCalls = result.response.toolCalls;
-        if (toolCalls.length === 0 || round === MAX_RUNTIME_TOOL_ROUNDS) {
+        if (toolCalls.length === 0 || round === maxToolRounds) {
           return toSuccess(result);
         }
         const toolMessages: LlmMessage[] = [];
+        // 只把真正执行过的调用回填给模型：未知工具/无 handler 的调用不执行，也不进入
+        // assistant 的 tool_calls，避免后续轮次出现没有对应 tool 消息的悬空调用。
+        const executedCalls: LlmToolCall[] = [];
         for (const call of toolCalls) {
-          if (call.name !== WEB_SEARCH_TOOL_NAME) continue;
-          let output: WebSearchToolOutput;
-          try {
-            const args: unknown = JSON.parse(call.argumentsJson);
-            output = await executeWebSearch(webSearch, args);
-          } catch {
-            output = {
-              query: '',
-              summary: '',
-              citations: [],
-              degraded: true,
-              reason: 'WEB_SEARCH_INVALID_ARGUMENTS',
-            };
+          if (!declaredToolNames.has(call.name)) {
+            continue;
           }
-          toolMessages.push({
-            role: 'tool',
-            toolCallId: call.id,
-            content: renderWebSearchToolResult(output),
-          });
+          if (call.name === WEB_SEARCH_TOOL_NAME) {
+            let output: WebSearchToolOutput;
+            try {
+              const args: unknown = JSON.parse(call.argumentsJson);
+              output = await executeWebSearch(webSearch, args);
+            } catch {
+              output = {
+                query: '',
+                summary: '',
+                citations: [],
+                degraded: true,
+                reason: 'WEB_SEARCH_INVALID_ARGUMENTS',
+              };
+            }
+            executedCalls.push(call);
+            toolMessages.push({
+              role: 'tool',
+              toolCallId: call.id,
+              content: renderWebSearchToolResult(output),
+            });
+            continue;
+          }
+          const handler = request.toolHandlers?.[call.name];
+          if (typeof handler !== 'function') {
+            continue;
+          }
+          let content: string;
+          try {
+            content = await handler(call.argumentsJson);
+          } catch {
+            // handler 异常不泄露内部错误与参数；模型看到结构化错误后可换查询或结束。
+            content = renderToolExecutionError(call.name);
+          }
+          executedCalls.push(call);
+          toolMessages.push({ role: 'tool', toolCallId: call.id, content });
         }
         if (toolMessages.length === 0) {
           return toSuccess(result);
@@ -265,7 +309,7 @@ export function createHarnessAiProvider(
           {
             role: 'assistant',
             content: result.response.text,
-            toolCalls,
+            toolCalls: executedCalls,
             // 思考模式 + tools 的后续轮次必须回传思维链；运行时 AI 当前不启用思考参数，保留契约一致性。
             ...(result.response.reasoningContent === undefined
               ? {}
@@ -374,7 +418,6 @@ export function createMockAiProvider(options: MockAiProviderOptions = {}): AiPro
           packaging: null,
           tags: ['收纳', '测试'],
           confidence: 0.92,
-          modelSuggestion: null,
           locationSuggestion: null,
           warnings: [],
         });

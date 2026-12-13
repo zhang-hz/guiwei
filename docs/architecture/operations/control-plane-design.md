@@ -76,9 +76,9 @@
 | `maintenance` | 受控维护态：`pause` 停 api/worker、`resume` 按当前镜像恢复、`status` 只读；保留 postgres/renderer，写 `ops/maintenance.json` 与审计；`deploy`/`restore` 以内部参数复用 pause/clear | Lead、人工 | 高 |
 | `ci` | 本地发布包构建：GitHub Release 链未启用时的生产来源，或链启用后 GitHub 不可用时的兜底（含控制面归档）；不推送 registry、不传输、不部署；不是测试入口 | 开发者 | 中 |
 | `agent`（系统内部） | 消费管理台低风险操作队列的内部命令，仅由 systemd 触发；只执行 `backup.start`/`backup.verify`/`ops.gc`/`certificate.renew` 四个固定 operation | systemd | 中 |
-| `cdn` | CDN 域名状态、回源 Host/SNI 与缓存规则、证书签发/部署/续期、资源刷新与一致性校验；不改 DNS、不删除域名 | Lead、人工 | 中 |
+| `cdn` | CDN 域名状态、回源 Host/SNI 与缓存规则、证书签发/部署/续期、站点与公开能力 URL 的资源刷新与一致性校验；不改 DNS、不删除域名 | Lead、人工 | 中 |
 
-命令通用行为：`--help` 输出契约且无副作用；结构化输出使用统一的 `schemaVersion`、`command`、`runId`、`status`、`environment`、`summary`、`evidence` 字段；敏感值只出现键名、摘要或布尔状态。`--json` 的结果与人类可读输出来自同一份内部结果，禁止两套判断。CDN 子命令只接受固定动作白名单：`status`、`verify`、`cert-status`、`set-origin`、`set-cache`、`cert-issue`、`cert-deploy`、`cert-renew`、`refresh <url...>`；`refresh` 只接受站点资源 URL，不接受任意 CDN 配置或任意域名。未启用 CDN 的环境（dev）使用 local-simulation provider：只读动作输出本地配置/模拟校验摘要并以 `0` 退出，变更动作返回前置条件（`4`），不访问生产 CDN、不伪造生产成功。
+命令通用行为：`--help` 输出契约且无副作用；结构化输出使用统一的 `schemaVersion`、`command`、`runId`、`status`、`environment`、`summary`、`evidence` 字段；敏感值只出现键名、摘要或布尔状态。`--json` 的结果与人类可读输出来自同一份内部结果，禁止两套判断。CDN 子命令只接受固定动作白名单：`status`、`verify`、`cert-status`、`set-origin`、`set-cache`、`cert-issue`、`cert-deploy`、`cert-renew`、`refresh <url...>`；`refresh` 只接受 CDN 域名下 `/assets/` 或 `/api/v1/cdn/` 的 https 完整 URL，不接受任意 CDN 配置、其它域名、query/fragment 或路径上跳。未启用 CDN 的环境（dev）使用 local-simulation provider：只读动作输出本地配置/模拟校验摘要并以 `0` 退出，变更动作返回前置条件（`4`），不访问生产 CDN、不伪造生产成功。
 
 通用参数：`--env dev|production` 是全局参数，位于子命令之前，用于显式选择目标环境；`--json` 输出机器可读结果；`--dry-run` 只用于支持该语义的只读预演命令；`--yes` 用于要求显式确认的破坏性命令；`--help` 输出命令契约且无副作用；禁止接受任意 shell 字符串、任意路径、任意 Compose 文件或环境变量覆盖。release tag、backup-id、站点版本与迁移版本使用严格 schema 校验。
 
@@ -124,7 +124,7 @@
 | 入口 TLS | 开发宿主 Caddy 内部 CA | 生产宿主 Caddy（Let's Encrypt）；不在控制面配置 |
 | systemd 单元前缀 | `guiwei` | `example-prod` |
 | OSS 备份 | 未启用；测试链路使用隔离归档 | 启用，唯一权威存储 |
-| CDN | 未启用；只读动作走 local-simulation | 启用，只分发 `/assets/**` |
+| CDN | 未启用；只读动作走 local-simulation | 启用；分发 `/assets/**` 与公开媒体/模型资产能力 URL |
 
 选择顺序固定为：显式 `--env` > `OPS_ENV` 环境变量 > 本机标识 `/etc/example/ops-env`。三者同时给出且不一致、或全部缺失时拒绝执行；未知环境名按参数错误处理。`--env` 只允许 `dev` 与 `production`，不能借此覆盖主机、路径、域名或项目。首次初始化尚无标识文件时必须显式给出 `--env`；bootstrap 安装标识后，systemd 单元与日常命令使用同一标识。
 

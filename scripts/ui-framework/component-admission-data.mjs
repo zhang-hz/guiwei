@@ -438,6 +438,19 @@ export const DOMAIN_COMPOSITIONS = Object.freeze([
     consumers: Object.freeze(["features/item/components/ModelEditSheet.tsx"]),
   }),
 
+  /** 条码商品对话框：catalog 私有的查询结果表面，只组合 Sheet/ActionBar。 */
+  Object.freeze({
+    file: "features/catalog/components/BarcodeProductSheet.tsx",
+    exports: Object.freeze(["BarcodeProductSheet"]),
+    feature: "catalog",
+    status: DOMAIN_ADMISSION_STATUS.DOMAIN,
+    visual: VISUAL_OWNERSHIP.DOMAIN,
+    approvedBy: ADMISSION_APPROVER,
+    reviewRef: "docs/progress/component-proposals/REVIEW-barcode-product-sheet.md#barcodeproductsheet",
+    composes: Object.freeze(["Sheet", "ActionBar"]),
+    consumers: Object.freeze(["screens/Scan.tsx", "screens/AddItem.tsx"]),
+  }),
+
 ]);
 
 /**

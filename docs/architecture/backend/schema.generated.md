@@ -11,13 +11,13 @@
 | 项 | 数量 |
 |----|------|
 | 表（不含运行器表 `schema_migrations`） | 76 |
-| 列 | 873 |
+| 列 | 877 |
 | 主键约束 | 75 |
 | 唯一约束 | 37 |
 | 外键约束 | 166 |
 | CHECK 约束 | 215 |
 | 其中 NOT VALID | 3 |
-| 索引（含约束支撑索引） | 344 |
+| 索引（含约束支撑索引） | 345 |
 
 ## 表清单
 
@@ -36,7 +36,7 @@
 | `cabinet_structure_revisions` | 9 | 1 | 1 | 3 | 0 | 4 |
 | `cabinets` | 15 | 1 | 1 | 3 | 1 | 5 |
 | `catalog_lookup_cache` | 5 | 1 | 0 | 0 | 0 | 1 |
-| `catalog_products` | 19 | 1 | 0 | 2 | 3 | 3 |
+| `catalog_products` | 23 | 1 | 0 | 2 | 3 | 4 |
 | `categories` | 8 | 1 | 1 | 2 | 0 | 4 |
 | `cells` | 17 | 1 | 1 | 2 | 3 | 5 |
 | `clay_model_revisions` | 32 | 1 | 1 | 4 | 14 | 8 |
@@ -553,6 +553,10 @@
 | `version` | `integer` | 否 | `1` | — |
 | `created_at` | `timestamp with time zone` | 否 | `now()` | — |
 | `updated_at` | `timestamp with time zone` | 否 | `now()` | — |
+| `manufacturer` | `text` | 是 | — | — |
+| `description` | `text` | 是 | — | — |
+| `source_image_url` | `text` | 是 | — | — |
+| `source_image_fetched_at` | `timestamp with time zone` | 是 | — | — |
 
 约束：
 
@@ -568,6 +572,7 @@
 - `catalog_products_pkey`：`CREATE UNIQUE INDEX catalog_products_pkey ON public.catalog_products USING btree (id)`（约束支撑索引）
 - `ix_catalog_products_family`：`CREATE INDEX ix_catalog_products_family ON public.catalog_products USING btree (family_id, status) WHERE (family_id IS NOT NULL)`
 - `ix_catalog_products_merged_into_id`：`CREATE INDEX ix_catalog_products_merged_into_id ON public.catalog_products USING btree (merged_into_id)`
+- `uq_catalog_products_third_party_source_ref`：`CREATE UNIQUE INDEX uq_catalog_products_third_party_source_ref ON public.catalog_products USING btree (source_ref) WHERE ((scope = 'third_party_cache'::text) AND (source_ref IS NOT NULL))`
 
 ### `categories`
 

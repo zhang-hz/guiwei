@@ -20,6 +20,7 @@ import type {
   ItemDTO,
   ItemPhoto,
   ItemSpec,
+  ModelSuggestion,
   PatchItemRequest,
   RecognizedDraft,
   UnitChain,
@@ -39,7 +40,7 @@ import {
   validateSpecs,
 } from "./item-info";
 import type { ItemInfoDraft, SizeDraft } from "./item-info";
-import { DEFAULT_PREVIEW_SIZE_CM } from "./detail-model";
+import { DEFAULT_PREVIEW_SIZE_CM, ITEM_PHOTO_LIMIT } from "./detail-model";
 import { buildItemPatchFromValues } from "./editor-fields";
 import { ITEM_CATEGORIES, ITEM_COLORS, ITEM_TAG_OPTIONS } from "./options";
 
@@ -96,6 +97,13 @@ export interface AddItemDraft {
    */
   photoFileIds: string[];
   /**
+   * 条码交接下载的商品图文件 id（固定排在用户照片之后）。
+   *
+   * 独立于 `photoFileIds` 保存，使「商品图末位」由数据结构保证而不是依赖排序操作；
+   * 创建请求把两者拼接后提交，商品图可删除，且与用户照片合计不超过 10 张。
+   */
+  catalogPhotoFileId: string | null;
+  /**
    * 新建模式的批次行（默认 1 条）。
    *
    * 编辑模式固定为空：已有批次只读展示，调整走详情页库存卡；
@@ -150,6 +158,32 @@ export interface CreateItemErrorView {
   fieldErrors: AddItemFieldErrors;
 }
 
+/** 静默合并可能覆盖、且用户编辑后必须保持不变的草稿字段。 */
+export type AddItemMergeField =
+  | "name"
+  | "category"
+  | "color"
+  | "sizeCm"
+  | "brand"
+  | "manufacturer"
+  | "specs"
+  | "packaging"
+  | "tags"
+  | "description"
+  | "barcode";
+
+/**
+ * 添加页预选模型：只保存在本地，创建成功后由成功阶段 best-effort 绑定。
+ *
+ * `scope` 来自模型建议或目录选择，仅用于表单作用域徽标；不参与绑定请求。
+ */
+export interface AddItemPreselectedModel {
+  modelId: string;
+  revisionDigest: string;
+  modelName: string;
+  scope: "system" | "family";
+}
+
 /** 分类选项：已知分类在前，AI 返回的未收录分类补在末尾。 */
 export function categoryOptions(current: string): string[] {
   return uniqueLabels([current, ...ITEM_CATEGORIES]);
@@ -197,6 +231,7 @@ export function createAddItemDraft(overrides: Partial<AddItemDraft> = {}): AddIt
     packaging: null,
     location: { kind: "inbox" },
     photoFileIds: [],
+    catalogPhotoFileId: null,
     lots: [createLotDraft(quantity)],
     trackInventory: true,
     ...overrides,
@@ -212,20 +247,34 @@ export function locationFromSearch(params: URLSearchParams): AddItemLocation {
   return { kind: "inbox" };
 }
 
-/** 把 AI 草稿合并进表单：只覆盖有建议值的字段，保留用户已填内容。 */
+/**
+ * 把 AI 草稿合并进表单：只覆盖有建议值的字段，保留用户已填内容。
+ *
+ * @param current 当前草稿。
+ * @param draft AI 识别草稿。
+ * @param options.skipFields 用户已经编辑过的字段；重新识别时保持这些字段的当前值。
+ * @returns 合并后的新草稿（不修改入参）。
+ */
 export function applyRecognizedDraft(
   current: AddItemDraft,
   draft: RecognizedDraft,
+  options: { skipFields?: ReadonlySet<AddItemMergeField> } = {},
 ): AddItemDraft {
+  const skip = options.skipFields;
   return {
     ...current,
-    name: draft.name?.trim() || current.name,
-    category: draft.category?.trim() || current.category,
-    color: draft.color?.trim() || current.color,
-    tags: draft.tags.length > 0 ? uniqueLabels([...current.tags, ...draft.tags]) : current.tags,
-    specs: draft.specs.length > 0 ? draft.specs.slice(0, 20) : current.specs,
-    packaging: draft.packaging ?? current.packaging,
-    sizeCm: toSizeTuple(draft.sizeCm) ?? current.sizeCm,
+    name: skip?.has("name") ? current.name : draft.name?.trim() || current.name,
+    category: skip?.has("category") ? current.category : draft.category?.trim() || current.category,
+    color: skip?.has("color") ? current.color : draft.color?.trim() || current.color,
+    tags:
+      skip?.has("tags")
+        ? current.tags
+        : draft.tags.length > 0
+          ? uniqueLabels([...current.tags, ...draft.tags])
+          : current.tags,
+    specs: skip?.has("specs") ? current.specs : draft.specs.length > 0 ? draft.specs.slice(0, 20) : current.specs,
+    packaging: skip?.has("packaging") ? current.packaging : draft.packaging ?? current.packaging,
+    sizeCm: skip?.has("sizeCm") ? current.sizeCm : toSizeTuple(draft.sizeCm) ?? current.sizeCm,
   };
 }
 
@@ -233,6 +282,59 @@ export function applyRecognizedDraft(
 function toSizeTuple(size: number[] | null): [number, number, number] | null {
   if (!size || size.length !== 3) return null;
   return [size[0], size[1], size[2]];
+}
+
+/**
+ * 草稿的完整照片序列：用户照片在前，商品图固定最后。
+ *
+ * @param draft 只读取照片字段的草稿。
+ * @returns 去重后的文件 id 列表；商品图与用户照片重复时只保留用户照片位置。
+ */
+export function draftPhotoFileIds(
+  draft: Pick<AddItemDraft, "photoFileIds" | "catalogPhotoFileId">,
+): string[] {
+  const fileIds = draft.photoFileIds.filter((fileId, index, all) => all.indexOf(fileId) === index);
+  if (draft.catalogPhotoFileId && !fileIds.includes(draft.catalogPhotoFileId)) {
+    fileIds.push(draft.catalogPhotoFileId);
+  }
+  return fileIds;
+}
+
+/**
+ * 把条码交接下载的商品图加入草稿末位。
+ *
+ * @param draft 当前草稿。
+ * @param fileId 已归档的商品图文件 id。
+ * @returns `added=false` 表示用户照片已满 10 张，商品图不加入；草稿保持不变。
+ */
+export function withCatalogPhoto(
+  draft: AddItemDraft,
+  fileId: string,
+): { draft: AddItemDraft; added: boolean } {
+  if (draft.catalogPhotoFileId === fileId) return { draft, added: true };
+  if (draft.photoFileIds.length >= ITEM_PHOTO_LIMIT) {
+    return { draft, added: false };
+  }
+  return { draft: { ...draft, catalogPhotoFileId: fileId }, added: true };
+}
+
+/**
+ * 模型建议 → 添加页预选模型。
+ *
+ * @param suggestion 服务端模型建议；null 表示没有可预选模型。
+ * @returns 预选值（含服务端给出的模型作用域）；无建议返回 null。
+ */
+export function modelPreselectFromSuggestion(
+  suggestion: ModelSuggestion | null,
+): AddItemPreselectedModel | null {
+  if (!suggestion) return null;
+  return {
+    modelId: suggestion.modelId,
+    revisionDigest: suggestion.revisionDigest,
+    modelName: suggestion.modelName,
+    // 作用域只用于表单徽标；载荷缺失时按系统模型展示，不伪造家庭作用域。
+    scope: suggestion.scope === "family" ? "family" : "system",
+  };
 }
 
 /**
@@ -347,7 +449,7 @@ export function toCreateItemRequest(draft: AddItemDraft): CreateItemRequest {
     expiresAt: draft.expiresAt || null,
     ...(trackInventory ? { inventory: { total: lotTotal, unit } } : {}),
     placement: placementFor(draft.location),
-    photoFileIds: draft.photoFileIds.slice(0, 10),
+    photoFileIds: draftPhotoFileIds(draft).slice(0, ITEM_PHOTO_LIMIT),
     lots,
   };
 }
@@ -413,6 +515,7 @@ export function draftFromItem(item: ItemDTO): AddItemDraft {
     packaging: item.packaging,
     location: locationFromItem(item),
     photoFileIds: orderedPhotoFileIds(item.photos),
+    catalogPhotoFileId: null,
     lots: [],
     trackInventory: false,
   });

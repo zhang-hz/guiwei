@@ -22,7 +22,7 @@
 - **公开入口**：`ops.sh`（安装为 `/usr/local/bin/ops`）。
 - **运维子命令实现**：`ops-bootstrap.sh`、`ops-doctor.sh`、`ops-status.py`、`ops-backup.sh`、`ops-verify.sh`、`ops-drill.sh`、`ops-restore.sh`、`ops-gc.sh`、`ops-agent.sh`；`ops-ci.sh` 仅转发到公开 `ops ci`。`ops-cert-status.sh` 由 `ops status` 调用（只汇总 CDN 证书状态到 `ops/cert.json`）。
 - **部署/发布/回滚实现**：`deploy.sh`、`rollback.sh`、`publish-site.sh`、`rollback-site.sh`、`site-gc.sh`、`site-manifest.py`；控制面安装/版本守卫为 `control-plane-install.py`、`control-plane-guard.py`；`build-images.sh`/`push-or-transfer.sh` 为旧版构建/传输脚本，发布入口不在本目录暴露。
-- **CDN**：`cdn.sh`（状态/源站/缓存/CDN 证书/刷新；ACME webroot 由服务器 ops 的宿主入口读取）。
+- **CDN**：`cdn.sh`（状态/源站/缓存/CDN 证书/刷新；分发站点 `/assets/**` 与公开媒体/模型资产 `/api/v1/cdn/**`；ACME webroot 由服务器 ops 的宿主入口读取）。
 - **恢复与健康检查**：`restore-check.sh`（隔离恢复演练）、`restore-db.sh`（受控数据库恢复）、`healthcheck.sh`。
 - **公共库**：`_env.sh`（环境身份/选择/fail-closed 校验）、`_lib.sh`（环境派生路径/原子写/容器健康）、`_oss.sh`（OSS 上传/对账/保留/解冻/下载）。
 
@@ -59,7 +59,7 @@ ops deploy --release TAG [--dry-run]
                             部署预检（--dry-run 只读）与单槽部署编排
 ops rollback --release TAG [--with-control-plane]
                             回退镜像与站点版本（默认保留当前控制面；不回退数据库）
-ops cdn ...                 CDN 状态/源站/缓存/CDN 证书/刷新
+ops cdn ...                 CDN 状态/源站/缓存/CDN 证书/刷新（/assets 与 /api/v1/cdn）
 ops ci ...                  构建兜底入口（构建链不可用时返回 4，不伪造成功）
 ops agent run               处理管理台一键操作队列（systemd 触发，内部命令）
 
@@ -109,6 +109,7 @@ docker compose --env-file /srv/example-prod/deploy.env -p example-prod \
 ```
 
 - `deploy.env` 由 `prod-vps.env.example` 复制并填写；`GUIWEI_CDN_BASE` 置为 CDN 基址后构建产物 `/assets/**` 走 CDN，入口/`sw.js`/manifest 留主站。
+- CDN 分发站点 `/assets/**` 与公开媒体/模型资产 `/api/v1/cdn/**`；入口、`sw.js`、manifest 与私有媒体路由仍由主站提供。
 - 凭据全部来自 `/srv/example-prod/secrets`（600）；仓库不含任何密码/密钥。
 - 基础镜像只剩 postgres，按 digest 固定；更新流程见 [infra/docker/README.md](../docker/README.md)。
 - OSS 备份配置模板与凭据模板见 `backup-oss.env.example`、`ossutilconfig.example`；凭据只存 VPS `secrets/ossutilconfig`。

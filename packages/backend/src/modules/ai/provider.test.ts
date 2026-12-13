@@ -1,8 +1,8 @@
 /**
- * 运行时 AI Provider 单轮 web.search 工具循环测试（离线；Fake LlmGateway + 注入搜索端口）。
+ * 运行时 AI Provider 工具循环测试（离线；Fake LlmGateway + 注入搜索端口/handler）。
  *
  * 覆盖：工具声明透传、模型返回 web.search 调用后执行端口并把降级/结果回填上下文、
- * 搜索失败跳过不阻塞结构化输出、未知工具不执行。
+ * 搜索失败跳过不阻塞结构化输出、未知工具不执行、可配置多轮工具与 handler 异常的结构化回填。
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -136,6 +136,159 @@ describe('createHarnessAiProvider（web.search 单轮循环）', () => {
     });
     const result = await provider.complete(baseRequest());
     expect(result.ok).toBe(true);
+    expect(gateway.call).toHaveBeenCalledTimes(1);
+  });
+
+  it('maxToolRounds=3 + toolHandlers：执行 3 轮工具、最多 4 次模型调用并回填结果', async () => {
+    const findTool = {
+      name: 'item.model.find',
+      description: '模型检索',
+      inputSchema: { type: 'object' as const },
+    };
+    const calls: {
+      readonly messages: readonly { readonly role: string; readonly content: string; readonly toolCallId?: string }[];
+    }[] = [];
+    const handler = vi.fn(async () => JSON.stringify({ candidates: [{ code: 'M001' }] }));
+    const gateway = {
+      call: vi.fn(async (request: unknown) => {
+        calls.push(request as (typeof calls)[number]);
+        if (calls.length <= 3) {
+          return success({
+            text: '',
+            toolCalls: [
+              {
+                id: `call-${calls.length}`,
+                name: 'item.model.find',
+                argumentsJson: '{"queries":["煎炒锅"]}',
+              },
+            ],
+          });
+        }
+        return success({ text: '{"code":"M001","confidence":0.9,"reason":"匹配"}' });
+      }),
+    } as unknown as LlmGateway;
+    const provider = createHarnessAiProvider(gateway);
+    const result = await provider.complete({
+      ...baseRequest(),
+      tools: [findTool],
+      toolHandlers: { 'item.model.find': handler },
+      maxToolRounds: 3,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.text).toContain('"code":"M001"');
+    }
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(gateway.call).toHaveBeenCalledTimes(4);
+    const secondRequest = calls[1];
+    const toolMessages = secondRequest?.messages.filter((message) => message.role === 'tool') ?? [];
+    expect(toolMessages).toHaveLength(1);
+    expect(toolMessages[0]?.content).toContain('M001');
+    expect(toolMessages[0]?.toolCallId).toBe('call-1');
+  });
+
+  it('模型持续请求工具时在 maxToolRounds 后停止：总调用不超过 maxToolRounds+1', async () => {
+    const handler = vi.fn(async () => JSON.stringify({ candidates: [] }));
+    const gateway = {
+      call: vi.fn(async () =>
+        success({
+          text: '',
+          toolCalls: [{ id: 'call-last', name: 'item.model.find', argumentsJson: '{"queries":["锅"]}' }],
+        }),
+      ),
+    } as unknown as LlmGateway;
+    const provider = createHarnessAiProvider(gateway);
+    const result = await provider.complete({
+      ...baseRequest(),
+      tools: [
+        { name: 'item.model.find', description: '模型检索', inputSchema: { type: 'object' as const } },
+      ],
+      toolHandlers: { 'item.model.find': handler },
+      maxToolRounds: 3,
+    });
+    expect(result.ok).toBe(true);
+    expect(gateway.call).toHaveBeenCalledTimes(4);
+    // 最后一轮只接收输出，不再执行工具。
+    expect(handler).toHaveBeenCalledTimes(3);
+  });
+
+  it('handler 异常：返回结构化 tool 消息并继续下一轮（不中断结构化输出）', async () => {
+    const requests: unknown[] = [];
+    const gateway = {
+      call: vi.fn(async (request: unknown) => {
+        requests.push(request);
+        if (requests.length === 1) {
+          return success({
+            text: '',
+            toolCalls: [
+              { id: 'call-err', name: 'item.model.find', argumentsJson: '{"queries":["锅"]}' },
+            ],
+          });
+        }
+        return success({ text: '{"code":"M001","confidence":0.9,"reason":"匹配"}' });
+      }),
+    } as unknown as LlmGateway;
+    const provider = createHarnessAiProvider(gateway);
+    const result = await provider.complete({
+      ...baseRequest(),
+      tools: [
+        { name: 'item.model.find', description: '模型检索', inputSchema: { type: 'object' as const } },
+      ],
+      toolHandlers: {
+        'item.model.find': async () => {
+          throw new Error('内部数据库错误不应泄漏');
+        },
+      },
+      maxToolRounds: 3,
+    });
+    expect(result.ok).toBe(true);
+    const second = requests[1] as {
+      readonly messages: readonly { readonly role: string; readonly content: string }[];
+    };
+    const toolMessage = second.messages.find((message) => message.role === 'tool');
+    expect(toolMessage?.content).toContain('TOOL_EXECUTION_FAILED');
+    expect(toolMessage?.content).not.toContain('内部数据库错误');
+  });
+
+  it('缺少 handler 的工具不执行、不追加工具消息（模型不能调用未注册能力）', async () => {
+    const gateway = {
+      call: vi.fn(async () =>
+        success({
+          text: '直接输出',
+          toolCalls: [{ id: 'call-missing', name: 'item.model.find', argumentsJson: '{}' }],
+        }),
+      ),
+    } as unknown as LlmGateway;
+    const provider = createHarnessAiProvider(gateway);
+    const result = await provider.complete({
+      ...baseRequest(),
+      tools: [
+        { name: 'item.model.find', description: '模型检索', inputSchema: { type: 'object' as const } },
+      ],
+      maxToolRounds: 3,
+    });
+    expect(result.ok).toBe(true);
+    expect(gateway.call).toHaveBeenCalledTimes(1);
+  });
+
+  it('未声明的 web.search 调用不执行（模型幻觉不能越权联网）', async () => {
+    const search = vi.fn(async () => ({
+      query: '不应执行',
+      summary: '不应执行',
+      citations: [],
+    }));
+    const gateway = {
+      call: vi.fn(async () =>
+        success({
+          text: '直接输出',
+          toolCalls: [{ id: 'call-web', name: 'web.search', argumentsJson: '{"query":"锅"}' }],
+        }),
+      ),
+    } as unknown as LlmGateway;
+    const provider = createHarnessAiProvider(gateway, { webSearch: { search } });
+    const result = await provider.complete({ ...baseRequest(), tools: [] });
+    expect(result.ok).toBe(true);
+    expect(search).not.toHaveBeenCalled();
     expect(gateway.call).toHaveBeenCalledTimes(1);
   });
 });

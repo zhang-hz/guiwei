@@ -101,6 +101,13 @@ export const QK = {
   ai: {
     usage: ["ai", "usage"] as const,
     search: (query: string): QueryKey => ["ai", "search", query],
+    /** AI 新建的模型建议；参数为合并后的名称/分类/标签。 */
+    modelSuggestion: (params?: {
+      name?: string;
+      category?: string | null;
+      tags?: readonly string[];
+    }): QueryKey =>
+      params === undefined ? ["ai", "model-suggestion"] : ["ai", "model-suggestion", params],
   },
 
   /** 首页聚合。 */
@@ -206,7 +213,18 @@ export const QK = {
     all: ["catalog"] as const,
     products: (params?: unknown): QueryKey =>
       params === undefined ? ["catalog", "products"] : ["catalog", "products", params],
-    resolve: (barcode: string): QueryKey => ["catalog", "resolve", barcode],
+    /**
+     * 条码解析键。
+     *
+     * `attempt` 区分同一条码的多次「条码商品」弹窗查询；扫码页深链仍用 0，
+     * 每次打开对话框从 1 递增，避免复用上一次生成结果。
+     */
+    resolve: (barcode: string, attempt = 0): QueryKey =>
+      attempt === 0
+        ? ["catalog", "resolve", barcode]
+        : ["catalog", "resolve", barcode, { attempt }],
+    /** 条码商品图准备：只读永久缓存并下载商品图。 */
+    prepare: (barcode: string): QueryKey => ["catalog", "prepare", barcode],
   },
 
   /**

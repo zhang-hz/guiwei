@@ -1,3 +1,4 @@
+import { clay } from '@guiwei/backend';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 
 import type { ApiDependencies } from './deps.js';
@@ -11,11 +12,12 @@ import { registerApiRoutes } from './routes/index.js';
  *
  * 职责：按固定顺序装配传输层能力：
  * 1. 请求上下文（requestId + AsyncLocalStorage）与全局错误映射（Problem+JSON）；
- * 2. 路由注册框架（健康检查 + 任务路由；P3 各模块在此扩展）；
- * 3. 测试扩展路由（生产为空）。
+ * 2. 来源校验与路由注册框架（健康检查 + 任务路由；各模块在此扩展）；
+ * 3. 以部署配置初始化模型资产公开 URL（必须在注册路由前完成）；
+ * 4. 测试扩展路由（生产为空）。
  *
  * 约束：本工厂不读取 `process.env`、不创建连接池；全部依赖由组合根（`server.ts`）注入，
- * 测试可构造可控依赖（静默日志、假会话、独占测试库）。
+ * 测试可构造可控依赖（静默日志、假会话、独占测试库）；Worker/CLI 不执行第 3 步。
  *
  * 权威文档：`docs/architecture/implementation/backend.md` §3.1、§3.4、§11.3。
  *
@@ -41,6 +43,9 @@ export async function buildApiServer(deps: ApiDependencies): Promise<FastifyInst
   registerErrorHandler(app);
   // 来源校验先于业务鉴权与请求体解析：跨站/缺来源的写请求不会进入任何业务处理器。
   registerRequestSecurity(app);
+  // 模型资产 URL 属于 API 组合根的部署配置：必须在注册路由前配置；未配置时保持同源私有路径。
+  // Worker/CLI 不调用本函数，避免把 CDN 基址固化到无客户端消费方的进程。
+  clay.configureModelAssetBaseUrl(deps.config.cdnBaseUrl);
   registerApiRoutes(app);
 
   for (const extension of deps.extensions ?? []) {

@@ -16,7 +16,7 @@ new FileAccessService(options: FileAccessServiceOptions): FileAccessService;
 
 [`FileAccessServiceOptions`](../interfaces/FileAccessServiceOptions.md)
 
-事务与存储。
+事务、存储与可选 CDN 基址。
 
 #### Returns
 
@@ -80,7 +80,7 @@ attachRef(
 fileUrl(fileId: string): string;
 ```
 
-生成内容访问地址（不透明 fileId；同源鉴权 Cookie）。
+生成对外内容访问地址。
 
 #### Parameters
 
@@ -88,13 +88,19 @@ fileUrl(fileId: string): string;
 
 `string`
 
-文件 ID。
+文件 ID（UUID）。
 
 #### Returns
 
 `string`
 
-形如 `/api/v1/media/<id>/content` 的相对地址。
+配置 CDN 基址时为公开能力 URL
+`https://cdn.example/api/v1/cdn/media/<id>/content`；未配置时为同源私有路径
+`/api/v1/media/<id>/content`。
+
+#### Remarks
+
+公开能力 URL 不携带 Cookie 要求；导出归档等私有下载必须使用 [privateFileUrl](#privatefileurl)。
 
 ***
 
@@ -132,6 +138,71 @@ import('./errors.js').MediaError 文件不存在/跨家庭/物理对象缺失时
 
 ***
 
+### openPublicContent()
+
+```ts
+openPublicContent(fileId: string): Promise<FileContentHandle>;
+```
+
+打开公开媒体能力 URL 的文件内容（无会话；URL 本身即读取权限）。
+
+#### Parameters
+
+##### fileId
+
+`string`
+
+文件 ID（UUID；不可枚举）。
+
+#### Returns
+
+`Promise`\<[`FileContentHandle`](../interfaces/FileContentHandle.md)\>
+
+文件行 + 内容流 + 弱 ETag。
+
+#### Throws
+
+文件不存在/未提交/已删除/类型不在公开图片白名单/物理对象缺失时 404。
+
+#### Remarks
+
+使用系统事务读取 `files` 行，不复用家庭作用域；导出归档等敏感 kind 显式拒绝。
+
+***
+
+### openPublicModelAsset()
+
+```ts
+openPublicModelAsset(sha256Hex: string): Promise<FileContentHandle>;
+```
+
+打开公开模型资产能力 URL 的内容（按 64 位 sha256 内容摘要；无会话）。
+
+#### Parameters
+
+##### sha256Hex
+
+`string`
+
+内容 sha256（64 位小写十六进制；URL 中不带 `sha256:` 前缀）。
+
+#### Returns
+
+`Promise`\<[`FileContentHandle`](../interfaces/FileContentHandle.md)\>
+
+文件行 + 内容流 + 弱 ETag。
+
+#### Throws
+
+摘要非法/文件不存在/未提交/为导出归档或导入暂存/物理对象缺失时 404。
+
+#### Remarks
+
+系统事务不按家庭过滤：系统模型与家庭模型资产都可由内容摘要解析；能力 URL 的
+不可猜测性来自 sha256，而不是家庭会话；导出归档等敏感下载显式拒绝。
+
+***
+
 ### openSystemContent()
 
 ```ts
@@ -157,6 +228,30 @@ openSystemContent(fileId: string): Promise<FileContentHandle>;
 #### Throws
 
 文件不存在/非系统资产/物理对象缺失时 404。
+
+***
+
+### privateFileUrl()
+
+```ts
+privateFileUrl(fileId: string): string;
+```
+
+生成同源私有内容访问地址（始终要求鉴权）。
+
+#### Parameters
+
+##### fileId
+
+`string`
+
+文件 ID（UUID）。
+
+#### Returns
+
+`string`
+
+`/api/v1/media/<id>/content`。
 
 ***
 

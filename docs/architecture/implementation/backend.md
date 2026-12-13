@@ -282,7 +282,7 @@ interface SceneService {
 ```ts
 interface ItemService {
   list(query: ItemsQuery): Promise<Page<ItemSummaryDTO>>;                               // 只读；isFavorite 按当前成员
-  create(input: CreateItemInput, idem: IdemKey): Promise<ItemDTO>;                      // 单事务：items + item_photos + item_inventory/lots 初值 + item_events(created) + 审计 + jobs(search.index)
+  create(input: CreateItemInput, idem: IdemKey): Promise<ItemDTO>;                      // 单事务：items + item_photos + item_inventory/lots 初值 + item_events(created) + 审计 + jobs(search.index)；不含模型建议调用与自动绑定
   get(itemId: string): Promise<ItemDTO>;                                                 // 只读；含 photos/model/inventory/lots
   patch(itemId: string, input: PatchItemInput, expectedVersion: number): Promise<ItemDTO>; // 单事务；若改 quantity 且 inventory 存在 → 422 QUANTITY_MANAGED_BY_INVENTORY；写 item_events(status_changed) + 审计 + jobs
   remove(itemId: string, expectedVersion: number): Promise<void>;                        // 软删；记录 deleted_by；回收站；审计
@@ -323,11 +323,15 @@ interface LotService {
 
 **库存不变量**（service 层断言，失败整体回滚）：`0 ≤ remaining ≤ total`；库存型且有批次时 `remaining = Σ item_lots.quantity`；每次数量变化恰有流水（跨批次每个批次一条、共享 `requestId`）；`item_lots.quantity > 0`；`take` 不允许负库存、不静默截断。
 
+**AI 新建的模型绑定**：`create` 事务只含物品、照片、库存、事件、审计与索引任务；模型建议调用与自动绑定不在创建事务内。AI 新建路径在创建响应成功后按 `modelPreselect` 对预选模型执行一次 best-effort 绑定（复用 `patchModel` 的精确 revision 校验），失败保留未绑定或原绑定，不回滚物品；手动新建不自动选择模型。
+
 ### 4.4 CatalogQueryService / FamilyProductService（`catalog`）
 
 ```ts
 interface CatalogQueryService {
-  resolve(barcode: string): Promise<ResolveResult>;                                      // 家庭商品 → 缓存 → provider；超时/失败 200 unavailable；写缓存（单事务短写）
+  resolve(barcode: string): Promise<ResolveResult>;                                      // 本地目录（家庭→系统）→ 永久 third_party_cache → ShowAPI；一次逻辑查询最多 2 次 HTTP（首次 + 网络/超时/5xx 重试 1 次，429/4xx 不重试）；失败 200 unavailable；正缓存整条覆盖
+  prepareBarcodeImage(barcode: string): Promise<BarcodePrepareResult>;                   // 只读 third_party_cache 并下载商品图；不调用 ShowAPI；SSRF/大小/MIME/魔数/重定向限制；失败返回 warning，不抛错
+  deleteThirdPartyProduct(productId: string, expectedVersion: number): Promise<void>;   // 管理；仅 third_party_cache；硬删商品与条码、清负缓存、审计；已建物品不受影响
   listProducts(query: { scope?: CatalogProductScope; q?: string; cursor?: string; limit?: number }): Promise<Page<CatalogProductDTO>>;
 }
 interface FamilyProductService {
@@ -336,6 +340,10 @@ interface FamilyProductService {
   deprecate(productId: string): Promise<void>;                                            // 管理；status=deprecated；不删除历史物品
 }
 ```
+
+- 解析顺序固定为本地目录（家庭商品 → 系统商品）→ `third_party_cache` → ShowAPI。正缓存永久、不设过期时间、无版本历史，刷新时整条覆盖商品字段与源图信息；`catalog_lookup_cache` 只写未收录负缓存（7 天），Provider 失败不写负缓存。外部 HTTP 在事务外执行，命中或未收录后只开短事务写缓存；一次逻辑查询失败即停，不做后台补录或预取。
+- `prepareBarcodeImage` 只读缓存行与条码映射，不调用 ShowAPI：仅当源图 URL 存在且抓取时间在约 24 小时新鲜窗口内才下载；URL 缺失、过期、下载失败或校验拒绝时返回无图与可读 warning，不阻塞 AddItem。下载经 SSRF 防护（DNS 解析后拒绝私网/回环/链路本地/云元数据，重定向逐跳校验）、超时/大小上限、MIME/魔数一致性与格式白名单（拒绝 SVG），通过后经媒体服务归档为 `item_photo`（内容寻址、去 EXIF、派生图任务），同家庭相同内容复用文件。
+- `deleteThirdPartyProduct` 在单事务内锁 `catalog_products` 行 → 校验 `version` 与 `scope='third_party_cache'` → 删 `product_barcodes` → 删商品行 → 清该条码的负缓存 → 写审计 `catalog.third_party_product.delete`；`scope` 不符或不存在返回 404。删除后下一次解析重新请求 ShowAPI；已创建物品与家庭商品持有快照，不受影响。
 
 商品目录只承担商品资料、条码映射与第三方缓存；模型目录是模型库的当前态查询投影，不属于商品目录模块。
 
@@ -405,6 +413,8 @@ interface RuntimeProfileService {
 }
 ```
 
+媒体与模型资产 URL 由服务端生成，客户端不拼接：`FileAccessService.fileUrl` 在 `CDN_BASE_URL` 非空时返回 `${CDN_BASE_URL}/api/v1/cdn/media/<fileId>/content`，否则返回同源 `/api/v1/media/<fileId>/content`；`privateFileUrl` 始终返回私有路由，供导出归档使用；`modelAssetUrl` 在配置非空时返回 `${CDN_BASE_URL}/api/v1/cdn/model-assets/<sha256>`，否则返回 `/api/v1/model-assets/<sha256>`。模型资产基址由 API 组合根 `buildApiServer` 在注册路由前调用 `configureModelAssetBaseUrl` 注入；Worker/CLI 不注入该基址，保持同源路径。公开路由与私有路由共享内容摘要 ETag，差别在会话/可见性校验、CORS/CORP 与共享缓存头；公开媒体路由只服务展示类图片，公开模型资产路由拒绝导出归档、导入暂存与参考源，私有用途返回 404。
+
 **媒体写入边界**：上传内容流在事务外写入；`complete` 在单事务内校验哈希、写 `files`/`file_refs` 并入队 `media.thumbnail`；业务模块通过 `attach`/`release` 在自身事务内登记引用，不直接写 `file_refs`。物理字节回收由 `media.gc` 按引用与宽限期执行；业务事务只解除引用，不做大文件 IO。模型 revision 资产以 `file_refs.owner_type='model_revision'` 登记；导入暂存以 `model_release_staging` 登记并带 TTL。
 
 **内容生产链与模型库的分工**：
@@ -440,6 +450,7 @@ interface IndexService {
 ```ts
 interface AiCapabilityService {
   recognize(input: RecognizeInput, scope: FamilyScope): Promise<RecognizeResult>;        // runtime Run 摘要 + 网关；不写业务数据
+  suggestModel(input: ModelSuggestionInput, scope: FamilyScope): Promise<ModelSuggestionResult>; // runtime Run 摘要；ai.add_item Profile；item.model.find ≤3 轮/4 次/8 秒；至少 1 次工具才返回建议；配额记 add_item
   completeItem(input: CompleteInput, scope: FamilyScope): Promise<CompleteResult>;        // 边界保留：Web 不渲染入口
   enqueueStorageAdvice(input: StorageAdviceInput, scope: FamilyScope, idem: IdemKey): Promise<{ jobId: string }>; // 边界保留：写 jobs(ai.storage_advice)+runs(production,queued)；Web 不渲染入口
   search(input: AiSearchInput, scope: FamilyScope): Promise<AiSearchResult>;            // 规则优先；单次解析+答案；runtime Run 摘要
@@ -457,7 +468,9 @@ interface HarnessAdapter {
 }
 ```
 
-**AI 边界**：AI service 不写业务表；`shared.read`/`runtime`/`production` 工具由 Harness 执行且只经领域模块只读/草稿接口；每次调用必须记 `ai_usage`；密钥只在 API/Worker 进程，不下发前端。模型继续生成复用同一内容生产 Run，不新增独立任务类型；AI 不能确认、不能绑定、不能发布或审核，也不能清除证据。
+**AI 边界**：AI service 不写业务表；`shared.read`/`runtime`/`production` 工具由 Harness 执行且只经领域模块只读/草稿接口；每次调用必须记 `ai_usage`；密钥只在 API/Worker 进程，不下发前端。模型继续生成复用同一内容生产 Run，不新增独立任务类型；AI 不直接写物品绑定、不确认、不发布或审核，也不能清除证据；AI 新建物品的模型建议只输出模型 code，绑定由物品域在创建成功后 best-effort 执行。
+
+**模型建议与工具循环**：`item.model.find` 是只读 `shared.read` 工具，进入 `AI_TOOL_NAMES`、`AI_TOOL_REGISTRY` 与 `ai.add_item` Profile；Provider 支持可配置 `maxToolRounds` 与只读工具 handler，单次建议最多 3 轮工具、合计 4 次调用、整体 8 秒。全量模型索引每行只给短码与名称，不含分类、作用域、简介、尺寸、标签、封面、测量或 revision（497 个模型在预算内，上限 800），工具按 code 补全 `description`/`tags`。未调用工具、无候选、置信度 <0.6 或 code 不可见/未发布/非当前 revision 时不产生建议，返回稳定 reason；AI 失败按 AI 契约返回 Problem，不 200 降级。`model.candidates` 只保留共享注册名，不作为 `ai.add_item` 的运行时工具声明，也没有可执行 handler。
 
 ### 4.8 AdminQueryService / BulkService / ExportService / AuditService / OpsService（`admin`）
 
@@ -474,7 +487,7 @@ interface BulkService {
 interface ExportService {
   enqueueFamilyExport(input: ExportInput, idem: IdemKey): Promise<{ taskJobId: string; exportJobId: string }>; // 管理；单事务 export_jobs+job；进度走 /jobs/:taskJobId/events
   enqueueItemsCsv(input: ExportInput, idem: IdemKey): Promise<{ taskJobId: string; exportJobId: string }>;      // 管理；单事务 export_jobs+job；CSV 同样异步
-  getExport(jobId: string): Promise<ExportJobDTO>;                                       // 管理；下载 URL 短时效
+  getExport(jobId: string): Promise<ExportJobDTO>;                                       // 管理；私有鉴权下载地址（过期后不返回）
 }
 interface AuditService {
   append(event: AuditEvent, tx: Tx): Promise<void>;                                       // 必须与业务写同事务；只追加
@@ -601,7 +614,10 @@ interface Tx {
 | items | 库存 take/restock/adjust | 单事务 + 行锁 | `item_inventory` FOR UPDATE → `item_lots` 按 id 升序 | stock_logs、item.quantity、审计、jobs(notify/search) |
 | items | 批次 CRUD | 单事务 + 行锁 | item_inventory → item_lots | stock_logs（库存型）、审计 |
 | catalog | 家庭商品 CRUD/合并 | 单事务 | 行锁 catalog_products；unique(barcode,product) | 审计 |
-| catalog | 目录解析缓存写 | 单事务（短） | upsert cache | 无审计（只记指标） |
+| catalog | 第三方商品缓存刷新/写入 | 单事务（短；HTTP 外呼在事务外） | upsert `catalog_products`（`source_ref` 部分唯一索引兜底）；`product_barcodes` 全量替换 | 无审计（只记指标） |
+| catalog | 未收录负缓存写 | 单事务（短） | upsert `catalog_lookup_cache`（7 天） | 无审计（只记指标） |
+| catalog | 第三方目录删除 | 单事务 | 锁 `catalog_products` 行 → `product_barcodes` → `catalog_lookup_cache` | 审计 `catalog.third_party_product.delete` |
+| catalog | 商品图准备（prepare） | 无 catalog 写事务；媒体归档在媒体服务事务内 | `third_party_cache` 只读；媒体内容寻址写入 | 无 catalog 业务审计 |
 | models | 模型身份与元数据、target/batch/run、revision 审核 | 单事务 | `library_state`（元数据）→ 模型/目标行锁；部分唯一索引兜底 | catalog_version、指标 |
 | models | 发布、家庭预览确认、提升、硬删除 | 单事务（预览确认含绑定端口） | 全局模型库写锁 → `library_state` → 模型行锁 → 绑定端口 | catalog_version、绑定、媒体引用、指标 |
 | models | 发行物导入、RuntimeProfile cutover | 单事务（cutover 含绑定端口） | 全局模型库写锁 → `library_state` → 模型按 id 升序 → 绑定端口 | catalog_version、current_release_digest、引用 |
@@ -622,10 +638,11 @@ model-library:write（advisory）→ library_state → models → model_revision
         → families → users → family_members → rooms → cabinets → cells → containers → items
         → codes → code_bindings → label_templates → label_prints(append)
         → item_inventory → item_lots → stock_logs(append) → catalog_products
-        → files/file_refs → jobs → runs → job_events
+        → product_barcodes → catalog_lookup_cache → files/file_refs → jobs → runs → job_events
 ```
 
 - 标签域写路径：目标实体 `FOR KEY SHARE` → 命名空间计数器 `UPDATE ... RETURNING`（发码）/ 源码行 `FOR UPDATE` 与目标旧码行按 id 升序（转移）→ 绑定；禁止持有码锁后反向更新实体，需要实体名时在拿码锁前读取。
+- 商品目录写路径按 `catalog_products` → `product_barcodes` → `catalog_lookup_cache` 取锁；第三方删除先锁商品行并校验 `version`，再删条码与负缓存；缓存刷新不在事务内做 HTTP，写事务只按 `source_ref` upsert 单行。
 - 同一层级内按 `id` 升序取锁；跨模块调用必须按上表从左到右申请，禁止反向。
 - 行锁只用 `SELECT ... FOR UPDATE`（必要时 `FOR UPDATE NOWAIT` 快速失败）；不使用表锁。
 - 库存与结构 apply 是热点：结构 apply 锁柜体即串行化同柜编辑；库存锁 `item_inventory` 即串行化同物品库存；模型库的家庭预览确认与发布锁模型行，发行物导入与 Profile cutover 由全局模型库写锁串行化。
@@ -663,6 +680,7 @@ model-library:write（advisory）→ library_state → models → model_revision
 - 启动恢复：`UPDATE jobs SET status='queued', stage=NULL, updated_at=now() WHERE status='running'`（单 Worker，不存在并发争用）；同时把 `runs.status='running'` 的 production Run 置 `failed`（原因 `WORKER_RESTART`）或按检查点幂等恢复，见 §8。
 - 优雅停机：SIGTERM 停止领取；在途 job 最多 60s；超时把 job 释放回 `queued`（attempts 不增加）；关闭连接池前 flush `job_events`。
 - 模型渲染经内部协议提交给独立 renderer；renderer 不可用或超时按模型任务失败处理，不降级为占位图。
+- 条码解析与商品图准备发生在 API 请求路径，不进入 `jobs`：解析一次逻辑查询最多 2 次 HTTP 尝试（网络/超时/5xx 重试 1 次，429/4xx 不重试），失败即停；商品图下载有独立超时、大小与格式上限，失败只返回 warning。系统不排后台补录、缓存预取或图片重试任务。
 
 ### 7.2 领取 SQL（自研 PG 表轮询）
 
@@ -812,6 +830,7 @@ interface JobResult { result?: Record<string, unknown>; }         // 写入 jobs
 | `PUBLIC_ORIGIN` | origin url | — | 是（api/worker） | 部署 | authFamily | WebAuthn RP ID / Origin 校验 / Cookie 域 / 二维码载荷；必须 https（仅本机回环允许 http）、无 path/query/fragment/尾斜杠/凭据，启动即校验；`cli` 进程不需要 |
 | `DATABASE_URL` | url | — | 是 | 部署 | db | PostgreSQL 连接串（必须为 postgres/postgresql URL） |
 | `MEDIA_ROOT` | path | `/data/files` | 否 | 部署 | media | MediaStore 根目录；生产必须挂载可写卷（`/readyz` 校验） |
+| `CDN_BASE_URL` | url | 空 | 否 | 部署 | media/clay | 公开媒体与模型资产的 CDN 基址；非空时为 http(s) 绝对 origin（无 path/query/fragment/凭据，尾部斜杠归一化），空值保持同源私有路径。只由 API 组合根在注册路由前注入 URL 生成；Worker/CLI 保持同源路径。站点资源基址 `VITE_ASSET_BASE_URL` 与该键互不推导 |
 | `PG_POOL_SIZE` | int 1–50 | `10` | 否 | 部署 | db | API 连接池；worker 固定 5 |
 | `DB_STATEMENT_TIMEOUT_MS` | int ≥100 | `15000` | 否 | 部署 | db | 连接级语句超时；操作级预算取较小值 |
 | `DB_LOCK_TIMEOUT_MS` | int ≥100 | `2000` | 否 | 部署 | db | 连接级锁等待超时 |
@@ -853,8 +872,9 @@ interface JobResult { result?: Record<string, unknown>; }         // 写入 jobs
 | `AI_MODEL_PRICE_INPUT_MICROS_PER_MILLION_TOKENS` | int | `0` | 否 | 部署 | ai | 输入 token 单价（micros / 百万 token） |
 | `AI_MODEL_PRICE_OUTPUT_MICROS_PER_MILLION_TOKENS` | int | `0` | 否 | 部署 | ai | 输出 token 单价（micros / 百万 token） |
 | `AI_MODEL_PRICE_IMAGE_MICROS` | int | `0` | 否 | 部署 | ai | 图片单价（micros / 张） |
-| `CATALOG_ENABLED` | bool | `true` | 否 | 部署 | catalog | 部署级目录开关 |
-| `CATALOG_BASE_URL` / `CATALOG_API_KEY` | url/secret | — | 否 | 部署 | catalog | 第三方目录（关闭时忽略） |
+| `CATALOG_ENABLED` | bool | `true` | 否 | 部署 | catalog | 部署级目录开关；关闭时不发起外部调用，家庭商品、系统商品与永久缓存仍可读 |
+| `CATALOG_BASE_URL` | url | `https://route.showapi.com/66-22` | 否 | 部署 | catalog | ShowAPI 66-22 完整接入点地址（含 `/66-22`）；缺省使用官方地址，配置时须写完整地址 |
+| `CATALOG_API_KEY` | secret | — | 否 | 部署 | catalog | ShowAPI appKey；仅服务端使用，不写日志、不下发前端 |
 | `MODEL_GENERATION_ENABLED` | bool | `true` | 否 | 部署 | clay | 家庭模型生成总开关 |
 | `MODEL_MAX_DOC_BYTES` | int | `262144` | 否 | 部署 | clay | 模型文档（Source/IR）序列化体积上限 |
 | `MODEL_MAX_TRIANGLES` | int | `120000` | 否 | 部署 | clay | 单模型面数预算 |
@@ -882,6 +902,7 @@ interface JobResult { result?: Record<string, unknown>; }         // 写入 jobs
 | `BACKUP_ENCRYPTION_KEY` | secret | — | 否 | 部署 | ops | 备份加密（宿主脚本使用） |
 
 - `families.settings` 由 `FamilySettings` schema 校验；部署级开关优先于家庭级；成员可用性存 `family_members.ai_enabled`。
+- 商品目录外呼需要 `CATALOG_ENABLED`、家庭 `settings.catalog.enabled` 与 `CATALOG_API_KEY` 同时就绪；`CATALOG_BASE_URL` 缺省为官方完整接入点，可按部署覆盖。任一开关或凭据缺失时只读家庭商品、系统商品与永久缓存，不发起外呼，也不写负缓存。
 - 运维中心读取契约：API 经 `OPS_CONTROL_SOCKET` 调用本机控制代理，读取脱敏状态投影并提交固定低风险请求；队列/状态文件不挂载到 API 容器（ADR-179）。代理协议、动作白名单与降级语义见[数据与接口契约](./data-and-api.md) §7.16 与[宿主控制面](../operations/control-plane-design.md) §3.4；发布、回滚、恢复、演练仅 `ops` CLI。
 - 密钥只来自环境变量/挂载 secret（0600）；不写日志、不入库、不进入镜像。配置变更需重启；`/readyz` 校验配置已验证。
 
@@ -1031,11 +1052,11 @@ interface JobResult { result?: Record<string, unknown>; }         // 写入 jobs
 | 空间/结构 | BR-201～207 | E2E-SPACE-01、MT-STR-01～14、PT-CELL-01～03、PT-STR-01～02；A→B→A、并发 409、容量只展示 |
 | 物品/集合/状态 | BR-401～409 | E2E-ITEM-01、E2E-SEARCH-01、CT-02/04/05；位置唯一/待归位、拆分守恒、借还状态、照片主图顺延、历史事件 |
 | 库存/批次/提醒 | BR-501～505、BR-1101～1105 | E2E-INV-01/02、PT-INV-01～04、CT-07/08；超取 409、FEFO、批次汇总、低库存/临期口径、提醒去重 |
-| 商品目录/条码 | BR-601～605 | E2E-SCAN-01、SEC-CAT-01；校验位、未收录/不可用降级、快照不回溯、合并（P1） |
-| 检索/AI | BR-701～706、BR-1001～1009 | E2E-SEARCH-01、E2E-AI-01、CT-12；Top1/Top3 评测集、AI 关闭/失败明确错误、用户主动选择关键词路径、找物答案忠实度 |
+| 商品目录/条码 | BR-601～605 | E2E-SCAN-01、SEC-CAT-01、CT-28～30；校验位、一次逻辑查询/≤2 次 HTTP/缓存命中 0 外呼、永久缓存整条覆盖、负缓存 7 天、prepare 图片下载与 SSRF/格式限制/最后一张、第三方删除 If-Match/审计/删后重查；合并/批量导入导出（扩展） |
+| 检索/AI | BR-701～706、BR-1001～1009 | E2E-SEARCH-01、E2E-AI-01、CT-12/31/32；Top1/Top3 评测集、AI 关闭/失败明确错误、用户主动选择关键词路径、找物答案忠实度、目录与 AI 字段静默合并、`item.model.find` 轮次/次数/8 秒与至少一次工具、`/ai/model-suggestion` 空建议 reason、自动绑定仅 AI 新建且失败不回滚、手动新建不触发 |
 | 媒体/模型 | BR-801～806、BR-901～910 | E2E-MEDIA-01、CT-09/10/13/19/20/22～27；上传状态机/秒传/配额、Clay Source/IR v2 校验与渲染黄金样例、六阶段生成与四个作者工具（内部 render）、评价阻断、技术门禁 + AI 视觉自检 + 家庭预览确认→当前指针与物品绑定、系统模型管理员审核发布、硬删除引用守卫、家庭→系统提升、双向全量发行与 RuntimeProfile cutover、50 件常见家庭物品人工盲评 ≥80% 可辨识（[模型评价](../backend/model-evaluation.md)） |
 | 提醒/事件/多端 | BR-1101～1105 | CT-14/15、E2E-PWA-01；SSE 续传、任务取消、ETag 304、离线只读 |
-| 管理台/数据管理 | BR-1201～1210 | E2E-EXPORT-01、CT-11/16；分页/排序/筛选、批量逐项结果、导出任务、审计、CSV（P1） |
+| 管理台/数据管理 | BR-1201～1210 | E2E-EXPORT-01、CT-11/16；分页/排序/筛选、批量逐项结果、导出任务、审计、第三方目录删除、CSV（P1） |
 | 运维/质量 | BR-1301～1308 | `ops test` 的 `ci`/`db`/`render`/`e2e`/`release` profile；迁移 dry-run、恢复演练、契约/权限/并发/性能门禁（发布/备份语义见[运维与交付](../operations/README.md)） |
 
 ### 12.3 测试与质量门禁选择
@@ -1072,8 +1093,9 @@ ops ci                             # 构建兜底流水线，不是测试入口
 | BIM-13 | 发布、回滚、备份、恢复、演练只经宿主 `ops`；应用无对应 HTTP 入口 | 路由清单 + 网络边界检查 |
 | BIM-14 | 问题中心只保留设计契约，运行面无独立存储/API/页面；不发送远程告警 | 路由/表清单检查 |
 | BIM-15 | 运行面只有 api、worker 与 renderer 三个应用镜像；基础栈为 api/worker/postgres，renderer 由可选 override 提供 | 发布产物清单 + 部署校验 |
+| BIM-16 | AI 新建的模型建议与绑定不在物品创建事务内：建议只读产生 code，绑定为创建成功后的 best-effort 二次写，失败不回滚物品；手动新建不自动绑定 | 事务边界检查 + 失败注入 |
 
-失败策略：外部能力（目录、联网搜索、非关键 AI）失败降级且不阻塞录入、查看与关键词找物；模型生成、模型库发布、发行导入、Profile cutover 与恢复按各自 fail-closed 语义处理，不伪造成功。数据库/磁盘故障进入显式不可用（`/readyz` 失败、写 503/507）；**不静默降级**：任何能力关闭/降级返回明确 `mode/fallback` 或错误码。
+失败策略：外部能力（目录、联网搜索、非关键 AI）失败返回明确的不可用或降级结果且不阻塞录入、查看与关键词找物；模型建议失败不阻塞物品保存，自动绑定失败不回滚物品；模型生成、模型库发布、发行导入、Profile cutover 与恢复按各自 fail-closed 语义处理，不伪造成功。数据库/磁盘故障进入显式不可用（`/readyz` 失败、写 503/507）；**不静默降级**：任何能力关闭/降级返回明确 `mode/fallback` 或错误码。
 
 ---
 

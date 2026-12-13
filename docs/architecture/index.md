@@ -47,7 +47,7 @@
 | `ops` | 公网宿主上的单一运维入口；公开 11 个核心运维子命令（bootstrap/doctor/status/backup/verify/drill/restore/deploy/rollback/gc/test），`ci` 为构建兜底，`agent` 为 systemd 内部入口；站点安装/切换由 deploy/rollback 内部调用；CDN、维护态与发布下载分别由受支持的 `ops cdn` / `ops maintenance` / `ops release fetch` 提供 |
 | `ops test` | 唯一测试与检查入口；7 个 profile：`fast`、`ci`、`db`、`render`、`e2e`、`docs`、`release` |
 | `ops ci` | 本地 release bundle 构建（镜像/站点/迁移包 + 校验清单），仅作为 GitHub 不可用时的构建兜底；传输/部署由部署链消费，不是测试入口 |
-| `ops cdn` | CDN 运维子命令：域名状态、回源与缓存配置、证书签发/部署/续期、资源刷新与一致性校验；不改 DNS、不删除域名 |
+| `ops cdn` | CDN 运维子命令：域名状态、回源与缓存配置（站点 `/assets/**` 与公开媒体/模型资产能力 URL）、证书签发/部署/续期、资源刷新与一致性校验；不改 DNS、不删除域名 |
 | `ops deploy` | 公网部署入口：`ops deploy --release <tag>` 读取并校验发布产物（GitHub Release 或本地兜底暂存目录）后单槽替换 |
 | 单槽部署 | 同一时刻只运行一个应用版本；新版本校验、迁移与备份后替换旧容器，停机 1–5 分钟，失败自动回滚 |
 | 发布产物 | GitHub Actions 在语义化 tag 上构建的镜像 tar、站点 tar、迁移包、`SHA256SUMS` 与 `build-info.json` |
@@ -67,6 +67,8 @@
 | RuntimeProfile | 运行时内容格式、编译与渲染契约的版本标识；环境只有一个当前值，发布/导出/导入/渲染只接受当前值 |
 | 问题中心 | 安全、备份、发布、迁移、健康、证书、容量、运行时与控制面异常的只读设计契约；类型/严重性/状态/指纹与保留期见[问题中心](./backend/problem-center.md)；当前运行面由状态/审计/日志聚合，不新增独立存储/API/页面 |
 | 件位 | 容量的展示单位；容量只展示、不裁决，任何写入不因容量被拒绝 |
+| 商品条码目录 | ShowAPI 66-22 的条码查询能力；家庭商品优先，第三方正缓存永久、未收录负缓存 7 天；管理台只读 + 硬删除 |
+| 模型建议 | AI 新建物品时通过全量短码+名称索引与只读工具 `item.model.find` 选出的模型；最终只返回 code，服务端校验后 best-effort 绑定 |
 | 家庭上下文 | 请求解析出的家庭范围与成员角色；所有业务读写携带，是授权与数据隔离的锚点 |
 
 ## 4. 总目录
@@ -105,19 +107,19 @@
 | 文档 | 内容 |
 |------|------|
 | [backend/index.md](./backend/index.md) | 后端知识库入口、设计前提与阅读顺序 |
-| [backend/requirements.md](./backend/requirements.md) | 后端开发需求：前端契约映射、服务端能力、权威约束与验收 |
+| [backend/requirements.md](./backend/requirements.md) | 后端开发需求：前端契约映射、服务端能力（含条码商品与 AI 新建模型自动绑定）、权威约束与验收 |
 | [backend/overview.md](./backend/overview.md) | 进程模型、模块划分、请求生命周期、配置与环境 |
 | [backend/domain-model.md](./backend/domain-model.md) | 实体、聚合、不变量、状态机与一致性 |
 | [backend/persistence.md](./backend/persistence.md) | PostgreSQL 表清单、不变量语义、事务、并发、保留与备份 |
 | [backend/database-principles.md](./backend/database-principles.md) | 数据库定位、五条原则、迁移规则、自愈边界与文档/生成物维护 |
-| [backend/database-invariants.md](./backend/database-invariants.md) | 6 条数据库不变量、只读检查 SQL 与执行面 |
+| [backend/database-invariants.md](./backend/database-invariants.md) | 7 条数据库不变量、只读检查 SQL 与执行面 |
 | [backend/migration-checklist.md](./backend/migration-checklist.md) | 每次结构变更的 8 项检查单、破坏性变更附加项与证据口径 |
 | [backend/schema.generated.md](./backend/schema.generated.md) | 运行库结构快照：表、列、键、约束、索引（脚本生成） |
 | [backend/api.md](./backend/api.md) | REST 契约、端点、错误、幂等、分页、上传、SSE 与兼容 |
 | [backend/auth-and-security.md](./backend/auth-and-security.md) | 认证（Passkey 严格 UV/恢复码/扫码登录）、会话、邀请、RBAC、对象级授权、上传与密钥 |
 | [backend/jobs-and-events.md](./backend/jobs-and-events.md) | 任务队列、Run、调度、重试/死信、SSE 与可观测 |
 | [backend/search-and-ai.md](./backend/search-and-ai.md) | 索引管线、混合检索、AI 网关、配额、隐私与评测 |
-| [backend/inventory-and-catalog.md](./backend/inventory-and-catalog.md) | 库存/批次/流水、低库存、商品目录与条码适配 |
+| [backend/inventory-and-catalog.md](./backend/inventory-and-catalog.md) | 库存/批次/流水、低库存、商品目录、ShowAPI 66-22 条码查询、永久正缓存/7 天负缓存、商品图与管理台硬删除 |
 | [backend/placement-and-capacity.md](./backend/placement-and-capacity.md) | 结构/格位/叠放/容量权威、结构迁移与并发 |
 | [backend/observability-and-ops.md](./backend/observability-and-ops.md) | 日志/指标/SLO、状态采集、备份恢复与运行边界 |
 | [backend/problem-center.md](./backend/problem-center.md) | 问题来源、生命周期、保留与管理台只读边界 |

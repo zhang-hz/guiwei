@@ -36,6 +36,22 @@ readonly color?: string | null;
 
 ***
 
+### description?
+
+```ts
+readonly description?: string | null;
+```
+
+***
+
+### manufacturer?
+
+```ts
+readonly manufacturer?: string | null;
+```
+
+***
+
 ### name
 
 ```ts

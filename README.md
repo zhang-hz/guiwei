@@ -10,7 +10,7 @@ iPhone 主屏 PWA（iOS 26+）+ iPad/桌面浏览器；服务端自托管，数�
 
 ```
 apps/
-├─ web/                 可运行的 PWA 原型（React 19 + Vite + three.js/R3F，用于设计验证）
+├─ web/                 浏览器端 PWA 与管理台（React 19 + Vite + three.js/R3F；HTTP DataSource 接真实 API，开发预览夹具仅在未联调时替换）
 ├─ api/                 API 应用（Fastify 传输层：路由、鉴权、校验、错误映射、SSE、上传接收）
 ├─ worker/              任务宿主（轮询、handler、内置定时器、渲染适配器子进程）
 └─ cli/                 运维 CLI（迁移、种子、模型审批、死信重放、索引重建、渲染、GC）
@@ -53,7 +53,7 @@ ops test --profile release  # 发布前串行聚合；不构建/上传/部署产
 
 # 公网运维只经 ops（宿主机；11 个核心公开命令，补充 cdn / maintenance / release fetch，ci 为构建兜底、agent 为 systemd 内部）
 # ops bootstrap/doctor/status/backup/verify/drill/restore/deploy/rollback/gc/test
-# CDN 由 ops cdn 管理（status/verify/set-origin/set-cache/cert-issue/cert-deploy/cert-renew/refresh）
+# CDN 由 ops cdn 管理（status/verify/set-origin/set-cache/cert-issue/cert-deploy/cert-renew/refresh；分发 /assets/** 与公开媒体/模型资产 /api/v1/cdn/**）
 # 环境选择：ops --env dev|production <命令>；未给出时读取 OPS_ENV 或本机环境标识，
 # 不按主机名/目录猜测；主机、域名、Compose 项目或 secrets 路径不匹配即拒绝执行。
 
@@ -76,7 +76,7 @@ pnpm -w docs:dev        # 本地预览
 pnpm -w docs:build      # 构建静态站点到 docs/.vitepress/dist
 pnpm -w docs:preview    # 预览构建产物
 
-# 可运行 PWA 原型（apps/web，使用其自身 Vite 配置）
+# 浏览器端 PWA 与管理台构建（apps/web，使用其自身 Vite 配置）
 pnpm --filter web dev
 pnpm --filter web build
 ```
@@ -104,9 +104,9 @@ pnpm --filter web build
 - `.gitignore` 覆盖 `.env*`、构建产物、本地性能遥测与密钥文件；提交前由 `scripts/check-secrets.mjs` 扫描
   已知令牌前缀、私钥块与被误纳入版本库的 `.env` 文件。
 
-### 原型回归（隔离浏览器，禁止系统浏览器）
+### 浏览器回归（隔离浏览器，禁止系统浏览器）
 
-原型回归、3D 帧时间、布局不遮挡与画质检查统一由 `ops test` 的 e2e/release profile 编排；不再提供独立启动入口。
+浏览器回归、3D 帧时间、布局不遮挡与画质检查统一由 `ops test` 的 e2e/release profile 编排；不再提供独立启动入口。
 自动化测试必须使用 `apps/web/scripts/isolated-browser.mjs`。
 
 ## 文档入口
@@ -122,9 +122,9 @@ pnpm --filter web build
 
 后端知识设计见 [`docs/architecture/backend/`](docs/architecture/backend/index.md)，实现级契约见 [`docs/architecture/implementation/data-and-api.md`](docs/architecture/implementation/data-and-api.md) 与 [`backend.md`](docs/architecture/implementation/backend.md)。目标实现：Node.js + TypeScript（Fastify）、PostgreSQL、PostgreSQL 任务队列、本地 MediaStore；首版不默认引入 Redis/对象存储/独立搜索引擎（引入条件见架构文档）。实现代码落在 `apps/api`、`apps/worker`、`apps/cli` 与 `packages/{shared,backend,harness,model-runtime}`。
 
-## 原型与技术栈
+## 前端与技术栈
 
-`apps/web` 原型技术栈：React 19 + Vite + TypeScript + three.js/R3F + Zustand；真实 3D 柜体与交互，数据层仍为演示数据。生产环境通过共享 `DataSource` 适配层接入真实 API。
+`apps/web` 技术栈：React 19 + Vite + TypeScript + three.js/R3F + Zustand；真实 3D 柜体与交互；数据层通过共享 `DataSource` 接入真实 API，开发预览夹具只在后端未联调时替换。
 
 ## 规范
 

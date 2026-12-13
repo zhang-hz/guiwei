@@ -15,6 +15,7 @@ const EnvSchema: ZodObject<{
   CATALOG_API_KEY: ZodOptional<ZodString>;
   CATALOG_BASE_URL: ZodOptional<ZodURL>;
   CATALOG_ENABLED: ZodDefault<ZodPipe<ZodString, ZodTransform<boolean, string>>>;
+  CDN_BASE_URL: ZodPreprocess<ZodOptional<ZodPipe<ZodString, ZodTransform<string, string>>>, unknown>;
   CLAY_LIBRARY_MODE: ZodDefault<ZodEnum<{
      authoring: "authoring";
      readonly: "readonly";

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { ItemListResponse, LocationTreeResponse } from "@guiwei/shared";
-import type { ItemDTO } from "@guiwei/shared";
+import type { CatalogProduct, ItemDTO } from "@guiwei/shared";
 
 import { createAppQueryClient } from "../data/query/query-client";
 import { QK } from "../data/query/query-keys";
@@ -58,6 +58,30 @@ const recent = ItemListResponse.parse({
   nextCursor: null,
   hasMore: false,
 });
+
+/** 扫码交接的商品夹具：名称/品牌/厂家齐全，验证目录预填不依赖请求。 */
+function catalogProduct(): CatalogProduct {
+  return {
+    id: "product-1",
+    scope: "system",
+    name: "山力士露营头灯",
+    brand: "山力士",
+    manufacturer: "山力士照明有限公司",
+    description: "户外头灯",
+    category: "户外 / 照明",
+    specs: [{ label: "亮度", value: "400lm" }],
+    packaging: null,
+    color: "#C9805C",
+    sizeCm: [6, 5, 3],
+    suggestedStock: 2,
+    suggestedPlace: "次卧衣柜",
+    tags: ["户外"],
+    barcodes: ["6901028089296"],
+    status: "active",
+    mergedIntoId: null,
+    version: 1,
+  };
+}
 
 /** 组件测试：预置位置树与内存 DataSource，不启动后端。 */
 function renderAdd(
@@ -178,25 +202,35 @@ describe("添加物品页", () => {
     expect(html).not.toContain("AI 识别 · 92%");
   });
 
-  it("扫码页用户已选择继续时直接进表单，并持续标注已退出 AI", () => {
+  it("扫码交接命中商品时直接进表单并带入目录字段，不进入识别阶段", () => {
     const html = renderAdd({
       pathname: "/add",
-      search: "?stage=form&photo=fil_scan_2",
+      search: "?barcode=6901028089296",
       state: {
-        handoff: true,
-        prefill: null,
-        notice: "AI 视觉未配置或暂不可用：部署可能没有配置视觉模型。",
-        mode: "degraded",
+        barcode: "6901028089296",
+        lookup: "hit",
+        product: catalogProduct(),
       },
     });
 
     expect(html).toContain('data-stage="form"');
     expect(html).not.toContain("正在识别…");
-    expect(html).toContain("已退出 AI 能力，使用手动填写");
-    expect(html).toContain("AI 视觉未配置或暂不可用");
-    expect(html).toContain('data-testid="add-recognition-scan"');
-    expect(html).toContain('data-testid="add-recognition-notice"');
+    expect(html).toContain('value="山力士露营头灯"');
+    expect(html).toContain("6901028089296");
     expect(html).not.toContain("AI 识别 · 92%");
+  });
+
+  it("扫码交接未命中时保留条码并进入空表单", () => {
+    const html = renderAdd({
+      pathname: "/add",
+      search: "?barcode=6900000000000",
+      state: { barcode: "6900000000000", lookup: "miss", product: null },
+    });
+
+    expect(html).toContain('data-stage="form"');
+    expect(html).toContain("6900000000000");
+    expect(html).toContain("物品名称");
+    expect(html).not.toContain('value="山力士露营头灯"');
   });
 });
 

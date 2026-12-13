@@ -180,6 +180,12 @@ describe('内置 Profile/Skill 模板', () => {
     }
   });
 
+  it('ai.add_item 模板使用 item.model.find，不再声明旧 model.candidates', () => {
+    const profile = BUILTIN_PROFILE_DEFINITIONS.find((candidate) => candidate.id === 'ai.add_item');
+    expect(profile?.tools).toContain('item.model.find');
+    expect(profile?.tools).not.toContain('model.candidates');
+  });
+
   it('模型生成 Profile 的闸门按作用域解析为人工审批/家庭预览', () => {
     const profile = BUILTIN_PROFILE_DEFINITIONS.find((candidate) => candidate.id === 'ai.model_author');
     expect(profile).toBeDefined();
