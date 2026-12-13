@@ -1,0 +1,52 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：添加物品表单的系统模型推荐条。
+ *
+ * 职责：推荐条的材质、图标槽、文案两行（标题/来源与匹配度）与右侧动作组。
+ * 边界：不重新打分、不决定是否自动绑定——候选与阈值由匹配接口与页面传入。
+ *
+ */
+
+
+@layer components {
+.root {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: color-mix(in oklab, var(--accent-soft) 55%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex: none;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.meta {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+}

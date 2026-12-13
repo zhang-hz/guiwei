@@ -1,0 +1,171 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 家庭页与家庭设置页布局（L3）。
+ *
+ * 只负责区块顺序、卡片内部的行/列关系与栏目间距；卡片、列表行、统计块、角色徽标、
+ * 设置页签、用量条等视觉分别在 L1 `styles/layout-primitives.css` 与
+ * `styles/content-blocks.css`。宽屏栏目的布局变体由设置页签组件自身的容器查询承担。
+ *
+ * 信息架构：`/family` 三块（身份卡 → 成员管理卡 → 设置入口卡）；
+ * `/family/settings` 五栏目（基本信息/外观与材质/AI 与隐私/账号与安全/数据与恢复）。
+ */
+
+
+
+@layer pages {
+.family {
+  min-width: 0;
+}
+
+/* 区块流：家庭页三块按高频信息排序。 */
+.family-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+  min-width: 0;
+}
+
+.family-page-head {
+  align-items: center;
+}
+
+/* ---- 家庭身份卡：头像堆叠 + 名称/时区/创建时间 ---- */
+.family-identity {
+  display: grid;
+  /*
+   * 身份卡是网格容器：隐式 auto 轨道会按成员列表/摘要行的 min-content 撑宽，
+   * 在 200% 缩放（约 195 CSS px）下把卡片推出视口。固定为 minmax(0, 1fr) 让轨道
+   * 服从容器宽度，行内文本由 list-row 的省略规则收口。
+   */
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.family-identity__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+/*
+ * 卡片内容宽度不足以并排放下头像堆叠与姓名/时区时（200% 缩放代理档），
+ * 文字折到头像下方；正常手机/桌面档保持头像与文字同一行。
+ */
+@container (max-width: 240px) {
+  .family-identity__head {
+    flex-wrap: wrap;
+  }
+
+  .family-identity__head > .avatar-stack {
+    flex: 0 0 auto;
+  }
+
+  .family-identity__text {
+    flex: 1 1 100%;
+  }
+}
+
+.family-identity__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.family-identity__name {
+  min-width: 0;
+}
+
+.family-identity__meta {
+  min-width: 0;
+}
+
+/* 身份卡内的「空间」入口摘要：整行可点，与身份信息同卡，不再单独成统计卡。 */
+.family-identity__spaces {
+  min-height: var(--touch-target);
+  padding-inline: 0;
+  margin-top: var(--sp-1);
+}
+
+/* ---- 成员管理卡 ---- */
+.family-member-row {
+  min-height: 64px;
+}
+
+/* ---- 区块副标题：成员内部、设置分组、安全子组共用 ---- */
+.family-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+  margin-top: var(--sp-2);
+}
+
+/* ---- 设置字段组：栏目内容的分组节奏 ----
+ * 基本信息栏已改用共享 CardSection/Stack 原语，不再依赖本组规则；
+ * AI 与隐私栏迁移前仍消费 `.field-group`。 */
+.field-group {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* ---- AI 用量 ---- */
+.usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* ---- 邀请链接与安全码 ---- */
+.family-invite-result {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.security-codes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.security-codes__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--sp-1);
+}
+
+/* ---- 家庭设置页 ---- */
+.family-settings {
+  min-width: 0;
+}
+
+.settings-panel {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* 栏目底部保存条容器：状态行与操作区之间的固定节奏；五个栏目共用。 */
+.settings-save {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* 页签与一次性图例：进入/切页签后只在存在未保存修改时出现。 */
+.settings-tabs-column {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.settings-tabs__legend {
+  padding-inline: var(--sp-1);
+}
+}

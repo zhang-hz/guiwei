@@ -1,0 +1,47 @@
+# 职责：按日预热 pnpm store 缓存，缩短后续 ci/release 的依赖安装时间。
+# 边界：不预热 Docker 层缓存（`ops ci` 使用 `docker build`，不消费 buildx `type=gha` 缓存）；
+#       不运行测试、不创建 Release、不推送镜像、不写仓库内容、不持有生产凭据。
+# 依赖方向：只使用仓库锁文件与固定 Action；缓存不参与任何检查结论。
+# 关键不变量：缓存 miss 只影响时长；预热失败不阻断发布；权限仅 contents: read。
+name: warm
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: warm caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 与 ci/release 一致使用国际源；缓存内容与仓库 .npmrc 的国内源无关。
+      npm_config_registry: https://registry.npmjs.org
+    steps:
+      - name: 检出默认分支
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 安装固定 pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+          run_install: false
+
+      - name: 安装固定 Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 填充 pnpm store 缓存
+        run: pnpm install --frozen-lockfile

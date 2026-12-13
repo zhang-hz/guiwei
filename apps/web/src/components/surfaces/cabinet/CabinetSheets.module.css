@@ -1,0 +1,385 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 柜体页 Sheet 内容的共享视觉：格位/收纳盒/柜内列表/叠放预设。
+ *
+ * 职责：只承载纯视觉取值（颜色、圆角、高度、内边距、字体、拖拽态、滚动容器），
+ * 由柜体页各 Sheet 组件共用消费。
+ *
+ * 边界：不声明 margin / gap —— 所有纵向与横向节奏由
+ * `components/layout/Stack`（四档语义 gap）与 `components/layout/SheetSection`
+ * （区块标题 → 内容 8pt）统一提供；不做容量/叠放/位置计算（共享纯函数层），
+ * 不定义共享控件；`.container-tip` 基础视觉属于跨页面提示块，保留在 L1
+ * `styles/feedback.css`，本 Module 只承载警示变体。
+ *
+ * 状态语义：展开态读 `aria-expanded`，拖动排序态读 `data-dragging`，不再使用
+ * `.is-*` 状态类。
+ */
+
+/* ---------- Sheet 分区动作（标题行右侧的次级动作） ---------- */
+
+@layer components {
+.sheetSectionAction {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: var(--t-caption-2);
+  line-height: 1;
+}
+
+/* ---------- 容量条 ---------- */
+.cellCapacity {
+  font: var(--t-caption-2);
+  color: var(--label-2);
+}
+
+.cellCapacityBar {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.cellCapacityFill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.tipWarn {
+  color: var(--warning);
+  background: color-mix(in oklab, var(--warning) 10%, transparent);
+}
+
+/* ---------- 收纳盒色点 ---------- */
+.chipDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  /* 颜色来自数据（收纳盒颜色），经自定义属性传入，页面不写内联 background。 */
+  background: var(--chip-dot-color, var(--label-3));
+}
+
+.chipState {
+  font: var(--t-tab);
+  line-height: 1;
+  color: var(--label-3);
+}
+
+/* ---------- 空态与格位物品 ---------- */
+.cellEmpty {
+  padding: 20px 0 10px;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.cellItem {
+  padding: 7px 8px;
+  border-radius: 18px;
+  text-align: left;
+  color: var(--label);
+}
+
+.cellItem:active {
+  background: var(--surface-2);
+}
+
+/* 物品行缩略图消费服务端照片 URL（不逐行创建 WebGL 上下文）；无照片时用中性图标兜底。 */
+.cellItemThumb {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.cellItemThumbFallback {
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+}
+
+.cellItemBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.cellItemName {
+  font: var(--t-subhead);
+}
+
+.cellItemQty {
+  padding: 1px 5px;
+  border-radius: 6px;
+  font: var(--t-tab);
+  line-height: 1;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.cellItemMeta {
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.cellItemChevron {
+  color: var(--label-4);
+  flex: none;
+}
+
+/* ---------- 收纳盒列表（格位详情内） ---------- */
+.containerEmpty {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px dashed var(--separator-strong);
+  color: var(--label-3);
+  font: var(--type-table-header);
+}
+
+.containerRow {
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  transition: opacity var(--dur-fast) ease, transform var(--dur-fast) var(--spring);
+}
+
+.containerRow[data-dragging="1"] {
+  opacity: 0.55;
+  transform: scale(0.98);
+  outline: 2px dashed var(--accent);
+}
+
+.containerHandle {
+  width: 22px;
+  display: grid;
+  place-items: center;
+  color: var(--label-4);
+  cursor: grab;
+  flex: none;
+}
+
+.containerMain {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: var(--label);
+}
+
+.containerDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.containerBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.containerName {
+  font: var(--t-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.containerMeta {
+  font: var(--t-tab);
+  color: var(--label-3);
+}
+
+.containerToggle {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--label-2);
+  font: var(--t-tab);
+  line-height: 1;
+  flex: none;
+}
+
+.containerToggle[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------- 柜内列表 Sheet ---------- */
+.cabinetSearch {
+  height: 44px;
+  border-radius: 14px;
+}
+
+.cabinetListGroup {
+  content-visibility: auto;
+  contain-intrinsic-size: 260px;
+}
+
+.cabinetListLabel {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font: var(--type-table-header);
+  color: var(--label-2);
+  letter-spacing: 0.02em;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cabinetListLabel span {
+  font-weight: 400;
+  color: var(--label-3);
+}
+
+/* 柜内列表行沿用共享 `.list-row` 的高度/内边距，只补独立圆角；行间距由 Stack
+ * 提供，因此相邻行的 1px 文档流分隔线不再适用（圆角卡片各自成行）。 */
+.cabinetListRow {
+  border-radius: 14px;
+}
+
+/* 双类选择器稳定压过 L1 `.list-row + .list-row::before` 的分隔线：行已有圆角与
+ * Stack 提供的行距，文档流分隔线会落在圆角卡片顶边上。 */
+.cabinetListRow.cabinetListRow::before {
+  display: none;
+}
+
+.cabinetListMore {
+  align-self: flex-start;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--accent);
+}
+
+/* 叠放预设：chip 视觉来自共享控件层，这里只收窄行内尺寸（组件内局部覆盖）。 */
+.stackPresets {
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.stackPresetsLabel {
+  flex: none;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--label-3);
+}
+
+.stackPresetsOptions {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stackPresetsOptions::-webkit-scrollbar {
+  display: none;
+}
+
+.stackPresetsOptions :global(.chip) {
+  height: 27px;
+  padding: 0 10px;
+  font-size: var(--text-badge);
+  flex: none;
+}
+
+/* ---------- 物品集合 Sheet ---------- */
+.collectionCard {
+  padding: 13px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.collectionCardIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.collectionCardBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.collectionCardTitle {
+  font: var(--type-table-cell);
+}
+
+.collectionCardCaption {
+  font: var(--t-caption-2);
+  color: var(--label-2);
+}
+
+.collectionList {
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.collectionRow {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.collectionRowIndex {
+  width: 20px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--label-3);
+  text-align: center;
+  flex: none;
+}
+
+.collectionRowName {
+  flex: 1;
+  font: var(--t-caption);
+}
+
+.collectionRowStatus {
+  font: var(--t-caption-2);
+  color: var(--success);
+  flex: none;
+}
+
+/* ---------- 新建收纳盒 Sheet 的已选格位行 ---------- */
+.containerPickedCell {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.containerPickedBody {
+  min-width: 0;
+}
+
+.containerPickedLabel {
+  color: var(--label-3);
+  font: var(--t-tab);
+}
+
+.containerPickedValue {
+  overflow: hidden;
+  color: var(--label);
+  font: var(--t-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+}

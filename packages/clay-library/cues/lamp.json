@@ -1,0 +1,64 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "lamp",
+  "family": "fixture.lamp",
+  "displayName": "床头台灯",
+  "categoryHints": [
+    "家居装饰与收纳"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "tall",
+    "symmetry": "bilateral"
+  },
+  "open": "semi_open",
+  "requiredCues": [
+    "articulation_hint"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "楔形重底座",
+      "geometric": "占地方圆约 18 cm 的扁 Wedge/Box 底座，后部略高于前部"
+    },
+    {
+      "id": "CU2",
+      "text": "两段灯臂与关节",
+      "geometric": "下臂竖直、上臂前倾约 30°，两段短 Cyl 之间以 Sphere/Torus 关节连接"
+    },
+    {
+      "id": "CU3",
+      "text": "锥形灯罩",
+      "geometric": "开口向下的 Lathe 锥台灯罩，下口半径约为上口 3 倍"
+    },
+    {
+      "id": "CU4",
+      "text": "可见灯泡",
+      "geometric": "灯罩下口内露出的 Sphere 灯泡与短 Cyl 灯口"
+    }
+  ],
+  "negative": [
+    "不是落地灯",
+    "不是吊灯"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.55,
+      0.75
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Wedge",
+    "Cyl",
+    "Sphere",
+    "Lathe",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "thermos",
+    "tool"
+  ]
+}

@@ -1,0 +1,254 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 通用展示原语：空态、元信息行、徽标。
+ *
+ * 自 components.css 拆分（原第 792–893 行）；选择器与 token 未改动。
+ */
+
+@layer components {
+/* ---------- Empty State ---------- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 44px 24px;
+  text-align: center;
+}
+
+/* 媒体/模型预览的中性失败覆盖层：居中显示原因与重试，不伪造预览内容。 */
+.item-preview-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+}
+
+.empty-state__glyph {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+  background: var(--surface-2);
+  margin-bottom: 6px;
+}
+
+.empty-state__title {
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+.empty-state__caption {
+  max-width: 260px;
+  color: var(--label-2);
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+}
+
+/* ---------- Meta Row ---------- */
+.meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+}
+
+.meta-row + .meta-row {
+  border-top: 1px solid var(--separator);
+}
+
+.meta-row__label {
+  flex: none;
+  color: var(--label-2);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.meta-row__value {
+  min-width: 0;
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+  text-align: right;
+}
+
+/* ---------- 通用小件 ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  color: var(--label-2);
+  font: var(--type-badge);
+  letter-spacing: var(--tracking-role-badge);
+  background: var(--surface-2);
+}
+
+.badge--accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge--green {
+  background: color-mix(in oklab, var(--success) 14%, transparent);
+  color: var(--success);
+}
+
+/* 状态点：颜色跟随当前文字色，不为每种 tone 复制一套状态色；仅装饰，语义由文字承担。 */
+.badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--accent);
+}
+
+/* ---------- 照片选择网格（Photo Picker） ----------
+ * 物品详情的照片管理 Sheet 与添加/编辑表单的照片网格共用同一套缩略块视觉：
+ * 方格、主图角标、虚线添加位、行内删除确认。页面只负责摆列与间距。
+ */
+
+.photo-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: var(--sp-2);
+}
+
+/* 缩略网格：一屏可见 4 列；多于 8 张时在 Sheet 内滚动，动作区保持在网格之后。 */
+.photo-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.photo-sheet__tile {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 44px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.photo-sheet__tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-sheet__tile[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.photo-sheet__tile--add {
+  gap: 2px;
+  border: 1px dashed var(--separator);
+  color: var(--label-2);
+  font: var(--t-tab);
+  background: transparent;
+  box-shadow: none;
+}
+
+.photo-sheet__tile--add:disabled {
+  opacity: 0.45;
+}
+
+.photo-sheet__badge {
+  position: absolute;
+  left: var(--sp-1);
+  bottom: var(--sp-1);
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: var(--surface-immersive-ink);
+  background: color-mix(in oklab, var(--overlay-ink) 58%, transparent);
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+.photo-sheet__actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.photo-sheet__actions .btn {
+  width: 100%;
+}
+
+.photo-sheet__danger:not(:disabled) {
+  color: var(--danger);
+}
+
+/* 确认删除是破坏性主操作：用 danger 实色，避免 accent 底 + danger 字色的低对比组合。 */
+.photo-sheet__confirm-actions .photo-sheet__danger-solid {
+  background: var(--danger);
+  color: var(--surface-immersive-ink);
+}
+
+.photo-sheet__confirm {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--danger) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 26%, transparent);
+}
+
+.photo-sheet__confirm-text {
+  margin: 0 0 8px;
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.photo-sheet__confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.photo-sheet__confirm-actions .btn {
+  flex: 1;
+}
+
+.photo-sheet__reason,
+.photo-sheet__empty {
+  margin: 0;
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.photo-sheet__error {
+  margin: 0;
+  font: var(--t-caption-2);
+  color: var(--danger);
+}
+
+/* 照片图集右上角的半透明「管理照片」小按钮：视觉 34pt，命中区由 .tap-target 补到 44pt。 */
+.item-gallery__manage-btn {
+  border-radius: 50%;
+  color: var(--surface-immersive-ink);
+  background: color-mix(in oklab, var(--overlay-ink) 45%, transparent);
+}
+
+/* 叠在主图底部的缩略条承托面：深色半透明底让 44pt 缩略块在任意照片上都可辨。 */
+.item-gallery__strip {
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--overlay-ink) 34%, transparent);
+}
+}

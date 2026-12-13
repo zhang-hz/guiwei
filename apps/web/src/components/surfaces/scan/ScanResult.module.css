@@ -1,0 +1,243 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：扫码结果卡 / 未收录卡 / 手动输码表单内容（浅色 Sheet 内容层）。
+ *
+ * 职责：命中结果（徽标、商品名、规格、建议库存与位置、条码行、目录入口）、
+ * 未收录/目录不可用说明，以及手动输入 Sheet 的字段节奏。
+ *
+ * 边界：Sheet 外壳、遮罩、滚动与底部操作区由公共 Sheet/ActionBar 承担；
+ * 深色取景表面与相机 HUD 在 `ScanHud.module.css`，识别中覆盖层在
+ * `ScanRecognizing.module.css`；不包含任何取景/相机样式。
+ *
+ * 依赖方向：components → lib/icons；不导入 features 或数据层。
+ *
+ * 关键不变量：条码图形与取景使用同一套 EAN-13 编码（编码在 features/catalog），
+ * 这里只负责图形尺寸与颜色。
+ */
+
+/* ---------------- 结果内容 ---------------- */
+
+
+@layer components {
+.resultHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--sage);
+  background: color-mix(in oklab, var(--sage) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sage) 28%, transparent);
+}
+
+.match {
+  font: var(--t-tab);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--label-3);
+}
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.brand {
+  font: var(--t-caption-2);
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+.name {
+  margin: 0;
+  font: var(--t-title-2);
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--label);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.chipSoft {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+/* 条码行：结果与取景使用同一套 EAN-13 编码图形 */
+.barcode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.barcodeGraphicWrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--label);
+}
+
+/* 条形码 SVG：宽度拉伸到容器，高度由内联样式控制 */
+.barcodeGraphic {
+  display: block;
+  width: 100%;
+  fill: currentColor;
+}
+
+.barcodeDigits {
+  font: var(--t-tab);
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+  color: var(--label-2);
+}
+
+.barcodeType {
+  flex: none;
+  font: var(--t-tab);
+  font-family: var(--font-mono);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--label-3);
+}
+
+.specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0;
+}
+
+.spec {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.spec dt {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.spec dd {
+  margin: 0;
+  font: var(--t-caption);
+  color: var(--label);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--separator);
+}
+.fact:last-child {
+  border-bottom: 0;
+}
+
+.fact span {
+  flex: none;
+  font: var(--type-table-header);
+  color: var(--label-3);
+}
+
+.fact strong {
+  font: var(--t-caption);
+  color: var(--label);
+  text-align: right;
+}
+
+.note {
+  margin: 0;
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+/* ---------------- 未收录 ---------------- */
+
+.emptyMark {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+.emptyCaption {
+  margin: 0;
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+/* ---------------- 目录入口 ---------------- */
+
+/* 入口按钮复用 L1 `.btn--ghost`；这里只负责纵向排列。 */
+.catalogEntry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* ---------------- 手动输入 ---------------- */
+
+/* 面板外壳、标题、关闭与底部操作由公共 Sheet/ActionBar 承担；输入外观复用
+   `.form-input` / `.form-field`，这里只保留表单内间距。 */
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+}

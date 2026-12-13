@@ -1,0 +1,105 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 待归位 / 回收站 / 移动选择器的共享列表行私有视觉。
+ *
+ * 职责：信息横幅、已删除行底、缩略图与回退图标、低库存徽标、行内动作胶囊（主/危险）、
+ * 文字动作、彻底删除确认条与待归位移动分组标题。
+ *
+ * 边界：不承担选择、移动与删除逻辑；行基础视觉（.list-row）来自 L1，本 Module 只补
+ * 列表行在待归位/回收站语境的差异。
+ */
+
+@layer components {
+.banner {
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: var(--card-tint);
+  font: var(--t-caption);
+}
+
+.bannerWarning {
+  color: var(--label);
+  background: color-mix(in oklab, var(--accent-soft) 70%, var(--surface));
+}
+
+.rowDeleted {
+  background: color-mix(in oklab, var(--surface-2) 62%, transparent);
+}
+
+.rowThumb {
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.rowThumbFallback {
+  color: var(--label-3);
+}
+
+.rowBadge {
+  border-radius: 9px;
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  font: var(--t-caption);
+}
+
+.rowMeta {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+:global(.item-lists-action) {
+  border-radius: 9px;
+  color: var(--label-2);
+  background: var(--surface-2);
+  font: var(--t-caption);
+}
+
+.actionPrimary {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.actionDanger {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+
+:global(.item-lists-action):disabled {
+  opacity: 0.5;
+}
+
+.dangerBtn {
+  color: var(--label-on-solid);
+  background: var(--danger);
+}
+
+.link {
+  color: var(--accent);
+  font: var(--t-caption);
+}
+
+.trashConfirmRoot {
+  border-top: 1px solid var(--separator);
+}
+
+.trashConfirmText {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.inboxMoveHint {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.inboxMoveRoomTitle {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.inboxMoveCabinetTitle {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+}

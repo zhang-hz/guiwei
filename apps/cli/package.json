@@ -1,0 +1,20 @@
+{
+  "name": "@guiwei/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "运维 CLI：迁移、种子、目录与模型审批、死信重放、索引重建、渲染与 GC",
+  "main": "./dist/main.js",
+  "bin": {
+    "guiwei": "./dist/main.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@guiwei/backend": "workspace:*",
+    "@guiwei/shared": "workspace:*"
+  }
+}

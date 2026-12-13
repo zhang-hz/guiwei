@@ -1,0 +1,473 @@
+/* 层：tokens（已收层）｜owner：设计系统｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Design tokens · primitives（原始值唯一来源）
+   -------------------------------------------------------------------------
+   所有原始设计值（颜色、字体族、字号/行高/字距/字重、间距、圆角、动效、层级、尺寸、材质数值）只在这里声明。
+        命名规则 --p-<类别>-<值或名称>；同一原始值只声明一次，由语义层按角色引用。
+        前缀图例：pt=暖瓷 porcelain、st=冷光 studio、dk=暮色 dusk；sp=间距、r=圆角、fs/lh/ls/fw=字号/行高/字距/字重、
+        dur=时长、vp=视口、blur/sat/fill=材质数值、z=层级。
+        边界：不写元素/类选择器、不引用任何其他 token；页面与组件禁止直接消费 --p-*。
+        依赖方向：无依赖（tokens 四层的最低层）。
+   ========================================================================= */
+
+@layer tokens {
+  :root {
+  /* ---- Typography ---- */
+  /*
+     * 品牌字体：自托管 Noto Sans SC 可变字体（OFL-1.1），`@font-face` 与三层受控加载在
+     * `styles/fonts.css` 生成维护（core 首屏 preload / ui 产品文案按需 / ext 常用字 optional）。
+     * 这里只声明消费顺序：品牌族打头，其后是平台回退栈——未覆盖的生僻字、emoji 与等宽场景
+     * 回退系统字体，这是显式边界，不追求全字库统一。
+     */
+  --p-font-ui: "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --p-font-display: "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --p-font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  --p-font-number: "Noto Sans SC", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /*
+     * 全局八级字号矩阵（唯一来源）：
+     * 1 Display 28/34 700
+     * 2 Page title 24/30 700
+     * 3 Section + Dialog title 18/24 600
+     * 4 Nav + Card title 17/22 600
+     * 5 Body + Value + Control 16/23 400–500
+     * 6 Label + Chip + Cell 14/19 500
+     * 7 Caption 12/16 400
+     * 8 Badge + Tab + Keycap 12/14 600
+     *
+     * 客户端固定 28/24/18/17/16/14/12 七种字号、八级角色；
+     * 输入框使用 level 5（16/23），满足 iOS 不缩放下限；
+     * 页面与 feature 样式只消费 --t-* / --text-*，不写 px 字号；
+     * 每级字号都有成对字距，语义工具类成对消费。
+     * 数值单位是 CSS px，在 iOS 上等于 pt 的视觉尺寸（非物理像素）。
+     */
+  --p-fs-28: 28px;
+  --p-lh-34: 34px;
+  --p-fs-24: 24px;
+  --p-lh-30: 30px;
+  --p-fs-18: 18px;
+  --p-lh-24: 24px;
+  --p-fs-17: 17px;
+  --p-lh-22: 22px;
+  --p-fs-16: 16px;
+  --p-lh-23: 23px;
+  --p-fs-14: 14px;
+  --p-lh-19: 19px;
+  --p-fs-12: 12px;
+  --p-lh-16: 16px;
+  --p-lh-14: 14px;
+  /*
+     * 字距：字号越大越收紧（负值），小字略放开以保证中文/数字可读性。
+     * 单独成对而不是塞进 font 简写：CSS 的 font 简写会重置 letter-spacing，
+     * 因此语义类必须同时消费 --tracking-*，页面不得各写 em 值。
+     */
+  --p-ls-display: -0.026em;
+  --p-ls-title-1: -0.022em;
+  --p-ls-title-2: -0.018em;
+  --p-ls-title-3: -0.014em;
+  --p-ls-headline: -0.008em;
+  --p-ls-body: 0em;
+  --p-ls-control: 0em;
+  --p-ls-callout: 0em;
+  --p-ls-subhead: 0.006em;
+  --p-ls-label: 0.01em;
+  --p-ls-footnote: 0.012em;
+  --p-ls-caption: 0.016em;
+  --p-ls-badge: 0.02em;
+  --p-ls-tab: 0.02em;
+  --p-fw-400: 400;
+  --p-fw-500: 500;
+  --p-fw-600: 600;
+  --p-fw-700: 700;
+  --p-ls-role-table-header: 0.02em;
+  --p-ls-role-button: -0.01em;
+  /* ---- Spacing / radius ---- */
+  --p-sp-4: 4px;
+  --p-sp-8: 8px;
+  --p-sp-12: 12px;
+  --p-sp-16: 16px;
+  --p-sp-20: 20px;
+  --p-sp-24: 24px;
+  --p-sp-28: 28px;
+  --p-sp-32: 32px;
+  --p-sp-40: 40px;
+  --p-sp-48: 48px;
+  /*
+     * HIG 语义间距（唯一来源）：
+     * - card-gap：同组卡片/同一区块内相邻卡片（12）；
+     * - section-gap：不同组/不同区块之间（24）；
+     * - list-gap：列表 group 内相邻行显式为 0，分隔线由行自身承担；
+     * - screen-bottom-gap：内容末端到 chrome / 安全区的最小呼吸（16）。
+     * 页面与组件只读这些 token，不再各写 10/14/18/28 的魔数。
+     */
+  --p-size-12: 12px;
+  --p-size-24: 24px;
+  /* 密度档：信息密集的列表/详情用它收紧组内与组间间距，不与默认档混用。 */
+  --p-size-8: 8px;
+  --p-size-16: 16px;
+  --p-size-0: 0px;
+  --p-r-8: 8px;
+  --p-r-12: 12px;
+  --p-r-16: 16px;
+  --p-r-22: 22px;
+  --p-r-28: 28px;
+  --p-r-34: 34px;
+  --p-r-36: 36px;
+  --p-r-999: 999px;
+  /* ---- Motion ---- */
+  --p-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --p-ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --p-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --p-dur-90: 90ms;
+  --p-dur-170: 170ms;
+  --p-dur-220: 220ms;
+  --p-dur-280: 280ms;
+  --p-dur-420: 420ms;
+  /* ---- Layout ---- */
+  --p-size-54: 54px;
+  /* @deprecated 旧壳层的「TabBar 总占位」；新壳层用 --tabbar-h + --tabbar-inset。迁移完成后删除。 */
+  --p-size-76: 76px;
+  --p-size-20: 20px;
+  --p-size-640: 640px;
+  /*
+     * 沉浸表面：相机/取景页的壳层背景与系统顶部取色，三套主题下保持不变。
+     * 页面不再自己改 `.app-bg`，只通过 `ScreenScaffold.surface` 选择表面基调。
+     */
+  --p-surface-camera-bg: #0b0a09;
+  --p-surface-scan-bg: #0a0908;
+  --p-surface-immersive-ink: #f6efe4;
+  /* ---- Layout system（壳层几何；页面只读取，不重复定义） ---- */
+  /* 壳层高度 = 动态视口高度。dvh 跟随真实可视视口；不支持 dvh 的浏览器回退 vh。
+   * 不定义「最大视口」变体：iOS 主屏模式的 100vh 可能大于可视高度，取大值会把壳层撑出屏幕。 */
+  --p-app-h: 100vh;
+  --p-size-44: 44px;
+  --p-size-52: 52px;
+  /* 字段宽度：inline 用于行内短值；short 用于价格/条码等成对短字段。
+     * 252 = 520 右栏减去 16 行间距后的半列，双栏 Dialog 中恰好齐边，
+     * 宽对话框内也保持短字段不拉满整行。 */
+  --p-size-160: 160px;
+  --p-size-252: 252px;
+  /* ---- 控件尺寸（唯一来源；页面与 feature 不新造高度） ----
+     * 按钮视觉高度只有 sm/md/lg（36/46/53）三档，分别对应 36/46/53pt；
+     * 视觉不足 44pt 的档位（sm、图标钮、文字动作）由组件统一挂 `tap-target`
+     * 把命中区扩到 --button-h-hit，页面不得再写 padding/伪元素补命中区。
+     * 管理台表格行内动作是唯一允许 28px 视觉高度的例外（--row-action-h），
+     * 只由 TableRowAction 消费；任何新高度必须先进入这里与设计文档。 */
+  --p-size-36: 36px;
+  --p-size-15: 15px;
+  --p-size-46: 46px;
+  --p-size-53: 53px;
+  --p-size-6: 6px;
+  --p-size-28: 28px;
+  --p-size-30: 30px;
+  --p-size-34: 34px;
+  --p-size-40: 40px;
+  /* ---- 页签控件（三层：Segmented 玻璃分段 / 页签条 / 分类 chip） ----
+     * 三个高度值是三类页签各自的唯一来源；页面只通过共享组件或共享类消费，
+     * 不再在 feature CSS 里写 26/28/30/32/38 的局部高度。 */
+  --p-size-38: 38px;
+  --p-size-32: 32px;
+  --p-size-50: 50px;
+  /* ---- 卡片文字行数（卡片基类统一省略，页面不写 line-clamp） ---- */
+  --p-number-2: 2;
+  --p-size-62: 62px;
+  --p-size-820: 820px;
+  --p-size-1120: 1120px;
+  --p-size-1440: 1440px;
+  --p-size-266: 266px;
+  /*
+     * 层叠语义（唯一来源）：内容 → 壳层 chrome → 导航 → TabBar → FAB → HUD →
+     * 遮罩 → Sheet → 轻提示 → 更新提示 → 系统层 → 仅开发预览。
+     * 功能层不得写裸数字：新增一层在这里加 token，页面与组件只读取。
+     * 数值是历史层叠顺序的固化，不按「越大越新」重排，避免迁移中互换层级。
+     */
+  --p-z-content: 0;
+  --p-z-chrome: 20;
+  --p-z-nav: 70;
+  --p-z-tabbar: 80;
+  --p-z-fab: 90;
+  --p-z-hud: 100;
+  --p-z-overlay: 140;
+  --p-z-sheet: 150;
+  --p-z-home-indicator: 200;
+  --p-z-toast: 220;
+  --p-z-update: 260;
+  --p-z-system: 300;
+  --p-z-dev: 900;
+  /*
+     * 组件/页面内部微层级：只表达同一局部堆叠上下文内的前后关系（轮播遮罩、
+     * 取景 HUD、卡片角标、开发 HUD 等），不跨组件比较；全局层叠顺序仍只读上一组语义 token。
+     */
+  --p-z-local-neg: -1;
+  --p-z-local-1: 1;
+  --p-z-local-2: 2;
+  --p-z-local-3: 3;
+  --p-z-local-4: 4;
+  --p-z-local-5: 5;
+  --p-z-local-10: 10;
+  --p-z-local-12: 12;
+  --p-z-local-24: 24;
+  --p-z-local-25: 25;
+  --p-z-local-39: 39;
+  --p-z-local-40: 40;
+  --p-z-local-60: 60;
+  --p-z-local-80: 80;
+  --p-z-local-120: 120;
+  --p-z-local-hud: 10000;
+  /* ======================================================================
+       材质层（Liquid Glass 近似）
+       ----------------------------------------------------------------------
+       三档语义材质，一组数值源：
+         thin     细材质 —— 搜索栏、分段控件、HUD 内的次级表面
+         regular  标准材质 —— 导航按钮、TabBar、顶部标签栏、侧栏
+         thick    厚材质 —— Sheet、命令面板、对话框、Toast（需要承载正文）
+       只有色相（--glass-tint）随视觉方向变化；档位只改模糊/饱和/填充比例，
+       因此三套方向 × 三档强度共用同一份结构，页面不得再写自有模糊与透明度。
+       填充比例是百分比 token：`prefers-reduced-transparency` 与 data-glass
+       降级只覆写这些数值，不重写任何选择器。
+       ====================================================================== */
+  --p-null-glass-tint: #fffdf8;
+  --p-blur-16: 16px;
+  --p-blur-26: 26px;
+  --p-blur-34: 34px;
+  --p-sat-150: 150%;
+  --p-sat-175: 175%;
+  --p-sat-185: 185%;
+  --p-glass-bright: 1.04;
+  --p-fill-56: 56%;
+  --p-fill-40: 40%;
+  --p-fill-72: 72%;
+  --p-fill-52: 52%;
+  --p-fill-94: 94%;
+  --p-fill-86: 86%;
+  /* 受光/厚度/噪点/投影：跨方向共享结构，仅取色随方向变化。 */
+  --p-null-glass-specular: rgba(255, 255, 255, 0.92);
+  --p-null-glass-rim: rgba(255, 255, 255, 0.62);
+  --p-null-glass-edge-dark: rgba(92, 71, 46, 0.1);
+  --p-pt-glass-noise: 0.032;
+  --p-null-glass-drop-1: 0 18px 44px -18px rgba(66, 48, 26, 0.38);
+  --p-null-glass-drop-2: 0 2px 8px rgba(66, 48, 26, 0.08);
+  /* 玻璃层内被选中的实心块（分段控件、Tab 胶囊）：内容色 + 极轻透明，保证文字可读。 */
+  --p-fill-88: 88%;
+  /* 遮罩：功能层浮起时压暗背景；不使用实色，避免与玻璃叠加成塑料灰。 */
+  --p-null-scrim: rgba(32, 24, 14, 0.34);
+  --p-null-scrim-strong: rgba(28, 21, 12, 0.52);
+  /* 遮罩自身的轻微模糊：只用于「模态压住整页」的场景，不随材质档位变化。 */
+  --p-blur-3: 3px;
+  /* ---- Porcelain palette ---- */
+  --p-null-bg-0: #f7f2e9;
+  --p-null-bg-1: #eae1d0;
+  /*
+   * 页面外底色（under-page）：页面背景渐变顶端附近的实色，消费方有三处且必须同源：
+   * 根节点背景（旧系统/Safari/Android 与 WKWebView under-page 兜底）、《meta
+   * name="theme-color"》、以及壳层顶部取色元素（iOS 26+ 主屏 Web App 由系统读取其
+   * computed 背景色绘制顶部区域）。页面背景顶部也以同色平铺后过渡，接缝两侧零色差。
+   */
+  --p-null-bg-edge: #f7f2e9;
+  --p-null-bg-gradient: radial-gradient(140% 100% at 50% -10%, #fcfaf4 0%, #f4eee2 42%, #e9dfcd 100%);
+  --p-null-bg-tint: #c9a97c;
+  --p-null-surface-2: #f5efe4;
+  --p-null-surface-3: #ece3d3;
+  --p-null-label: #211e19;
+  /* 文字层级按实际合成背景提档到 AA：70% 左右在页面渐变最暗处也 ≥5:1。
+   * 二级/三级文字的差异靠透明度保留层次，而不是靠低于可读下限的浅色。 */
+  --p-null-label-2: rgba(33, 30, 25, 0.72);
+  --p-null-label-3: rgba(33, 30, 25, 0.66);
+  /* 四级文字只用于装饰性分隔/把手/箭头与占位，不承载信息文字；按非文本控件
+   * 边界 3:1 提档（任意主题最暗合成背景仍 ≥3:1），信息文字必须用 label-2/3。 */
+  --p-null-label-4: rgba(33, 30, 25, 0.52);
+  /* 增强对比度档（data-contrast="enhanced"）的颜色源：文本更深、动作色更暗。 */
+  --p-null-label-2-strong: rgba(33, 30, 25, 0.88);
+  --p-null-label-3-strong: rgba(33, 30, 25, 0.8);
+  --p-null-label-4-strong: rgba(33, 30, 25, 0.64);
+  --p-null-separator: rgba(70, 57, 40, 0.12);
+  --p-null-separator-strong: rgba(70, 57, 40, 0.2);
+  /* 控件边界：separator 叠加在 --surface 上正好等于页面底色（约 233,229,223），
+     * 1px 描边与背景同色 → 输入框/选择器看不见边界、看起来像只读文本。控件必须有
+     * 比背景更深的边界 token；hover 再加深一档，焦点仍交给 accent 环。 */
+  --p-null-field-border: rgba(70, 57, 40, 0.32);
+  --p-null-field-border-hover: rgba(70, 57, 40, 0.5);
+  /* 主色用于实心按钮与文字动作：必须同时保证「白字在其上」与「它作文字在其下」≥4.5:1，
+   * 因此比早期装饰色深一档；色相与暖陶土语言不变。 */
+  --p-null-accent: #9e4c26;
+  --p-null-accent-strong: #843a18;
+  --p-null-accent-soft: rgba(158, 76, 38, 0.13);
+  --p-null-accent-on: #fff7f0;
+  --p-null-accent-strong-mode: #8a3f1d;
+  --p-null-accent-stronger: #74310f;
+  --p-null-link: #0057d8;
+  --p-null-success: #36704a;
+  --p-null-warning: #7c550c;
+  --p-null-danger: #b03527;
+  /* 增强对比度档的语义色源。 */
+  --p-null-link-strong: #0046b3;
+  --p-null-success-strong: #2c603e;
+  --p-null-warning-strong: #6b4709;
+  --p-null-danger-strong: #a52f22;
+  --p-null-shadow-sm: 0 1px 2px rgba(58, 44, 26, 0.05), 0 2px 8px rgba(58, 44, 26, 0.05);
+  --p-null-shadow-md: 0 2px 4px rgba(58, 44, 26, 0.05), 0 16px 36px -20px rgba(58, 44, 26, 0.38);
+  --p-null-shadow-lg: 0 4px 12px rgba(58, 44, 26, 0.06), 0 34px 70px -26px rgba(58, 44, 26, 0.46);
+  --p-null-card-tint: rgba(255, 253, 248, 0.86);
+  --p-sage: #7d8f72;
+  --p-ochre: #d2a24c;
+  --p-slate: #6f8199;
+  --p-clay: #c9805c;
+  /* ---- 文字/表面补充（语义唯一来源） ----
+     * 实底、深色玻璃与相机/木作材质上的文字不能用暖瓷正文色，必须使用显式前景 token；
+     * 材质插画色（木作）只表达物理材质，不参与主题色相替换。 */
+  --p-label-on-solid: #ffffff;
+  --p-label-on-warm: #fff8ef;
+  --p-overlay-ink: #1d1a16;
+  --p-device-frame: #0a0a0b;
+  --p-device-island: #050505;
+  /* ---- 沉浸取景（相机/扫码）材质 ----
+     * 取景界面是暖黑底 + 琥珀光，颜色只属于该沉浸表面；页面消费这些 token，
+     * 不再各自写十六进制。 */
+  --p-camera-accent: #f0b77a;
+  --p-camera-ink-bright: #ffdcb0;
+  --p-camera-green: #a8c9a8;
+  --p-camera-red: #e0715f;
+  /* ---- 木作/柜体插画材质（柜体定义器、收纳盒定义器） ---- */
+  --p-wood-frame: #fbf7ef;
+  --p-wood-edge: #d9c9b2;
+  --p-wood-body: #cbb99f;
+  --p-wood-handle: #b5a28b;
+  --p-wood-rod: #b9a88f;
+  --p-null-stage-bg: radial-gradient(120% 120% at 50% 0%, #2a231a 0%, #17130f 55%, #0d0b09 100%);
+  --p-stage-label: rgba(255, 246, 232, 0.55);
+  /* 3D scene palette (porcelain) */
+  --p-null-scene-platform: #e6dcc8;
+  --p-null-scene-platform-edge: #d9cdb5;
+  --p-null-scene-cabinet: #efe6d5;
+  --p-null-scene-cabinet-front: #f6efe3;
+  --p-null-scene-cabinet-inner: #e7dbc6;
+  --p-null-scene-wood: #c8a878;
+  --p-null-scene-wood-dark: #a9855a;
+  --p-null-scene-metal: #b7a58a;
+  --p-null-scene-shadow: rgba(76, 55, 30, 0.35);
+  --p-null-scene-glow: rgba(255, 214, 160, 0.55);
+  --p-st-bg-0: #f2f4f8;
+  --p-st-bg-1: #e2e7ef;
+  --p-st-bg-edge: #fafbfd;
+  --p-st-bg-gradient: radial-gradient(140% 100% at 50% -10%, #ffffff 0%, #eef1f6 44%, #dfe4ed 100%);
+  --p-st-bg-tint: #9fb3cc;
+  --p-st-surface: #ffffff;
+  --p-st-surface-2: #f0f3f8;
+  --p-st-surface-3: #e4e9f1;
+  --p-st-label: #15181d;
+  --p-st-label-2: rgba(21, 24, 29, 0.7);
+  --p-st-label-3: rgba(21, 24, 29, 0.64);
+  --p-st-label-4: rgba(21, 24, 29, 0.52);
+  --p-st-label-2-strong: rgba(21, 24, 29, 0.86);
+  --p-st-label-3-strong: rgba(21, 24, 29, 0.78);
+  --p-st-label-4-strong: rgba(21, 24, 29, 0.62);
+  --p-st-separator: rgba(30, 42, 58, 0.11);
+  --p-st-separator-strong: rgba(30, 42, 58, 0.18);
+  --p-st-field-border: rgba(30, 42, 58, 0.3);
+  --p-st-field-border-hover: rgba(30, 42, 58, 0.46);
+  /* 冷光主色同样满足 AA：白字在 #0456d4 上 6.1:1，作为文字在冷白面 ≥4.9:1。 */
+  --p-st-accent: #0456d4;
+  --p-st-accent-strong: #003fa8;
+  --p-st-accent-soft: rgba(4, 86, 212, 0.12);
+  --p-st-accent-on: #f6faff;
+  --p-st-accent-strong-mode: #003d9e;
+  --p-st-accent-stronger: #002f7c;
+  /* 冷光危险色：白字对比 ≥6.5:1。 */
+  --p-st-danger: #b3261e;
+  --p-st-glass-specular: rgba(255, 255, 255, 0.95);
+  --p-st-glass-rim: rgba(255, 255, 255, 0.68);
+  --p-st-glass-edge-dark: rgba(40, 55, 80, 0.09);
+  --p-st-glass-drop-1: 0 18px 44px -18px rgba(28, 44, 70, 0.32);
+  --p-st-glass-drop-2: 0 2px 8px rgba(28, 44, 70, 0.07);
+  --p-st-scrim: rgba(16, 24, 36, 0.32);
+  --p-st-scrim-strong: rgba(12, 19, 30, 0.5);
+  --p-st-shadow-sm: 0 1px 2px rgba(24, 40, 64, 0.05), 0 2px 8px rgba(24, 40, 64, 0.05);
+  --p-st-shadow-md: 0 2px 4px rgba(24, 40, 64, 0.05), 0 16px 36px -20px rgba(24, 40, 64, 0.34);
+  --p-st-shadow-lg: 0 4px 12px rgba(24, 40, 64, 0.06), 0 34px 70px -26px rgba(24, 40, 64, 0.42);
+  --p-st-card-tint: rgba(255, 255, 255, 0.88);
+  --p-st-stage-bg: radial-gradient(120% 120% at 50% 0%, #22303f 0%, #131b25 55%, #0b1016 100%);
+  --p-st-scene-platform: #e3e9f1;
+  --p-st-scene-platform-edge: #d4dce7;
+  --p-st-scene-cabinet: #f2f5fa;
+  --p-st-scene-cabinet-front: #fbfcff;
+  --p-st-scene-cabinet-inner: #e6ecf4;
+  --p-st-scene-wood: #c3ccd8;
+  --p-st-scene-wood-dark: #a3afbe;
+  --p-st-scene-metal: #aab6c4;
+  --p-st-scene-shadow: rgba(30, 50, 80, 0.32);
+  --p-st-scene-glow: rgba(160, 200, 255, 0.5);
+  --p-dk-bg-0: #100e0b;
+  --p-dk-bg-1: #1c1812;
+  --p-dk-bg-edge: #2a2319;
+  --p-dk-bg-gradient: radial-gradient(140% 100% at 50% -10%, #2c2419 0%, #1a1611 46%, #0d0b08 100%);
+  --p-dk-bg-tint: #b07a3c;
+  --p-dk-surface: #221d17;
+  --p-dk-surface-2: #2b251d;
+  --p-dk-surface-3: #352e24;
+  --p-dk-label: #f6efe3;
+  --p-dk-label-2: rgba(246, 239, 227, 0.66);
+  --p-dk-label-3: rgba(246, 239, 227, 0.58);
+  --p-dk-label-4: rgba(246, 239, 227, 0.42);
+  --p-dk-label-2-strong: rgba(246, 239, 227, 0.82);
+  --p-dk-label-3-strong: rgba(246, 239, 227, 0.72);
+  --p-dk-label-4-strong: rgba(246, 239, 227, 0.56);
+  --p-dk-separator: rgba(255, 238, 214, 0.11);
+  --p-dk-separator-strong: rgba(255, 238, 214, 0.2);
+  --p-dk-field-border: rgba(255, 238, 214, 0.26);
+  --p-dk-field-border-hover: rgba(255, 238, 214, 0.42);
+  --p-dk-accent: #f0a35e;
+  --p-dk-accent-strong: #ffbd80;
+  --p-dk-accent-soft: rgba(240, 163, 94, 0.16);
+  --p-dk-accent-on: #241708;
+  --p-dk-link: #7ab8ff;
+  --p-dk-success: #84b894;
+  --p-dk-warning: #e0ad5c;
+  --p-dk-danger: #e0715f;
+  /* 暗色方向单独调参：填充更低、rim 更亮、阴影更深（设计系统 §2.2）。 */
+  --p-dk-glass-tint: #3a3126;
+  --p-fill-62: 62%;
+  --p-fill-50: 50%;
+  --p-fill-90: 90%;
+  --p-fill-84: 84%;
+  --p-dk-glass-specular: rgba(255, 244, 226, 0.55);
+  --p-dk-glass-rim: rgba(255, 244, 226, 0.18);
+  --p-dk-glass-edge-dark: rgba(0, 0, 0, 0.5);
+  --p-dk-glass-noise: 0.05;
+  --p-dk-glass-drop-1: 0 18px 44px -16px rgba(0, 0, 0, 0.7);
+  --p-dk-glass-drop-2: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --p-fill-76: 76%;
+  --p-dk-scrim: rgba(6, 5, 3, 0.5);
+  --p-dk-scrim-strong: rgba(4, 3, 2, 0.7);
+  --p-dk-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --p-dk-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 36px -20px rgba(0, 0, 0, 0.7);
+  --p-dk-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.35), 0 34px 70px -26px rgba(0, 0, 0, 0.8);
+  --p-dk-card-tint: rgba(40, 34, 26, 0.84);
+  --p-dk-stage-bg: radial-gradient(120% 120% at 50% 0%, #2a2118 0%, #16110c 55%, #090705 100%);
+  --p-dk-scene-platform: #3a3125;
+  --p-dk-scene-platform-edge: #2c251b;
+  --p-dk-scene-cabinet: #4b3f2e;
+  --p-dk-scene-cabinet-front: #574935;
+  --p-dk-scene-cabinet-inner: #322a1f;
+  --p-dk-scene-wood: #7a5c3b;
+  --p-dk-scene-wood-dark: #5d4529;
+  --p-dk-scene-metal: #8d7452;
+  --p-dk-scene-shadow: rgba(0, 0, 0, 0.6);
+  --p-dk-scene-glow: rgba(255, 176, 96, 0.55);
+  --p-blur-10: 10px;
+  --p-blur-14: 14px;
+  --p-blur-18: 18px;
+  --p-fill-74: 74%;
+  --p-fill-60: 60%;
+  --p-fill-97: 97%;
+  --p-fill-92: 92%;
+  --p-blur-0: 0px;
+  --p-fill-100: 100%;
+  --p-opaque-glass-noise: 0;
+  --p-fill-78: 78%;
+  --p-fill-68: 68%;
+  --p-blur-6: 6px;
+  --p-blur-8: 8px;
+  --p-fill-95: 95%;
+  --p-fill-98: 98%;
+  --p-vp-100dvh: 100dvh;
+  }
+}

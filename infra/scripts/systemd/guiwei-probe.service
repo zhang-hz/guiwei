@@ -1,0 +1,23 @@
+# 归位 GUIWEI 外部健康探测（由 guiwei-probe.timer 每 5 分钟触发；P8 安装）
+#
+# 探测 /healthz 与 /readyz；内部 CA 由 --ca-cert 显式指定根证书，禁止 -k 跳过校验。
+# 单元默认假定根证书已导出到 /srv/example/certs/guiwei-root.crt（P8 分发作设备与主机信任）。
+[Unit]
+Description=归位 GUIWEI 外部健康探测（HTTPS /healthz + /readyz）
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# 探测失败时触发告警模板单元（需先配置 /srv/example/secrets/alert.env）
+OnFailure=guiwei-alert@%n.service
+
+[Service]
+Type=oneshot
+User=gmw
+Group=gmw
+Environment=PROBE_BASE_URL=https://ab.invalid
+Environment=PROBE_TIMEOUT_SECONDS=10
+Environment=PROBE_CA_CERT=/srv/example/certs/guiwei-root.crt
+ExecStart=/bin/bash /srv/example/infra/scripts/probe-health.sh
+TimeoutStartSec=60s
+StandardOutput=journal
+StandardError=journal

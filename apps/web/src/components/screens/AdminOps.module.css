@@ -1,0 +1,133 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台运维组视图（任务 / 审计 / 存储 / 运维中心共享单元）。
+ *
+ * 职责：任务与审计表格单元文本、错误摘要截断、进度条轨道/填充与色调、存储指标卡
+ * 文字、运维面板说明/脚注/等宽文本与表格次要单元的全部视觉声明。
+ * 边界：不写视图级网格/列宽/间距/尺寸（在 `admin/styles/views/ops.css`）；不复刻
+ * 共享 `.card`/`.badge`/`.btn`/`.state-banner`/`.adm-progress` 几何；不覆盖 L1 控件。
+ * 依赖方向：components 层 Module 只消费 token；被 `admin/views/ops/**` 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 运维面板说明与脚注 ---- */
+
+@layer components {
+.hint {
+  font: var(--t-caption);
+  line-height: 1.6;
+  color: var(--label-3);
+}
+
+.footnote {
+  font: var(--t-caption);
+  color: var(--label-3);
+}
+
+/* ---- 等宽文本与次要单元 ---- */
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-badge);
+  letter-spacing: 0;
+}
+
+.mutedCell {
+  color: var(--label-3);
+}
+
+/* ---- 进度条（任务进度 / 存储水位 / 主机磁盘共用；几何在视图布局） ---- */
+.progress {
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--label) 10%, transparent);
+}
+
+.progressBar {
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 240ms var(--ease-out);
+}
+
+.progress[data-tone="warn"] .progressBar {
+  background: var(--warning);
+}
+
+.progress[data-tone="danger"] .progressBar {
+  background: var(--danger);
+}
+
+/* ---- 任务 ---- */
+.jobsTypeLabel {
+  color: var(--label);
+  font-weight: 600;
+}
+
+.jobsMono {
+  font-family: var(--font-mono);
+  font-size: var(--text-badge);
+  color: var(--label-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobsPercent {
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+  font-size: var(--text-caption);
+}
+
+.jobsError {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+
+/* ---- 审计 ---- */
+.auditActionRaw {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auditFailure {
+  color: var(--danger);
+}
+
+.auditSummary li {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 存储 ---- */
+.storageLabel {
+  font: var(--t-footnote);
+  color: var(--label-2);
+}
+
+.storageValue {
+  font: var(--t-title-2);
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+}
+
+.storageHint {
+  font: var(--t-caption);
+  color: var(--label-3);
+  overflow-wrap: anywhere;
+}
+
+.storageRowHead {
+  font: var(--t-body);
+  color: var(--label);
+}
+
+.storageRowValue {
+  color: var(--label-2);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+}

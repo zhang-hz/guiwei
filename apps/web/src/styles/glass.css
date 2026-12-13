@@ -1,0 +1,299 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Liquid Glass — 功能层材质（唯一实现）
+   -------------------------------------------------------------------------
+   适用：TabBar / FAB / 导航圆钮 / 搜索栏 / 分段控件 / Sheet / 对话框 /
+   命令面板 / Toast / 3D HUD / 找物结果 / 侧栏。内容层（列表、卡片、表单、
+   正文）一律实色 surface，只有这里定义的材质允许出现在功能层。
+
+   六层结构（设计系统 §2.1）：
+     1. backdrop-filter 散射（blur + saturate + brightness）
+     2. 顶部受光 → 底部变暗的渐变填充
+     3. ::before 1px rim：顶部亮、两侧衰减、底部最弱
+     4. inset 高光 + 底部暗边（倒角）
+     5. 多层低透明度外阴影（悬浮）
+     6. ::after 噪点（消除大平面模糊的塑料感）
+
+   数值全部来自 tokens.css 的三档数值源；这里只选档，不写死模糊/透明度。
+   降级：data-glass 三档（full/reduced/opaque）、prefers-reduced-transparency、
+   不支持 backdrop-filter 的运行时，以及 data-still / reduced-motion。
+   ========================================================================= */
+
+@layer components {
+/* =========================================================================
+   材质默认值（regular 档）
+   -------------------------------------------------------------------------
+   在 :root 声明「解析后的默认档」，于是任何元素只要读取 --glass-top 等
+   token 就能得到完整材质，不必先加 .glass 类（例如 .btn--glass、选中片）。
+   档位类在元素上覆写填充与模糊指针，并同步重算 --glass-top/--glass-bottom：
+   自定义属性的 var() 在声明元素求值，不能让子元素改指针来影响继承值。
+   ========================================================================= */
+:root {
+  --glass-blur: var(--glass-blur-regular);
+  --glass-sat: var(--glass-sat-regular);
+  --glass-fill-1: var(--glass-fill-regular-1);
+  --glass-fill-2: var(--glass-fill-regular-2);
+  --glass-top: color-mix(in srgb, var(--glass-tint) var(--glass-fill-1), transparent);
+  --glass-bottom: color-mix(in srgb, var(--glass-tint) var(--glass-fill-2), transparent);
+}
+
+.glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat))
+    brightness(var(--glass-bright));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat))
+    brightness(var(--glass-bright));
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-specular),
+    inset 0 0 0 1px var(--glass-rim),
+    inset 0 -1px 0 0 var(--glass-edge-dark),
+    var(--glass-drop-1),
+    var(--glass-drop-2);
+  color: var(--label);
+}
+
+/* rim：顶部亮、两侧衰减、底部最弱 */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background:
+    linear-gradient(180deg, var(--glass-specular), transparent 38%),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.1), transparent 30%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: var(--z-local-2);
+}
+
+/* 噪点：消除大面积模糊的塑料感 */
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glass-noise);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: var(--z-local-1);
+}
+
+.glass > * {
+  position: relative;
+  z-index: var(--z-local-3);
+}
+
+/* =========================================================================
+   三档（thin / regular / thick）
+   -------------------------------------------------------------------------
+   档位只换数值，不换结构：thin 用于叠在材质之上的次级表面（搜索栏、分段
+   控件、HUD 角标），thick 用于需要承载正文的浮层（Sheet、命令面板、Toast）。
+   ========================================================================= */
+
+.glass--thin {
+  --glass-fill-1: var(--glass-fill-thin-1);
+  --glass-fill-2: var(--glass-fill-thin-2);
+  --glass-top: color-mix(in srgb, var(--glass-tint) var(--glass-fill-thin-1), transparent);
+  --glass-bottom: color-mix(in srgb, var(--glass-tint) var(--glass-fill-thin-2), transparent);
+  --glass-blur: var(--glass-blur-thin);
+  --glass-sat: var(--glass-sat-thin);
+}
+
+/* 显式 standard 档：让「不写类」与「写明档位」得到同一结果，便于静态检查。 */
+.glass--regular {
+  --glass-fill-1: var(--glass-fill-regular-1);
+  --glass-fill-2: var(--glass-fill-regular-2);
+  --glass-top: color-mix(in srgb, var(--glass-tint) var(--glass-fill-regular-1), transparent);
+  --glass-bottom: color-mix(in srgb, var(--glass-tint) var(--glass-fill-regular-2), transparent);
+  --glass-blur: var(--glass-blur-regular);
+  --glass-sat: var(--glass-sat-regular);
+}
+
+.glass--thick {
+  --glass-fill-1: var(--glass-fill-thick-1);
+  --glass-fill-2: var(--glass-fill-thick-2);
+  --glass-top: color-mix(in srgb, var(--glass-tint) var(--glass-fill-thick-1), transparent);
+  --glass-bottom: color-mix(in srgb, var(--glass-tint) var(--glass-fill-thick-2), transparent);
+  --glass-blur: var(--glass-blur-thick);
+  --glass-sat: var(--glass-sat-thick);
+}
+
+/*
+ * clear：叠在明亮且高对比内容（3D 沙盘、照片、深色取景）上的材质。
+ * 填充更低、模糊更大，靠 rim 与投影定形，避免把底下的画面糊成一片白。
+ */
+/*
+ * hud：叠在实时 3D canvas 上的功能层（导航圆钮、找物结果卡、柜内 HUD）。
+ * 设计系统 §2.2：这块改用「半透明实色 + 渐变 + 噪点」，不做大面积实时 blur。
+ * 因此只声明非模糊的档位，fill 仍走 token，随 data-glass 一起降级。
+ */
+.glass--hud {
+  --glass-fill-1: 78%;
+  --glass-fill-2: 66%;
+  --glass-top: color-mix(in srgb, var(--glass-tint) 78%, transparent);
+  --glass-bottom: color-mix(in srgb, var(--glass-tint) 66%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    inset 0 0 0 1px var(--glass-rim),
+    0 10px 24px -14px color-mix(in oklab, var(--label) 40%, transparent);
+}
+
+/*
+ * accent：品牌色承载的玻璃（FAB、主操作浮起按钮）。
+ * 仍是材质而不是实色块：顶部受光 + 底部加深 + rim，颜色保持品牌陶土。
+ */
+.glass--accent {
+  --glass-fill-1: 96%;
+  --glass-fill-2: 86%;
+  --glass-top: color-mix(in srgb, var(--accent) 96%, transparent);
+  --glass-bottom: color-mix(in srgb, var(--accent) 84%, transparent);
+  --glass-blur: var(--glass-blur-thin);
+  --glass-sat: 130%;
+  --glass-specular: rgba(255, 255, 255, 0.42);
+  --glass-rim: rgba(255, 255, 255, 0.28);
+  --glass-drop-1: 0 16px 34px -12px color-mix(in oklab, var(--accent) 78%, transparent);
+  --glass-drop-2: 0 2px 8px color-mix(in oklab, var(--accent) 40%, transparent);
+  color: var(--accent-on);
+}
+
+/* =========================================================================
+   功能层语义类：只定形状与层级用途，材质数值仍由上面的档位决定
+   ========================================================================= */
+
+/* 浮动胶囊（TabBar、FAB 底座、Toast） */
+.glass--bar {
+  border-radius: var(--r-pill);
+}
+
+/* 玻璃层内的选中块：保留「实心玻璃片」观感，但仍是材质而不是纯白。 */
+.glass--select {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) var(--material-select-1), transparent),
+    color-mix(in srgb, var(--surface) var(--material-select-2), transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    inset 0 0 0 1px var(--glass-rim),
+    0 4px 12px -6px color-mix(in oklab, var(--label) 26%, transparent);
+}
+
+/* 底部 Sheet：只圆上方两角，并改为「不透明功能表面」。
+ *
+ * 与浮层角标/Toast 不同，Sheet 覆盖的是整页正文与其底部操作行：thick 档的 94/86
+ * 填充让下层页脚与卡片以残影透出，与 Sheet 自己的底栏叠读（像两层内容重叠）。
+ * 把填充提到 100% 并去掉实时模糊（填充不透明后模糊已不可见，Sheet 常覆盖 3D canvas，
+ * 模糊只是纯离屏合成成本）；玻璃层次仍由受光/rim/投影/scrim 与圆角承担。
+ * 这是 Sheet 唯一材质定义，不新增第二套 backdrop 参数（spec §6.2）。
+ */
+.glass--sheet {
+  --glass-fill-1: 100%;
+  --glass-fill-2: 100%;
+  --glass-top: var(--glass-tint);
+  --glass-bottom: var(--glass-tint);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+}
+
+/* 平贴材质（不投影，用于列表内的次级玻璃条） */
+.glass--flat {
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-drop-2);
+}
+
+/* =========================================================================
+   交互反馈
+   ========================================================================= */
+
+.glass-interactive {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) ease;
+  touch-action: manipulation;
+}
+.glass-interactive:active {
+  transform: scale(0.975);
+}
+.glass-interactive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* =========================================================================
+   降级路径（顺序即优先级：opaque 最强，其次系统偏好，其次运行时能力）
+   ========================================================================= */
+
+/* 1) 家庭设置选择「不透明」：移除模糊、噪点与 rim，改实色 + 1px 描边。 */
+:root[data-glass="opaque"] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--separator-strong),
+    var(--shadow-sm);
+}
+:root[data-glass="opaque"] .glass::before,
+:root[data-glass="opaque"] .glass::after {
+  display: none;
+}
+:root[data-glass="opaque"] .glass--select {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+/*
+ * 2) 系统「降低透明度」：即使应用选的是完整材质，也收回模糊。
+ *    这条规则必须写在档位类之后，才能覆盖 .glass--thin/thick 的模糊。
+ */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  }
+  .glass::after {
+    display: none;
+  }
+}
+
+/* 3) 运行时不支持 backdrop-filter：实色 + 描边，形状与层级不变。 */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .glass {
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--separator-strong), var(--shadow-sm);
+  }
+  .glass::before,
+  .glass::after {
+    display: none;
+  }
+}
+
+/* 4) 减少动态：按压不再缩放，材质本身不动（材质不是动画对象）。 */
+@media (prefers-reduced-motion: reduce) {
+  .glass-interactive:active {
+    transform: none;
+  }
+}
+:root[data-still="1"] .glass-interactive:active {
+  transform: none;
+}
+}

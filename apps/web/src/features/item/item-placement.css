@@ -1,0 +1,86 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品详情「位置」卡的页面布局。
+ *
+ * 职责：位置路径行、内联次动作行与禁用原因的盒模型/对齐/间距；卡片表面由
+ * 共享 CardSection 承担，按钮/文字动作由共享 LinkButton 承担，本文件不写视觉
+ * （颜色/圆角/阴影/字号）。
+ *
+ * 边界：不判定归位状态或按钮可用性；不承担位置选择与移动逻辑（见 MoveItemSheet）。
+ */
+
+@layer pages {
+.item-placement__state {
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.item-placement__location {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) 0;
+  text-align: left;
+}
+
+.item-placement__pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--sp-8);
+  height: var(--sp-8);
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.item-placement__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.item-placement__caption {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.item-placement__text {
+  overflow-wrap: anywhere;
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+}
+
+.item-placement__chevron {
+  flex: none;
+  color: var(--label-3);
+}
+
+.item-placement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--separator);
+}
+
+.item-placement__reason {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+}

@@ -1,0 +1,89 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 提醒中心页面布局。
+ *
+ * 只负责页面内容流、筛选行与提醒规则列表的排布；筛选页签、提示条、行内动作的
+ * 视觉在 `components/screens/NotifyPanels.module.css`（页面专属组件 Module）。
+ * 列表/按钮/权限提示沿用设计系统类，避免复制全局样式。
+ * 导航、安全区与滚动由 ScreenScaffold 承担，页面不再写顶部留白。
+ */
+
+
+@layer pages {
+/* 筛选行：状态分段与「全部已读」同一行，类型 chips 在第二行横向滚动。 */
+.notify-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.notify-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.notify-row {
+  position: relative;
+  align-items: flex-start;
+}
+
+/* 整行是「打开详情」的点击区；未读用左侧强调条 + 标题前圆点表达。 */
+.notify-row[role="button"] {
+  cursor: pointer;
+}
+
+.notify-row--unread {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.notify-row__unread-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* 非紧凑列表使用页面的 12pt 行距；紧凑密度沿用共享 `.list-row` 的受控密度契约。 */
+.list-group:not([data-density="compact"]) .notify-row {
+  padding: 12px;
+}
+
+.notify-row__meta {
+  margin-top: 3px;
+  color: var(--label-2);
+}
+
+.notify-row__actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  align-self: center;
+}
+
+.notify-load-more {
+  margin-top: 4px;
+}
+
+.notify-reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* 提醒规则/偏好行由 L1 ReminderRow 提供结构；这里只负责列表间距。 */
+.notify-reminders .reminder-row + .reminder-row {
+  margin-top: 0;
+}
+
+.notify-pref-hint {
+  margin-bottom: var(--sp-3);
+}
+}

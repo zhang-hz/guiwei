@@ -1,0 +1,93 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 空间页内容列布局（L4）。
+ *
+ * 只负责区块之间的栅格关系、房间分组的自适应列、柜体卡与快捷动作的位置；
+ * 滚动、安全区与底部 chrome 留白由 ScreenScaffold 与壳层承担。柜体计数/模型入口
+ * 与快捷动作的视觉在 `features/cabinets/components/SpacesActions.module.css`，
+ * 空间模型说明面板视觉在 `SpaceModelSheet.module.css`。
+ *
+ * 宽屏组合：内容最大宽度只在内容容器达到宽屏档（iPad 横屏 / PC 的内容宽度）
+ * 时生效；手机与 iPad 竖屏沿用单列。
+ */
+
+
+@layer pages {
+.spaces-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap-compact);
+  min-width: 0;
+}
+
+/* 概览摘要卡：统计按内容自然宽度铺满，不再用四等分网格把空白全堆在右侧。 */
+[data-testid="spaces-overview"] .stat-block {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+/* 房间分组：房间卡定位后的滚动锚点，顶部留一点呼吸避免贴住内容起点。 */
+.spaces-room-group {
+  min-width: 0;
+  scroll-margin-top: var(--sp-2);
+}
+
+/* 房间分组：容器够宽时并排，避免宽屏只有一条长列表。 */
+.spaces-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.spaces-groups > * {
+  min-width: 0;
+}
+
+/* 柜体卡：按可用宽度自动换行；不再依赖横向滚动容器承载全部柜子。 */
+.spaces-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.spaces-group-grid > * {
+  min-width: 0;
+}
+
+.spaces-group-grid .cabinet-card,
+.spaces-group-grid .cabinet-card--add,
+.spaces-group-grid .spaces-cabinet {
+  width: auto;
+}
+
+.spaces-group-grid .cabinet-card__meta {
+  overflow-wrap: anywhere;
+}
+
+.spaces-group-empty {
+  grid-column: 1 / -1;
+}
+
+.spaces-legend .room-legend {
+  margin: 0;
+}
+
+/* 柜体卡容器：主卡在上、快捷动作在下（卡片自身的宽度由分组栅格决定）。 */
+.spaces-cabinet {
+  flex: 0 0 auto;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+@container app (min-width: 900px) {
+  .spaces {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+}
+}

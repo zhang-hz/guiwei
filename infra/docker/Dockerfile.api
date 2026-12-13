@@ -1,0 +1,75 @@
+# 归位 GUIWEI API 镜像骨架（P8 构建方案）
+#
+# 阶段定位：本文件只用于 `docker build --check` 静态校验与 P8 构建流程准备；本阶段不实际构建/推送产品镜像
+# （apps/api 的 HTTP 外壳由 P2 落地，未就绪）。
+#
+# 构建上下文：仓库根目录。上下文裁剪见同目录 `Dockerfile.api.dockerignore`
+# （BuildKit 支持与 Dockerfile 同目录、同名的 <Dockerfile>.dockerignore，优先于仓库根 .dockerignore）。
+# 端口：容器内 3000 为当前假设，最终以 P2 API 外壳与配置注册表为准 —— 待确认。
+# 非 root：运行时使用基础镜像自带的 node 用户（uid/gid 1000），与主机部署用户 gmw(1000) 的 uid 一致，
+# 便于直接写 MediaStore 宿主目录（/srv/example/data/files，属主 gmw），避免容器内 root 创建 root 属主文件。
+# 只读根文件系统：P8 在 Compose 层评估 `read_only: true` + tmpfs；本镜像可写点只有 /tmp 与挂载的媒体目录。
+# 基础镜像按 digest 固定（更新流程见 infra/docker/README.md）。
+ARG NODE_IMAGE=node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0
+# 本镜像不安装系统包，因此没有 apt 源配置；若未来引入 apt，复用 apps/renderer/Dockerfile 的
+# APT_MIRROR 重写与 Acquire::* 超时片段，并用 timeout 包裹 apt-get。
+
+FROM ${NODE_IMAGE} AS base
+# 依赖源与 pnpm 版本：与仓库 packageManager 一致；本地/.51 默认 npmmirror，
+# GitHub Actions 用 `--build-arg NPM_REGISTRY=https://registry.npmjs.org` 覆盖（由 release 构建入口透传）。
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+ARG PNPM_VERSION=12.5.1
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+# pnpm v12 的元数据缓存目录（CLI 无 --cache-dir，用 PNPM_CONFIG_* 覆盖）；fetch/build 两阶段共用
+ENV PNPM_CONFIG_CACHE_DIR=/pnpm/cache
+# npm_config_* 环境变量优先于仓库 .npmrc：同一构建参数同时约束 fetch/install/deploy 三个阶段，
+# 避免 `.npmrc` 的国内 registry 覆盖 GitHub Actions 的国际源。下载时限与重试上限保证网络异常快速失败。
+ENV npm_config_registry=${NPM_REGISTRY} \
+	npm_config_fetch_timeout=60000 \
+	npm_config_fetch_retries=2 \
+	npm_config_fetch_retry_maxtimeout=60000
+# 下载阶段一律用 timeout 包裹：超时返回非零即让 RUN 失败，构建不会无界挂起。
+RUN timeout --kill-after=10s 300 npm install --global "pnpm@${PNPM_VERSION}" --registry "${NPM_REGISTRY}"
+WORKDIR /repo
+
+# pnpm fetch：只依赖 lockfile 预取依赖到独立 store，源码变化不会触发依赖层重建。
+FROM base AS fetch
+# ARG 按构建阶段隔离：父阶段声明的 NPM_REGISTRY 不会自动进入本阶段，必须重新声明。
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+COPY pnpm-lock.yaml .npmrc pnpm-workspace.yaml ./
+RUN timeout --kill-after=10s 900 pnpm fetch --store-dir /pnpm/store --registry "${NPM_REGISTRY}" \
+	&& mkdir -p /pnpm/cache
+
+FROM base AS build
+COPY --from=fetch /pnpm/store /pnpm/store
+COPY --from=fetch /pnpm/cache /pnpm/cache
+COPY . .
+# --prefer-offline：优先命中 fetch 阶段的 store/cache，缺失的元数据再走 registry；
+# 纯 --offline 在 pnpm v12 下会因为供应链策略需要 metadata 而失败（P8 预演实测）。
+RUN timeout --kill-after=10s 900 pnpm install --prefer-offline --frozen-lockfile --store-dir /pnpm/store
+# 只构建 api 及其工作区依赖（shared/backend 等），不构建前端与 CLI
+RUN timeout --kill-after=10s 900 pnpm --filter "@guiwei/api..." run build
+# 生产依赖隔离目录；pnpm deploy 在 pnpm v12 的语义需在 P8 首次实构建验证（见 infra/docker/README.md）。
+# 该步骤会请求 registry metadata；网络无响应时可能长时间阻塞，限制 600s 并在超时后让构建失败。
+RUN timeout --kill-after=10s 600 pnpm --filter @guiwei/api deploy --prod /out
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production
+# 监听地址与端口：应用只读 API_HOST/API_PORT（单一来源），不再使用容易混淆的 PORT。
+# 容器内监听 0.0.0.0；宿主只发布 127.0.0.1:3000，供服务器 ops 的宿主 Caddy 反代。
+ENV API_HOST=0.0.0.0
+ENV API_PORT=3000
+WORKDIR /app
+COPY --from=build --chown=node:node /out/ ./
+# 标签渲染字体资产（GB2312 静态子集 + Noto Sans Mono，OFL-1.1）：镜像内固定路径；
+# 渲染器默认按模块相对 assets 加载，LABEL_FONT_DIR 作为部署期显式覆盖（设计 §8.6）。
+ENV LABEL_FONT_DIR=/app/assets/fonts
+COPY --from=build --chown=node:node /repo/packages/backend/dist/modules/labels/render/assets /app/assets/fonts
+USER node
+EXPOSE 3000
+# 就绪探针：/readyz 检查 PG/迁移版本/MEDIA_ROOT 可写/jobs 可读（运维设计 §5）
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.API_PORT||'3000')+'/readyz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+# 组合根入口：apps/api 的 package.json main = ./dist/server.js
+CMD ["node", "dist/server.js"]

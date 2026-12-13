@@ -1,0 +1,61 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "shoe",
+  "family": "soft.textile",
+  "displayName": "运动鞋",
+  "categoryHints": [
+    "衣物与配饰"
+  ],
+  "silhouette": {
+    "plan": "irregular",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "深色鞋底",
+      "geometric": "整幅深一档的扁 Box 压在底部"
+    },
+    {
+      "id": "CU2",
+      "text": "椭球鞋头",
+      "geometric": "前掌 Sphere + 非均匀 scale"
+    },
+    {
+      "id": "CU3",
+      "text": "护片+鞋带",
+      "geometric": "斜置浅色 Box 与横跨亮条"
+    }
+  ],
+  "negative": [
+    "不是拖鞋",
+    "不是面包状"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.6,
+      0.8
+    ],
+    "soleHeightRatio": [
+      0.15,
+      0.3
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Sphere"
+  ],
+  "fewShotRefs": [
+    "bag",
+    "toy"
+  ]
+}

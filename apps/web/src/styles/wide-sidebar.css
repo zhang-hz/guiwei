@@ -1,0 +1,593 @@
+/* 层：components（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 宽屏壳层·侧边栏：品牌、导航、操作、成员与快捷键；窄档图标栏。
+ *
+ * 所有权：侧栏视觉与内部布局唯一在本文件；侧栏只在宽屏设备档（iPad 横屏 /
+ * PC 应用）渲染；选择器只依赖侧栏自身存在，容器宽度 <900px 时收成 84px 图标栏。
+ * 侧栏的渲染与可见性由壳层 DeviceShell/WideSidebar 决定，页面不得覆盖。
+ */
+/* =========================================================================
+   侧边栏骨架：宽屏展开品牌/导航/添加/搜索/成员，容器 <900px 收成 84px 图标栏
+   ========================================================================= */
+
+
+@layer components {
+.app-sidebar {
+  display: none;
+}
+
+/*
+ * 侧栏是常驻导航表面（功能层）：材质读 tokens 的 regular 档，
+ * 顶部到底部逐渐变浅，形成 macOS vibrancy 的观感。
+ * 组件不挂 `.glass` 类（侧栏需要自己的分段渐变），因此在这里复用同一组 token，
+ * 而不是再写一套 blur/透明度常量。
+ */
+.app-sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--sidebar-w);
+  height: 100%;
+  padding: 22px 14px 18px;
+  overflow: hidden;
+  z-index: var(--z-chrome);
+  color: var(--label);
+  background: linear-gradient(
+    180deg,
+    var(--glass-top) 0%,
+    color-mix(in srgb, var(--glass-tint) calc(var(--glass-fill-1) - 16%), transparent) 64%,
+    var(--glass-bottom) 100%
+  );
+  border-right: 1px solid var(--separator);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow: inset -1px 0 0 var(--glass-rim);
+}
+
+:root[data-mood="dusk"] .app-sidebar {
+  background: linear-gradient(
+    180deg,
+    var(--glass-top) 0%,
+    color-mix(in srgb, var(--glass-tint) calc(var(--glass-fill-1) - 10%), transparent) 100%
+  );
+}
+
+/* 不透明档：侧栏改为实色 surface + 分隔线，与玻璃层同时降级。 */
+:root[data-glass="opaque"] .app-sidebar {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.app-sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 2px 8px 20px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.app-sidebar__brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-sidebar__brand-name {
+  font: var(--t-title-2);
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.app-sidebar__brand-tag {
+  font: var(--t-tab);
+  letter-spacing: 0.05em;
+  color: var(--label-3);
+  white-space: nowrap;
+}
+
+.app-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+}
+
+.app-sidebar__section-label {
+  padding: 10px 12px 7px;
+  font: var(--t-tab);
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: var(--label-3);
+}
+
+.app-sidebar__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 14px;
+  color: var(--label-2);
+  font: var(--type-table-cell);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.app-sidebar__link:hover {
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  color: var(--label);
+}
+
+.app-sidebar__link[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.app-sidebar__icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  flex: none;
+}
+
+.app-sidebar__label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-sidebar__meta {
+  flex: none;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--label) 5%, transparent);
+  font: var(--t-tab);
+  line-height: 1;
+  color: var(--label-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.app-sidebar__link[aria-current="page"] .app-sidebar__meta {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+.app-sidebar__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+}
+
+.app-sidebar__add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 13px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--accent-on);
+  font: var(--type-table-cell);
+  line-height: 1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 24px -14px color-mix(in oklab, var(--accent) 80%, transparent);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.app-sidebar__add:active {
+  transform: scale(0.975);
+}
+
+.app-sidebar__add .app-sidebar__label {
+  flex: 1;
+}
+
+.app-sidebar__kbd {
+  flex: none;
+  padding: 4px 5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  font: var(--t-tab);
+  font-family: var(--font-mono);
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.app-sidebar__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 14px;
+  color: var(--label-2);
+  font: var(--t-caption);
+  line-height: 1;
+  background: color-mix(in oklab, var(--surface) 52%, transparent);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.app-sidebar__search:hover {
+  color: var(--label);
+  background: color-mix(in oklab, var(--surface) 78%, transparent);
+}
+
+.app-sidebar__search .app-sidebar__label {
+  flex: 1;
+}
+
+.app-sidebar__search .app-sidebar__kbd {
+  background: color-mix(in oklab, var(--label) 8%, transparent);
+  opacity: 0.7;
+}
+
+.app-sidebar__grow {
+  flex: 1;
+  min-height: 14px;
+}
+
+/* 侧边栏顺序：品牌 → 导航 → 操作 → 3D 沙盘 → 成员 →（弹性留白）→ 页脚。
+   竖屏图标栏里只保留导航与操作，沙盘与文字块收起。 */
+.app-sidebar__brand {
+  order: 0;
+}
+
+.app-sidebar__nav {
+  order: 1;
+}
+
+.app-sidebar__actions {
+  order: 2;
+}
+
+.app-sidebar__teaser {
+  order: 3;
+}
+
+.app-sidebar__members {
+  order: 4;
+}
+
+.app-sidebar__shortcuts {
+  order: 5;
+}
+
+.app-sidebar__grow {
+  order: 6;
+}
+
+.app-sidebar__foot {
+  order: 7;
+}
+
+.app-sidebar__teaser {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 8px;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--surface-2) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  text-align: left;
+  transition: background var(--dur-fast) ease;
+}
+
+.app-sidebar__teaser:hover {
+  background: color-mix(in oklab, var(--surface) 78%, transparent);
+}
+
+.app-sidebar__teaser-stage {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border-radius: 13px;
+  background: radial-gradient(
+    120% 120% at 50% 20%,
+    color-mix(in oklab, var(--accent) 14%, var(--surface)),
+    var(--surface)
+  );
+}
+
+.app-sidebar__teaser-stage svg {
+  width: 52px;
+  height: 52px;
+}
+
+.app-sidebar__teaser-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.app-sidebar__teaser-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: var(--type-table-header);
+  white-space: nowrap;
+}
+
+.app-sidebar__teaser-badge {
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: var(--t-tab);
+  line-height: 1;
+}
+
+.app-sidebar__teaser-caption {
+  font: var(--t-tab);
+  color: var(--label-3);
+  white-space: nowrap;
+}
+
+.app-sidebar__members {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--separator);
+}
+
+.app-sidebar__member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 14px;
+  text-align: left;
+  transition: background var(--dur-fast) ease;
+}
+
+.app-sidebar__member:hover {
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+}
+
+.app-sidebar__member-stack {
+  display: inline-flex;
+  flex: none;
+}
+
+.app-sidebar__member-single {
+  display: none;
+  flex: none;
+}
+
+.app-sidebar__member-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-sidebar__member-name {
+  font: var(--t-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-sidebar__member-meta {
+  font: var(--t-tab);
+  color: var(--label-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-sidebar__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--separator);
+}
+
+.app-sidebar__foot-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--label-2);
+  font: var(--type-table-header);
+  line-height: 1;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.app-sidebar__foot-link:hover {
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  color: var(--label);
+}
+
+.app-sidebar__foot-link .app-sidebar__label {
+  flex: 1;
+}
+
+.app-sidebar__version {
+  padding: 8px 10px 0;
+  font: var(--t-tab);
+  letter-spacing: 0.02em;
+  color: var(--label-4);
+}
+
+.app-sidebar__shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.app-sidebar__shortcut {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 12px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--label-3);
+}
+
+.app-sidebar__shortcut span {
+  margin-left: auto;
+}
+
+.app-sidebar__shortcut kbd {
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--label) 6%, transparent);
+  font: var(--t-tab);
+  font-family: var(--font-mono);
+  line-height: 1;
+  color: var(--label-2);
+}
+
+/* 竖屏 / 窄宽：图标栏 —— 只保留图标与头像，文字交给 title/无障碍标签 */
+@container app (max-width: 899px) {
+  .app-sidebar {
+    width: 84px;
+    padding: 18px 10px 14px;
+    align-items: center;
+  }
+
+  .app-sidebar__brand {
+    justify-content: center;
+    padding: 2px 0 14px;
+  }
+
+  .app-sidebar__brand-copy {
+    display: none;
+  }
+
+  .app-sidebar__nav {
+    align-items: center;
+  }
+
+  .app-sidebar__section-label {
+    display: none;
+  }
+
+  .app-sidebar__link {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .app-sidebar__link .app-sidebar__label,
+  .app-sidebar__link .app-sidebar__meta {
+    display: none;
+  }
+
+  .app-sidebar__actions {
+    align-items: center;
+  }
+
+  .app-sidebar__add {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 16px;
+  }
+
+  .app-sidebar__add .app-sidebar__label,
+  .app-sidebar__add .app-sidebar__kbd,
+  .app-sidebar__search .app-sidebar__label,
+  .app-sidebar__search .app-sidebar__kbd {
+    display: none;
+  }
+
+  .app-sidebar__search {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app-sidebar__members {
+    align-items: center;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .app-sidebar__teaser {
+    display: none;
+  }
+
+  .app-sidebar__shortcuts {
+    display: none;
+  }
+
+  .app-sidebar__member {
+    justify-content: center;
+    padding: 5px;
+  }
+
+  .app-sidebar__member-stack,
+  .app-sidebar__member-copy {
+    display: none;
+  }
+
+  .app-sidebar__member-single {
+    display: inline-flex;
+  }
+
+  .app-sidebar__foot {
+    align-items: center;
+    margin-top: 10px;
+  }
+
+  .app-sidebar__foot-link {
+    width: 48px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app-sidebar__foot-link .app-sidebar__label,
+  .app-sidebar__foot-link .app-sidebar__meta {
+    display: none;
+  }
+
+  .app-sidebar__version {
+    display: none;
+  }
+}
+}

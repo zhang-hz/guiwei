@@ -1,0 +1,110 @@
+{
+  "format": "guiwei.clay.system-models",
+  "version": 1,
+  "models": [
+    {
+      "modelId": "system.placeholder",
+      "recipe": "placeholder",
+      "shape": "box",
+      "displayName": "系统占位模型",
+      "category": "placeholder",
+      "categoryHints": [
+        "系统",
+        "占位"
+      ],
+      "aliases": [
+        "未知物品",
+        "占位模型",
+        "未知模型",
+        "zhanweimoxing"
+      ],
+      "tags": [
+        "系统",
+        "占位"
+      ],
+      "defaultDimsCm": [
+        10,
+        6,
+        10
+      ],
+      "defaultColor": "#EDE7DA",
+      "license": {
+        "source": "self-produced",
+        "author": "GUIWEI",
+        "credit": "归位 GUIWEI 设计团队"
+      },
+      "sortOrder": 0,
+      "catalogVisible": false
+    },
+    {
+      "modelId": "system.storage-box",
+      "recipe": "storage-box",
+      "shape": "box",
+      "displayName": "家庭收纳盒",
+      "category": "家居装饰与收纳",
+      "categoryHints": [
+        "家居装饰与收纳",
+        "清洁与家务"
+      ],
+      "aliases": [
+        "家庭收纳盒",
+        "收纳盒",
+        "储物盒",
+        "shounahe"
+      ],
+      "tags": [
+        "收纳",
+        "系统",
+        "有盖"
+      ],
+      "defaultDimsCm": [
+        24,
+        12,
+        16
+      ],
+      "defaultColor": "#EDE7DA",
+      "license": {
+        "source": "self-produced",
+        "author": "GUIWEI",
+        "credit": "归位 GUIWEI 设计团队"
+      },
+      "sortOrder": 10,
+      "catalogVisible": true
+    },
+    {
+      "modelId": "system.water-bottle",
+      "recipe": "water-bottle",
+      "shape": "bottle",
+      "displayName": "矿泉水瓶",
+      "category": "食品与干货",
+      "categoryHints": [
+        "食品与干货",
+        "运动与户外"
+      ],
+      "aliases": [
+        "矿泉水瓶",
+        "水瓶",
+        "矿泉水",
+        "shuiping"
+      ],
+      "tags": [
+        "饮品",
+        "系统",
+        "可携带"
+      ],
+      "defaultDimsCm": [
+        7.2,
+        22,
+        7.2
+      ],
+      "defaultColor": "#EDE7DA",
+      "license": {
+        "source": "self-produced",
+        "author": "GUIWEI",
+        "credit": "归位 GUIWEI 设计团队"
+      },
+      "sortOrder": 20,
+      "catalogVisible": true
+    }
+  ]
+}

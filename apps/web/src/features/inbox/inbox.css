@@ -1,0 +1,22 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 待归位页面布局（视觉在 `components/screens/InboxScreen.module.css`）。
+ *
+ * 只保留页面根/页头的留白节奏；多选入口胶囊的颜色/圆角/字级由组件 Module 承担。
+ */
+
+@layer pages {
+.inbox-screen {
+  padding-top: 0;
+}
+
+.inbox-page .item-lists-head {
+  padding-top: var(--sp-2);
+}
+
+.inbox-select-mode {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+}

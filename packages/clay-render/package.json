@@ -1,0 +1,25 @@
+{
+  "name": "@guiwei/clay-render",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clay renderer: Clay IR to three.js scene, presentation presets and worker page runtime",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./page": "./dist/page/clay-render.page.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -b && node scripts/build-page.mjs",
+    "build:page": "node scripts/build-page.mjs",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@guiwei/clay-kit": "workspace:*",
+    "three": "^0.187.0",
+    "three-stdlib": "^2.36.1"
+  },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}

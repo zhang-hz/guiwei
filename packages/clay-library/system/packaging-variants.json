@@ -1,0 +1,108 @@
+{
+  "format": "guiwei.clay.packaging-variants",
+  "version": 1,
+  "variants": [
+    {
+      "modelId": "packaging.box.shipping",
+      "packagingOf": "shape.box",
+      "recipe": "box",
+      "shape": "box",
+      "displayName": "快递纸箱装",
+      "category": "家居装饰与收纳",
+      "categoryHints": [
+        "家居装饰与收纳"
+      ],
+      "aliases": [
+        "快递纸箱装",
+        "快递箱",
+        "打包箱",
+        "kuaidixiangzhuang"
+      ],
+      "tags": [
+        "包装",
+        "快递"
+      ],
+      "defaultDimsCm": [
+        30,
+        16,
+        22
+      ],
+      "defaultColor": "#8C5A3C",
+      "license": {
+        "source": "self-produced",
+        "author": "GUIWEI",
+        "credit": "归位 GUIWEI 设计团队"
+      },
+      "sortOrder": 400,
+      "catalogVisible": true
+    },
+    {
+      "modelId": "packaging.storage-box.gift",
+      "packagingOf": "system.storage-box",
+      "recipe": "storage-box",
+      "shape": "box",
+      "displayName": "收纳盒礼盒装",
+      "category": "家居装饰与收纳",
+      "categoryHints": [
+        "家居装饰与收纳"
+      ],
+      "aliases": [
+        "收纳盒礼盒装",
+        "礼盒装",
+        "礼品盒",
+        "lihezhuang"
+      ],
+      "tags": [
+        "包装",
+        "礼盒"
+      ],
+      "defaultDimsCm": [
+        20,
+        14,
+        14
+      ],
+      "defaultColor": "#C9805C",
+      "license": {
+        "source": "self-produced",
+        "author": "GUIWEI",
+        "credit": "归位 GUIWEI 设计团队"
+      },
+      "sortOrder": 410,
+      "catalogVisible": true
+    },
+    {
+      "modelId": "packaging.water-bottle.case",
+      "packagingOf": "system.water-bottle",
+      "recipe": "water-bottle",
+      "shape": "bottle",
+      "displayName": "矿泉水整箱装",
+      "category": "食品与干货",
+      "categoryHints": [
+        "食品与干货"
+      ],
+      "aliases": [
+        "矿泉水整箱装",
+        "整箱装",
+        "整箱矿泉水",
+        "zhengxiangzhuang"
+      ],
+      "tags": [
+        "包装",
+        "整箱"
+      ],
+      "defaultDimsCm": [
+        9,
+        24,
+        9
+      ],
+      "defaultColor": "#7D8F72",
+      "license": {
+        "source": "self-produced",
+        "author": "GUIWEI",
+        "credit": "归位 GUIWEI 设计团队"
+      },
+      "sortOrder": 420,
+      "catalogVisible": true
+    }
+  ]
+}

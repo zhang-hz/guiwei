@@ -1,0 +1,129 @@
+# Interface: StructureValidation
+
+结构校验结果；`errors` 为字段级问题（路径 + 中文说明），`ok=false` 时不得写入。
+
+## Properties
+
+### errors
+
+```ts
+readonly errors: readonly {
+  code?:   | "AUTH_REQUIRED"
+     | "INVALID_CREDENTIALS"
+     | "AUTH_CHALLENGE_INVALID"
+     | "RECOVERY_CODE_INVALID"
+     | "PAIR_INVALID"
+     | "PAIR_EXPIRED"
+     | "PAIR_DENIED"
+     | "PAIR_CONSUMED"
+     | "PAIR_STEPUP_REQUIRED"
+     | "SESSION_REVOKED"
+     | "FORBIDDEN"
+     | "BOOTSTRAP_CLOSED"
+     | "NOT_FOUND"
+     | "VALIDATION_FAILED"
+     | "PHOTO_LIMIT_EXCEEDED"
+     | "INVALID_CURSOR"
+     | "PRECONDITION_REQUIRED"
+     | "CONFLICT"
+     | "IDEMPOTENCY_KEY_REUSED"
+     | "FAMILY_EXISTS"
+     | "LAST_OWNER_REQUIRED"
+     | "FAMILY_DELETION_PENDING"
+     | "INVITE_INVALID"
+     | "STRUCTURE_INVALID"
+     | "STRUCTURE_TOO_LARGE"
+     | "STRUCTURE_ID_INVALID"
+     | "STRUCTURE_CONFLICT"
+     | "ROOM_NOT_EMPTY"
+     | "MIGRATION_FAILED"
+     | "PLACEMENT_INVALID"
+     | "STACK_CONFLICT"
+     | "LOCATION_INVALID"
+     | "CONTAINER_DEPTH_EXCEEDED"
+     | "ITEM_NOT_SPLITTABLE"
+     | "QUANTITY_MANAGED_BY_INVENTORY"
+     | "INVENTORY_NOT_ENABLED"
+     | "STOCK_INSUFFICIENT"
+     | "STOCK_CONFLICT"
+     | "UNIT_CHAIN_INVALID"
+     | "LOT_STATE_INVALID"
+     | "PRODUCT_BARCODE_EXISTS"
+     | "BARCODE_INVALID"
+     | "BARCODE_CHECKSUM_FAILED"
+     | "BARCODE_SYMBOLOGY_UNSUPPORTED"
+     | "UNSUPPORTED_FORMAT"
+     | "PAYLOAD_TOO_LARGE"
+     | "UPLOAD_STATE_INVALID"
+     | "STORAGE_FULL"
+     | "RATE_LIMITED"
+     | "QUOTA_EXCEEDED"
+     | "AI_UNAVAILABLE"
+     | "MODEL_VALIDATION_FAILED"
+     | "MODEL_GENERATION_FAILED"
+     | "MODEL_BUDGET_EXCEEDED"
+     | "MODEL_REFERENCE_UNSUPPORTED"
+     | "MODEL_NAME_CONFLICT"
+     | "MODEL_NOT_REVIEWABLE"
+     | "PREVIEW_CONFIRM_REQUIRED"
+     | "PUBLISH_CONFLICT"
+     | "RUN_NOT_WAITING_HUMAN"
+     | "MODEL_SCOPE_INVALID"
+     | "MODEL_TARGET_CONFLICT"
+     | "MODEL_RUN_NOT_CANCELABLE"
+     | "MODEL_REVIEW_CONFLICT"
+     | "MODEL_REVISION_NOT_PUBLISHABLE"
+     | "MODEL_NOT_PROMOTABLE"
+     | "MODEL_IN_USE"
+     | "MODEL_ASSET_INVALID"
+     | "MODEL_PROFILE_PREFLIGHT_GAP"
+     | "MODEL_PROFILE_PLAN_STALE"
+     | "MODEL_RELEASE_INVALID"
+     | "MODEL_RELEASE_CONFLICT"
+     | "MODEL_RELEASE_PLAN_STALE"
+     | "MODEL_RELEASE_LOCKED"
+     | "JOB_NOT_CANCELABLE"
+     | "CATALOG_UNAVAILABLE"
+     | "NOT_READY"
+     | "INTERNAL"
+     | "CODE_INVALID"
+     | "CODE_CHECKSUM_FAILED"
+     | "CODE_NOT_FOUND"
+     | "CODE_RETIRED"
+     | "CODE_ALREADY_BOUND"
+     | "CODE_TYPE_MISMATCH"
+     | "CODE_SPACE_EXHAUSTED"
+     | "CODE_INCONSISTENT"
+     | "LABEL_TEMPLATE_INVALID"
+     | "LABEL_SIZE_UNSUPPORTED"
+     | "LABEL_FIELD_MISSING"
+     | "LABEL_FONT_MISSING_GLYPH"
+     | "LABEL_EXPORT_REQUIRED"
+     | "LABEL_RENDER_KEY_STALE"
+     | "LABEL_RENDER_FAILED";
+  message: string;
+  path: string;
+}[];
+```
+
+字段级错误；合法时为空数组。
+
+***
+
+### ok
+
+```ts
+readonly ok: boolean;
+```
+
+结构是否合法。
+
+***
+
+### stats
+
+```ts
+readonly stats: StructureStats;
+```
+
+结构统计；无法解析出基础形状时各项为 0。

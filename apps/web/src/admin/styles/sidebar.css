@@ -1,0 +1,341 @@
+/* 层：components（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台侧栏（品牌 / 工作区 / 导航 / 账号）
+   -------------------------------------------------------------------------
+   职责：深色侧栏内部的布局与导航项表面；深色色板与尺寸 token 来自
+   admin/app/tokens.css（`[data-admin-console]` 上下文），壳层网格与主区在 shell.css。
+   边界：只写 `.adm-sidebar* / .adm-brand* / .adm-workspace* / .adm-nav* /
+   .adm-account*` 的布局与侧栏专属表面；不复制共享按钮/徽标视觉，
+   导航选中态只读原生 `aria-current="page"`，不引入通用 `.is-active` 状态类。
+   ========================================================================= */
+
+/* ---------- 侧栏 ---------- */
+
+@layer components {
+.adm-sidebar {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  padding: 14px 12px 12px;
+  overflow: hidden;
+  color: var(--adm-sidebar-text);
+  background:
+    var(--adm-sidebar-glow),
+    var(--adm-sidebar-veil),
+    var(--adm-sidebar-bg-image);
+  border-right: 1px solid var(--adm-sidebar-border);
+  box-shadow: inset -1px 0 0 var(--adm-sidebar-inset-line);
+}
+
+.adm-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 12px;
+}
+
+.adm-brand__mark {
+  flex: none;
+  border-radius: 11px;
+  filter: drop-shadow(0 8px 16px var(--adm-sidebar-mark-shadow));
+}
+
+.adm-brand__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-brand__title {
+  color: var(--label-on-warm);
+  font: var(--weight-bold) var(--text-headline)/1.1 var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.adm-brand__caption {
+  color: var(--adm-sidebar-muted);
+  font-size: var(--text-tab);
+  letter-spacing: 0.06em;
+}
+
+/* 家庭工作区卡：只有一个家庭空间，不提供切换；信息用于确认当前家庭与角色。 */
+.adm-workspace {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 50px;
+  margin: 2px 2px 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: var(--adm-sidebar-card-bg);
+  box-shadow: inset 0 0 0 1px var(--adm-sidebar-card-line);
+}
+
+.adm-workspace:hover {
+  background: var(--adm-sidebar-card-bg-hover);
+}
+
+.adm-workspace__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--label-on-warm);
+  font: var(--t-badge);
+  background: var(--adm-avatar-gradient);
+}
+
+.adm-workspace__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-workspace__text b {
+  color: var(--label-on-warm);
+  font: var(--type-field-label);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+}
+
+.adm-workspace__text span {
+  color: var(--adm-sidebar-muted);
+  font: var(--type-tab);
+  letter-spacing: var(--tracking-role-tab);
+}
+
+.adm-workspace > svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--adm-sidebar-muted);
+}
+
+/* 分组导航：组间距 12px、项高 34px；组与项都不收缩，侧栏自身滚动。 */
+.adm-nav {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 2px 2px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.adm-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.adm-nav__group {
+  display: grid;
+  gap: 2px;
+}
+
+.adm-nav__group-label {
+  padding: 4px 10px 6px;
+  color: var(--adm-sidebar-label);
+  font: var(--type-tab);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-role-tab);
+  text-transform: uppercase;
+}
+
+.adm-nav__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--adm-nav-item);
+  font: var(--type-field-label);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-role-field-label);
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.adm-nav__item:hover {
+  color: var(--adm-nav-item-hover);
+  background: var(--adm-sidebar-bg-soft);
+}
+
+.adm-nav__item[aria-current="page"] {
+  color: var(--adm-nav-item-active);
+  background: var(--adm-nav-active-bg);
+  box-shadow: inset 0 0 0 1px var(--adm-nav-active-inset);
+}
+
+.adm-nav__item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 2px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--adm-nav-active-line);
+  transform: translateY(-50%);
+}
+
+.adm-nav__item:focus-visible {
+  outline: 2px solid var(--adm-nav-focus-ring);
+  outline-offset: 1px;
+}
+
+.adm-nav__label {
+  min-width: 0;
+}
+
+.adm-nav__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 20px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 9px;
+  color: var(--adm-nav-badge);
+  background: var(--adm-nav-badge-bg);
+  font: var(--t-tab);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-nav__badge[data-tone="warn"] {
+  color: var(--adm-nav-badge-warn);
+  background: var(--adm-nav-badge-warn-bg);
+}
+
+/* 侧栏底部：快捷键提示 + 用户卡 + 返回客户端。 */
+.adm-sidebar__foot {
+  display: grid;
+  gap: 9px;
+  padding: 10px 2px 0;
+  border-top: 1px solid var(--adm-sidebar-line);
+}
+
+.adm-sidebar__hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0 6px;
+  color: var(--adm-sidebar-label);
+  font-size: var(--text-badge);
+}
+
+.adm-sidebar__hints > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.adm-sidebar__hints .desk-keycap {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  color: var(--adm-keycap-text);
+  background: var(--adm-sidebar-line);
+  box-shadow:
+    inset 0 0 0 1px var(--adm-keycap-line),
+    0 1px 0 var(--adm-keycap-shadow);
+}
+
+.adm-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--adm-account-bg);
+  box-shadow: inset 0 0 0 1px var(--adm-account-line);
+}
+
+.adm-account__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--label-on-warm);
+  font: var(--t-caption);
+  font-weight: 600;
+  line-height: 1;
+  background: var(--adm-avatar-gradient);
+}
+
+.adm-account__text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-account__text b {
+  color: var(--label-on-warm);
+  font: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.adm-account__text span {
+  color: var(--adm-sidebar-muted);
+  font-size: var(--text-tab);
+}
+
+.adm-account__exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--adm-sidebar-muted);
+  background: transparent;
+  font: var(--t-badge);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.adm-account__exit:hover {
+  color: var(--label-on-warm);
+  background: var(--adm-account-exit-hover);
+}
+
+.adm-sidebar__version {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--adm-version-text);
+  font-size: var(--text-tab);
+  letter-spacing: 0.04em;
+}
+
+/* 侧栏导航项过渡随导航规则就近降级（减少动态时不改颜色/布局）。 */
+@media (prefers-reduced-motion: reduce) {
+  .adm-nav__item {
+    transition: none;
+  }
+}
+}

@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  
+  <defs>
+    <linearGradient id="bg" x1="0.06" y1="0" x2="0.94" y2="1">
+      <stop offset="0" stop-color="#E9AD77"/>
+      <stop offset="0.46" stop-color="#CF7B46"/>
+      <stop offset="1" stop-color="#8C4620"/>
+    </linearGradient>
+    <radialGradient id="warmLight" cx="0.31" cy="0.13" r="0.74">
+      <stop offset="0" stop-color="#FFF6E6" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#FFF6E6" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#FFF6E6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.52" r="0.78">
+      <stop offset="0.55" stop-color="#4A210C" stop-opacity="0"/>
+      <stop offset="1" stop-color="#4A210C" stop-opacity="0.34"/>
+    </radialGradient>
+    <radialGradient id="stage" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF1DA" stop-opacity="0.13"/>
+      <stop offset="0.75" stop-color="#FFF1DA" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FFF1DA" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur32" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="32"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#warmLight)"/>
+  <rect width="1024" height="1024" fill="url(#vignette)"/>
+  <ellipse cx="512" cy="536" rx="470" ry="470" fill="url(#stage)"/>
+  <ellipse cx="512" cy="868" rx="340" ry="40" fill="#3F1C0A" opacity="0.30" filter="url(#blur32)"/>
+  <g transform="translate(512 512) scale(1.08) translate(-512 -512)">
+    
+  <defs>
+    <linearGradient id="caseFront" x1="0.1" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#FFFBF3"/>
+      <stop offset="0.5" stop-color="#F8EFDF"/>
+      <stop offset="1" stop-color="#EFDFC6"/>
+    </linearGradient>
+    <linearGradient id="caseTop" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#FFFCF7"/>
+      <stop offset="1" stop-color="#F7EDDB"/>
+    </linearGradient>
+    <linearGradient id="caseSide" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D8BE99"/>
+      <stop offset="0.55" stop-color="#C7A97C"/>
+      <stop offset="1" stop-color="#AF8A58"/>
+    </linearGradient>
+    <linearGradient id="cellBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E2CCAA"/>
+      <stop offset="0.6" stop-color="#F0E3CD"/>
+      <stop offset="1" stop-color="#F1E2C9"/>
+    </linearGradient>
+    <linearGradient id="cellTopShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5F3517" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#5F3517" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="underShelfShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5F3517" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#5F3517" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E0BD8E"/>
+      <stop offset="0.4" stop-color="#CFA773"/>
+      <stop offset="1" stop-color="#B98F5D"/>
+    </linearGradient>
+    <linearGradient id="mustard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DDB45F"/><stop offset="1" stop-color="#C1933F"/></linearGradient>
+    <linearGradient id="sage" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A4B496"/><stop offset="1" stop-color="#7D8F72"/></linearGradient>
+    <linearGradient id="slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8596AB"/><stop offset="1" stop-color="#64768D"/></linearGradient>
+    <linearGradient id="clay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D99574"/><stop offset="1" stop-color="#BF7350"/></linearGradient>
+    <linearGradient id="porcelain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDF6EA"/><stop offset="1" stop-color="#EBD9BC"/></linearGradient>
+    <radialGradient id="orb" fx="0.34" fy="0.28" cx="0.5" cy="0.5" r="0.62">
+      <stop offset="0" stop-color="#FFFDF9"/>
+      <stop offset="0.42" stop-color="#FBEEDB"/>
+      <stop offset="0.78" stop-color="#EFD6B2"/>
+      <stop offset="1" stop-color="#DEB98B"/>
+    </radialGradient>
+    <radialGradient id="orbGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFDFA4" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#FFD79A" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#FFD79A" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="brClip"><rect x="479" y="538" width="241" height="284"/></clipPath>
+  </defs>
+
+  <!-- 右上厚度：顶面 + 右侧面 -->
+  <path d="M180 198 L260 158 L844 158 L764 198 Z" fill="url(#caseTop)"/>
+  <path d="M764 198 L844 158 L844 826 L764 866 Z" fill="url(#caseSide)"/>
+  <path d="M764 198 L844 158" stroke="#8F6C42" stroke-opacity="0.22" stroke-width="3"/>
+  <path d="M842 158 L842 826" stroke="#8F6C42" stroke-opacity="0.22" stroke-width="2"/>
+  <path d="M767 202 L767 862" stroke="#F5E6CE" stroke-opacity="0.28" stroke-width="4"/>
+
+  <!-- 正面柜壳与陶边高光 -->
+  <rect x="180" y="198" width="584" height="668" rx="0" fill="url(#caseFront)"/>
+  <rect x="180" y="198" width="4" height="668" fill="#FFFDF8" opacity="0.55"/>
+  <rect x="180" y="198" width="584" height="4" fill="#FFFDF8" opacity="0.5"/>
+  <rect x="182" y="200" width="580" height="664" rx="0" fill="none" stroke="#FFFDF8" stroke-opacity="0.35" stroke-width="2"/>
+
+  <!-- 内胆背板 + 四格 -->
+  <rect x="224" y="242" width="496" height="580" fill="url(#cellBack)"/>
+  
+    <rect x="224" y="242" width="241" height="284" fill="url(#cellBack)"/>
+    <rect x="224" y="242" width="241" height="82" fill="url(#cellTopShade)"/>
+    <rect x="224" y="242" width="18" height="284" fill="#6E4522" opacity="0.07"/>
+    <rect x="453" y="242" width="12" height="284" fill="#6E4522" opacity="0.05"/>
+    <rect x="224" y="514" width="241" height="12" fill="url(#wood)"/>
+    <rect x="224" y="514" width="241" height="2.5" fill="#F4DCB6" opacity="0.8"/>
+    <rect x="224" y="523" width="241" height="3" fill="#8A5A32" opacity="0.35"/>
+    <line x1="262.56" y1="518.56" x2="411.98" y2="518.56" stroke="#8A5A32" stroke-opacity="0.14" stroke-width="2"/>
+    <rect x="224" y="526" width="241" height="16" fill="url(#underShelfShade)"/>
+    <rect x="479" y="242" width="241" height="284" fill="url(#cellBack)"/>
+    <rect x="479" y="242" width="241" height="82" fill="url(#cellTopShade)"/>
+    <rect x="479" y="242" width="18" height="284" fill="#6E4522" opacity="0.07"/>
+    <rect x="708" y="242" width="12" height="284" fill="#6E4522" opacity="0.05"/>
+    <rect x="479" y="514" width="241" height="12" fill="url(#wood)"/>
+    <rect x="479" y="514" width="241" height="2.5" fill="#F4DCB6" opacity="0.8"/>
+    <rect x="479" y="523" width="241" height="3" fill="#8A5A32" opacity="0.35"/>
+    <line x1="517.56" y1="518.56" x2="666.98" y2="518.56" stroke="#8A5A32" stroke-opacity="0.14" stroke-width="2"/>
+    <rect x="479" y="526" width="241" height="16" fill="url(#underShelfShade)"/>
+    <rect x="224" y="538" width="241" height="284" fill="url(#cellBack)"/>
+    <rect x="224" y="538" width="241" height="82" fill="url(#cellTopShade)"/>
+    <rect x="224" y="538" width="18" height="284" fill="#6E4522" opacity="0.07"/>
+    <rect x="453" y="538" width="12" height="284" fill="#6E4522" opacity="0.05"/>
+    <rect x="224" y="810" width="241" height="12" fill="url(#wood)"/>
+    <rect x="224" y="810" width="241" height="2.5" fill="#F4DCB6" opacity="0.8"/>
+    <rect x="224" y="819" width="241" height="3" fill="#8A5A32" opacity="0.35"/>
+    <line x1="262.56" y1="814.56" x2="411.98" y2="814.56" stroke="#8A5A32" stroke-opacity="0.14" stroke-width="2"/>
+    <rect x="224" y="822" width="241" height="16" fill="url(#underShelfShade)"/>
+    <rect x="479" y="538" width="241" height="284" fill="url(#cellBack)"/>
+    <rect x="479" y="538" width="241" height="82" fill="url(#cellTopShade)"/>
+    <rect x="479" y="538" width="18" height="284" fill="#6E4522" opacity="0.07"/>
+    <rect x="708" y="538" width="12" height="284" fill="#6E4522" opacity="0.05"/>
+    <rect x="479" y="810" width="241" height="12" fill="url(#wood)"/>
+    <rect x="479" y="810" width="241" height="2.5" fill="#F4DCB6" opacity="0.8"/>
+    <rect x="479" y="819" width="241" height="3" fill="#8A5A32" opacity="0.35"/>
+    <line x1="517.56" y1="814.56" x2="666.98" y2="814.56" stroke="#8A5A32" stroke-opacity="0.14" stroke-width="2"/>
+    <rect x="479" y="822" width="241" height="16" fill="url(#underShelfShade)"/>
+
+  <!-- 中竖梁 + 中层板（陶壳），带方向投影 -->
+  <rect x="465" y="242" width="14" height="580" fill="#F5E7D0"/>
+  <rect x="224" y="526" width="496" height="12" fill="#F5E7D0"/>
+  <rect x="479" y="242" width="5" height="580" fill="#6E4522" opacity="0.13"/>
+  <rect x="224" y="538" width="496" height="5" fill="#6E4522" opacity="0.13"/>
+
+  <g>
+      <rect x="278.61" y="424" width="110.86" height="96" rx="8" fill="#5E3418" opacity="0.10"/>
+      <rect x="274.61" y="418" width="110.86" height="96" rx="8" fill="url(#mustard)"/>
+      <rect x="296.78200000000004" y="441.04" width="66.51599999999999" height="19.200000000000003" rx="4" fill="#F8ECD5"/>
+      <rect x="274.61" y="508" width="110.86" height="6" rx="3" fill="#5E3418" opacity="0.14"/>
+    </g>
+  <g>
+      <rect x="569.76" y="416" width="91.58" height="104" rx="8" fill="#5E3418" opacity="0.10"/>
+      <rect x="565.76" y="410" width="91.58" height="104" rx="8" fill="url(#slate)"/>
+      <rect x="584.076" y="434.96" width="54.948" height="20.8" rx="4" fill="#F8ECD5"/>
+      <rect x="565.76" y="508" width="91.58" height="6" rx="3" fill="#5E3418" opacity="0.14"/>
+    </g>
+  <ellipse cx="348.5" cy="812" rx="81.94000000000001" ry="9" fill="#5A3116" opacity="0.16"/><rect x="264.97" y="780" width="159.06" height="30" rx="15" fill="url(#sage)"/><rect x="272.2" y="752" width="144.6" height="28" rx="14" fill="url(#porcelain)"/><rect x="279.43" y="726" width="130.14000000000001" height="26" rx="13" fill="url(#clay)"/>
+
+  <!-- 右下格：暖光焦点 + 奶油陶球 -->
+  <g clip-path="url(#brClip)">
+    <rect x="479" y="538" width="241" height="284" fill="url(#cellBack)"/>
+    <rect x="479" y="538" width="241" height="82" fill="url(#cellTopShade)"/>
+    <rect x="479" y="538" width="241" height="284" fill="url(#orbGlow)" opacity="0.5"/>
+    <circle cx="599.5" cy="753.365" r="135.92399999999998" fill="url(#orbGlow)"/>
+    <rect x="479" y="810" width="241" height="12" fill="url(#wood)"/>
+    <rect x="479" y="810" width="241" height="2.5" fill="#F4DCB6" opacity="0.8"/>
+    <ellipse cx="599.5" cy="808.8673" rx="57.7677" ry="9.62795" fill="#6B3D1F" opacity="0.26"/>
+    <circle cx="599.5" cy="753.365" r="56.635" fill="url(#orb)"/>
+    <circle cx="582.5095" cy="734.1091" r="14.7251" fill="#FFFFFF" opacity="0.55"/>
+  </g>
+  </g>
+</svg>

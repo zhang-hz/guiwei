@@ -1,0 +1,71 @@
+/* 层：components（已收层）｜owner：共享组件｜层与所有权矩阵见 styles/layers.css。 */
+@layer components {
+/* RowButton：整行/整卡可点按钮的唯一视觉实现（四种固定布局）。 */
+
+.root {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: var(--t-label);
+  text-align: left;
+  transition: background var(--dur-fast) ease;
+}
+
+.root:disabled {
+  opacity: 0.45;
+}
+
+/* 选中态：视图选择/当前项的整行与行内块用浅强调底，不改变布局与尺寸。 */
+.root[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+/* 左右整行：左文右尾（更多/折叠行）。 */
+.row {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+/* 行内纵向块：标题 + 说明，占据行内剩余宽度。 */
+.stack {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-target);
+  padding: 0;
+}
+
+/* 标准列表行：图标 + 主体 + 尾部。 */
+.list {
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  padding: var(--sp-2) 0;
+}
+
+/* 候选项：行选择（转移目标等），带按压反馈。 */
+.candidate {
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--row-h);
+  padding: var(--sp-2) var(--sp-1);
+  border-radius: var(--r-sm);
+}
+
+.candidate:active {
+  background: var(--surface-2);
+}
+}

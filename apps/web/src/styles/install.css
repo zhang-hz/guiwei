@@ -1,0 +1,16 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 安装引导页布局。
+ *
+ * 只负责正文内容流与 SetupGuide 之后的区块间距；Safari 分享示意、收益块与
+ * 已安装确认卡的视觉在 `components/screens/InstallPanels.module.css`。
+ *
+ * 页面根背景由壳层 `.app-bg` 唯一承担，页面不再自绘背景。
+ */
+
+@layer pages {
+/* SetupGuide 之后接安装收益块；只保留页面级间距，视觉由 L1 提供。 */
+.install-page .setup-guide {
+  margin-bottom: 22px;
+}
+}

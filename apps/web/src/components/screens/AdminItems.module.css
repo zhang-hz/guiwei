@@ -1,0 +1,361 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台物品/低库存数据视图的单元格、行菜单与物品 Inspector 内容块。
+ *
+ * 职责：物品视图专属的缩略图/位置/库存单元、行右键菜单、Inspector 预览/规格/面包屑/
+ * 备注/空态提示、库存分区与状态变更确认块的全部视觉声明。
+ * 边界：不写视图级网格与列宽（在 `admin/styles/views/items.css`）；不覆盖共享
+ * `.btn`/`.badge`/`.chip`/`.adm-hint` 等 L1 控件外观；`StockLogList` 无 variant API，
+ * 这里用 `:global(.inv-logs*)` 只保留既有的表面调整，待库存组件提供 variant 后删除。
+ * 依赖方向：components 层 Module 只消费 token；被 admin/views/items 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 名称单元：缩略图 / 名称 / 分类副行（单行截断属于组件视觉） ---- */
+
+@layer components {
+.thumb {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+/* 缩略图缺失时的 clay 图标占位：几何在视图布局，状态表面由本组件提供。 */
+.thumb[data-empty="1"] {
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.name {
+  overflow: hidden;
+  color: var(--label);
+  font: var(--type-table-cell);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--label-3);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- 位置单元：主行/副行截断与缺失态 ---- */
+.locMain {
+  overflow: hidden;
+  color: var(--label);
+  font: var(--type-table-cell);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locMain[data-missing="1"] {
+  color: var(--danger);
+}
+
+.locSub {
+  overflow: hidden;
+  color: var(--label-3);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- 库存单元：数字排版 + 4px 进度轨 ---- */
+.stockTop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stockTop b {
+  font-weight: 600;
+}
+
+.stockTop > span {
+  color: var(--label-3);
+  font: var(--type-caption);
+}
+
+.cellTrack {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.cellFill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.cellFill[data-low="1"] {
+  background: var(--danger);
+}
+
+/* 非库存型数量单元。 */
+.qty {
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qty b {
+  color: var(--label);
+  font-weight: 600;
+}
+
+/* ---- 视图内表单字段标签（字段控件外观在 styles/fields.css） ---- */
+.fieldLabel {
+  color: var(--label-2);
+  font: var(--type-field-label);
+}
+
+/* ---- 行右键菜单（轻量浮层；定位由组件样式表负责，视觉全部在此） ---- */
+.menuScrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-local-39);
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.menu {
+  position: absolute;
+  z-index: var(--z-local-40);
+  display: grid;
+  gap: 2px;
+  width: 232px;
+  padding: 6px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 0 0 1px var(--separator);
+}
+
+.menuHead {
+  display: grid;
+  gap: 1px;
+  padding: 6px 8px 8px;
+  border-bottom: 1px solid var(--separator);
+  margin-bottom: 2px;
+}
+
+.menuTitle {
+  overflow: hidden;
+  font: var(--type-field-label);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuSubtitle {
+  overflow: hidden;
+  color: var(--label-3);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuList {
+  display: grid;
+  gap: 1px;
+}
+
+.menuDivider {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--separator);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--label);
+  font: var(--t-subhead);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled),
+.menuItem:focus-visible {
+  outline: none;
+  background: var(--surface-2);
+}
+
+.menuItem[data-danger="1"] {
+  color: var(--danger);
+}
+
+.menuItem:disabled {
+  color: var(--label-4);
+  cursor: not-allowed;
+}
+
+.menuReason {
+  margin-left: auto;
+  color: var(--label-4);
+  font: var(--t-caption-2);
+  white-space: nowrap;
+}
+
+/* ---- Inspector：预览 / 标题 / 规格 / 位置面包屑 / 备注 / 空态 ---- */
+.preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.preview {
+  display: grid;
+  place-items: center;
+  height: 148px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background:
+    radial-gradient(70% 70% at 50% 30%, var(--surface-2), transparent 78%),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  color: var(--label-3);
+}
+
+.inspectorName {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--type-dialog-title);
+}
+
+/* 规格表：行分隔线与键/值角色属于表格单元视觉，行内排布在视图布局。 */
+.specs > div {
+  border-top: 1px dashed var(--separator);
+}
+
+.specs > div:first-child {
+  border-top: 0;
+}
+
+.specs dt {
+  color: var(--label-3);
+  font: var(--type-field-label);
+}
+
+.specs dd {
+  font: var(--type-value);
+}
+
+.crumbs {
+  color: var(--label-3);
+}
+
+.crumbs > span {
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--type-caption);
+}
+
+.note {
+  border-left: 2px solid var(--separator-strong);
+  background: var(--surface-2);
+  border-radius: 0 var(--r-xs) var(--r-xs) 0;
+  color: var(--label-2);
+  font: var(--type-body);
+}
+
+.emptyGlyph {
+  border-radius: 50%;
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.emptyTitle {
+  font: var(--type-section-title);
+}
+
+/* ---- 库存分区：大数字 / 百分比 / 6px 进度轨 / 盘点调整卡 ---- */
+.stockValue {
+  font-variant-numeric: tabular-nums;
+}
+
+.stockValue b {
+  font: var(--t-title-2);
+}
+
+.stockValue > span {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.stockPercent {
+  color: var(--label-2);
+  font: var(--type-caption);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.barFill {
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.bar[data-level="low"] .barFill,
+.bar[data-level="out"] .barFill {
+  background: var(--danger);
+}
+
+.stockAdjust {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+/* ---- Inspector：库存流水与状态变更确认块 ---- */
+.logs :global(.inv-logs) {
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.logs :global(.inv-logs__title) {
+  font: var(--t-subhead);
+  font-weight: var(--weight-semibold);
+}
+
+.confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--danger) 7%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 24%, transparent);
+}
+}

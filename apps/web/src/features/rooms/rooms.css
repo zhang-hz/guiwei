@@ -1,0 +1,19 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 房间管理页布局（L4）。
+ *
+ * 只负责列表与安全区的留白；行首色点、排序/编辑动作、编辑 Sheet 的字段与封面行
+ * 视觉都在 `features/rooms/components/**` 的组件内（色点与编辑面板为组件 Module，
+ * 排序图标动作复用共享控件层 `.room-order-btn`，供房间与柜体格位详情两处使用）。
+ *
+ * 页面根材质边界由壳层 `.screen[data-scaffold]` 契约统一承担（外层容器不画背景）。
+ */
+
+@layer pages {
+.rooms-list {
+  margin-top: var(--sp-2);
+  /* 列表内容到安全区留 16pt：最后一行不贴底，也不与壳层安全区分隔带叠加。 */
+  padding-bottom: var(--sp-4);
+}
+
+}

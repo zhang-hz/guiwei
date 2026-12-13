@@ -1,0 +1,113 @@
+/* 层：components（已收层）｜owner：复合组件（StatePanel）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：页面/卡片内的六种非 ready 状态面板与呼吸骨架。
+ * 状态变体只用 `data-state`；动画在 prefers-reduced-motion 下由全局降级文件统一处理。
+ */
+
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: min(46vh, 360px);
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.root[data-state="error"] .icon,
+.root[data-state="conflict"] .icon {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+}
+
+.root[data-state="permission-denied"] .icon {
+  color: var(--warning);
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+}
+
+.title {
+  color: var(--label);
+}
+
+.description {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-subhead);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, 72%);
+  margin-top: 10px;
+}
+
+.skeletonRow {
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--label) 8%, transparent);
+  animation: breathe 1.6s var(--ease-in-out) infinite;
+}
+
+.skeletonRowShort {
+  width: 62%;
+}
+
+/* 静默加载骨架：整页只有呼吸块，不出现「正在加载」等文字；加载语义由 .sr-only 播报。 */
+.root[data-silent="1"] {
+  min-height: min(42vh, 320px);
+  padding: 28px var(--gutter);
+}
+
+.root[data-silent="1"] .skeleton {
+  width: min(360px, 80%);
+  margin-top: 0;
+  gap: 12px;
+}
+
+.root[data-silent="1"] .skeletonRow {
+  height: 14px;
+}
+
+/* 诊断编号：比说明低一档的等宽/表格数字文本，只在错误态出现，不参与主文案层级。 */
+.diagnostic {
+  margin: 4px 0 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+}

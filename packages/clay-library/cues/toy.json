@@ -1,0 +1,59 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "toy",
+  "family": "device.mech",
+  "displayName": "玩具车",
+  "categoryHints": [
+    "儿童与玩具"
+  ],
+  "silhouette": {
+    "plan": "irregular",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "扁底盘+车舱",
+      "geometric": "宽扁 Box 底盘 + 偏后车舱"
+    },
+    {
+      "id": "CU2",
+      "text": "四轮插进车身",
+      "geometric": "4 个 Cyl 车轮轴沿 X，压入车身侧面"
+    },
+    {
+      "id": "CU3",
+      "text": "车灯圆珠",
+      "geometric": "车头角落的暖白小球"
+    }
+  ],
+  "negative": [
+    "不是积木方块",
+    "不是真车"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.3,
+      0.5
+    ],
+    "wheelRadiusRatio": [
+      0.15,
+      0.25
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Box",
+    "Cyl",
+    "Sphere"
+  ],
+  "fewShotRefs": [
+    "shoe",
+    "battery"
+  ]
+}

@@ -1,0 +1,132 @@
+/* 层：components（已收层）｜owner：模型库 feature｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   模型目录卡片私有视觉（客户端与管理台共用的同一张卡）。
+   -------------------------------------------------------------------------
+   职责：一模型一卡的表面、边界、媒体槽、标题/元数据/标签的行结构与可点反馈。
+   边界：不写页面栅格与断点（栅格在 ModelLibrary.module.css）；不复刻按钮/徽章/
+   标签等共享控件视觉（Badge/Chip 的底色、字号来自共享层，本文件只负责摆位）；
+   卡片内不出现可点动作，整卡是唯一命中面。
+   依赖方向：只消费 token；由 ModelCatalog.tsx 导入。
+   关键不变量：
+   - 媒体槽固定 4:3、100% 宽，无封面时由调用方渲染回退图标而不是假图；
+   - 标题固定两行高度、元数据固定一行、标签组固定一行：内容多少不改变卡片高度；
+   - 卡片在纵向 flex 中撑满栅格单元（等高），标签行吸底对齐。
+   ========================================================================= */
+
+@layer components {
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.card:hover {
+  border-color: var(--separator-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.card:active {
+  transform: scale(0.99);
+}
+
+/* 媒体槽：固定 4:3 比例，图片只做 cover 填充；缺省回退是中性块 + 图标，不伪造内容。 */
+.media {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.mediaImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mediaFallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--label-3);
+}
+
+/* 角标行：作用域只在左上角出现一次；状态只由右侧 Badge（带状态点）表达。 */
+.badges {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  right: var(--sp-2);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  pointer-events: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-4);
+}
+
+.title {
+  min-height: calc(var(--leading-headline) * 2);
+  color: var(--label);
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+}
+
+/* 分类是独立 Tag（只读 Chip），更新时间是 caption 文字；两者同一行但视觉分层，
+   行高按 Tag 预留，保证没有分类的模型也与其他卡片等高。分类不与下方 tags 混排。 */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--chip-h);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.metaTime {
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.metaMuted {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 标签组：最多 2 个只读 Tag + “+N”，单行不换行，避免长短标签改变卡片高度；
+   超宽时由行内裁切承担，完整标签由 Tag 的 title 承载。 */
+.tags {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--sp-1);
+  min-height: var(--chip-h);
+  margin-top: auto;
+  overflow: hidden;
+}
+}

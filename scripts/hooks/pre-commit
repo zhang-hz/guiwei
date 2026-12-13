@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+/**
+ * Git 提交钩子：提交前执行密钥扫描、暂存源文件静态检查与全仓类型检查。
+ *
+ * 生效方式：`pnpm -w hooks:install`（等价于 `git config core.hooksPath scripts/hooks`）。
+ * 设计取舍：pre-commit 只做 fast 级检查——密钥扫描 + 暂存源文件 oxlint + UI 框架硬门禁
+ * + 增量 typecheck。UI 框架硬门禁以基线模式运行：既有违规冻结，暂存改动新增的任何
+ * 未分层样式/页面视觉间距属性/原生控件/自建第二套共享组件/未登记共享组件都会阻断提交；
+ * 全仓 lint 仍存在历史债务，不能阻断与债务无关的提交；全仓检查由 `pnpm -w lint` 与
+ * 后续 `ops test`/CI 承担。暂存文件按根与 Web 两套 oxlint 配置分别执行，避免规则串用。
+ * 临时跳过：`git commit --no-verify`，仅在已确认无密钥且本地检查已单独运行过时使用；
+ * 门禁规则本身不得被跳过，确需迁移冻结时用 `--update-baseline` 显式更新基线并评审。
+ *
+ * 边界：只读取 `git diff --cached` 并运行仓库内脚本/工作区本地命令；不联网、不改写暂存区、
+ * 不自动修复；不负责业务规则与全仓历史债务。
+ * 依赖方向：只依赖 Node 内置模块、git 与工作区已安装的 oxlint/tsc；不导入 workspace 源码，
+ * 确保依赖缺失时给出明确失败而不是模块加载错误。
+ */
+
+import { spawnSync } from 'node:child_process';
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** 仓库根目录：钩子位于 `<repo>/scripts/hooks/`。 */
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+/** 交给 oxlint 的源文件扩展名；样式、Markdown 与 JSON 由各自工具负责。 */
+const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts']);
+
+/** 根 oxlint 配置覆盖的目录；必须与 package.json 的 `lint` 脚本扫描范围保持一致。 */
+const ROOT_LINT_PREFIXES = [
+  'packages/',
+  'apps/api/',
+  'apps/worker/',
+  'apps/cli/',
+  'scripts/',
+  'tests/',
+];
+
+/**
+ * 执行一个命令并透传输出；失败即终止钩子。
+ *
+ * @param label 终端展示的步骤名。
+ * @param command 可执行文件名。
+ * @param args 参数数组；以数组传递避免路径空格被 shell 二次拆分。
+ */
+function run(label, command, args) {
+  process.stdout.write(`\n[pre-commit] ${label}\n`);
+
+  const result = spawnSync(command, args, {
+    cwd: REPO_ROOT,
+    stdio: 'inherit',
+    // Windows 上 pnpm 是 .cmd 包装器，需要 shell；类 Unix 直接执行以避免引号解析差异。
+    shell: process.platform === 'win32',
+  });
+
+  if (result.error) {
+    process.stderr.write(`\n[pre-commit] ${label} 无法启动：${String(result.error)}\n`);
+    process.exit(1);
+  }
+
+  if (result.status !== 0) {
+    process.stderr.write(`\n[pre-commit] ${label} 失败，提交已阻断。\n`);
+    process.exit(1);
+  }
+}
+
+/**
+ * 读取暂存区中新增/复制/修改/重命名的源文件路径。
+ *
+ * @returns 相对仓库根的 POSIX 路径列表；读取失败时直接终止钩子。
+ */
+function listStagedSourceFiles() {
+  const result = spawnSync(
+    'git',
+    ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'],
+    { cwd: REPO_ROOT, encoding: 'utf8' },
+  );
+
+  if (result.error) {
+    process.stderr.write(`\n[pre-commit] 读取暂存区失败：${String(result.error)}\n`);
+    process.exit(1);
+  }
+
+  if (result.status !== 0) {
+    process.stderr.write(`\n[pre-commit] 读取暂存区失败：${result.stderr ?? 'git diff 退出码非 0'}\n`);
+    process.exit(1);
+  }
+
+  return result.stdout
+    .split('\0')
+    .filter((filePath) => filePath.length > 0 && SOURCE_EXTENSIONS.has(extname(filePath)));
+}
+
+/**
+ * 按现有 lint 边界把暂存文件分到根与 Web 两组。
+ *
+ * @param files 暂存源文件（相对仓库根）。
+ * @returns root 为根配置文件，web 为相对 `apps/web` 的路径。
+ */
+function classifyStagedFiles(files) {
+  const root = [];
+  const web = [];
+  const webPrefix = 'apps/web/';
+
+  for (const filePath of files) {
+    if (filePath.startsWith(webPrefix)) {
+      web.push(filePath.slice(webPrefix.length));
+      continue;
+    }
+
+    if (
+      filePath === 'vitest.config.ts' ||
+      ROOT_LINT_PREFIXES.some((prefix) => filePath.startsWith(prefix))
+    ) {
+      root.push(filePath);
+    }
+  }
+
+  return { root, web };
+}
+
+/** 对暂存源文件执行 fast 级 oxlint；暂存区没有源文件时明确跳过。 */
+function lintStagedFiles() {
+  const { root, web } = classifyStagedFiles(listStagedSourceFiles());
+
+  if (root.length === 0 && web.length === 0) {
+    process.stdout.write('\n[pre-commit] 暂存区没有需要 oxlint 的源文件，跳过。\n');
+    return;
+  }
+
+  process.stdout.write(
+    `\n[pre-commit] 暂存源文件：根 ${root.length} 个、Web ${web.length} 个\n`,
+  );
+
+  if (root.length > 0) {
+    run('oxlint 静态检查（根）', 'pnpm', ['exec', 'oxlint', '-c', 'oxlint.json', ...root]);
+  }
+
+  if (web.length > 0) {
+    run('oxlint 静态检查（Web）', 'pnpm', ['--filter', 'web', 'exec', 'oxlint', ...web]);
+  }
+}
+
+/**
+ * 列出暂存区中会受 UI 框架硬门禁约束的 Web 源文件（CSS/TSX/TS）。
+ *
+ * @returns {{files: string[], uiChanged: boolean}} 暂存文件清单与是否需要运行门禁。
+ */
+function listStagedWebUiFiles() {
+  const result = spawnSync(
+    'git',
+    ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'],
+    { cwd: REPO_ROOT, encoding: 'utf8' },
+  );
+  if (result.error) {
+    process.stderr.write(`\n[pre-commit] 读取暂存区失败：${String(result.error)}\n`);
+    process.exit(1);
+  }
+  const files = (result.stdout ?? '').split('\0').filter(Boolean);
+  const uiFiles = files.filter(
+    (filePath) =>
+      filePath.startsWith('apps/web/') &&
+      (filePath.endsWith('.css') || filePath.endsWith('.tsx') || filePath.endsWith('.ts')),
+  );
+  return { files: uiFiles, uiChanged: uiFiles.length > 0 };
+}
+
+/**
+ * UI 框架硬门禁：以基线模式运行，新增违规阻断提交。
+ *
+ * 基线文件由维护者通过 `--update-baseline` 显式维护（默认只降不升）；本步骤不提供
+ * 跳过参数，防止页面以任何形式突破框架。
+ */
+function checkUiFramework() {
+  const { files, uiChanged } = listStagedWebUiFiles();
+  if (!uiChanged) {
+    process.stdout.write('\n[pre-commit] 暂存区没有 Web UI 源文件，跳过 UI 框架硬门禁。\n');
+    return;
+  }
+  process.stdout.write(`\n[pre-commit] UI 框架硬门禁（${files.length} 个暂存 Web 源文件，基线模式）\n`);
+  run('UI 框架硬门禁', process.execPath, [
+    'scripts/ui-framework-check.mjs',
+    '--baseline',
+  ]);
+}
+
+run('密钥扫描', process.execPath, ['scripts/check-secrets.mjs']);
+lintStagedFiles();
+checkUiFramework();
+run('TypeScript 类型检查', 'pnpm', ['-w', 'typecheck']);
+
+process.stdout.write('\n[pre-commit] 全部检查通过。\n');

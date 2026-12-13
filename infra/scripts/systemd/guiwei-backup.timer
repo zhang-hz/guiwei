@@ -1,0 +1,16 @@
+# 归位 GUIWEI 每日备份定时器（P8 安装后 enable）
+#
+# 主机时区为 UTC：19:30 UTC = Asia/Shanghai 次日 03:30，选家庭低峰（运维设计 §6.1）。
+# Persistent=true：主机停机错过触发后，启动时补跑一次；RandomizedDelaySec 避免与其他任务同点。
+[Unit]
+Description=归位 GUIWEI 每日备份定时器（UTC 19:30 / Asia-Shanghai 03:30）
+
+[Timer]
+OnCalendar=*-*-* 19:30:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+AccuracySec=1min
+Unit=example-backup.service
+
+[Install]
+WantedBy=timers.target

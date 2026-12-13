@@ -1,0 +1,38 @@
+/* 层：components（已收层）｜owner：共享原语（TagEditor）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：已选 chip 列表、输入行与预设选项排布。
+ * chip 本体视觉仍来自共享控件层（`.chip`），本文件只负责编辑器内部布局与删除按钮命中区。
+ */
+
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.chips,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  margin: calc(var(--sp-1) * -1) calc(var(--sp-2) * -1) calc(var(--sp-1) * -1) 0;
+  color: var(--label-2);
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+}

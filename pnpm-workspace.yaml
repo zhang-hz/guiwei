@@ -1,0 +1,17 @@
+# pnpm 工作区：应用（apps/*）与共享包（packages/*）分离。
+# 包间依赖一律使用 workspace:* 协议声明，禁止引用相对源码路径；工作区只保留根目录 pnpm-lock.yaml。
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# 依赖安装脚本白名单：pnpm 默认阻止未审批的安装脚本，只放行确实需要本地二进制校验的构建工具。
+# esbuild 的 postinstall 负责校验/落位平台二进制，Vite 与 tsx 依赖它；其余依赖不得执行安装脚本。
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+# 依赖覆盖：上游 cross-env 的依赖范围允许 7.1.x，冻结 cross-spawn 到已修复版本；
+# 7.0.6 及以下存在 Windows 命令注入/参数注入漏洞，会使发布门禁的依赖审计阻断。
+overrides:
+  cross-spawn: 7.1.2

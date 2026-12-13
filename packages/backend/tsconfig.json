@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./dist/tsconfig.tsbuildinfo",
+    // pino/fastify 等 CommonJS 依赖以 export = 声明类型；ESM 默认导入需要互操作开关。
+    "esModuleInterop": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"],
+  "references": [{ "path": "../shared" }, { "path": "../clay-kit" }, { "path": "../clay-compiler" }, { "path": "../harness" }]
+}

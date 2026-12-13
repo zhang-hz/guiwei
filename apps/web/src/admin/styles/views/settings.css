@@ -1,0 +1,67 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   工作区设置视图布局。
+   约束：只写视图专属布局；分段控件/开关/表单/卡片视觉来自共享 styles；
+   分区标题/说明文字/只读等宽值的排版在
+   `components/screens/AdminSettings.module.css`。
+   ========================================================================= */
+
+@layer pages {
+/* 设置内容区：各卡片纵向排列（视图根已有间距，这里保持组内一致）。 */
+.adm-settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--form-group-gap);
+  min-width: 0;
+}
+
+.adm-settings__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.adm-settings__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.adm-settings__panel-title {
+  margin: 0;
+}
+
+.adm-settings__hint {
+  margin: 0;
+}
+
+.adm-settings__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 家庭共享外观区块：复用 features/family 的 AppearanceSection，仅约束管理台内宽度与间距。 */
+.adm-settings__appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adm-settings__appearance .family-block {
+  min-width: 0;
+}
+
+.adm-settings__appearance .settings-card {
+  max-width: 100%;
+}
+
+.adm-settings__appearance .setting-block__head {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+}

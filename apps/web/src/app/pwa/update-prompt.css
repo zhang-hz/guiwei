@@ -1,0 +1,58 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   PWA 更新提示：应用容器顶部细条
+   -------------------------------------------------------------------------
+   定位在应用容器内（由 UpdatePrompt 的父级决定层叠上下文），
+   不覆盖底部 TabBar 与浮动按钮；玻璃材质复用共享 token。
+   ========================================================================= */
+
+@layer components {
+.update-prompt {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  z-index: var(--z-update);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--r-pill);
+  font: var(--t-footnote);
+  color: var(--label);
+  transform: translateX(-50%);
+}
+
+.update-prompt__text {
+  white-space: nowrap;
+}
+
+.update-prompt__detail {
+  max-width: 200px;
+  font: var(--t-caption-2);
+  color: var(--warning);
+}
+
+.update-prompt__action:disabled {
+  opacity: 0.7;
+}
+
+.update-prompt__action,
+.update-prompt__dismiss {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  font: var(--type-table-header);
+  line-height: 1;
+}
+
+.update-prompt__action {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.update-prompt__dismiss {
+  color: var(--label-2);
+}
+}

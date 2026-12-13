@@ -1,0 +1,142 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台收纳盒数据视图的容量标记、布局/移动/新建/删除对话框内容块。
+ *
+ * 职责：收纳盒视图专属的容量文本、说明/告警/错误文本、容量卡、删除策略选项与检查器备注。
+ * 边界：不写对话框网格与字段排布（在 `admin/styles/views/containers.css`）；不覆盖共享
+ * `.btn`/`.chip`/`.form-field`/`.adm-input` 等 L1 控件外观。
+ * 依赖方向：components 层 Module 只消费 token；被 admin/views/containers 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 列表容量标记 ---- */
+
+@layer components {
+.capacity {
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.capacity[data-over="1"] {
+  color: var(--warning);
+}
+
+/* ---- 字段标签（布局对话框/移动对话框共用；控件外观在 styles/fields.css） ---- */
+.fieldLabel {
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* ---- 布局对话框说明/提示/错误 ---- */
+.layoutHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+
+.layoutNote {
+  margin: 0;
+  color: var(--warning);
+  font: var(--t-caption);
+}
+
+.layoutError {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: var(--r-xs);
+  background: color-mix(in oklab, var(--danger) 10%, var(--surface));
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+/* ---- 移动对话框：容量卡与提示 ---- */
+.moveCapacity {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.moveCapacity strong {
+  color: var(--label);
+}
+
+.moveHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+
+.moveError {
+  margin: 0;
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+/* ---- 新建对话框：无柜体引导 / 容量卡 / 提示 / 状态条 ---- */
+.createEmpty {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+  line-height: 1.7;
+}
+
+.createCapacity {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.createCapacity strong {
+  color: var(--label);
+}
+
+.createHint {
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+
+.createStatus {
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--danger) 10%, var(--surface));
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+.createError {
+  margin: 0;
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+/* ---- 删除对话框：内容物去向策略 ---- */
+.deleteGroup {
+  border: 0;
+}
+
+.deleteLegend {
+  color: var(--label-2);
+  font: var(--t-footnote);
+  font-weight: 600;
+}
+
+.deleteOption {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-sm);
+  color: var(--label-2);
+  font: var(--t-footnote);
+  line-height: 1.6;
+}
+
+/* ---- 检查器备注 ---- */
+.inspectorNote {
+  margin: var(--sp-2) 0 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+}

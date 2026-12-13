@@ -1,0 +1,56 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "book",
+  "family": "flat.paper",
+  "displayName": "精装书",
+  "categoryHints": [
+    "文具与办公"
+  ],
+  "silhouette": {
+    "plan": "flat",
+    "height": "medium",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "封面整幅薄板",
+      "geometric": "覆盖整本书的圆角薄 Box"
+    },
+    {
+      "id": "CU2",
+      "text": "书脊横条",
+      "geometric": "横跨书厚的细长条"
+    },
+    {
+      "id": "CU3",
+      "text": "纸页块",
+      "geometric": "略小的 paper 色薄块（可被封面包裹）"
+    }
+  ],
+  "negative": [
+    "不是塑料盒",
+    "不是一摞书"
+  ],
+  "proportion": {
+    "minThicknessCm": 0.5,
+    "bodyHeightRatio": [
+      0.9,
+      1
+    ]
+  },
+  "componentHints": [
+    "Box"
+  ],
+  "fewShotRefs": [
+    "folder",
+    "books"
+  ]
+}

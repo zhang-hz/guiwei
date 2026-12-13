@@ -1,0 +1,120 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 待归位 / 回收站 / 移动选择器的列表页面布局。
+ *
+ * 职责：列表头/横幅/列表体/行结构的盒模型、对齐与间距；行内视觉（缩略图、徽标、行级
+ * 动作胶囊、转移确认）在 `components/screens/ItemLists.module.css`。
+ */
+
+@layer pages {
+.item-lists-head {
+  margin-bottom: 10px;
+}
+
+.item-lists-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+}
+
+.item-lists-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.item-list-row {
+  align-items: flex-start;
+}
+
+.list-group:not([data-density="compact"]) .item-list-row {
+  padding: 12px;
+}
+
+.item-list-row__thumb {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+}
+
+.item-list-row__thumb--fallback {
+  display: grid;
+  place-items: center;
+}
+
+.item-list-row__badge {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+}
+
+.item-list-row__meta {
+  margin-top: 3px;
+}
+
+.item-list-row__actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  align-self: center;
+}
+
+.item-lists-action {
+  min-width: 52px;
+  min-height: 28px;
+  padding: 0 9px;
+}
+
+.item-lists-link {
+  margin-left: auto;
+}
+
+.trash-confirm {
+  flex-basis: 100%;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+.trash-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.inbox-move-hint {
+  margin-bottom: 10px;
+}
+
+.inbox-move-room {
+  margin-top: 14px;
+}
+
+.inbox-move-room__title {
+  margin-bottom: 6px;
+}
+
+.inbox-move-cabinet {
+  margin-bottom: 8px;
+}
+
+.inbox-move-cabinet__title {
+  margin: 4px 0;
+}
+
+.inbox-move-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inbox-move-container {
+  margin-left: 18px;
+}
+
+}

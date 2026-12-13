@@ -1,0 +1,150 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品上下文菜单、状态行与编辑冲突条的组件私有视觉。
+ *
+ * 职责：菜单遮罩/面板材质与图标块、状态徽标与选项、警告确认面板、编辑冲突提示条与
+ * 表单错误/原因文字色。菜单浮层的定位与夹取由页面布局承担。
+ *
+ * 边界：不承担菜单打开/关闭、状态迁移与保存逻辑；不重定义共享 `.btn`/`.chip`。
+ */
+
+@layer components {
+.menuScrim {
+  background: var(--scrim);
+}
+
+.menuPanel {
+  border-radius: 18px;
+}
+
+.menuTitle {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.menuItem {
+  border-radius: 12px;
+  color: var(--label);
+}
+
+.menuItem:disabled {
+  opacity: 0.45;
+}
+
+.menuItemDanger:not(:disabled) .menuLabel, .menuItemDanger:not(:disabled) .menuIcon {
+  color: var(--danger);
+}
+
+.menuIcon {
+  border-radius: 9px;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.menuLabel {
+  font: var(--t-caption);
+}
+
+.menuCaption {
+  font: var(--type-badge);
+  color: var(--label-3);
+}
+
+.menuCancel {
+  border-radius: 12px;
+  font: var(--type-table-header);
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.statusLabel {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.statusChip {
+  font-variant-numeric: tabular-nums;
+}
+
+.statusReason {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.statusOption {
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--label);
+}
+
+.statusOption:disabled {
+  opacity: 0.5;
+}
+
+.statusOptionLabel {
+  font: var(--t-caption);
+}
+
+.statusOptionCaption {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.statusEmpty {
+  font: var(--type-table-header);
+  color: var(--label-3);
+}
+
+.statusConfirm {
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--warning) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 30%, transparent);
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.conflictRoot {
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 32%, transparent);
+}
+
+.conflictHead {
+  color: var(--accent);
+}
+
+.conflictTitle {
+  font: var(--t-caption);
+}
+
+.conflictDetail {
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.conflictFields {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.conflictReloadOnly {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.editError {
+  font: var(--type-caption);
+  color: var(--danger);
+}
+
+.editReason {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.menuConfirmText {
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+}

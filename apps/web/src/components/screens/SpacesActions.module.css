@@ -1,0 +1,60 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：空间页可交互块（房间计数/模型入口、柜体快捷动作）。
+ *
+ */
+
+/* ---------- 房间分组标题行 ---------- */
+
+@layer components {
+.roomHeadActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.roomHeadCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--label-3);
+}
+
+.roomModel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 10px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ---------- 柜体卡快捷动作 ---------- */
+.cabinetActions {
+  display: flex;
+  gap: 4px;
+}
+
+.cabinetAction {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  border-radius: 10px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.cabinetAction:disabled {
+  opacity: 0.45;
+}
+}

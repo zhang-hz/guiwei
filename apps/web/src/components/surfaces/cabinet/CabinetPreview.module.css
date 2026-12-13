@@ -1,0 +1,27 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 柜体正视预览（纯 SVG）的私有视觉。
+ *
+ * 职责：基础尺寸与 SVG 文本字体自 `features/cabinet/definition.css` 原样迁移；
+ * 所在上下文（预览卡、模板卡）可各自决定紧凑尺寸，组件默认尺寸只作兜底。
+ *
+ * 边界：不计算格位/容量（结构来自共享定义），不承担布局；不导入 feature 模块。
+ */
+
+
+@layer components {
+.root {
+  width: 132px;
+  height: 150px;
+  flex: none;
+}
+
+.compact {
+  width: 70px;
+  height: 82px;
+}
+
+.root text {
+  font-family: var(--font-ui);
+}
+}

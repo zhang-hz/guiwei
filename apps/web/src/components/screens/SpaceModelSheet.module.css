@@ -1,0 +1,77 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：空间页「模型」说明面板（标题、能力缺口、出口动作与权限说明）。
+ *
+ */
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.glyph {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.title {
+  font: var(--t-subhead);
+  color: var(--label);
+}
+
+.subtitle {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.panelTitle {
+  font: var(--t-caption);
+  color: var(--label);
+}
+
+.caption {
+  margin: 0;
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+/* 两个出口按钮等宽：容器负责均分，按钮只消费共享 .btn 视觉。 */
+.sheetActions {
+  display: flex;
+  gap: 10px;
+}
+
+.sheetActions > :global(.btn) {
+  flex: 1;
+}
+
+.reason {
+  margin: 0;
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+}

@@ -1,0 +1,53 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "clothes",
+  "family": "soft.textile",
+  "displayName": "叠好的衣服",
+  "categoryHints": [
+    "衣物与配饰"
+  ],
+  "silhouette": {
+    "plan": "square",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "stack",
+  "requiredCues": [],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "三层软块内缩",
+      "geometric": "3 层 Box 逐层内缩并微转"
+    },
+    {
+      "id": "CU2",
+      "text": "顶部系带小块",
+      "geometric": "顶层中央的小深色块"
+    },
+    {
+      "id": "CU3",
+      "text": "圆润软边",
+      "geometric": "大 radius 的 Box 边角"
+    }
+  ],
+  "negative": [
+    "不是收纳盒",
+    "不是书本"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.9,
+      1
+    ],
+    "minThicknessCm": 0.3
+  },
+  "componentHints": [
+    "Box"
+  ],
+  "fewShotRefs": [
+    "books",
+    "bag"
+  ]
+}

@@ -1,0 +1,36 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 账号页布局与页面作用域对比度覆盖。
+ *
+ * 只负责页面级排布与「本页底色所需的可读性修正」：风险条/区块之间的节奏、
+ * 页面作用域内的语义色覆盖（accent 提升一档、次级文字有效不透明度提高）。
+ *
+ * 边界：不覆盖全局 token 与共享组件；不写字号/圆角/阴影体系。
+ * 关键不变量：
+ * - 账号页背景是暖色渐变，共享 `--accent`（#bc6034）在页面底上仅 3.33:1，
+ *   主按钮与强调文字在本页作用域内改用 `--accent-strong`（4.60:1 起）——
+ *   只改本页子树，不改全局视觉语言与其他页面；
+ * - 次级文字 `--label-2` 在页面底仅 4.26:1，本页用 `--account-muted`
+ *   （label 72% 不透明度，5.37:1 起）承接信息性说明。
+ */
+
+@layer pages {
+.account {
+  /* 页面作用域的可读性覆盖：色相不变、只提升一档。 */
+  --accent: var(--accent-strong);
+  --account-muted: color-mix(in srgb, var(--label) 72%, transparent);
+}
+
+/*
+ * 安全页的行内标题/说明必须完整可读（DR-X1）：设备名、登录方式、到期时间被省略号截断
+ * 会让用户无法判断该登出哪台设备。共享 `.list-row__*` 默认单行省略，本页作用域放开换行；
+ * 只影响账号页，不改变其他页面列表密度。
+ */
+.account .list-row__title,
+.account .list-row__caption {
+  white-space: normal;
+  overflow: visible;
+  /* 不再声明 text-overflow：overflow:visible 时省略号本就不生效，去掉避免被截断棘轮误计。 */
+  overflow-wrap: anywhere;
+}
+}

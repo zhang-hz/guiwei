@@ -1,0 +1,32 @@
+/* 层：components（已收层）｜owner：共享布局原语（SheetSection）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责 Sheet 区块标题与其内容的结构样式；标题→内容间距由内部 Stack 的 field 档提供，
+ * 区块之间间距由父级 Stack 决定，本 Module 不声明 margin。
+ */
+
+@layer components {
+.root {
+  min-width: 0;
+}
+
+.head {
+  min-width: 0;
+}
+
+.title {
+  font: var(--t-caption-2);
+  letter-spacing: 0.06em;
+  color: var(--label-3);
+  text-transform: uppercase;
+}
+
+.aside {
+  flex: none;
+  font: var(--t-caption-2);
+  color: var(--label-3);
+}
+
+.body {
+  min-width: 0;
+}
+}

@@ -1,0 +1,87 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品详情页组件私有视觉。
+ *
+ * 职责：详情标题字级、数量徽标、备注卡表面与文字、卡片内设置行分隔线，以及物品历史
+ * 流水块（`stock-log`，物品域共享钩子类）的表面与文字层级。
+ *
+ * 边界：不承担查询、收藏/移动/状态/删除逻辑；Hero 排版与页面留白在页面布局文件；
+ * 图集/型号/信息/库存视觉在各自组件 Module。
+ */
+
+@layer components {
+/* 卡片内设置行之间用分隔线（原物品详情页面对共享 CardSection 的上下文调整）。 */
+.itemBody :global(.card-section__body) > :global(.settings-row) + :global(.settings-row) {
+  border-top: 1px solid var(--separator);
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--type-page-title);
+  letter-spacing: var(--tracking-role-page-title);
+}
+
+.qty {
+  border-radius: var(--r-pill);
+  color: var(--label-2);
+  background: var(--surface-2);
+  font: var(--type-badge);
+  font-variant-numeric: tabular-nums;
+}
+
+.noteCard {
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--type-body);
+}
+
+/* 身份块元信息：字段标签与值同一行，值用正文级；来源/前缀用说明级。 */
+.metaItem {
+  color: var(--label);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.metaLabel {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.metaTags {
+  color: var(--label-3);
+}
+
+
+/* 物品历史流水：表面与文字层级（原 inventory.css 的共享视觉，按消费组件归位）。 */
+:global(.stock-log) {
+  margin-bottom: 8px;
+  padding: 6px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+:global(.stock-log__row) {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+:global(.stock-log__row) + :global(.stock-log__row) {
+  border-top: 1px solid var(--separator);
+}
+
+:global(.stock-log__body) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:global(.stock-log__title) {
+  font: var(--t-caption);
+  color: var(--label);
+}
+}

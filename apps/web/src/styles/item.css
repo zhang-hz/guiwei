@@ -1,0 +1,145 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品详情页页面布局。
+ *
+ * 职责：详情内容的分区堆叠节奏（展示：身份 → 位置 → 状态/库存 → 信息 → 标签/借还 → 历史；
+ * 管理：模型摘要 + 操作；危险组最后）、身份块盒模型、标题/数量/元信息行的对齐与间距。
+ * 视觉（颜色/字体/圆角/阴影）由组件 Module 与共享内容块承担；安全区、导航与
+ * 悬浮操作行由 ScreenScaffold + shell.css 承担，页面不写 env()、不写 position:fixed。
+ *
+ * 边界：不承担查询、写操作、状态派生；分区内容由 feature 组件提供。
+ */
+
+@layer pages {
+.item-screen[data-scaffold] .item-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+}
+
+.item-detail-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* 顶层分区：相邻分区固定 --section-gap（24）；各分区内部节奏由组件自己负责。 */
+.item-sections {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-sections > * {
+  margin-top: 0;
+}
+
+.item-sections > * + * {
+  margin-top: var(--section-gap);
+}
+
+/* 库存面板自带卡片表面与内边距：页面只负责它在流程中的位置。 */
+.item-screen[data-scaffold] .item-sections .inv-panel {
+  margin-top: 0;
+}
+
+/* ---- 身份块 ---- */
+.item-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.item-identity__media {
+  min-width: 0;
+}
+
+/* 主媒体槽：照片与 3D 模型共用同一位置，共享 Segmented 控件在槽下方一行。
+ * 切换只替换槽内内容，不产生第二套媒体版式；控件居中与槽同宽。 */
+.item-media {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.item-media__slot {
+  width: 100%;
+  min-width: 0;
+}
+
+.item-media__switch {
+  display: flex;
+  justify-content: center;
+}
+
+.item-identity__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding-inline: var(--sp-1);
+}
+
+.item-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.item-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-qty {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 2px var(--sp-2);
+}
+
+.item-identity__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+
+/* 收藏是状态切换：放在元信息行末端（拇指区），不与导航页面动作争位。 */
+.item-identity__meta > .btn:last-child {
+  margin-left: auto;
+}
+
+.item-identity__meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.item-identity__meta-label {
+  flex: none;
+}
+
+.item-identity__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* ---- 管理区：模型摘要与操作组放在展示内容之后，组内节奏由 Stack 原语提供。 ---- */
+/* CardSection 自带表面，此处只保证不溢出。 */
+.item-model-section {
+  min-width: 0;
+}
+
+/* 窄屏下分区间距保持 24；宽屏沿用脚手架的内容列上限。 */
+}

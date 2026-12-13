@@ -1,0 +1,249 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：添加物品相机阶段的取景壳层与不可用说明。
+ *
+ * 职责：相机/识别阶段共用的深色取景壳层（顶栏、四角取景框、快门、侧栏动作）与
+ * 真实视频画面、相机不可用/抓帧失败的状态说明。
+ * 边界：不持有相机状态机——状态与文案由 `CameraCapture`/`AddStages` 传入；
+ * 不覆盖共享 ItemPreview 内部视觉。
+ *
+ * 视觉只消费 token（颜色/字号/间距/圆角/阴影/模糊），不新增原始值。
+ */
+
+/* ---------- 取景壳层 ---------- */
+
+@layer components {
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--surface-immersive-ink);
+  background: var(--surface-camera-bg);
+  z-index: var(--z-local-5);
+}
+
+.stageBg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 60% at 50% 22%, rgba(255, 214, 160, 0.16), transparent 62%),
+    radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--clay) 14%, transparent), transparent 60%),
+    var(--surface-camera-bg);
+}
+
+.top {
+  position: relative;
+  z-index: var(--z-local-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+}
+
+.topTitle {
+  font: var(--t-subhead);
+  color: rgba(246, 239, 228, 0.85);
+  letter-spacing: 0.02em;
+}
+
+.camBtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--surface-immersive-ink);
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.frame {
+  position: relative;
+  z-index: var(--z-local-2);
+  flex: 1;
+  margin: 16px 26px;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(70% 55% at 50% 38%, rgba(255, 240, 214, 0.14), transparent 70%),
+    rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.target {
+  transform: translateY(-8px);
+  filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.45));
+}
+
+.corner {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(255, 240, 220, 0.85);
+}
+
+.cornerTl {
+  left: 18px;
+  top: 18px;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 12px 0 0 0;
+}
+
+.cornerTr {
+  right: 18px;
+  top: 18px;
+  border-left: 0;
+  border-bottom: 0;
+  border-radius: 0 12px 0 0;
+}
+
+.cornerBl {
+  left: 18px;
+  bottom: 18px;
+  border-right: 0;
+  border-top: 0;
+  border-radius: 0 0 0 12px;
+}
+
+.cornerBr {
+  right: 18px;
+  bottom: 18px;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 0 0 12px 0;
+}
+
+.frameHint {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: var(--type-table-header);
+  color: rgba(246, 239, 228, 0.72);
+}
+
+.controls {
+  position: relative;
+  z-index: var(--z-local-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 34px 34px;
+}
+
+.side {
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font: var(--t-caption-2);
+  color: rgba(246, 239, 228, 0.7);
+}
+
+.shutter {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 246, 232, 0.85);
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+
+.shutterInner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--surface-immersive-ink);
+  transition: transform var(--dur-fast) var(--spring);
+}
+
+.shutter:active .shutterInner {
+  transform: scale(0.92);
+}
+
+.shutter:disabled {
+  opacity: 0.45;
+}
+
+/* ---------- 真实相机画面 ---------- */
+.liveVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  background: var(--surface-camera-bg);
+  transition: opacity var(--dur-base) ease;
+}
+
+.liveVideo[data-status="active"] {
+  opacity: 1;
+}
+
+/* 不可用说明叠在取景框内，但不遮挡顶栏/快门。 */
+.liveNote {
+  position: absolute;
+  inset: 18% 8%;
+  z-index: var(--z-content);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 20px;
+  text-align: center;
+  font: var(--type-table-header);
+  color: rgba(246, 239, 228, 0.78);
+  background: rgba(20, 17, 14, 0.66);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.liveActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.liveError {
+  position: absolute;
+  left: var(--sp-4);
+  right: var(--sp-4);
+  top: var(--sp-4);
+  z-index: var(--z-chrome);
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-align: center;
+  font: var(--type-table-header);
+  color: #ffd9d0;
+  background: rgba(80, 28, 22, 0.78);
+}
+
+/* 实际取景分辨率与对焦状态：让用户能判断「模糊」是设备/画面问题还是识别失败。 */
+.liveMeta {
+  position: absolute;
+  bottom: calc(var(--sp-8) + var(--sp-3) + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-content);
+  max-width: calc(100% - var(--sp-8));
+  padding: 3px 9px;
+  border-radius: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--t-tab);
+  color: rgba(246, 239, 228, 0.72);
+  background: rgba(20, 17, 14, 0.48);
+}
+}

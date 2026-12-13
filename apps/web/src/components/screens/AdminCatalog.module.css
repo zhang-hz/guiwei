@@ -1,0 +1,64 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台商品目录数据视图的页签只读标记、说明文字与商品对话框内容块。
+ *
+ * 职责：目录视图专属的页签只读标记、说明/提示文字、商品表单分区表面与分区标题。
+ * 边界：不写页签行与表单网格（在 `admin/styles/views/catalog.css`）；不覆盖共享
+ * `.chip`/`.form-field` 等 L1 控件外观。
+ * 依赖方向：components 层 Module 只消费 token；被 admin/views/catalog 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 目录作用域页签：只读标记 ---- */
+
+@layer components {
+.tabsReadonly {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+/* ---- 视图说明文字 ---- */
+.note {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  line-height: 1.7;
+}
+
+/* ---- 检查器提示与只读标记 ---- */
+.inspectorHint {
+  margin: var(--sp-2) 0 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+
+.inspectorReadonly {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* ---- 商品对话框：分区表面与标题 ---- */
+.formSection {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.sectionTitle {
+  font: var(--t-subhead);
+  font-weight: 600;
+}
+
+/* ---- 复选框行标签（布局在视图网格，字号/颜色在此） ---- */
+.checkLabel {
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.hint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+  line-height: 1.7;
+}
+}

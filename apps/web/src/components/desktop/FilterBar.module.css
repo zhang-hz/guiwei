@@ -1,0 +1,206 @@
+/* 层：components（已收层）｜owner：共享桌面组件（FilterBar）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：筛选栏的搜索框、下拉、生效筛选 chips、计数/同步提示与右侧动作插槽排布。
+ * 视觉只组合共享控件（`.btn`、`.chip`、输入外观）与全局 token；本文件不复制按钮/芯片外观，
+ * 也不定义视图级工具栏（`tools`/`actions` 插槽内容由视图提供）。
+ */
+
+
+@layer components {
+.root {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.searchWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--control-h);
+  min-width: 260px;
+  max-width: 420px;
+  padding: 0 var(--control-pad-x);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  color: var(--label-3);
+}
+
+.search:hover {
+  box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 2px var(--accent-soft);
+}
+
+.searchIcon {
+  flex: none;
+  color: var(--label-3);
+}
+
+.searchInput {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: var(--t-control);
+}
+
+.searchInput::placeholder {
+  color: var(--label-4);
+}
+
+.searchInput:focus-visible {
+  outline: none;
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--label-3);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+  white-space: nowrap;
+}
+
+.select {
+  height: var(--control-h);
+  max-width: 220px;
+  padding: 0 calc(var(--control-pad-x) + 18px) 0 var(--control-pad-x);
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--label);
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1.5 5 5.5 9 1.5' fill='none' stroke='%23887a66' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  font: var(--t-control);
+  appearance: none;
+  cursor: pointer;
+}
+
+.select:hover {
+  box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.select:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 2px var(--accent-soft);
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 筛选 chip 与共享 chip 同高同字级；只在水平内边距上收紧，不另造小号文字。 */
+.chip {
+  height: 32px;
+  padding: 0 11px;
+  font: var(--type-chip);
+  letter-spacing: var(--tracking-role-chip);
+}
+
+/* 行内直接子按钮（清除筛选）不参与收缩；按钮外观由共享 Button 提供，这里只定布局。 */
+.row > :global(.btn) {
+  flex: none;
+}
+
+.spacer {
+  flex: 1 1 auto;
+  min-width: 8px;
+}
+
+.syncing {
+  color: var(--label-3);
+  font: var(--t-caption);
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--label-2);
+  font: var(--t-caption);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* 筛选控件多到换行时，主操作仍靠右对齐，不落到下一行左侧形成第二套起点。 */
+  margin-left: auto;
+}
+
+/* ---- 生效筛选（可移除 chips） ----
+ * 第二行只展示「已经作用于查询」的条件，每个 chip 自带移除动作；全量清除仍只有
+ * 第一行的「清除筛选」一个入口。chip 外观复用共享 `.chip`，这里只定第二行排布、
+ * 移除图标与 hover/focus 反馈，不复制胶囊视觉。 */
+.activeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.activeChip {
+  gap: 6px;
+  color: var(--label);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.activeChip:hover {
+  background: color-mix(in oklab, var(--accent-soft) 55%, var(--surface-2));
+}
+
+.activeChip:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 2px var(--accent-soft);
+}
+
+.activeChipIcon {
+  flex: none;
+  color: var(--label-3);
+}
+
+.batch {
+  min-width: 0;
+}
+}

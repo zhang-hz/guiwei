@@ -1,0 +1,96 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：管理台成员视图（人员表单元、账号控件、邀请行、账号对话框表单与确认说明）。
+ *
+ * 职责：成员视图专属的说明文字、错误文字、头像中性底色、成员名/自己标记、用户名复制控件、
+ * 邀请分区标题与邀请行表面、表单标签与角色确认说明的视觉声明。
+ * 边界：不写视图级网格/列宽/间距（在 `admin/styles/views/members.css`）；不复刻共享按钮/
+ * 徽章/头像/输入控件外观；账号对话框的行为与校验留在视图与 `./model`。
+ * 依赖方向：components 层 Module 只消费 token；被 `admin/views/members/**` 直接组合。
+ * 级联位于 `@layer components` 层。
+ */
+
+/* ---- 说明与错误文字（普通管理视图，保留既有 14px 上下文角色） ---- */
+
+@layer components {
+.hint {
+  margin: 0;
+  font: var(--t-caption);
+  line-height: 1.6;
+  color: var(--label-3);
+}
+
+.errorText {
+  font: var(--t-footnote);
+  color: var(--danger);
+}
+
+/* ---- 成员行 ---- */
+.avatar {
+  font-size: var(--text-caption);
+}
+
+/* 账号目录不含成员派生色：用中性底色保持头像可读，不引入第二套配色规则。 */
+.avatarNeutral {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.memberName {
+  font-weight: 600;
+  color: var(--label);
+}
+
+.selfText {
+  font: var(--t-caption);
+  font-weight: 400;
+  color: var(--label-3);
+}
+
+/* 用户名是登录名而不是代码：普通字重与颜色，点击整块复制（命中区高度在视图布局）。 */
+.username {
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--label-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.username:hover {
+  color: var(--label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.username:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- 邀请记录 ---- */
+.sectionTitle {
+  font: var(--t-headline);
+  color: var(--label);
+}
+
+.invitationList {
+  list-style: none;
+}
+
+.invitationRow {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+/* ---- 邀请/确认对话框 ---- */
+.fieldLabel {
+  font: var(--t-caption);
+  color: var(--label-2);
+}
+
+.confirmLines {
+  font: var(--t-body);
+  line-height: 1.6;
+  color: var(--label-2);
+}
+}

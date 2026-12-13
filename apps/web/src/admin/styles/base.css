@@ -1,0 +1,558 @@
+/* 层：components（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台基础样式：根表面与上下文排版、内联控件、触控目标、状态视觉原语、
+   加载骨架、滚动条、视图骨架容器与紧凑只读表格基类。
+   -------------------------------------------------------------------------
+   说明：全局 token / 重置 / 按钮 / 徽标 / 分段控件由根入口 main.tsx 引入的
+   styles/{tokens,base,components}.css 提供；管理台命名空间 token（--adm-*）、
+   暖瓷色板与密度档唯一来源是 admin/app/tokens.css，本文件只消费变量。
+   `.adm-console` 根容器规则唯一归属本文件（根网格/根表面/14px 上下文排版）；
+   子区域布局在 admin/styles/shell.css，侧栏内部在 sidebar.css，
+   视图共享视觉原语在 primitives.css；视图 CSS（views/*）只写布局与列宽。
+   ========================================================================= */
+
+/*
+ * 同一工具行内联控件：页签 chip 与操作按钮共享高度、左右内边距与字号基准，
+ * 避免「按钮大小不一」；强调差异只通过颜色/字重表达，不通过尺寸。
+ * 使用方式：容器加 .adm-inline-controls，子元素为 .chip 或 .btn。
+ */
+
+@layer components {
+.adm-inline-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.adm-inline-controls > .chip,
+.adm-inline-controls > .btn {
+  height: var(--adm-inline-control-h);
+  padding-inline: 16px;
+}
+
+.adm-inline-controls > .chip {
+  font-weight: 500;
+  font-size: var(--text-control);
+  line-height: 16px;
+  letter-spacing: var(--tracking-role-control-text);
+}
+
+/* ---- 管理台触控目标（HIG ≥44pt） ----
+   侧栏项 34pt、面包屑 16pt、退出 26pt 保持视觉密度；用居中伪元素把命中区补到 44pt。
+   与客户端 layout-invariants.css 同一约束：页面/视图不得再各自补 padding 或伪元素。 */
+:where(.adm-nav__item, .adm-account__exit, .adm-breadcrumb__link) {
+  position: relative;
+}
+
+:where(.adm-nav__item, .adm-account__exit, .adm-breadcrumb__link)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+/* ---- 桌面滚动条 ----
+   客户端全局隐藏滚动条；桌面工作台需要可见的滚动位置反馈，只在管理台内恢复。 */
+
+.adm-skeleton {
+  display: block;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--adm-skeleton-bg);
+  background-size: 240% 100%;
+  animation: adm-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.adm-skeleton--row {
+  height: 40px;
+}
+
+/* 表格/总览共用的骨架档：只改尺寸，不高亮/不换色。 */
+.adm-skeleton--line {
+  height: 12px;
+  width: 72%;
+  border-radius: 6px;
+}
+
+.adm-skeleton--value {
+  height: 24px;
+  width: 44%;
+  border-radius: 8px;
+}
+
+.adm-skeleton--block {
+  height: 132px;
+  border-radius: var(--r-sm);
+}
+
+@keyframes adm-skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+/* ---- 视图骨架容器（视图根由视图自己维护，这里只给通用布局类） ---- */
+.adm-view {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* 视图内标题行：标题/说明/视图级动作，与壳层标题行区分层级。 */
+.adm-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-5);
+  min-width: 0;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--adm-hairline);
+}
+
+.adm-view-head__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-view-head__title {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+.adm-view-head__caption {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.adm-view-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 面板：视图内分组容器（共享 .card 是卡片视觉，这里只做管理台内容密度）。 */
+.adm-panel {
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--surface);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-sm);
+}
+
+.adm-panel__title {
+  margin: 0 0 var(--sp-2);
+  color: var(--label);
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+/* ---- 物品编辑字段（编辑对话框 / Inspector 右栏共用） ---- */
+/* 双列节奏：左右两栏都按 24 的分组间距排列，标题、正文与分隔线由此对齐。 */
+.adm-item-dialog__col {
+  display: grid;
+  align-content: start;
+  gap: var(--form-group-gap);
+  min-width: 0;
+}
+
+/* <1280 抽屉：编辑表单排在只读档案之前，避免用户先滚过整段档案才能编辑。
+   Inspector 以 data-inspector-drawer 标记内容区形态，壳层只依赖该语义属性，
+   不依赖桌面组件内部类名。 */
+[data-inspector-drawer="1"] .adm-item-dialog__col--editor {
+  order: -1;
+}
+
+.adm-inspector-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--separator);
+}
+
+.adm-inspector-editor__title {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+.adm-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.adm-inspector-actions__secondary,
+.adm-inspector-actions__primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-inspector-actions__primary {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-skeleton {
+    animation: none;
+  }
+}
+
+/* ---------- 管理台状态视觉原语（L1） ----------
+   只读状态面板（运维中心等）共用：状态点/边条、色调表面与文字、描边盒、分隔线、
+   等宽数字与行高亮。视觉属性集中在本层，页面布局层（admin/styles/views/*.css）
+   只声明栅格与间距，避免每个视图复制状态色（CSS 所有权 CSS-01）。 */
+.adm-status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--label-3);
+}
+
+.adm-status-dot[data-tone="ok"] {
+  background: var(--success);
+}
+
+.adm-status-dot[data-tone="warn"] {
+  background: var(--warning);
+}
+
+.adm-status-dot[data-tone="danger"] {
+  background: var(--danger);
+}
+
+.adm-status-dot[data-tone="muted"] {
+  background: var(--label-3);
+}
+
+/* 结论条左侧状态边条：伪元素避免与 .card 的 box-shadow 争用。 */
+.adm-status-edge {
+  position: relative;
+}
+
+.adm-status-edge::before {
+  content: "";
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: var(--r-pill);
+  background: var(--separator-strong);
+}
+
+.adm-status-edge[data-tone="warn"]::before {
+  background: var(--warning);
+}
+
+.adm-status-edge[data-tone="danger"]::before {
+  background: var(--danger);
+}
+
+/* 色调表面：结果条/提示条的语义底色（不铺大面积，只做局部提示）。 */
+.adm-tone-surface {
+  background: var(--surface-2);
+}
+
+.adm-tone-surface[data-tone="ok"] {
+  background: color-mix(in oklab, var(--success) 12%, transparent);
+}
+
+.adm-tone-surface[data-tone="warn"] {
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+}
+
+.adm-tone-surface[data-tone="danger"] {
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+
+/* 色调文字：状态图标/复制反馈等；正文仍用 t-secondary/t-tertiary。 */
+.adm-tone-text[data-tone="ok"] {
+  color: var(--success);
+}
+
+.adm-tone-text[data-tone="warn"] {
+  color: var(--warning);
+}
+
+.adm-tone-text[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.adm-tone-text[data-tone="muted"] {
+  color: var(--label-3);
+}
+
+.adm-outline-box {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+}
+
+.adm-divider-top {
+  border-top: 1px solid var(--separator);
+}
+
+.adm-divider-bottom {
+  border-bottom: 1px solid var(--separator);
+}
+
+/* 代码内容块的共享表面；`<code>` 展示与 `<textarea>` 编辑共用命名。 */
+.adm-code-block {
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+}
+
+/* 代码输入框（发行物 JSON 预演等）：铺满面板宽度、等宽字体、仅垂直拉伸。
+   文本域默认按 `cols` 收缩为窄列；显式宽度与 box-sizing 是布局契约而不是单个视图的修饰。 */
+textarea.adm-code-block {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--control-h) * 4);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--t-caption);
+  font-family: var(--font-mono);
+  resize: vertical;
+}
+
+textarea.adm-code-block:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 代码输入面板：标签 / 文本域 / 操作行纵向栅格；文本域自动占满面板内容宽度。 */
+.adm-code-field {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.adm-code-field > .adm-hint {
+  display: block;
+}
+
+.adm-code-field > .adm-row-actions {
+  justify-content: flex-start;
+}
+
+.adm-value {
+  font: var(--type-value);
+}
+
+.adm-strong {
+  font-weight: 600;
+}
+
+.adm-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 无表面行/折叠按钮：清掉原生按钮外观，只保留布局与命中区。 */
+.adm-row-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 紧凑明细表格基类（Inspector 内的只读表格）：宽度与边框合并由共享层统一。 */
+/* 管理台紧凑明细表格基类（Inspector 内的只读 <table>，如运维详情）。
+   DataTable 组件使用自己的 Module；这个全局基类不再承担数据表网格，只保证
+   原生表格的宽度/边框合并与暖瓷表面。 */
+.adm-table {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 0 0 1px var(--separator);
+}
+
+.adm-hover-surface:hover {
+  background: var(--surface-2);
+}
+
+/* 终态操作在活动流短暂高亮：只做背景淡出，不闪烁/不位移。 */
+.adm-row-flash {
+  animation: adm-row-highlight 2.2s ease-out;
+}
+
+@keyframes adm-row-highlight {
+  0% {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-row-flash {
+    animation: none;
+  }
+}
+
+/* ---- 管理台根表面（`.adm-console` 唯一所有者）----
+   根网格、深色侧栏/暖瓷内容区取色、14px 上下文排版、根盒模型、选中态与滚动条
+   都在这里定义；子区域布局在 shell.css，侧栏内部在 sidebar.css。 */
+.adm-console {
+  /* --adm-* 尺寸/色板/滚动条 token 在 admin/app/tokens.css（tokens 层）；
+     这里只保留根容器的结构与上下文排版覆盖。 */
+
+  /* ---- 管理台上下文矩阵（8 级，桌面密集工作台） ----
+   * 自定义属性在 :root 声明时已解析，继承下来的是解析后的值；因此不能只覆盖
+   * --text-*，必须同时覆盖角色 token（--type-* / --t-*）本身，桌面密集工作台
+   * 才会真正按上下文矩阵缩放。矩阵与客户端同构：每级字号/行高/字重成对缩放，
+   * 不引入 10px 或 13/15px 中间档。
+   *
+   * 管理台八级：Display 24/32 700 · Page title 21/27 700 · Section/Dialog 16/22 600 ·
+   * Nav/Card 15/20 600 · Body/Value/Control 14/20 400–500 ·
+   * Label/Chip/Cell 12/17 500 · Caption 11/16 400 · Badge/Tab/Keycap 11/16 600。 */
+  --text-display: 24px;
+  --leading-display: 32px;
+  --text-display-wide: 24px;
+  --leading-display-wide: 32px;
+  --text-title-1: 21px;
+  --leading-title-1: 27px;
+  --text-title-2: 16px;
+  --leading-title-2: 22px;
+  --text-title-3: 16px;
+  --leading-title-3: 22px;
+  --text-headline: 15px;
+  --leading-headline: 20px;
+  --text-body: 14px;
+  --leading-body: 20px;
+  --text-control: 14px;
+  --leading-control: 20px;
+  --text-callout: 14px;
+  --leading-callout: 20px;
+  --text-subhead: 12px;
+  --leading-subhead: 17px;
+  --text-label: 12px;
+  --leading-label: 17px;
+  --text-footnote: 11px;
+  --leading-footnote: 16px;
+  --text-caption: 11px;
+  --leading-caption: 16px;
+  --text-badge: 11px;
+  --leading-badge: 16px;
+  --text-tab: 11px;
+  --leading-tab: 16px;
+
+  --t-display: 700 24px/32px var(--font-display);
+  --t-display-wide: 700 24px/32px var(--font-display);
+  --t-title-1: 700 21px/27px var(--font-display);
+  --t-title-2: 600 16px/22px var(--font-display);
+  --t-title-3: 600 16px/22px var(--font-display);
+  --t-headline: 600 15px/20px var(--font-ui);
+  --t-body: 400 14px/20px var(--font-ui);
+  --t-control: 400 14px/20px var(--font-ui);
+  --t-callout: 400 14px/20px var(--font-ui);
+  --t-subhead: 400 12px/17px var(--font-ui);
+  --t-label: 500 12px/17px var(--font-ui);
+  --t-footnote: 400 11px/16px var(--font-ui);
+  --t-caption: 400 11px/16px var(--font-ui);
+  --t-caption-2: 500 11px/16px var(--font-ui);
+  --t-badge: 600 11px/16px var(--font-ui);
+  --t-tab: 600 11px/16px var(--font-ui);
+
+  --type-display: 700 24px/32px var(--font-display);
+  --type-page-title: 700 21px/27px var(--font-display);
+  --type-nav-title: 600 15px/20px var(--font-ui);
+  --type-dialog-title: 600 16px/22px var(--font-display);
+  --type-section-title: 600 16px/22px var(--font-display);
+  --type-card-title: 600 15px/20px var(--font-ui);
+  --type-body: 400 14px/20px var(--font-ui);
+  --type-value: 500 14px/20px var(--font-ui);
+  --type-control-text: 400 14px/20px var(--font-ui);
+  --type-field-label: 500 12px/17px var(--font-ui);
+  --type-caption: 400 11px/16px var(--font-ui);
+  --type-table-header: 600 11px/16px var(--font-ui);
+  --type-table-cell: 500 12px/17px var(--font-ui);
+  --type-button: 600 14px/20px var(--font-ui);
+  --type-chip: 500 12px/17px var(--font-ui);
+  --type-badge: 600 11px/16px var(--font-ui);
+  --type-tab: 600 11px/16px var(--font-ui);
+
+  /* 根网格：侧栏 / 主区 / Inspector 三列；子区域布局在 shell.css。 */
+  display: grid;
+  grid-template-columns: var(--adm-sidebar-w) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
+  height: var(--app-h);
+  overflow: hidden;
+  background: var(--adm-content-bg);
+  color: var(--label);
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+
+.adm-console *,
+.adm-console *::before,
+.adm-console *::after {
+  box-sizing: border-box;
+}
+
+.adm-console ::selection {
+  background: var(--accent-soft);
+}
+
+/* ---- 管理台滚动条：唯一纵向滚动根（`.adm-content[data-scroll-root]`）----
+   浮层内部的滚动条由各自组件 Module 定义（Inspector/Dialog/DataTable），命令面板在
+   styles/desktop.css；壳层只负责内容区滚动根，不用后代选择器点名组件内部类。 */
+.adm-console [data-scroll-root] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--adm-scrollbar-color) transparent;
+}
+
+.adm-console [data-scroll-root]::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.adm-console [data-scroll-root]::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--adm-scrollbar-thumb) padding-box;
+}
+
+.adm-console [data-scroll-root]::-webkit-scrollbar-thumb:hover {
+  background: var(--adm-scrollbar-thumb-hover) padding-box;
+}
+}

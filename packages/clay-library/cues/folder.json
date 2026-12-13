@@ -1,0 +1,56 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "folder",
+  "family": "flat.paper",
+  "displayName": "文件夹",
+  "categoryHints": [
+    "文具与办公"
+  ],
+  "silhouette": {
+    "plan": "flat",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "label"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "封套整幅薄板",
+      "geometric": "整尺圆角薄 Box 封套"
+    },
+    {
+      "id": "CU2",
+      "text": "paper 内页",
+      "geometric": "略小的 paper 色薄块"
+    },
+    {
+      "id": "CU3",
+      "text": "顶部标签片+正面扣",
+      "geometric": "顶部小标签 Box 与正面深色小扣"
+    }
+  ],
+  "negative": [
+    "不是书",
+    "不是厚档案盒"
+  ],
+  "proportion": {
+    "minThicknessCm": 0.5,
+    "bodyHeightRatio": [
+      0.85,
+      1
+    ]
+  },
+  "componentHints": [
+    "Box"
+  ],
+  "fewShotRefs": [
+    "book",
+    "passport"
+  ]
+}

@@ -1,0 +1,363 @@
+/* 层：components（已收层）｜owner：共享桌面组件（DataTable）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：表格网格/粘性表头/行与单元格/选择列/排序头/空态容器/分页条。
+ * 行高与列宽由 `--adm-*` token 与行内 `--adm-table-cols` / `--adm-table-min-w` 提供，
+ * 视图只通过列定义与 `rowClassName` 扩展，不再写 `.adm-table__*` 全局覆盖。
+ * 共享 `.adm-skeleton` / `.btn` / `.chip` 外观不在此定义。
+ */
+
+/* 行高只由密度决定：显式 data-density 优先，否则跟随 html[data-admin-density]。 */
+
+@layer components {
+.root {
+  --adm-table-row-h: var(--adm-row-h);
+  --adm-table-head-row-h: var(--adm-table-head-h);
+  position: relative;
+  display: grid;
+  min-width: 0;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 0 0 1px var(--separator);
+}
+
+.root[data-density="compact"] {
+  --adm-table-row-h: 36px;
+  --adm-table-head-row-h: 32px;
+}
+
+.root[data-density="standard"] {
+  --adm-table-row-h: 44px;
+  --adm-table-head-row-h: 36px;
+}
+
+.root[data-density="comfortable"] {
+  --adm-table-row-h: 52px;
+  --adm-table-head-row-h: 40px;
+}
+
+/* 表头：吸附在唯一纵向滚动根上；自身裁剪横向溢出，内部网格跟随表体平移。 */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-local-5);
+  overflow: hidden;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: var(--surface-2);
+  box-shadow: inset 0 -1px 0 var(--separator);
+}
+
+.headInner {
+  will-change: transform;
+}
+
+.grid {
+  min-width: var(--adm-table-min-w, 720px);
+}
+
+.body {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* 细滚动条：管理台滚动条视觉的唯一来源是管理台 token。 */
+  scrollbar-width: thin;
+  scrollbar-color: var(--adm-scrollbar-color) transparent;
+}
+
+.body::-webkit-scrollbar {
+  height: 10px;
+}
+
+.body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--adm-scrollbar-thumb) padding-box;
+}
+
+/* 行与单元格：每行独立 grid，模板来自根节点变量，保证表头/表体列对齐。 */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--adm-table-cols);
+  align-items: center;
+  min-height: var(--adm-table-row-h);
+  box-shadow: inset 0 -1px 0 var(--separator);
+}
+
+.row:last-child {
+  box-shadow: none;
+}
+
+.rowHead {
+  min-height: var(--adm-table-head-row-h);
+  box-shadow: none;
+}
+
+.row:not(.rowHead):hover {
+  background: var(--adm-row-hover);
+}
+
+.row[data-selected="1"] {
+  background: var(--accent-soft);
+}
+
+.row[data-active="1"] {
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
+}
+
+.row[data-active="1"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: var(--accent);
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--adm-cell-pad-x);
+  overflow: hidden;
+  color: var(--label);
+  font: var(--type-table-cell);
+  letter-spacing: var(--tracking-role-table-cell);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell > * {
+  min-width: 0;
+}
+
+.cell:first-child {
+  padding-left: 16px;
+}
+
+.cell:last-child {
+  padding-right: 16px;
+}
+
+.cellRight {
+  justify-content: flex-end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellCenter {
+  justify-content: center;
+  text-align: center;
+}
+
+.cellHead {
+  color: var(--label-3);
+  font: var(--type-table-header);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-role-table-header);
+}
+
+/* 行标题列：tone 由列定义提供，组件只给三种语义色与标题字重，不引入业务类名。 */
+.cellTitle {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.cellTitle[data-title-tone="primary"] {
+  color: var(--accent);
+}
+
+.cellTitle[data-title-tone="danger"] {
+  color: var(--danger);
+}
+
+.cellCheck {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.checkHit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.check {
+  /* 全局控件 reset 把 checkbox 的 appearance 清成 none；表格选择列恢复原生勾选框，
+     否则行选中完全不可见（只剩键盘 Space 可选）。尺寸与强调色仍由本文件控制。 */
+  -webkit-appearance: auto;
+  appearance: auto;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort:hover,
+.sort[data-active="1"] {
+  color: var(--label);
+}
+
+.sortGlyph {
+  flex: none;
+  color: var(--label-4);
+}
+
+.rowSkeleton .cell {
+  height: 100%;
+}
+
+/* 活跃行标记：视觉隐藏的 E2E/无障碍锚点，不参与网格布局。 */
+.activeMarker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  min-height: 220px;
+  padding: 12px 20px;
+}
+
+.footer {
+  border-top: 1px solid var(--separator);
+}
+
+/* ---- 分页 ---- */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+}
+
+.pagerInfo {
+  color: var(--label-2);
+  font: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagerInfo b {
+  color: var(--label);
+  font-weight: 600;
+}
+
+.pagerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- 固定右操作列 ----
+ * 行内动作列在横向滚动时始终可见：宽度由组件根节点 `--adm-table-pin-w` 注入，
+ * 表体单元格 sticky 在滚动容器右侧；表头是不可滚动的平移层，使用同宽覆盖层对齐，
+ * 因为被 transform 的表头内部无法 sticky。
+ */
+.cellPinned {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--surface);
+  box-shadow: inset 1px 0 0 var(--separator);
+}
+
+.row:hover .cellPinned {
+  background: var(--adm-row-hover);
+}
+
+.row[data-selected="1"] .cellPinned {
+  background: color-mix(in oklab, var(--accent-soft) 60%, var(--surface));
+}
+
+.row[data-active="1"] .cellPinned {
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
+}
+
+.pinnedHead {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: var(--adm-table-pin-w, 140px);
+  padding: 0 var(--adm-cell-pad-x);
+  overflow: hidden;
+  color: var(--label-2);
+  font: var(--type-table-header);
+  letter-spacing: var(--tracking-role-table-header);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--surface-2);
+  box-shadow: inset 1px 0 0 var(--separator);
+}
+
+/*
+ * 固定列真实表头：无横向溢出时它就在覆盖层正下方（两者完全重合，视觉上仍是一个表头）；
+ * 一旦表格需要容器内横滚，真实表头会随平移层出现在覆盖层之外，同屏出现两个「操作」。
+ * 此时隐藏真实表头的视觉，只保留覆盖层（视觉）与真实表头（无障碍树，覆盖层 aria-hidden）。
+ */
+.root[data-overflowing="1"] .cellPinnedHead {
+  visibility: hidden;
+}
+
+/* 横向滚动提示：渐变从内容过渡到表面色，只在未滚到最右时出现，不拦截指针。 */
+.scrollHint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  height: 44px;
+  padding: 0 14px 8px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in oklab, var(--surface) 82%, transparent) 55%,
+    var(--surface) 100%
+  );
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .headInner {
+    transition: none;
+  }
+}
+}

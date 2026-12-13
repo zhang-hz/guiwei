@@ -1,0 +1,466 @@
+/* 层：tokens（已收层）｜owner：设计系统｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Design tokens · semantic（现有语义名，公共 API）
+   -------------------------------------------------------------------------
+   保留既有语义 token 名与含义（--surface/--label-2/--sp-4/--t-title-2/--z-sheet 等），值引用 primitives。
+        调用侧 4,600+ 处 var() 不感知拆分；主题只覆盖这里的语义名。
+        安全区 --safe-* / --screen-safe-* / --tabbar-bottom 必须声明在同一元素（:root,.app,.workspace）上，
+        覆盖 --safe-* 才能让 --screen-safe-* 重新求值。
+        依赖方向：只引用 primitives（以及少量既有的语义别名，如 --page-gutter）。
+   ========================================================================= */
+
+@layer tokens {
+  :root {
+  /* ---- Typography ---- */
+  /*
+     * 品牌字体：自托管 Noto Sans SC 可变字体（OFL-1.1），`@font-face` 与三层受控加载在
+     * `styles/fonts.css` 生成维护（core 首屏 preload / ui 产品文案按需 / ext 常用字 optional）。
+     * 这里只声明消费顺序：品牌族打头，其后是平台回退栈——未覆盖的生僻字、emoji 与等宽场景
+     * 回退系统字体，这是显式边界，不追求全字库统一。
+     */
+  --font-ui: var(--p-font-ui);
+  --font-display: var(--p-font-display);
+  --font-mono: var(--p-font-mono);
+  --font-number: var(--p-font-number);
+  /*
+     * 八级字号阶梯（客户端上下文）：
+     *   display 28 > page-title 24 > section/dialog 18 > nav/card 17 >
+     *   body/value/control 16 > label/chip/cell 14 > caption 12 > badge/tab/keycap 12。
+     * 前七级是七个字号档；badge/tab/keycap 与 caption 同字号、更紧行高与更高字重。
+     * 旧名 title-2 / callout / subhead / footnote / display-wide 是兼容别名，
+     * 值统一指向对应级别，不再产生第二套字号。
+     */
+  --text-display: var(--p-fs-28);
+  --leading-display: var(--p-lh-34);
+  --text-display-wide: var(--p-fs-28);
+  --leading-display-wide: var(--p-lh-34);
+  --text-title-1: var(--p-fs-24);
+  --leading-title-1: var(--p-lh-30);
+  --text-title-2: var(--p-fs-18);
+  --leading-title-2: var(--p-lh-24);
+  --text-title-3: var(--p-fs-18);
+  --leading-title-3: var(--p-lh-24);
+  --text-headline: var(--p-fs-17);
+  --leading-headline: var(--p-lh-22);
+  --text-body: var(--p-fs-16);
+  --leading-body: var(--p-lh-23);
+  --text-control: var(--p-fs-16);
+  --leading-control: var(--p-lh-23);
+  --text-callout: var(--p-fs-16);
+  --leading-callout: var(--p-lh-23);
+  --text-subhead: var(--p-fs-14);
+  --leading-subhead: var(--p-lh-19);
+  --text-label: var(--p-fs-14);
+  --leading-label: var(--p-lh-19);
+  --text-footnote: var(--p-fs-12);
+  --leading-footnote: var(--p-lh-16);
+  --text-caption: var(--p-fs-12);
+  --leading-caption: var(--p-lh-16);
+  --text-badge: var(--p-fs-12);
+  --leading-badge: var(--p-lh-14);
+  --text-tab: var(--p-fs-12);
+  --leading-tab: var(--p-lh-14);
+  /*
+     * 字距：字号越大越收紧（负值），小字略放开以保证中文/数字可读性。
+     * 单独成对而不是塞进 font 简写：CSS 的 font 简写会重置 letter-spacing，
+     * 因此语义类必须同时消费 --tracking-*，页面不得各写 em 值。
+     * 兼容别名（title-2/callout/subhead/footnote）指向对应级别的字距。
+     */
+  --tracking-display: var(--p-ls-display);
+  --tracking-title-1: var(--p-ls-title-1);
+  --tracking-title-2: var(--p-ls-title-3);
+  --tracking-title-3: var(--p-ls-title-3);
+  --tracking-headline: var(--p-ls-headline);
+  --tracking-body: var(--p-ls-body);
+  --tracking-control: var(--p-ls-control);
+  --tracking-callout: var(--p-ls-body);
+  --tracking-subhead: var(--p-ls-label);
+  --tracking-label: var(--p-ls-label);
+  --tracking-footnote: var(--p-ls-caption);
+  --tracking-caption: var(--p-ls-caption);
+  --tracking-badge: var(--p-ls-badge);
+  --tracking-tab: var(--p-ls-tab);
+  --weight-regular: var(--p-fw-400);
+  --weight-medium: var(--p-fw-500);
+  --weight-semibold: var(--p-fw-600);
+  --weight-bold: var(--p-fw-700);
+  --t-display: var(--weight-bold) var(--text-display)/var(--leading-display) var(--font-display);
+  --t-display-wide: var(--weight-bold) var(--text-display-wide)/var(--leading-display-wide) var(--font-display);
+  --t-title-1: var(--weight-bold) var(--text-title-1)/var(--leading-title-1) var(--font-display);
+  --t-title-2: var(--weight-semibold) var(--text-title-2)/var(--leading-title-2) var(--font-display);
+  --t-title-3: var(--weight-semibold) var(--text-title-3)/var(--leading-title-3) var(--font-display);
+  --t-headline: var(--weight-semibold) var(--text-headline)/var(--leading-headline) var(--font-ui);
+  --t-body: var(--weight-regular) var(--text-body)/var(--leading-body) var(--font-ui);
+  --t-control: var(--weight-regular) var(--text-control)/var(--leading-control) var(--font-ui);
+  --t-callout: var(--weight-regular) var(--text-callout)/var(--leading-callout) var(--font-ui);
+  --t-subhead: var(--weight-regular) var(--text-subhead)/var(--leading-subhead) var(--font-ui);
+  --t-label: var(--weight-medium) var(--text-label)/var(--leading-label) var(--font-ui);
+  --t-footnote: var(--weight-regular) var(--text-footnote)/var(--leading-footnote) var(--font-ui);
+  --t-caption: var(--weight-regular) var(--text-caption)/var(--leading-caption) var(--font-ui);
+  --t-caption-2: var(--weight-medium) var(--text-caption)/var(--leading-caption) var(--font-ui);
+  --t-badge: var(--weight-semibold) var(--text-badge)/var(--leading-badge) var(--font-ui);
+  --t-tab: var(--weight-semibold) var(--text-tab)/var(--leading-tab) var(--font-ui);
+  /* 兼容别名：旧页面继续使用 large-title 名称，值统一指向 display。 */
+  --t-large-title: var(--t-display);
+  /*
+     * 字体角色矩阵（唯一权威）：组件按「角色」消费，不按数值猜层级。
+     * 角色 = 字号/行高/字重/字距的成对组合；客户端与管理台共用同一矩阵，
+     * 管理台按上下文矩阵整体缩放（见 admin/styles/base.css 的 .adm-console 覆盖）。
+     * 详细使用位置、禁止场景见 docs/design/typography-and-controls.md。
+     */
+  --type-display: var(--t-display);
+  --type-page-title: var(--t-title-1);
+  --tracking-role-page-title: var(--tracking-title-1);
+  --type-nav-title: var(--t-headline);
+  --tracking-role-nav-title: var(--tracking-headline);
+  --type-dialog-title: var(--t-title-3);
+  --tracking-role-dialog-title: var(--tracking-title-3);
+  --type-section-title: var(--t-title-3);
+  --tracking-role-section-title: var(--tracking-title-3);
+  --type-card-title: var(--weight-semibold) var(--text-headline)/var(--leading-headline) var(--font-ui);
+  --tracking-role-card-title: var(--tracking-headline);
+  --type-field-label: var(--t-label);
+  --tracking-role-field-label: var(--tracking-label);
+  --type-control-text: var(--t-control);
+  --tracking-role-control-text: var(--tracking-control);
+  --type-body: var(--t-body);
+  --tracking-role-body: var(--tracking-body);
+  /* 只读值：字号与正文一致，字重提高一档，避免用颜色或缩小字号强调。 */
+  --type-value: var(--weight-medium) var(--text-body)/var(--leading-body) var(--font-ui);
+  --tracking-role-value: var(--tracking-body);
+  --type-caption: var(--t-caption);
+  --tracking-role-caption: var(--tracking-caption);
+  --type-table-header: var(--weight-semibold) var(--text-badge)/var(--leading-badge) var(--font-ui);
+  --tracking-role-table-header: var(--p-ls-role-table-header);
+  --type-table-cell: var(--weight-medium) var(--text-label)/var(--leading-label) var(--font-ui);
+  --tracking-role-table-cell: var(--tracking-label);
+  --type-button: var(--weight-semibold) var(--text-control)/var(--leading-control) var(--font-ui);
+  --tracking-role-button: var(--p-ls-role-button);
+  --type-chip: var(--weight-medium) var(--text-label)/var(--leading-label) var(--font-ui);
+  --tracking-role-chip: var(--tracking-label);
+  --type-badge: var(--t-badge);
+  --tracking-role-badge: var(--tracking-badge);
+  --type-tab: var(--t-tab);
+  --tracking-role-tab: var(--tracking-tab);
+  /* ---- Spacing / radius ---- */
+  --sp-1: var(--p-sp-4);
+  --sp-2: var(--p-sp-8);
+  --sp-3: var(--p-sp-12);
+  --sp-4: var(--p-sp-16);
+  --sp-5: var(--p-sp-20);
+  --sp-6: var(--p-sp-24);
+  --sp-7: var(--p-sp-28);
+  --sp-8: var(--p-sp-32);
+  --sp-10: var(--p-sp-40);
+  --sp-12: var(--p-sp-48);
+  /*
+     * HIG 语义间距（唯一来源）：
+     * - card-gap：同组卡片/同一区块内相邻卡片（12）；
+     * - section-gap：不同组/不同区块之间（24）；
+     * - list-gap：列表 group 内相邻行显式为 0，分隔线由行自身承担；
+     * - screen-bottom-gap：内容末端到 chrome / 安全区的最小呼吸（16）。
+     * 页面与组件只读这些 token，不再各写 10/14/18/28 的魔数。
+     */
+  --card-gap: var(--p-size-12);
+  --section-gap: var(--p-size-24);
+  /* 密度档：信息密集的列表/详情用它收紧组内与组间间距，不与默认档混用。 */
+  --card-gap-compact: var(--p-size-8);
+  --section-gap-compact: var(--p-size-16);
+  --list-gap: var(--p-size-0);
+  --screen-bottom-gap: var(--p-size-16);
+  --r-xs: var(--p-r-8);
+  --r-sm: var(--p-r-12);
+  --r-md: var(--p-r-16);
+  --r-lg: var(--p-r-22);
+  --r-xl: var(--p-r-28);
+  --r-2xl: var(--p-r-34);
+  --r-sheet: var(--p-r-36);
+  --r-pill: var(--p-r-999);
+  /* ---- Motion ----
+   * 只动画 transform/opacity，永不动画 backdrop-filter/阴影/布局属性。
+   * 五档时长的语义分工（组件只能选档，不写裸时长）：
+   *   instant 90ms 按压反馈 / 选中态切换；
+   *   fast   170ms 列表增删、行折叠、Tooltip、按钮过渡；
+   *   fade   220ms 淡入淡出、Toast/细条出现；
+   *   base   280ms Sheet/Dialog 进出场；
+   *   slow   420ms 整页/大表面转场。
+   * prefers-reduced-motion 与 ?still=1 由 utilities 层统一降级；JS 驱动的浮层
+   * 由 lib/motion 读取同一偏好后跳过位移。 */
+  --spring: var(--p-spring);
+  --ease-out: var(--p-ease-out);
+  --ease-in-out: var(--p-ease-in-out);
+  --dur-instant: var(--p-dur-90);
+  --dur-fast: var(--p-dur-170);
+  --dur-fade: var(--p-dur-220);
+  --dur-base: var(--p-dur-280);
+  --dur-slow: var(--p-dur-420);
+  /* ---- Layout ---- */
+  --status-h: var(--p-size-54);
+  /* @deprecated 旧壳层的「TabBar 总占位」；新壳层用 --tabbar-h + --tabbar-inset。迁移完成后删除。 */
+  --tab-h: var(--p-size-76);
+  --gutter: var(--p-size-20);
+  /* 页面左右留白的语义别名：脚手架与内容列只读这个 token。 */
+  --page-gutter: var(--gutter);
+  /*
+     * 沉浸表面：相机/取景页的壳层背景与系统顶部取色，三套主题下保持不变。
+     * 页面不再自己改 `.app-bg`，只通过 `ScreenScaffold.surface` 选择表面基调。
+     */
+  --surface-camera-bg: var(--p-surface-camera-bg);
+  --surface-scan-bg: var(--p-surface-scan-bg);
+  --surface-immersive-ink: var(--p-surface-immersive-ink);
+  /* ---- Layout system（壳层几何；页面只读取，不重复定义） ---- */
+  --app-h: var(--p-app-h);
+  --nav-h: var(--p-size-44);
+  /*
+     * 导航行高度只有一条全局契约：内容槽恒为 --nav-h（44pt，同时是返回圆钮直径、
+     * 三列网格的左右最小槽宽、标题+副标题两行的最大行高），上下各留 --nav-row-pad-y
+     * 的固定避让。所有 pushed 页共用同一行高，标题/副标题必须收在内容槽内，
+     * 不得把行撑高；页面不再有 regular/roomy 两套顶部基线。
+     * 上下避让只承担光学呼吸，不承担点击命中区：44pt 圆钮不因收紧行高而缩小。
+     */
+  --nav-row-pad-y: var(--sp-1);
+  --nav-row-h: calc(var(--nav-h) + 2 * var(--nav-row-pad-y));
+  /*
+     * 悬浮操作区（ActionDock）底边到安全区上缘的固定间距。壳层第 6 行承担安全区，
+     * 因此 dock 只负责视觉间距：胶囊底边落在 safe + 8，内容末端不被浮层遮挡。
+     */
+  --dock-gap: var(--sp-2);
+  --row-h: var(--p-size-52);
+  --control-h: var(--p-size-44);
+  --control-pad-x: var(--sp-3);
+  --control-radius: var(--r-sm);
+  /* 字段宽度：inline 用于行内短值；short 用于价格/条码等成对短字段。
+     * 252 = 520 右栏减去 16 行间距后的半列，双栏 Dialog 中恰好齐边，
+     * 宽对话框内也保持短字段不拉满整行。 */
+  --field-inline-w: var(--p-size-160);
+  --field-short-w: var(--p-size-252);
+  /* 表单节奏：标签到控件 8，同行字段 16，字段组之间 24。 */
+  --field-label-gap: var(--sp-2);
+  --form-row-gap: var(--sp-4);
+  --form-group-gap: var(--sp-6);
+  --touch-target: var(--p-size-44);
+  --button-h-hit: var(--touch-target);
+  --tabbar-h: var(--p-size-62);
+  --tabbar-inset: var(--sp-3);
+  /*
+     * TabBar 底边位置：安全区减去 4pt 抬升，但无安全区设备回退到 16pt。
+     * 因此 iPhone 上胶囊底边比旧公式（safe + 12）再下移 16pt，落在 Home 指示条
+     * 上方约 16pt；无安全区设备与左右 16pt 留白同心。公式定义在下方与 --safe-*
+     * 同一个选择器上，测试注入 --safe-bottom 时才会重新求值。
+     */
+  --tabbar-lift: var(--sp-1);
+  --tabbar-bottom-floor: var(--sp-4);
+  --fab-h: var(--p-size-50);
+  --fab-gap: var(--sp-3);
+  --chrome-h: var(--p-size-0);
+  --measure-read: var(--p-size-640);
+  --measure-form: var(--p-size-820);
+  --measure-page: var(--p-size-1120);
+  --measure-admin: var(--p-size-1440);
+  --sidebar-w: var(--p-size-266);
+  /*
+     * 层叠语义（唯一来源）：内容 → 壳层 chrome → 导航 → TabBar → FAB → HUD →
+     * 遮罩 → Sheet → 轻提示 → 更新提示 → 系统层 → 仅开发预览。
+     * 功能层不得写裸数字：新增一层在这里加 token，页面与组件只读取。
+     * 数值是历史层叠顺序的固化，不按「越大越新」重排，避免迁移中互换层级。
+     */
+  --z-content: var(--p-z-content);
+  --z-chrome: var(--p-z-chrome);
+  --z-nav: var(--p-z-nav);
+  --z-tabbar: var(--p-z-tabbar);
+  --z-fab: var(--p-z-fab);
+  --z-hud: var(--p-z-hud);
+  --z-overlay: var(--p-z-overlay);
+  --z-sheet: var(--p-z-sheet);
+  --z-home-indicator: var(--p-z-home-indicator);
+  --z-toast: var(--p-z-toast);
+  --z-update: var(--p-z-update);
+  --z-system: var(--p-z-system);
+  --z-dev: var(--p-z-dev);
+  /* 组件/页面内部微层级（只在本组件堆叠上下文内比较，不用于跨组件层级）。 */
+  --z-local-neg: var(--p-z-local-neg);
+  --z-local-1: var(--p-z-local-1);
+  --z-local-2: var(--p-z-local-2);
+  --z-local-3: var(--p-z-local-3);
+  --z-local-4: var(--p-z-local-4);
+  --z-local-5: var(--p-z-local-5);
+  --z-local-10: var(--p-z-local-10);
+  --z-local-12: var(--p-z-local-12);
+  --z-local-24: var(--p-z-local-24);
+  --z-local-25: var(--p-z-local-25);
+  --z-local-39: var(--p-z-local-39);
+  --z-local-40: var(--p-z-local-40);
+  --z-local-60: var(--p-z-local-60);
+  --z-local-80: var(--p-z-local-80);
+  --z-local-120: var(--p-z-local-120);
+  --z-local-hud: var(--p-z-local-hud);
+  /* ======================================================================
+       材质层（Liquid Glass 近似）
+       ----------------------------------------------------------------------
+       三档语义材质，一组数值源：
+         thin     细材质 —— 搜索栏、分段控件、HUD 内的次级表面
+         regular  标准材质 —— 导航按钮、TabBar、顶部标签栏、侧栏
+         thick    厚材质 —— Sheet、命令面板、对话框、Toast（需要承载正文）
+       只有色相（--glass-tint）随视觉方向变化；档位只改模糊/饱和/填充比例，
+       因此三套方向 × 三档强度共用同一份结构，页面不得再写自有模糊与透明度。
+       填充比例是百分比 token：`prefers-reduced-transparency` 与 data-glass
+       降级只覆写这些数值，不重写任何选择器。
+       ====================================================================== */
+  --glass-tint: var(--p-null-glass-tint);
+  --glass-blur-thin: var(--p-blur-16);
+  --glass-blur-regular: var(--p-blur-26);
+  --glass-blur-thick: var(--p-blur-34);
+  --glass-sat-thin: var(--p-sat-150);
+  --glass-sat-regular: var(--p-sat-175);
+  --glass-sat-thick: var(--p-sat-185);
+  --glass-bright: var(--p-glass-bright);
+  --glass-fill-thin-1: var(--p-fill-56);
+  --glass-fill-thin-2: var(--p-fill-40);
+  --glass-fill-regular-1: var(--p-fill-72);
+  --glass-fill-regular-2: var(--p-fill-52);
+  --glass-fill-thick-1: var(--p-fill-94);
+  --glass-fill-thick-2: var(--p-fill-86);
+  /* 当前档位（由 .glass--thin/regular/thick 覆写；未加类时即 standard） */
+  --glass-blur: var(--glass-blur-regular);
+  --glass-sat: var(--glass-sat-regular);
+  --glass-fill-1: var(--glass-fill-regular-1);
+  --glass-fill-2: var(--glass-fill-regular-2);
+  /* 受光/厚度/噪点/投影：跨方向共享结构，仅取色随方向变化。 */
+  --glass-specular: var(--p-null-glass-specular);
+  --glass-rim: var(--p-null-glass-rim);
+  --glass-edge-dark: var(--p-null-glass-edge-dark);
+  --glass-noise: var(--p-pt-glass-noise);
+  --glass-drop-1: var(--p-null-glass-drop-1);
+  --glass-drop-2: var(--p-null-glass-drop-2);
+  /* 玻璃层内被选中的实心块（分段控件、Tab 胶囊）：内容色 + 极轻透明，保证文字可读。 */
+  --material-select-1: var(--p-fill-88);
+  --material-select-2: var(--p-fill-72);
+  /* 遮罩：功能层浮起时压暗背景；不使用实色，避免与玻璃叠加成塑料灰。 */
+  --scrim: var(--p-null-scrim);
+  --scrim-strong: var(--p-null-scrim-strong);
+  /* 遮罩自身的轻微模糊：只用于「模态压住整页」的场景，不随材质档位变化。 */
+  --scrim-blur: var(--p-blur-3);
+  /* ---- Porcelain palette ---- */
+  --bg-0: var(--p-null-bg-0);
+  --bg-1: var(--p-null-bg-1);
+  --bg-gradient: var(--p-null-bg-gradient);
+  --bg-tint: var(--p-null-bg-tint);
+  /*
+   * 页面外底色（under-page）：系统绘制在页面之外的颜色来源。
+   * 消费方三处且同源：根节点背景、`theme-color` meta、壳层顶部取色元素
+   * （iOS 26+ 主屏 Web App 的系统顶部取色，见 app/shell/TopEdgeColorSource.tsx）。
+   * 因此它必须随当前页面表面（data-surface）与主题（data-mood）变化，
+   * 不能固定为某个页面背景值。默认值 = 亮色纸面渐变顶边色。
+   */
+  --surface-underpage: var(--p-null-bg-edge);
+  --surface: var(--p-null-glass-tint);
+  --surface-2: var(--p-null-surface-2);
+  --surface-3: var(--p-null-surface-3);
+  --label: var(--p-null-label);
+  --label-2: var(--p-null-label-2);
+  /* 三级文字：54% 在 --surface 上约 3.7:1；46% 只有 2.9:1，低于可读下限。 */
+  --label-3: var(--p-null-label-3);
+  --label-4: var(--p-null-label-4);
+  --separator: var(--p-null-separator);
+  --separator-strong: var(--p-null-separator-strong);
+  /* 控件边界：separator 叠加在 --surface 上正好等于页面底色（约 233,229,223），
+     * 1px 描边与背景同色 → 输入框/选择器看不见边界、看起来像只读文本。控件必须有
+     * 比背景更深的边界 token；hover 再加深一档，焦点仍交给 accent 环。 */
+  --field-border: var(--p-null-field-border);
+  --field-border-hover: var(--p-null-field-border-hover);
+  --accent: var(--p-null-accent);
+  --accent-strong: var(--p-null-accent-strong);
+  --accent-soft: var(--p-null-accent-soft);
+  --accent-on: var(--p-null-accent-on);
+  --link: var(--p-null-link);
+  /* 标签纸面不变量：纸恒纯白、码恒纯黑（三主题同值，只用于纸面内）。 */
+  --label-paper: #ffffff;
+  --label-ink: #000000;
+  --success: var(--p-null-success);
+  --warning: var(--p-null-warning);
+  --danger: var(--p-null-danger);
+  --shadow-sm: var(--p-null-shadow-sm);
+  --shadow-md: var(--p-null-shadow-md);
+  --shadow-lg: var(--p-null-shadow-lg);
+  --card-tint: var(--p-null-card-tint);
+  --sage: var(--p-sage);
+  --ochre: var(--p-ochre);
+  --slate: var(--p-slate);
+  --clay: var(--p-clay);
+  /* ---- 文字/表面补充（语义唯一来源） ----
+     * 实底、深色玻璃与相机/木作材质上的文字不能用暖瓷正文色，必须使用显式前景 token；
+     * 材质插画色（木作）只表达物理材质，不参与主题色相替换。 */
+  --label-on-solid: var(--p-label-on-solid);
+  --label-on-warm: var(--p-label-on-warm);
+  --overlay-ink: var(--p-overlay-ink);
+  --device-frame: var(--p-device-frame);
+  --device-island: var(--p-device-island);
+  /* ---- 沉浸取景（相机/扫码）材质 ----
+     * 取景界面是暖黑底 + 琥珀光，颜色只属于该沉浸表面；页面消费这些 token，
+     * 不再各自写十六进制。 */
+  --camera-accent: var(--p-camera-accent);
+  --camera-ink-bright: var(--p-camera-ink-bright);
+  --camera-green: var(--p-camera-green);
+  --camera-red: var(--p-camera-red);
+  /* ---- 木作/柜体插画材质（柜体定义器、收纳盒定义器） ---- */
+  --wood-frame: var(--p-wood-frame);
+  --wood-edge: var(--p-wood-edge);
+  --wood-body: var(--p-wood-body);
+  --wood-handle: var(--p-wood-handle);
+  --wood-rod: var(--p-wood-rod);
+  --stage-bg: var(--p-null-stage-bg);
+  --stage-label: var(--p-stage-label);
+  /*
+   * 模型内容卡（ModelStage）舞台底色：暖纸 + 模型主色微光，与 Clay hero 画布背景同式。
+   * 3D canvas 与静态图 letterbox 共用它，切换视图时底色不跳变；内容卡不得消费
+   * 沉浸舞台的 --stage-bg（深色舞台只属于 /cabinets/:id 等沉浸表面）。
+   */
+  --model-stage-bg: radial-gradient(
+    72% 62% at 50% 24%,
+    color-mix(in oklab, var(--accent) 14%, var(--surface)),
+    color-mix(in oklab, var(--accent) 4%, var(--surface-2)) 74%
+  );
+  /* 3D scene palette (porcelain) */
+  --scene-platform: var(--p-null-scene-platform);
+  --scene-platform-edge: var(--p-null-scene-platform-edge);
+  --scene-cabinet: var(--p-null-scene-cabinet);
+  --scene-cabinet-front: var(--p-null-scene-cabinet-front);
+  --scene-cabinet-inner: var(--p-null-scene-cabinet-inner);
+  --scene-wood: var(--p-null-scene-wood);
+  --scene-wood-dark: var(--p-null-scene-wood-dark);
+  --scene-metal: var(--p-null-scene-metal);
+  --scene-shadow: var(--p-null-scene-shadow);
+  --scene-glow: var(--p-null-scene-glow);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  /*
+     * 顶栏光学留白：安全区之外再给固定呼吸，避免导航/页头直接贴住状态栏。
+     * 手机 4 / 平板 8 / 桌面 16（设备档在 shell 层覆写）；tab 页页头自身再留 8，
+     * 因此 tab 标题距安全区下缘为 gap + 8（手机 12 / 桌面 24）。
+     * 页面不得再写 padding-top 魔数，只读取 --screen-safe-top。
+     */
+  --screen-top-gap: var(--sp-1);
+  --screen-top-inset: calc(var(--safe-top) + var(--screen-top-gap));
+  --screen-safe-top: var(--screen-top-inset);
+  --screen-safe-bottom: var(--safe-bottom);
+  /* 与 --safe-* 同元素声明；消费方 .tabbar 从 .app 继承因此会随注入值重算。 */
+  --tabbar-bottom: max( calc(var(--safe-bottom) - var(--tabbar-lift)), var(--tabbar-bottom-floor) );
+  }
+
+  :root,
+  .app,
+  .workspace {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --screen-top-gap: var(--sp-1);
+    --screen-top-inset: calc(var(--safe-top) + var(--screen-top-gap));
+    --screen-safe-top: var(--screen-top-inset);
+    --screen-safe-bottom: var(--safe-bottom);
+    /* 与 --safe-* 同元素声明；消费方 .tabbar 从 .app 继承因此会随注入值重算。 */
+    --tabbar-bottom: max( calc(var(--safe-bottom) - var(--tabbar-lift)), var(--tabbar-bottom-floor) );
+  }
+}

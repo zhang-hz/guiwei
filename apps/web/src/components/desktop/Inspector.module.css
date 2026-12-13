@@ -1,0 +1,146 @@
+/* 层：components（已收层）｜owner：共享桌面组件（Inspector）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：右侧检视面板的头部/分区体/固定动作区，以及 <1280 的覆盖式抽屉几何。
+ * 挂载列（`[data-admin-inspector-slot]`）与常驻/抽屉断点由管理台壳层决定；本文件只负责
+ * 面板自身的表面、排版、滚动条与抽屉浮层行为，不定义管理台根网格或内容区留白。
+ */
+
+
+@layer components {
+.root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  height: 100%;
+  color: var(--label);
+  background: var(--surface);
+  border-left: 1px solid var(--separator);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+  border-bottom: 1px solid var(--separator);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--type-dialog-title);
+  letter-spacing: var(--tracking-role-dialog-title);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--label-4);
+  font: var(--weight-medium) var(--text-badge)/var(--leading-badge) var(--font-mono);
+  letter-spacing: var(--tracking-role-badge);
+}
+
+.subtitle {
+  margin: var(--sp-1) 0 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--form-group-gap);
+  min-height: 0;
+  padding: var(--sp-5) var(--sp-4) var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 细滚动条：管理台滚动条视觉的唯一来源是管理台 token（壳层不再用后代选择器点名组件内部）。 */
+  scrollbar-width: thin;
+  scrollbar-color: var(--adm-scrollbar-color) transparent;
+}
+
+.body::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--adm-scrollbar-thumb) padding-box;
+}
+
+.section {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+.sectionAside {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px calc(14px + var(--safe-bottom));
+  border-top: 1px solid var(--separator);
+  background: var(--surface);
+}
+
+/* 窄窗口（<1280）：Inspector 变为覆盖式抽屉；遮罩只在需要时渲染。 */
+.scrim {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .root {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: var(--z-local-2);
+    width: min(400px, 92vw);
+    box-shadow: var(--shadow-lg);
+    /* 挂载列在抽屉态是 pointer-events:none（让点击穿过空槽），面板与遮罩必须显式恢复。 */
+    pointer-events: auto;
+  }
+
+  .scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-local-1);
+    width: 100%;
+    height: 100%;
+    background: var(--scrim);
+    border: 0;
+    cursor: default;
+    pointer-events: auto;
+  }
+}
+}

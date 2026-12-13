@@ -1,0 +1,126 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 提醒中心组件私有视觉（筛选页签/导航动作/行内动作/离线与静音提示条）。
+ *
+ * 职责：提醒页的胶囊动作、状态/类型筛选页签、提示条与通知行内小动作的视觉；
+ * 页面布局（内容流、提醒规则列表、行结构排布）仍在 `features/notify/notify.css`。
+ *
+ * 边界：不覆盖共享 `.btn`/`.list-row`/`.reminder-row` 视觉；`notify-tab` /
+ * `notify-kind-tab` / `notify-action` 三个全局语义钩子保留在 DOM 上，44pt 命中区
+ * 仍由 L1 `styles/layout-invariants.css` 统一扩（Module 只负责外观）。
+ *
+ * 依赖方向：components 层 Module 只消费 token，不导入 feature/screens/数据层；
+ * 级联位于 `@layer components` 层。
+ */
+
+/* 导航行动作：全部已读（accent 软底胶囊）。 */
+
+@layer components {
+.markAll {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: var(--t-caption);
+}
+
+.markAll:disabled {
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+/* 导航行动作：提醒偏好入口。 */
+.preferencesButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 17px;
+  color: var(--label-2);
+  background: var(--surface-2);
+  font: var(--t-caption);
+}
+
+/* 状态筛选页签组（全部/未读）。 */
+.tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  justify-self: start;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.tab {
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 11px;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--label);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 类型筛选 chip 组（低库存/临期/系统…）。 */
+.kindTab {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--separator);
+  border-radius: 13px;
+  color: var(--label-2);
+  background: transparent;
+  font: var(--t-caption);
+}
+
+.kindTab[aria-selected="true"] {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+}
+
+/* 离线/静音提示条。 */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: var(--card-tint);
+  font: var(--t-caption);
+}
+
+/* 通知行内动作：查看/已读/忽略（小胶囊，命中区由 L1 扩）。 */
+.action {
+  min-width: 48px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: var(--t-caption);
+}
+
+.actionMuted {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.action:disabled {
+  opacity: 0.55;
+}
+
+/* 提示条内的文字动作（管理偏好/重新加载）。 */
+.linkBtn {
+  margin-left: auto;
+  color: var(--accent);
+  font: var(--t-caption);
+}
+}

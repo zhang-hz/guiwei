@@ -1,0 +1,19 @@
+{
+  // API 测试基座的独立类型检查配置：
+  // tests/ 目前不在根 tsconfig 解决方案内（属工程门禁补齐范围），这里用 Bundler 解析
+  // 模拟 Vitest 的运行期解析方式，对本目录的测试辅助做严格类型检查，避免未纳入根门禁期间类型腐化。
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"]
+  },
+  "include": ["helpers/**/*.ts", "security/**/*.ts", "unit/**/*.ts"]
+}

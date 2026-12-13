@@ -1,0 +1,186 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品详情模型相关组件的私有视觉：主媒体 3D、只读模型摘要、模型管理 Sheet、模型选择器。
+ *
+ * 职责：模型舞台/预览图的材质与圆角、状态徽标与占位/失败态、摘要颜色点、
+ * 颜色与缩放滑杆行的标签值、模型选择行与当前模型标记、预览确认块的文字与底色。
+ *
+ * 边界：不承担模型生成/绑定逻辑，不定义 3D 场景与画布（见 features/clay 的 ClayScene）；
+ * 布局（比例、浮标定位、行间距）在 `features/item/model-panel.css`；
+ * `.model-swatch` 是共享色板控件（L1），组件只用后代选择器调整禁用态。
+ */
+
+@layer components {
+.panelRoot {
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.panelTitle {
+  font: var(--t-title-3);
+}
+
+.panelStatus {
+  border-radius: 9px;
+  font: var(--type-badge);
+  line-height: 1;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.panelStatus[data-tone="accent"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.panelStatus[data-tone="danger"] {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+}
+
+.panelNote {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.panelStage {
+  /* 与照片图集同一媒体卡圆角：主媒体槽内照片/3D 切换时媒体框外观一致。 */
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.panelStage :global(.item-preview) {
+  background: transparent;
+}
+
+.panelPlaceholder {
+  border-radius: 9px;
+  font: var(--type-badge);
+  line-height: 1;
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+}
+
+
+.panelRecommendImage {
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.panelFailed {
+  color: var(--label-2);
+  font: var(--type-table-header);
+}
+
+.panelReason {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.panelError {
+  font: var(--type-caption);
+  color: var(--danger);
+}
+
+.panelControls {
+  border-top: 1px solid var(--separator);
+}
+
+.panelLabel {
+  font: var(--type-field-label);
+  color: var(--label-2);
+}
+
+.panelSwatches :global(.model-swatch):disabled {
+  opacity: 0.5;
+}
+
+.panelDivider {
+  background: var(--separator);
+}
+
+.panelValue {
+  font: var(--type-value);
+  line-height: 1;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pickerHint {
+  font: var(--type-caption);
+  color: var(--label-2);
+}
+
+.pickerRow {
+  border-radius: 14px;
+  color: var(--label);
+  background: var(--surface-2);
+}
+
+.pickerRow.isSelected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.pickerThumb {
+  border-radius: 11px;
+  color: var(--label-3);
+  background: var(--surface);
+}
+
+.pickerName {
+  font: var(--type-table-cell);
+}
+
+.pickerCurrent {
+  border-radius: 7px;
+  font: var(--type-badge);
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pickerFacts {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.pickerEmpty {
+  font: var(--type-caption);
+  color: var(--label-2);
+}
+
+.pickerPreview {
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.pickerPreviewTitle {
+  font: var(--type-field-label);
+  color: var(--label-2);
+}
+
+.pickerPreviewName {
+  font: var(--type-body);
+}
+
+.pickerReason {
+  font: var(--type-caption);
+  color: var(--label-3);
+}
+
+.pickerError {
+  font: var(--type-caption);
+  color: var(--danger);
+}
+
+
+/* 摘要区的颜色点：与 3D 预览同一主色，十六进制文本只作可读值。 */
+.summarySwatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+}

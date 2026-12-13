@@ -1,0 +1,208 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+@layer pages {
+/**
+ * 借还面板与借出表单的样式（物品详情 Sheet 与详情卡）。
+ *
+ * 责任单一：只负责借还区块的排版、状态徽标与确认层；不覆盖全局表单控件外观。
+ * 语义色只使用 token（--warning/--danger/--label-*），不写死色值。
+ */
+
+.borrow-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--hairline, color-mix(in srgb, var(--label-1) 12%, transparent));
+  border-radius: var(--radius-md, 14px);
+  background: color-mix(in srgb, var(--bg-1) 72%, transparent);
+}
+
+/* 嵌入 CardSection 时由分区提供表面与内边距：不再叠加第二层卡（卡内套卡）。 */
+.borrow-panel[data-embedded="1"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.borrow-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.borrow-panel__title {
+  margin: 0;
+  font-size: var(--text-headline);
+  font-weight: 600;
+  color: var(--label-1);
+}
+
+.borrow-panel__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--text-badge);
+  font-weight: 600;
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label-1) 8%, transparent);
+}
+
+.borrow-panel__state[data-tone="warning"] {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+.borrow-panel__state[data-tone="danger"] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.borrow-panel__active,
+.borrow-panel__idle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.borrow-panel__line {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--label-1);
+}
+
+.borrow-panel__line--meta {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.borrow-panel__due {
+  margin: 0;
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.borrow-panel__due[data-tone="warning"] {
+  color: var(--warning);
+}
+
+.borrow-panel__due[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.borrow-panel__hint {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.borrow-panel__error {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--danger);
+}
+
+.borrow-panel__confirm {
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius-sm, 10px);
+  background: color-mix(in srgb, var(--danger) 6%, var(--bg-1));
+  border: 1px solid color-mix(in srgb, var(--danger) 26%, transparent);
+}
+
+.borrow-panel__confirm-text {
+  margin: 0 0 8px;
+  font-size: var(--text-footnote);
+  color: var(--label-1);
+}
+
+.borrow-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.borrow-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: var(--text-badge);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.borrow-badge--warn {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.borrow-badge--danger {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.borrow-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 12px;
+}
+
+.borrow-sheet__fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.borrow-sheet__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.borrow-sheet__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.borrow-sheet__blocked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 10px);
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--label-1) 6%, transparent);
+}
+
+.borrow-sheet__error {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--danger);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+}
+
+@media (max-width: 420px) {
+@layer pages {
+  .borrow-sheet__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+}

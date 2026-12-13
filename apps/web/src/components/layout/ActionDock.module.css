@@ -1,0 +1,49 @@
+/* 层：components（已收层）｜owner：共享操作入口（ActionDock form 变体）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责 form 变体的内部排布：一行状态说明 + （文字次操作 ↔ 主胶囊）。
+ * float 变体的视觉仍由 L1 `.action-dock`（styles/layout-primitives.css）承担。
+ * 安全区/底边距由 ScreenScaffold.actionDock 的壳层规则承担（--dock-gap），本文件不写
+ * position: fixed 或 env()。form 变体的主操作复用 L1 `.action-dock > .btn--primary`
+ * 的胶囊几何（DOM 内保留 `.action-dock` 包装），因此这里只提供排布，不重复按钮尺寸。
+ */
+
+@layer components {
+.root {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  text-align: center;
+}
+
+.notice[data-tone="muted"],
+.notice[data-tone="dirty"] {
+  color: var(--label-3);
+}
+
+.notice[data-tone="blocked"],
+.notice[data-tone="error"] {
+  color: var(--danger);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.primary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+}

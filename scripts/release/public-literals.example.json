@@ -1,0 +1,12 @@
+{
+  "prod_ip": [],
+  "prod_hostname": [],
+  "ssh_alias": [],
+  "oss_bucket": [],
+  "oss_endpoint": [],
+  "host_path": [],
+  "personal_email": [],
+  "personal_account": [],
+  "internal_project": [],
+  "host_alias": []
+}

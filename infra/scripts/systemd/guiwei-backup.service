@@ -1,0 +1,34 @@
+# 归位 GUIWEI 每日备份（由 example-backup.timer 触发；P8 安装到 /etc/systemd/system/）
+#
+# 设计依据：docs/architecture/backend/observability-and-ops.md §6（每日 pg_dump + 媒体归档、失败非 0）。
+# 安全：以部署用户 gmw 运行（docker 组），不需要 root；不读取/打印密钥值。
+[Unit]
+Description=归位 GUIWEI 数据库与媒体备份
+Documentation=file:///srv/example/infra/scripts/README.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# 失败时触发告警模板单元（需先配置 /srv/example/secrets/alert.env）
+OnFailure=guiwei-alert@%n.service
+
+[Service]
+Type=oneshot
+User=gmw
+Group=gmw
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# 部署路径与保留策略；secrets 只读取键名（文件内容不打印）
+Environment=GUIWEI_COMPOSE_FILE=/srv/example/infra/prod/docker-compose.yml
+Environment=GUIWEI_BACKUP_ROOT=/srv/example/backups/prod
+Environment=GUIWEI_MEDIA_ROOT=/srv/example/data/files
+Environment=GUIWEI_CONFIG_DIR=/srv/example/infra
+Environment=GUIWEI_DB_ENV_FILE=/srv/example/secrets/prod-db.env
+Environment=GUIWEI_RETAIN_DAYS=30
+ExecStart=/bin/bash /srv/example/infra/scripts/backup.sh
+TimeoutStartSec=1h
+StandardOutput=journal
+StandardError=journal
+
+# 失败重试 1 次；仍失败则由外部告警脚本读取 backup-status/last-status 判断
+Restart=no

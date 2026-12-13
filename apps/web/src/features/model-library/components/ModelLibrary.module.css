@@ -1,0 +1,439 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   模型库组件私有视觉（客户端与管理台共享的领域组件）。
+   -------------------------------------------------------------------------
+   职责：目录栅格与加载骨架、五视图预览帧、工作台行/详情分区、Run/批次状态块、
+   表单区块与门禁/引用清单的视觉声明；目录卡片自身的表面/媒体/文字行在
+   `ModelCard.module.css`。类名以语义命名，由 `features/model-library` 的组件导入消费。
+   边界：不写页面级网格/断点（页面布局在页面/管理台视图 CSS）；不复刻按钮/徽章/
+   空态等 L1 共享控件视觉；不覆盖 `.btn`/`.badge`/`.media-card`。
+   依赖方向：components 层 Module 只消费 token；被 feature 组件直接组合。
+   级联位于 `@layer components` 层。
+   ========================================================================= */
+
+@layer components {
+/* ---- 目录栅格与加载骨架 ---- */
+
+/* 一模型一卡：列宽下限 280，宽屏按可用宽度自动增列；行内卡片等高由栅格拉伸 + 卡片内部
+   固定行高（媒体 4:3、标题两行、元数据一行、标签一行）共同保证。 */
+.catalogGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: stretch;
+  gap: var(--sp-4);
+}
+
+.catalogGrid > * {
+  min-width: 0;
+}
+
+/* 加载骨架与卡片同形：媒体槽 + 两行标题 + 元数据行 + 标签行，只装饰不承载文案。 */
+.catalogSkeletonCard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.catalogSkeletonMedia {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-2);
+}
+
+.catalogSkeletonBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+}
+
+.catalogSkeletonTitle {
+  display: block;
+  height: calc(var(--leading-headline) * 2);
+  border-radius: var(--r-xs);
+  background: var(--surface-3);
+  opacity: 0.55;
+}
+
+.catalogSkeletonLine {
+  display: block;
+  width: 58%;
+  /* 分类 Tag + 更新时间所在行的占位高度：与卡片 meta 行（--chip-h）一致。 */
+  height: var(--chip-h);
+  border-radius: var(--r-xs);
+  background: var(--surface-3);
+  opacity: 0.42;
+}
+
+.catalogSkeletonTag {
+  display: block;
+  width: 42%;
+  height: var(--chip-h);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+/* ---- 网格尾部（加载更多/空态） ---- */
+
+.catalogFooter {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-4) 0 var(--sp-2);
+}
+
+/* 只读标签行（详情等区块用）：换行排布；目录卡片自带单行标签行，不复用本类。 */
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+/* ---- 五视图预览 ---- */
+
+.previewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.previewPrimary {
+  grid-column: 1 / -1;
+}
+
+.previewFrame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+}
+
+.previewImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+
+.previewFallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.previewLabel {
+  padding: 0 var(--sp-2) var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-caption-2);
+}
+
+.previewViewer {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+}
+
+.previewViewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.previewNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.previewStack {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+/* ---- 详情分区 ---- */
+
+.detailStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.detailTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-headline);
+}
+
+.detailMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.factGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--sp-2);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.factLabel {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+}
+
+.factValue {
+  color: var(--label);
+  font: var(--t-body);
+  overflow-wrap: anywhere;
+}
+
+.digest {
+  color: var(--label-2);
+  font: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 工作台行（客户端紧凑卡片：surface/border/radius/padding，行距 8） ---- */
+
+.workbenchList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.workbenchCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.workbenchHead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.workbenchTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--label);
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+}
+
+.workbenchMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.workbenchActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+/* ---- 客户端模型库页（/models）顶部适配 ----
+ * 本页只做一件事：禁用脚手架滚动玻璃渐变（滚动时不再出现白色渐隐条带）。
+ * 顶部安全区、导航行、工具栏高度与透明背景全部由 `ScreenScaffold` 标准结构承担；
+ * 页面不画工具栏背景/分隔线，也不新增 padding-top/safe-area/自绘顶部结构。
+ * 落点在 components 层：页面层 CSS 只允许布局属性，display 在页面层不可靠。 */
+.modelsPage :global(.screen__scroll-fade),
+.modelsPage :global(.screen__chrome-glass) {
+  display: none;
+}
+
+/* ---- 状态/门禁块 ---- */
+
+.statusList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statusItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+}
+
+.noticeTitle {
+  color: var(--label);
+  font: var(--t-caption);
+}
+
+.noticeBody {
+  color: var(--label-2);
+  font: var(--t-caption);
+  margin: 0;
+}
+
+.noticeError {
+  background: var(--surface-3);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.gateList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.dangerZone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--separator);
+}
+
+/* ---- Run 阶段 ---- */
+
+.runStages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.runStage {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--label-2);
+  font: var(--t-caption-2);
+}
+
+.runStageActive {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* ---- 表单 ---- */
+
+.formStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.formHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.formRow {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.uploadPreviewRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.uploadPreview {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+}
+
+/* ---- 响应式：仅组件容器内的列数变化 ---- */
+
+@container (min-width: 720px) {
+  .previewGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .previewPrimary {
+    grid-column: span 2;
+  }
+}
+
+@container (min-width: 1100px) {
+  .previewGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .previewPrimary {
+    grid-column: span 2;
+  }
+}
+}

@@ -1,0 +1,236 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   物品 / 低库存视图布局
+   -------------------------------------------------------------------------
+   只写视图布局：名称单元容器、位置两行容器、库存进度容器、表单列、Inspector
+   分区容器与行菜单定位容器。单元格文本/缩略图/进度条/行菜单/Inspector 内容块的
+   视觉在 `components/screens/AdminItems.module.css`；表格/筛选栏/分页/批量条/
+   导出进度/空错态来自共享桌面组件与 `admin/styles/primitives.css`。
+   ========================================================================= */
+
+
+@layer pages {
+.adm-items {
+  align-content: start;
+}
+
+/* ---- 表格单元：容器排布（单元内容视觉在 AdminItems Module） ---- */
+.adm-itemcell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.adm-itemcell__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-loc {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-stockcell {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---- 视图内表单（编辑/移动对话框） ----
+ * 主字段整行；次字段两列等宽；价格/条码等短字段按 --field-short-w 成对收窄。
+ * 视图只决定列，标签/控件外观由 L1 fields.css / layout-primitives.css 提供。
+ */
+.adm-form {
+  display: grid;
+  gap: var(--form-group-gap);
+  min-width: 0;
+}
+
+.adm-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--form-row-gap);
+}
+
+.adm-form__row--short {
+  grid-template-columns: repeat(2, minmax(0, var(--field-short-w)));
+  max-width: calc(var(--field-short-w) * 2 + var(--form-row-gap));
+}
+
+.adm-field {
+  display: grid;
+  gap: var(--field-label-gap);
+  min-width: 0;
+}
+
+/* 控件外观统一在 styles/fields.css；这里只保留宽度与桌面网格。 */
+.adm-field__control,
+.adm-field > input,
+.adm-field > select,
+.adm-field > textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---- 物品 Inspector：分区布局（内容表面/字体在 AdminItems Module） ---- */
+.adm-inspector__hero {
+  display: grid;
+  gap: 10px;
+}
+
+.adm-inspector__titles {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.adm-inspector__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-inspector__specs {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.adm-inspector__specs > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+}
+
+.adm-inspector__specs > div:first-child {
+  padding-top: 0;
+}
+
+.adm-inspector__specs dt {
+  flex: none;
+}
+
+.adm-inspector__specs dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.adm-inspector__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.adm-inspector__crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 3px 7px;
+}
+
+.adm-inspector__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-inspector__note {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  white-space: pre-wrap;
+}
+
+.adm-inspector__empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 12px;
+  text-align: center;
+}
+
+.adm-inspector__empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.adm-inspector__empty-title {
+  margin: 0;
+}
+
+.adm-inspector__action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.adm-inspector__action-row .btn {
+  width: 100%;
+}
+
+/* ---- 库存分区：排布与进度条几何（色调在 AdminItems Module） ---- */
+.adm-stock {
+  display: grid;
+  gap: 8px;
+}
+
+.adm-stock__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-stock__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.adm-stock__bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+}
+
+.adm-stock__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+
+.adm-stock__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-stock__adjust {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.adm-stock__adjust-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* ---- Inspector：库存流水容器（内部表面由 AdminItems Module 限定调整） ---- */
+.adm-inspector__logs .inv-logs {
+  margin-top: 0;
+  padding: 10px 12px;
+}
+}

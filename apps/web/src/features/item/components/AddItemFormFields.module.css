@@ -1,0 +1,68 @@
+/* 层：components（已收层）｜owner：物品表单字段（AddItemFormFields）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责「数量只读行」与「位置行」的排布；控件外观与字段间距由共享
+ * FormField / FieldGroup / styles/fields.css 提供，本 module 不写字段几何。
+ */
+
+@layer components {
+.quantityLocked {
+  display: inline-flex;
+  align-items: baseline;
+  min-height: var(--control-h);
+  color: var(--label);
+  font: var(--type-control-text);
+}
+
+.quantityHint {
+  color: var(--label-3);
+  font: var(--type-caption);
+}
+
+.locationRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  text-align: left;
+  color: var(--label);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.locationIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.locationBody {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.locationCaption {
+  color: var(--label-2);
+  font: var(--type-caption);
+}
+
+.locationText {
+  overflow-wrap: anywhere;
+  font: var(--type-body);
+}
+
+.locationEdit {
+  flex: none;
+  color: var(--accent);
+  font: var(--type-field-label);
+}
+}

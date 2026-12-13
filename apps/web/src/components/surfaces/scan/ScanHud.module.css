@@ -1,0 +1,536 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：扫码取景器与 HUD（视觉例外域：相机/扫码取景）。
+ *
+ * 职责：沉浸式取景表面、顶部栏、取景框四角/扫描线/状态条、相机不可用说明、
+ * 底部操作区、隐私脚注与截图/降级动效。相机 HUD 属于已登记的视觉例外域，
+ * 允许自有材质与动画，但只消费 token；页面层只保留脚手架接缝布局。
+ *
+ * 边界：不持有相机状态与识别逻辑（`features/catalog/scan-camera` 提供），
+ * 不渲染「条码商品」对话框内容（`features/catalog/components/barcode-product-sheet.module.css`）
+ * 与手动输入表单视觉（`ScanResult.module.css`）。
+ *
+ * 依赖方向：components → lib/icons；不导入 screens、features 或数据层。
+ *
+ *
+ * 关键不变量：
+ * - `.scan-screen` 基类唯一所有者在本 Module；功能/页面文件不得重定义取景表面；
+ * - 选中/手电筒/对话框等状态只读语义属性（`aria-pressed`、`data-torch`、`data-stage`）、不用 `.is-*`；
+ * - 截图模式（`?still=1`）冻结扫描线/呼吸点动画，保证证据可复现。
+ */
+
+/* ---------------- 取景表面 ---------------- */
+
+
+@layer components {
+.screen {
+  --scan-bg: var(--surface-scan-bg);
+  --scan-ink: var(--surface-immersive-ink);
+  --scan-ink-2: rgba(246, 239, 228, 0.66);
+  --scan-ink-3: rgba(246, 239, 228, 0.42);
+  --scan-line: rgba(246, 244, 226, 0.12);
+  --scan-accent: var(--camera-accent);
+  --scan-accent-soft: rgba(240, 183, 122, 0.16);
+  --scan-green: var(--camera-green);
+  --scan-red: var(--camera-red);
+
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
+  /* 背景不由页面根自绘：深色取景表面由壳层 `.app-bg` 按 data-surface="scan" 统一承担，
+   * 这里只保留 `.stage` 内的氛围渐变。页面根再铺一次同色会让「壳层表面」出现第二个来源。 */
+  background: transparent;
+  color: var(--scan-ink);
+}
+
+/* 相机页占满屏幕：壳层背景、状态栏与 Home 指示条由 AppShell 根据
+   ScreenScaffold.surface="scan" 统一切换，页面不再反选 .app。 */
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--scan-ink);
+  background:
+    radial-gradient(120% 78% at 50% 0%, rgba(255, 214, 160, 0.13), transparent 58%),
+    radial-gradient(110% 70% at 50% 108%, color-mix(in srgb, var(--clay) 16%, transparent), transparent 62%),
+    var(--scan-bg);
+}
+
+/* 取景氛围：柔光 + 底部压暗；手电筒打开时整体提亮 */
+.ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 40% at 50% 36%, rgba(255, 236, 206, 0.1), transparent 72%),
+    radial-gradient(90% 56% at 50% 112%, rgba(0, 0, 0, 0.5), transparent 60%);
+  transition: background var(--dur-slow) ease;
+}
+.screen[data-torch="1"] .ambient {
+  background:
+    radial-gradient(60% 46% at 50% 40%, rgba(255, 228, 186, 0.28), transparent 74%),
+    radial-gradient(90% 56% at 50% 112%, rgba(0, 0, 0, 0.42), transparent 60%);
+}
+
+/* 细颗粒，模拟取景画面的噪点 */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+}
+
+/* ---------------- 顶部栏 ---------------- */
+
+.top {
+  position: relative;
+  z-index: var(--z-local-3);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 18px 4px;
+}
+
+.topTitles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.topTitle {
+  font: var(--t-headline);
+  letter-spacing: 0.01em;
+}
+
+.topCaption {
+  font: var(--t-caption-2);
+  letter-spacing: 0.03em;
+  color: var(--scan-ink-3);
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topActions .iconBtn:disabled {
+  opacity: 0.5;
+}
+
+.iconBtn {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--scan-ink);
+  background: rgba(255, 246, 232, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 244, 226, 0.1);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--spring);
+}
+.iconBtn:active {
+  transform: scale(0.94);
+}
+.iconBtn[aria-pressed="true"] {
+  color: var(--camera-ink-bright);
+  background: rgba(240, 183, 122, 0.2);
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 183, 122, 0.45),
+    0 0 20px -4px rgba(240, 183, 122, 0.6);
+}
+
+/* ---------------- 取景框 ---------------- */
+
+/* 全屏取景：相机画面铺满顶部栏与底部操作区之间的区域，
+   四角标记定义「扫描区」，让深色取景更像真实相机而不是一张卡片。
+   框的尺寸/伸缩属于页面区域布局，本 Module 只负责取景背景。 */
+.frame {
+  background:
+    radial-gradient(66% 58% at 50% 44%, rgba(255, 236, 206, 0.1), transparent 74%);
+}
+
+.corner {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(255, 240, 214, 0.82);
+  z-index: var(--z-local-3);
+}
+.cornerTl {
+  left: 22px;
+  top: 20px;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 12px 0 0 0;
+}
+.cornerTr {
+  right: 22px;
+  top: 20px;
+  border-left: 0;
+  border-bottom: 0;
+  border-radius: 0 12px 0 0;
+}
+.cornerBl {
+  left: 22px;
+  bottom: 20px;
+  border-right: 0;
+  border-top: 0;
+  border-radius: 0 0 0 12px;
+}
+.cornerBr {
+  right: 22px;
+  bottom: 20px;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 0 0 12px 0;
+}
+
+/* 扫描框与解码 ROI 对齐：四角落在中间 84%×44% 的条带上，
+   框外轻微压暗，用户看到的框就是实际解码区域。 */
+.frame .cornerTl {
+  left: 8%;
+  top: 28%;
+}
+.frame .cornerTr {
+  right: 8%;
+  top: 28%;
+}
+.frame .cornerBl {
+  left: 8%;
+  bottom: 28%;
+}
+.frame .cornerBr {
+  right: 8%;
+  bottom: 28%;
+}
+
+.frameGlow {
+  position: absolute;
+  inset: 28% 22% 30%;
+  border-radius: 42px;
+  background: radial-gradient(60% 62% at 50% 50%, rgba(255, 224, 180, 0.18), transparent 74%);
+  filter: blur(8px);
+  pointer-events: none;
+  transition: opacity var(--dur-slow) ease;
+}
+.screen[data-torch="1"] .frameGlow {
+  background: radial-gradient(60% 62% at 50% 50%, rgba(255, 232, 196, 0.36), transparent 76%);
+}
+
+/* 扫描线：默认停在取景框中段（截图关闭动画时也保持可见） */
+.laser {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  top: 50%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(240, 183, 122, 0.25) 12%,
+    #ffd9a8 50%,
+    rgba(240, 183, 122, 0.25) 88%,
+    transparent
+  );
+  box-shadow:
+    0 0 16px 2px rgba(240, 183, 122, 0.5),
+    0 0 3px rgba(255, 240, 214, 0.9);
+  animation: scan-sweep 1.9s var(--ease-in-out) infinite;
+  pointer-events: none;
+  z-index: var(--z-local-4);
+}
+
+@keyframes scan-sweep {
+  0% {
+    transform: translateY(-64px);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(64px);
+    opacity: 0;
+  }
+}
+
+.status {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-local-4);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font: var(--t-tab);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--scan-ink-2);
+  white-space: nowrap;
+  background: rgba(20, 16, 12, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 244, 226, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--scan-green);
+  box-shadow: 0 0 0 4px rgba(168, 201, 168, 0.14);
+  animation: scan-pulse 1.6s ease-in-out infinite;
+}
+.dot[data-warm="1"] {
+  background: var(--scan-accent);
+  box-shadow: 0 0 0 4px rgba(240, 183, 122, 0.16);
+}
+
+@keyframes scan-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.caption {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-local-4);
+  font: var(--t-caption-2);
+  letter-spacing: 0.02em;
+  color: var(--scan-ink-3);
+  white-space: nowrap;
+}
+
+/* 长提示在窄屏折行时，文字列必须可收缩，否则左侧图标会被挤出屏幕。
+   行内链接的行盒布局在页面层；这里只负责提示文字的角色字级与语义色。 */
+.hint {
+  font: var(--t-caption);
+  color: var(--scan-ink-3);
+  transition: opacity var(--dur-base) ease;
+}
+.hintNotice {
+  color: var(--scan-accent);
+}
+.hintError {
+  color: var(--scan-red);
+}
+
+/* ---------------- 相机画面 ---------------- */
+
+/* 相机画面铺满取景框；只有 active 时可见，其余状态由状态提示承担。
+   尺寸/绝对定位属于页面区域布局，这里只负责可见性与暗色底。 */
+.camera {
+  opacity: 0;
+  background: var(--surface-scan-bg);
+}
+.camera[data-status="active"] {
+  opacity: 1;
+}
+
+/* 相机不可用/权限拒绝提示：叠在取景框内，不写入内联布局。 */
+.cameraNote {
+  position: absolute;
+  inset: 20% 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--scan-ink-2);
+  font: var(--t-caption);
+  text-align: center;
+}
+
+/* 取景框内的相机重试动作（受限的深色场景，沿用取景页自己的紧凑规格）。 */
+.retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 50px;
+  border-radius: 25px;
+  font: var(--t-body);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  transition:
+    transform var(--dur-fast) var(--spring),
+    opacity var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+  white-space: nowrap;
+}
+.retry:active {
+  transform: scale(0.976);
+}
+.retry:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.retryGhost {
+  height: 40px;
+  font: var(--t-caption);
+  line-height: 1;
+  color: var(--scan-ink-2);
+  background: rgba(255, 246, 232, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 244, 226, 0.1);
+}
+.retryGhost:active {
+  background: rgba(255, 246, 232, 0.12);
+}
+
+/* ---------------- 底部操作 ---------------- */
+
+/* 去掉了「拍物品」主按钮：相册 + 手动两个入口居中，避免底部操作区被拉成三等分。 */
+.controls {
+  position: relative;
+  z-index: var(--z-local-3);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 24px calc(20px + env(safe-area-inset-bottom));
+}
+.controlsPair {
+  justify-content: center;
+  gap: 28px;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+  font: var(--t-tab);
+  color: var(--scan-ink-2);
+}
+.control:disabled {
+  opacity: 0.5;
+}
+
+.controlPrimary {
+  flex-direction: row;
+  gap: 8px;
+  width: auto;
+  height: 52px;
+  padding: 0 22px;
+  border-radius: 26px;
+  font: var(--type-table-cell);
+  line-height: 1;
+  color: #2a1d10;
+  background: linear-gradient(180deg, #ffd9ac 0%, var(--camera-accent) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 14px 30px -12px rgba(240, 183, 122, 0.55);
+  transition:
+    transform var(--dur-fast) var(--spring),
+    opacity var(--dur-fast) ease;
+}
+.controlPrimary:active {
+  transform: scale(0.97);
+}
+
+/* ---------------- 隐私脚注（FR-605） ---------------- */
+
+/* 单行可关闭提示，位于取景提示与底部操作之间；不参与布局分支，关闭后不占位。
+   行盒布局在页面层，这里只负责提示材质与字级。 */
+.privacy {
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--label-on-solid) 5%, transparent);
+  color: var(--scan-ink-3, rgba(246, 239, 227, 0.52));
+  font: var(--t-tab);
+}
+
+.privacyGlyph {
+  display: inline-flex;
+  flex: none;
+  color: color-mix(in oklab, var(--accent) 72%, var(--label-on-solid));
+}
+
+.privacyText {
+  flex: 1;
+  min-width: 0;
+}
+
+.privacyClose {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.privacyClose:hover {
+  background: color-mix(in oklab, var(--label-on-solid) 9%, transparent);
+}
+
+/* ---------------- 解码 ROI 可见性装饰 ---------------- */
+
+/* ROI 的位置/尺寸属于页面区域布局；这里只负责框外压暗与圆角。 */
+.roi {
+  border-radius: 22px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
+}
+
+/* ---------------- 命中 / 聚焦 / 动效降级 ---------------- */
+
+/* 条码商品对话框升起时，取景框内的扫描线/状态条/说明让位给对话框。 */
+.screen[data-stage="dialog"] .laser,
+.screen[data-stage="dialog"] .caption,
+.screen[data-stage="dialog"] .status {
+  display: none;
+}
+
+.screen button:focus-visible {
+  outline: 2px solid rgba(240, 183, 122, 0.85);
+  outline-offset: 2px;
+}
+
+/* 截图模式（?still=1）下冻结取景动画，扫描线与呼吸点停在可见位置 */
+:root[data-still="1"] .laser,
+:root[data-still="1"] .dot {
+  animation: none;
+}
+}

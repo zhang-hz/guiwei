@@ -1,0 +1,92 @@
+/* 层：components（已收层）｜owner：壳层入口（AccountMenu）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 账号与提醒菜单的私有视觉：触发器复用页头头像（页面不覆盖）、badge、下拉面板与菜单项。
+ * 只消费 token；不使用玻璃材质（菜单是轻量浮层，实色 surface + 阴影足够且不叠 blur）。
+ */
+
+@layer components {
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.trigger {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: var(--label-on-solid);
+  font: var(--t-caption-2);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--bg-0);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  /* 页内下拉层：高于内容卡与玻璃层，低于导航/浮层（不使用未定义的 token）。 */
+  z-index: var(--z-local-40);
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 0 0 1px var(--separator);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--label);
+  font: var(--t-control);
+  text-align: left;
+}
+
+.item:hover {
+  background: color-mix(in oklab, var(--label) 7%, transparent);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.itemLabel {
+  flex: 1;
+}
+
+.itemBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: var(--t-badge);
+  font-variant-numeric: tabular-nums;
+}
+}

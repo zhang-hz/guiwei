@@ -1,0 +1,260 @@
+/* 层：components（已收层）｜owner：组件（NotificationBell）｜见 styles/layers.css。 */
+/*
+ * 通知入口与通知面板的私有视觉。
+ *
+ * 职责：页头铃铛触发器（含未读 badge）、桌面/平板页头锚定浮层的容器与最近通知行。
+ * 边界：行结构复用 L1 `.list-row`，按钮复用 Button/LinkButton；本 Module 只补
+ * 铃铛盒、badge、浮层容器与骨架/空态/错误态布局。手机形态由共享 Sheet 承担。
+ * 依赖方向：只消费 token；不导入 feature/数据层。
+ */
+
+@layer components {
+.root {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+/* 铃铛与页头头像同高，命中区 44；材质与头像一致，保持页头两个入口成组。 */
+.trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--label);
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.trigger:active {
+  transform: scale(0.96);
+}
+
+.badge {
+  position: absolute;
+  top: 1px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  border: 2px solid var(--bg-0);
+  background: var(--accent);
+  color: var(--accent-on);
+  font: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* 桌面/平板：页头锚定浮层，实色玻璃 + 阴影，不遮住整页。 */
+.panel {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-overlay);
+  display: grid;
+  gap: var(--sp-2);
+  width: min(380px, calc(100dvw - 32px));
+  max-height: min(64dvh, 520px);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1);
+}
+
+.panelTitle {
+  color: var(--label);
+  font: var(--t-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+.body {
+  display: grid;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1);
+}
+
+.unreadText {
+  color: var(--label-2);
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.note {
+  margin: 0;
+  padding: 0 var(--sp-1);
+  color: var(--label-3);
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.list {
+  display: grid;
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.row {
+  cursor: pointer;
+  align-items: center;
+  padding-block: var(--sp-2);
+}
+
+/* 未读不只靠颜色：标题前圆点 + 标题加粗（颜色不是唯一区分）。
+ * 不再用贴 Sheet 左缘的 3px 条：那会被误读成滚动条，且不随内容缩进。 */
+.unreadDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* 未读行只加标题字重；不再叠整行背景/左侧条，避免与按压反馈混淆。 */
+.rowUnread {
+  font-weight: inherit;
+}
+
+.rowUnread :global(.list-row__title) {
+  font-weight: 600;
+}
+
+.rowTrailing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+/* 同对象聚合计数：弱化到 c2 字号，不与标题争夺层级。 */
+.countBadge {
+  color: var(--label-2);
+  font: var(--t-caption-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowIcon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex: none;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.skeletonList {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-1);
+}
+
+.skeletonRow {
+  height: 44px;
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--label) 6%, transparent);
+  animation: notification-skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes notification-skeleton {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.errorBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  font: var(--t-footnote);
+}
+
+/* 写成功在面板内确认：与失败同一位置，避免浮层上的全局 Toast。 */
+.noticeBox {
+  margin: 0 var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--success) 10%, transparent);
+  font: var(--t-footnote);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-5) var(--sp-3);
+  color: var(--label-3);
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-subhead);
+}
+
+.emptyCaption {
+  margin: 0;
+  font: var(--t-caption);
+}
+
+.footActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-1) 0;
+  border-top: 1px solid var(--separator);
+}
+
+@media (max-height: 700px) {
+  .panel {
+    max-height: 56dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonRow {
+    animation: none;
+  }
+}
+}

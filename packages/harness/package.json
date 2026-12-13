@@ -1,0 +1,22 @@
+{
+  "name": "@guiwei/harness",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI Harness 内核：RunEngine、Profile/Skill、ToolRegistry、Provider 网关与工具三重契约",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false"
+  },
+  "dependencies": {
+    "@guiwei/shared": "workspace:*"
+  }
+}

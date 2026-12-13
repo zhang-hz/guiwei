@@ -1,0 +1,31 @@
+# 归位 GUIWEI API 镜像构建上下文裁剪（BuildKit：与 Dockerfile 同目录、同名 .dockerignore 优先）
+#
+# 构建上下文固定为仓库根目录；本文件排除文档站、截图、测试、前端产物、构建输出等与 api 无关内容。
+# 契约：deps 阶段需要所有 workspace 的 package.json（pnpm 锁文件 importers）；build 阶段需要
+# apps/api 与 packages/{shared,backend} 的源码与 tsconfig。任何新增工作区包都需要同步核对本文件。
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/.vite
+**/.vitepress
+**/.tmp-capture
+docs
+tests
+scripts
+infra
+*.md
+
+# 前端产物与资源不进入 api 镜像（只保留 apps/web/package.json 供 pnpm 解析工作区）
+apps/web/src
+apps/web/public
+apps/web/scripts
+apps/web/perf-logs
+apps/web/.tmp-capture
+
+# 非 api 应用的源码
+apps/cli/src
+apps/worker/src

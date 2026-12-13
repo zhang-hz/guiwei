@@ -1,0 +1,181 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 页面通用头部：标题区与页头副文案。
+ *
+ * 自 screens.css 拆分（原第 261–411 行）；选择器与 token 未改动。
+ */
+
+
+/* =============================== 页面页头 =============================== */
+/*
+ * 页头只提供「说明 + 页面标题 + 右侧动作」三段结构。字号/字距成对消费 token：
+ * 页面标题 display、说明 footnote；compaction 只改留白，不改层级。
+ */
+
+@layer components {
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-2) 2px var(--sp-4);
+}
+
+.page-head[data-density="compact"] {
+  align-items: center;
+  padding-bottom: var(--sp-3);
+}
+
+.page-head__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.page-head__caption {
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  margin-bottom: 2px;
+}
+
+.page-head__title {
+  min-width: 0;
+  font: var(--type-page-title);
+  letter-spacing: var(--tracking-role-page-title);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.page-head__description {
+  max-width: 34em;
+  margin-top: var(--sp-1);
+  color: var(--label-2);
+  font: var(--type-body);
+  letter-spacing: var(--tracking-role-body);
+}
+
+.page-head__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ---- 页头头像动作：头像 + 在线状态点 ---- */
+.page-head__avatar {
+  position: relative;
+  border-radius: 50%;
+  padding: 2px;
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  box-shadow: var(--shadow-sm);
+  flex: none;
+}
+
+.page-head__avatar-image {
+  justify-self: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  color: var(--accent-on);
+  background: var(--accent);
+  font: var(--t-headline);
+  text-align: center;
+}
+
+.page-head__avatar-status {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--success);
+  border: 2.5px solid var(--bg-0);
+}
+
+.cabinet-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 150px;
+  padding: 10px 12px 12px;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--label);
+}
+
+.cabinet-card__glyph {
+  width: 88px;
+  height: 88px;
+  margin: -2px auto 4px;
+}
+
+.cabinet-card__name {
+  font: var(--weight-semibold) var(--text-subhead)/var(--leading-subhead) var(--font-ui);
+  letter-spacing: var(--tracking-headline);
+}
+
+.cabinet-card__meta {
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--label-2);
+}
+
+.cabinet-card__3d {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font: var(--weight-semibold) var(--text-tab)/var(--leading-tab) var(--font-ui);
+  letter-spacing: var(--tracking-tab);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cabinet-card--add {
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  border: 1.5px dashed var(--separator-strong);
+  background: color-mix(in oklab, var(--surface) 45%, transparent);
+  box-shadow: none;
+  color: var(--label-2);
+}
+
+.cabinet-card__add-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--label-2);
+  margin-bottom: 4px;
+}
+
+.room-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 26px 2px 6px;
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--label-3);
+}
+
+.room-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+}

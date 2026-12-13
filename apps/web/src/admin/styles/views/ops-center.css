@@ -1,0 +1,546 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台「运维中心」值班台布局（M0 结论 / M1 M2 证据 / M3 主机带 /
+   M4 活动流 / M5 CLI 交接 / M6 数据脚注）。
+   约束：
+   - 本层只声明布局：栅格、间距、尺寸上限、换行与对齐；字体/颜色/底色/圆角/
+     描边/动画一律来自 L1 共享层（`.t-*` 排版工具、`.adm-status-*`、
+     `.adm-tone-*`、`.adm-outline-box`、`.adm-divider-*`、`.card`、`.badge` 等）；
+   - 首屏不放表格/长清单；表格样式只服务 Inspector 内的紧凑明细；
+   - 断点：≥1200 双列证据；1024–1199 单列；<1024 由壳层宽度提示接管；
+   - 确认弹窗内容与详情内紧凑明细布局在 `ops-detail.css`（按职责拆分）。
+   ========================================================================= */
+
+
+@layer pages {
+.ocenter {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---- 首屏加载骨架：固定高度，避免布局跳动 ---- */
+.ocenter-skeleton__health {
+  min-height: 88px;
+}
+
+.ocenter-skeleton__card {
+  min-height: 240px;
+}
+
+.ocenter-skeleton__strip {
+  min-height: 72px;
+}
+
+.ocenter-skeleton__activity {
+  min-height: 160px;
+}
+
+.ocenter--loading .adm-skeleton {
+  height: 100%;
+  min-height: 40px;
+}
+
+/* ---- M0 运行结论 ---- */
+.ocenter-health {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 20px;
+}
+
+.ocenter-health__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.ocenter-health__title {
+  margin: 0;
+}
+
+.ocenter-health__freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ocenter-health__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.ocenter-health__supporting {
+  margin: 0;
+}
+
+.ocenter-health__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+}
+
+.ocenter-health__issues {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocenter-health__issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.ocenter-health__issue-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-health__issue-more {
+  display: flex;
+  align-items: center;
+}
+
+.ocenter-health__readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* ---- M1 / M2 证据模块 ---- */
+.ocenter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ocenter-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+  padding: 16px 20px;
+}
+
+.ocenter-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.ocenter-card__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ocenter-card__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ocenter-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ocenter-card__headline {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-card__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0;
+  min-width: 0;
+}
+
+.ocenter-card__metric {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 110px;
+}
+
+.ocenter-card__metric dt,
+.ocenter-card__metric dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-card__footnote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-card__unavailable {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+/* ---- M3 主机与计划状态带 ---- */
+.ocenter-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  min-width: 0;
+  padding: 14px 20px;
+}
+
+.ocenter-host__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ocenter-host__item--disk {
+  flex: 1 1 320px;
+}
+
+.ocenter-host__label {
+  flex: none;
+}
+
+.ocenter-host__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-host__bar {
+  flex: 1;
+  min-width: 80px;
+  max-width: 180px;
+}
+
+.ocenter-host > .btn--link {
+  margin-left: auto;
+}
+
+/* ---- M4 最近活动 ---- */
+.ocenter-activity {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 20px;
+}
+
+.ocenter-activity__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ocenter-activity__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ocenter-activity__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocenter-activity__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ocenter-activity__icon {
+  flex: none;
+}
+
+.ocenter-activity__open {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.ocenter-activity__title {
+  overflow-wrap: anywhere;
+}
+
+.ocenter-activity__meta {
+  overflow-wrap: anywhere;
+}
+
+.ocenter-activity__empty {
+  margin: 0;
+}
+
+.ocenter-activity__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-top: 4px;
+}
+
+/* ---- 操作结果条（紧贴结论下方） ---- */
+.ocenter-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 10px 16px;
+}
+
+.ocenter-feedback__caption {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-feedback__status {
+  flex: none;
+}
+
+/* ---- M5 CLI 交接（默认折叠） ---- */
+.ocenter-cli {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ocenter-cli__toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 20px;
+}
+
+.ocenter-cli__spacer {
+  flex: 1;
+}
+
+.ocenter-cli__collapsed-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 0 20px 14px;
+}
+
+.ocenter-cli__body {
+  display: grid;
+  gap: 12px;
+  padding: 0 20px 16px;
+}
+
+.ocenter-cli__note {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.ocenter-cli__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocenter-cli__item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.ocenter-cli__command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.ocenter-cli__command {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-cli__purpose,
+.ocenter-cli__when {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-cli__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 主机命令分组与操作队列 ---- */
+.ocenter-cli__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ocenter-cli__group {
+  display: grid;
+  gap: 8px;
+}
+
+.ocenter-cli__collapsed-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.ocenter-queue {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.ocenter-queue__head {
+  display: grid;
+  gap: 4px;
+}
+
+.ocenter-queue__head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.ocenter-queue__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocenter-queue__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.ocenter-queue__main,
+.ocenter-queue__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.ocenter-degraded__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- M6 数据脚注 ---- */
+.ocenter-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.ocenter-footer > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 空态降级页（状态文件缺失） ---- */
+.ocenter-degraded {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+}
+
+.ocenter-degraded__text {
+  margin: 0;
+  max-width: 76ch;
+}
+
+.ocenter-degraded__diagnostic {
+  margin: 0;
+}
+
+/* ---- 响应式 ----
+   1200–1279 仍为双列（Inspector 变覆盖抽屉）；1024–1199 单列；
+   按钮允许换行到指标下方，但文字不压缩、页面不出现横向滚动。 */
+@media (max-width: 1199px) {
+  .ocenter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ocenter-health__actions {
+    margin-left: 0;
+  }
+}
+}

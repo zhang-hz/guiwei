@@ -1,0 +1,135 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 批量多选与结果面板的组件私有视觉。
+ *
+ * 职责：选择圈三态（未选/选中/禁用）、底部操作条表面材质、操作条计数/主次按钮文字色、
+ * 逐项结果卡与成功/失败统计、行内结果图标。
+ *
+ * 边界：不承担选择状态机与批量执行逻辑；操作条在脚手架操作行内的流式定位由 L1
+ * `styles/shell.css` 与页面布局承担。
+ */
+
+@layer components {
+.select {
+  border: 1.5px solid var(--separator);
+  border-radius: 50%;
+  color: transparent;
+  background: var(--surface);
+}
+
+.select:global(.is-selected) {
+  color: var(--label-on-solid);
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.select:disabled {
+  opacity: 0.4;
+}
+
+.itemListRow:global(.is-selected) {
+  background: color-mix(in oklab, var(--accent-soft) 62%, var(--surface));
+}
+
+:global(.batch-action-bar) {
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.barCount {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.barNumber {
+  color: var(--label);
+  font: var(--t-title-3);
+}
+
+.barButton {
+  border-radius: 12px;
+  color: var(--label-2);
+  background: transparent;
+  font: var(--t-caption);
+}
+
+.barButtonPrimary {
+  color: var(--accent);
+}
+
+.barButtonDanger {
+  color: var(--danger);
+}
+
+.barButton:disabled {
+  opacity: 0.5;
+}
+
+.barCancel {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.resultRoot {
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.resultTitle {
+  color: var(--label);
+  font: var(--t-callout);
+}
+
+.resultClose {
+  border-radius: 50%;
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.resultSummary {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.resultStat strong {
+  color: var(--label);
+  font: var(--t-callout);
+}
+
+.resultStatFailed strong {
+  color: var(--danger);
+}
+
+.resultRow {
+  border-radius: 10px;
+  background: var(--card-tint);
+}
+
+.resultRowIcon {
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.resultRowError .resultRowIcon {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+}
+
+.resultRowName {
+  color: var(--label);
+  font: var(--t-caption);
+}
+
+.resultRowStatus {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.resultRowError .resultRowStatus {
+  color: var(--danger);
+}
+
+}

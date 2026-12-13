@@ -1,0 +1,199 @@
+/* 层：components（已收层）｜owner：共享控件（ColorPicker）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：当前颜色槽位 / 命名基础色板 / 自定义与无颜色。
+ * 类名只在本 module 内消费；选中态用 `aria-pressed` / `data-active` 语义，
+ * 不新增全局状态类。色块几何：视觉 36、命中 44；名称 11/14。
+ */
+
+@layer components {
+.root {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.current {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.currentSwatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+}
+
+.current[data-empty="1"] .currentSwatch {
+  border: 1px dashed var(--field-border);
+  background: transparent;
+}
+
+.currentBody {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.currentName {
+  overflow: hidden;
+  color: var(--label);
+  font: var(--type-control-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.currentHint {
+  color: var(--label-3);
+  font: var(--type-caption);
+}
+
+.clear {
+  flex: none;
+  margin-left: auto;
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  font: var(--type-caption);
+}
+
+.clear:disabled {
+  color: var(--label-3);
+  cursor: not-allowed;
+}
+
+.group {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.groupLabel {
+  color: var(--label-3);
+  font: var(--type-caption);
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.preset {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: var(--touch-target);
+  padding: 2px;
+  border-radius: var(--r-md);
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+}
+
+.preset[aria-pressed="true"] .dot {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+.check {
+  display: flex;
+}
+
+.presetName {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset[aria-pressed="true"] .presetName {
+  color: var(--label);
+  font-weight: var(--weight-medium);
+}
+
+.preset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.custom {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: 1px dashed var(--field-border);
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+
+.custom[data-active="1"] {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.root .customInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.none {
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: 1px dashed var(--field-border);
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  font: var(--type-caption);
+}
+
+.none[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.custom:focus-within,
+.none:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.customInput:disabled,
+.none:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+}

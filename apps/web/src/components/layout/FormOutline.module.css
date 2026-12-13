@@ -1,0 +1,73 @@
+/* 层：components（已收层）｜owner：共享表单原语（FormOutline）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 长表单吸顶大纲：玻璃胶囊行 + 横向滚动 + 当前分组高亮。
+ * 内高固定 44（--form-outline-h），FieldGroup 的 scroll-margin-top 依赖它；
+ * 额外 1px 外边框不挤压内部命中区（border-box 下总高 +2）。
+ */
+
+@layer components {
+.root {
+  --form-outline-h: 44px;
+  position: sticky;
+  /* 与固定导航/页头留出 4pt 呼吸，不再紧贴导航底线。 */
+  top: var(--sp-1);
+  z-index: var(--z-local-4);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  /* 外边框占 2px，内部仍保留 44pt 命中行，不被 border-box 压缩。 */
+  height: calc(var(--form-outline-h) + 2px);
+  /* 右侧最后一项允许被滚到中间；渐隐提示「还能横向滚」。 */
+  padding: 0 var(--sp-4) 0 var(--sp-1);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-5)), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-5)), transparent);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-pill);
+  /* 不透明底：吸顶时滚动内容不得从大纲文字下透出（半透明 + blur 在长表单中可读性不足）。 */
+  background: var(--surface);
+  /* 外边框之外再给一层轻阴影，明确把吸顶条与下方表单卡片分层。 */
+  box-shadow: var(--shadow-md);
+}
+
+.root::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  /* HIG：可点区域 ≥44pt。大纲行高恒为 44，分项撑满行高，视觉盒与命中区一致，
+   * 不再用「36 视觉 + 伪元素补命中」的两套盒模型。 */
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  color: var(--label-3);
+  font: var(--t-footnote);
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.tab[aria-current="true"] {
+  color: var(--label);
+  background: var(--surface);
+  font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-sm);
+}
+
+.tab:active {
+  color: var(--label);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+}

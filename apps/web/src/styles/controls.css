@@ -1,0 +1,620 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 基础控件：按钮、标签、卡片、区块标题、头像、图标圆、页面导航栏、列表组。
+ *
+ * 自 components.css 拆分（原第 212–566 行）；选择器与 token 未改动。
+ */
+/* ---------- 按钮 ----------
+ * 唯一视觉实现：尺寸只读 --button-h-* / --button-pad-*；对齐由基类统一为
+ * inline-flex + center，页面/feature 不得复写 display/align/justify/height。
+ * 语义变体只有 primary / secondary（默认）/ ghost / danger / link 五档；
+ * 对齐与图标间距由组件统一，页面不再拼 `.btn--*` 组合。 */
+
+@layer components {
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--button-gap);
+  height: var(--button-h-md);
+  padding: 0 var(--button-pad-md);
+  border-radius: var(--r-pill);
+  font: var(--type-button);
+  letter-spacing: var(--tracking-role-button);
+  color: var(--label);
+  background: var(--surface-2);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) ease;
+  white-space: nowrap;
+}
+
+.btn:active {
+  transform: scale(0.965);
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--accent-on);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 24px -10px color-mix(in oklab, var(--accent) 75%, transparent);
+}
+
+.btn--tint {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--accent);
+}
+
+/* 玻璃按钮：直接消费材质 token（不依赖额外挂 .glass 类），
+ * 因此低层按钮也能得到渐变填充 + rim + 投影，而不是被写成 transparent。
+ * 只用于浮在 3D/媒体/玻璃上的功能层；普通表单与 Sheet footer 使用其余四档。 */
+
+
+/* 危险变体：破坏性主操作专用。所有权在共享控件层（不再放在 desktop.css），
+ * 客户端模型页与管理台共用同一实现。 */
+.btn--danger {
+  background: var(--danger);
+  color: var(--accent-on);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 24px -12px color-mix(in oklab, var(--danger) 70%, transparent);
+}
+
+.btn--danger:not(:disabled):hover {
+  background: color-mix(in oklab, var(--danger) 86%, #000);
+}
+
+/* 次要危险操作：保留危险语义，不与主操作争夺视觉重量。 */
+.btn--danger-ghost {
+  color: var(--danger);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 34%, transparent);
+}
+
+.btn--danger-ghost:not(:disabled):hover {
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+
+/* 纯文字动作（LinkButton 唯一实现）：视觉无底色、命中区 ≥44。
+ * 默认 accent；tone=neutral 用于随行说明/取消等低权重动作（颜色降为 label-2）。 */
+.btn--link {
+  height: auto;
+  min-height: var(--button-h-hit);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  background: transparent;
+}
+
+.btn--link[data-tone="neutral"] {
+  color: var(--label-2);
+}
+
+.btn--link[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.btn--link:not(:disabled):active {
+  background: var(--surface-2);
+}
+
+/* 尺寸只改高度与左右内边距；按钮文字始终使用同一 button 角色。 */
+.btn--sm {
+  height: var(--button-h-sm);
+  padding: 0 var(--button-pad-sm);
+}
+
+.btn--lg {
+  height: var(--button-h-lg);
+  padding: 0 var(--button-pad-lg);
+}
+
+.btn--block {
+  display: flex;
+  width: 100%;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* 加载态：禁用交互并显示转圈；文字切到 loadingLabel，按钮宽度不因 spinner 抖动。
+ * 只在用户等待 > 一个感知阈值时由调用方加，动画时长在 reduced-motion 下放慢。 */
+.btn[data-loading="1"] {
+  pointer-events: none;
+}
+
+.btn__spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 720ms linear infinite;
+  flex: none;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn__spinner {
+    animation-duration: 1600ms;
+  }
+}
+
+/* ---------- Chips（第三层页签：分类/筛选标签） ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--chip-h);
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  font: var(--type-chip);
+  letter-spacing: var(--tracking-role-chip);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--surface) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  white-space: nowrap;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.chip:active {
+  transform: scale(0.96);
+}
+
+.chip--tinted {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.chip--accent,
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"],
+.chip[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.chip:disabled {
+  pointer-events: none;
+}
+
+/* 只读 Chip（Tag 语义）：与筛选 Chip 共用胶囊语言，但不共用点击框几何。
+   Tag 只承载一行分类/标签文本，外框必须小于标题行：高度由「文本行高 + 2px 上下内边距」
+   派生（管理台 12/17 → 21px，客户端 14/19 → 23px），不占 32px 的点击目标；
+   保留 surface-2 底与 --field-border 1px 描边（对比度 ≥3:1），让标签仍被识别为标签。
+   字号只取八级矩阵的 Label/Cell 级（--type-table-cell），不引入新档位、不向标题级靠拢。 */
+.chip--readonly {
+  height: auto;
+  min-height: 0;
+  padding: 2px 8px;
+  font: var(--type-table-cell);
+  letter-spacing: var(--tracking-role-table-cell);
+  /* 标签只按自身内容定高：不能被父级 flex 行的 stretch 拉回点击框高度。 */
+  flex: none;
+  align-self: center;
+  cursor: default;
+  color: var(--label-2);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+}
+
+.chip--readonly:active {
+  transform: none;
+}
+
+/* 带次级说明的 chip（如邀请角色/次数）：说明文字降一级，不另起一套颜色。 */
+.chip__caption {
+  margin-left: var(--sp-1);
+  opacity: 0.72;
+  font: var(--t-caption);
+}
+
+/* ---------- 卡片 ---------- */
+.card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-sm);
+  /* 间距只消费 --sp-* 语义档；与 CardSection 正文内边距同档（16），不再写 18px 魔数。 */
+  padding: var(--sp-4);
+}
+
+.card--tint {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 卡片文字行数约束：卡片标题/说明由基类统一省略，页面不写 line-clamp。
+ * 行数上限是 token（--card-title-lines / --card-caption-lines），
+ * 新增卡片只套类；完整文本由组件在 title/aria-label 承载。 */
+.card__title {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--card-title-lines);
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+  color: var(--label);
+}
+
+.card__caption {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--card-caption-lines);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  color: var(--label-2);
+}
+
+/* ---------- Section Header ---------- */
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--card-gap);
+  margin: var(--section-gap) 2px var(--card-gap);
+}
+
+.section-header__title {
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+.section-header__action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+
+/* ---------- Avatar ---------- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--label-on-solid);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  flex: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+  user-select: none;
+}
+
+.avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.avatar-stack > span {
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* ---------- Icon Circle ---------- */
+.icon-circle {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  color: var(--label);
+}
+
+/* 胶囊档：宽度由内容撑开时把圆拉成胶囊（搜索行的扫码入口在宽屏补短标签）。 */
+.icon-circle--pill {
+  border-radius: var(--r-pill);
+}
+
+.icon-circle--plain {
+  background: var(--surface-2);
+}
+
+/* 浮层关闭按钮两档尺寸：对话框/帮助用 30，详情 Inspector 用 28（保持既有视觉尺寸）。 */
+.icon-circle--dialog {
+  width: var(--p-size-30);
+  height: var(--p-size-30);
+}
+
+.icon-circle--compact {
+  width: var(--icon-button-size-sm);
+  height: var(--icon-button-size-sm);
+}
+
+.icon-circle--accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/*
+ * glass 圆钮：材质由 `.glass` 类提供；这里不得再写 background: transparent，
+ * 否则会把渐变填充整块抹掉，只剩下 rim 与噪点（圆钮看起来像空心描边）。
+ */
+.icon-circle--glass {
+  color: var(--label);
+}
+
+/* ---------- NavBar ---------- */
+.navbar {
+  position: absolute;
+  top: 4px;
+  left: 16px;
+  right: 16px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: var(--z-nav);
+  pointer-events: none;
+}
+
+.navbar > * {
+  pointer-events: auto;
+}
+
+.navbar__titles {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 58%;
+  pointer-events: none;
+}
+
+.navbar__title {
+  font: var(--t-headline);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.navbar__subtitle {
+  font: var(--t-caption);
+  color: var(--label-2);
+  margin-top: 1px;
+}
+
+.navbar__right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/*
+ * 导航圆钮：视觉 40pt（原型为 38–40），命中区由 layout-invariants 的
+ * ::after 规则扩到 --touch-target；脚手架内由 shell.css 改为 --nav-h。
+ */
+.nav-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--label);
+  flex: none;
+}
+
+.nav-circle[aria-current="page"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ---------- 列表 ----------
+ * 列表 group 内的行距显式为 0（--list-gap）：相邻行紧贴，由 1px 分隔线表达分组，
+ * 而不是靠各页面的 margin 拼出不一致的间距。
+ */
+.list-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-gap);
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  text-align: left;
+  color: var(--label);
+}
+
+.list-row + .list-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  height: 1px;
+  background: var(--separator);
+}
+
+/* compact：列表型页面使用；只收紧行高与内边距，不改变行内字号层级。 */
+.list-group[data-density="compact"] .list-row {
+  min-height: 44px;
+  padding: 8px 14px;
+  gap: 11px;
+}
+
+/*
+ * 列表行是“打开详情”的可点表面：按压只允许一种反馈——90ms 背景变化，
+ * 不加缩放、不加阴影、不改布局（行内任何 transform 都会让整行文字抖动）。
+ * 触发面覆盖 <button> 与 <Link>，两者手感一致。
+ */
+.list-row--tap {
+  transition: background var(--dur-instant) ease;
+}
+
+.list-row--tap:active {
+  background: color-mix(in oklab, var(--label) 5%, var(--surface));
+}
+
+.list-row__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--label);
+  background: var(--surface-2);
+}
+
+.list-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.list-row__icon--accent {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.list-row__title {
+  font: var(--t-body);
+  letter-spacing: var(--tracking-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row__caption {
+  font: var(--t-footnote);
+  letter-spacing: var(--tracking-footnote);
+  color: var(--label-2);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row__trailing {
+  color: var(--label-3);
+  font: var(--t-body);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.list-row__chevron {
+  color: var(--label-4);
+  display: flex;
+}
+
+/* ---------- 列表行内动作 ----------
+ * 多个页面（房间、物品详情、家庭）共用；视觉与 LinkButton 同源：无底色、
+ * accent 文字、命中区由 layout-invariants 统一扩到 44pt。
+ * 放在共享层而不是某个 feature 的 CSS，避免未访问该路由时动作按钮失去样式。
+ * 行内次要操作不再自带 tint 药丸底（旧式药丸底）；只有选中/开关态才可用 tint。
+ */
+.member-row__action {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  background: transparent;
+  font: var(--t-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.member-row__action:disabled {
+  opacity: 0.5;
+}
+
+/* 排序用的紧凑图标动作（房间管理列表与柜体格位详情两处共用）：
+ * 视觉在共享控件层单一实现，命中区由 layout-invariants 统一扩到 44pt。 */
+.room-order-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.room-order-btn:disabled {
+  opacity: 0.35;
+}
+
+/* 紧凑档：格位详情收纳盒行内的排序使用更小视觉盒（显式变体，不再由页面后代选择器覆盖）。 */
+.room-order-btn--compact {
+  width: 24px;
+  height: 20px;
+  border-radius: 6px;
+}
+}
+
+@layer components {
+
+/* 色板圆点：物品模型/收纳盒颜色共用（原物品详情的共享色板控件视觉）。 */
+.model-swatch {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.model-swatch[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--label);
+}
+
+/* 破坏性行动作：图标与标题用危险色（物品详情与柜子操作 Sheet 共用）。 */
+.item-action--danger .list-row__icon,
+.item-action--danger .list-row__title {
+  color: var(--danger);
+}
+}

@@ -1,0 +1,117 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 柜体 3D 页布局（L3）。
+ *
+ * 只负责沉浸舞台（导航行之下、底部安全区之上）与底部 HUD、状态面板的定位；
+ * 顶部导航行由 `ScreenScaffold`（共享 NavBar）唯一提供，页面不再自绘 topbar。
+ * 场景背景、HUD 玻璃与字号、加载/冻结层、浮层细条与找物聚焦条的视觉由
+ * `components/surfaces/cabinet/CabinetScreen.module.css` 承担（页面不写视觉）。
+ *
+ * 舞台可用区：画布下沿让出「底部 HUD 实测高度 + 呼吸」。HUD 高度随内容（快捷新建、
+ * 计数、操作行）变化，因此由页面在运行时量测后写入 `--cabinet-stage-bottom`；
+ * 未量测（管理台复用同一组件）时为 0，画布保持全舞台。
+ *
+ * 宽屏 HUD 几何：内容容器 ≥700px 时居中到内容列（替代原 L2 页面选择器）；
+ * 页面不按设备档属性反推宽度。
+ */
+@layer pages {
+/*
+ * 页面根不再自绘渐变：顶部氛围只有壳层 `.app-bg` 一层。
+ * 柜体页只负责沉浸舞台的几何，背景由壳层统一承担（否则跨路由时顶部表面会变）。
+ */
+.cabinet-screen {
+  --cabinet-stage-bottom: 0px;
+  position: relative;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/*
+ * 3D 画布只铺可用区：底部让出 HUD（由页面量测后写入），背景仍由壳层全屏绘制。
+ * 相机按元素尺寸取景，因此模型中心自动落在可用区中心，不再出现整体下沉。
+ */
+.cabinet-canvas {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: var(--cabinet-stage-bottom);
+  left: 0;
+}
+
+/* 3D 画布的手型反馈：管理台柜体预览复用 `.cabinet-canvas` 类，规则保留在页面布局文件。 */
+.cabinet-canvas canvas {
+  cursor: grab;
+}
+
+.cabinet-canvas canvas:active {
+  cursor: grabbing;
+}
+
+/* 离线/只读/反馈条：贴在舞台顶部（导航行之下），不参与 3D 舞台布局。 */
+.cabinet-banners {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--gutter);
+  left: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+
+.cabinet-banners > * {
+  pointer-events: auto;
+}
+
+/* 底部 HUD 落在舞台底边之上；底部安全区已由脚手架最后一行让出。 */
+.cabinet-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--sp-4);
+  padding: 0 var(--gutter);
+  z-index: auto;
+  pointer-events: none;
+}
+
+/* 快捷新建在 HUD 上方单列一行：不挤占底部 HUD 的开关门/抽屉/加物品动作。 */
+.cabinet-hud__quick {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--sp-2);
+  pointer-events: none;
+}
+
+/* 非 ready 态同样使用沉浸页：状态面板在安全区之间居中，不建立第二个滚动根。 */
+.cabinet-state {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  padding: var(--sp-4) var(--gutter);
+  overflow: hidden;
+  place-items: center;
+}
+
+.cabinet-state__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+  max-width: var(--measure-form);
+  margin-inline: auto;
+}
+
+/* 宽屏：HUD 在内容列内居中（内容容器按应用实际宽度收缩，不读取设备档）。 */
+@container app (min-width: 700px) {
+  .cabinet-hud {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(620px, calc(100% - 2 * var(--gutter)));
+  }
+}
+}

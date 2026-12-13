@@ -1,0 +1,64 @@
+/* 层：components（已收层）｜owner：共享表单原语（FieldGroup/FormGrid）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责分组节奏与字段栅格：标题字阶、组内 gap、两列等宽与锚点滚动留白。
+ * 控件外观仍由 styles/fields.css 提供，页面不得在本 module 之外复制这些数值。
+ */
+
+@layer components {
+.root {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+  /* 分组大纲吸顶时，锚点滚到「大纲下方 8pt」而不是被大纲盖住。 */
+  scroll-margin-top: calc(var(--form-outline-h, 44px) + var(--sp-2));
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-card-title);
+  letter-spacing: var(--tracking-role-card-title);
+}
+
+.aside {
+  min-width: 0;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  text-align: right;
+}
+
+.body {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.grid[data-columns="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.grid[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* 栅格自身不叠加字段外边距：字段的垂直节奏统一由 FieldGroup.body 的 gap 承担。 */
+.grid > .form-field {
+  margin-bottom: 0;
+}
+}

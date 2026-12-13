@@ -1,0 +1,491 @@
+/* 层：base（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+@import "./reduced-motion.css";
+
+/* =========================================================================
+   Base / reset / stage / app shell
+   ========================================================================= */
+
+@layer base {
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /*
+   * 页面外底色：系统绘制在页面之外的颜色来源。
+   * - iOS 26+ 主屏 Web App：系统优先取顶部取色元素（`shell.css` 的 `.app-top-edge`）
+   *   的 computed 背景色；没有候选时退回本根背景色（并保留系统顶部模糊）；
+   * - iOS 18 及更早主屏 Web App、Safari、Android：由 `theme-color` meta 决定，
+   *   运行期与本次背景同源（`use-surface-theme.ts`）；
+   * - WKWebView under-page 区域默认取 `<html>`/`<body>` 背景色。
+   * 因此本背景必须消费表面 token（随 data-surface / data-mood 变化），不能写死某一页
+   * 的背景色，否则会固定成一条与页面背景不连续的色带。
+   */
+  background: var(--surface-underpage);
+}
+
+/*
+ * 根高度链的唯一来源在 styles/layout-invariants.css（`html { height: var(--app-h) }`）。
+ * `--app-h` 由 tokens/themes.css 按 dvh 定义，并在运行期被实测可视高度覆盖
+ * （app/providers/viewport-anchor.ts）；本文件不再重复声明 vh/dvh，避免两套高度互相覆盖。
+ */
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 0;
+}
+
+body {
+  font: var(--t-body);
+  letter-spacing: var(--tracking-body);
+  color: var(--label);
+  /* 与 html 同源：页面外兜底色只声明一次，body 保持透明把颜色让给根节点。 */
+  background: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/*
+ * 触控 UA 高亮的唯一重置点：iOS Safari 对 <a>/role=button/summary/label 会叠加
+ * 默认整块灰黑高亮。家庭页设置行是 <Link>，只重置 button 时点击会闪出与卡片同圆角的
+ * 灰块，是“点击动画诡异”的直接来源。这些元素仍保留各自的按压反馈（背景变化）。
+ */
+a,
+[role="button"],
+summary,
+label[for] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/*
+ * 键盘焦点可见性：全局 reset 清掉了浏览器默认 outline，这里只为键盘导航补回焦点环。
+ * 使用 :focus-visible 而不是 :focus，鼠标点击与触控不会出现多余描边；
+ * 颜色取强调色，玻璃/浅色与深色主题下都保持可辨识。
+ */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible) {
+  outline: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+img,
+svg {
+  display: block;
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* ---------- Desktop stage with device frame ---------- */
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100dvh;
+  background: var(--stage-bg);
+  overflow: hidden;
+}
+
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    rgba(255, 240, 214, 0.055) 0.6px,
+    transparent 0.6px
+  );
+  background-size: 3px 3px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.stage__caption {
+  position: absolute;
+  left: 44px;
+  bottom: 40px;
+  color: var(--stage-label);
+  font: var(--t-footnote);
+  letter-spacing: 0.02em;
+  display: none;
+}
+
+.device {
+  position: relative;
+  width: min(100vw, 412px);
+  height: min(100dvh, 892px);
+  border-radius: 62px;
+  background: var(--device-frame);
+  box-shadow:
+    0 2px 2px rgba(255, 255, 255, 0.06) inset,
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 60px 140px -40px rgba(0, 0, 0, 0.85),
+    0 20px 50px -20px rgba(0, 0, 0, 0.6);
+  padding: 11px;
+  z-index: var(--z-local-1);
+}
+
+.device__island {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 116px;
+  height: 33px;
+  border-radius: 20px;
+  background: var(--device-island);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  z-index: var(--z-dev);
+  pointer-events: none;
+}
+
+.device__island::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #1c2a33 0%, #070b0e 70%);
+  box-shadow: 0 0 0 0.5px rgba(120, 160, 190, 0.18);
+}
+
+/* 壳层根容器：本文件是 `.app` 基础规则的唯一所有者（绘制/盒模型）；
+ * 脚手架行与 chrome 状态在 styles/shell.css，宽度变体在 styles/wide-*.css。 */
+.app {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 51px;
+  overflow: hidden;
+  isolation: isolate;
+  /* 页面背景由 `.app-bg` 唯一承担：壳层容器不再重复铺同一条渐变。 */
+  background: transparent;
+  color: var(--label);
+}
+
+@media (max-width: 759px) {
+  .device {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .device__island {
+    display: none;
+  }
+  .app {
+    border-radius: 0;
+  }
+  .stage__caption {
+    display: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .stage__caption {
+    display: block;
+  }
+}
+
+/* ---------- App background / atmosphere ---------- */
+/*
+ * 背景与氛围只有一层：`.app-bg`（设计背景渐变）与其噪点伪元素。
+ * 不再叠加独立的光晕/模糊层——顶部“额外一层模糊”来自该层，且它在
+ * 相机/扫码表面被隐藏、在自绘背景的页面被盖住，表现为时有时无。
+ *
+ * 顶部接缝：iOS 主屏 Web App 的系统状态栏区域不属页面绘制。旧系统/旧 Safari 从根
+ * 背景色取色，iOS 26+ 从壳层顶部取色元素（`shell.css` 的 `.app-top-edge`）的
+ * computed 背景色取色并收起系统模糊；两处颜色都来自 `--surface-underpage`。
+ * 因此页面自身的第一行必须与它逐像素相同：先平铺同色，再过渡回设计渐变。
+ * 颜色仍只有 `--surface-underpage` 一个来源（随主题与表面基调变化），
+ * 下面的两个变量只是几何量。
+ */
+.app-bg {
+  /* 顶部同色平铺高度（px）：覆盖接缝下方状态栏区域对应的页面首行。 */
+  --bg-top-hold: 12px;
+  /* 从同色平铺回到设计渐变的过渡长度（px）：避免硬边，同时不把顶部高光拖成脏色。 */
+  --bg-top-fade: 48px;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      180deg,
+      var(--surface-underpage) 0 var(--bg-top-hold),
+      transparent calc(var(--bg-top-hold) + var(--bg-top-fade))
+    ),
+    var(--bg-gradient);
+  z-index: var(--z-content);
+  pointer-events: none;
+}
+
+.app-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  /*
+   * 顶部同色带内不叠噪点：系统状态栏区域是「无纹理的 computed 色」，页面首行若混入
+   * 噪点，接缝处会重新出现逐像素抖动（软光混合可达数级/255）。噪点随同一条过渡
+   * 曲线淡入，视觉上仍与背景氛围连续。
+   */
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0 var(--bg-top-hold),
+    #000 calc(var(--bg-top-hold) + var(--bg-top-fade))
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0 var(--bg-top-hold),
+    #000 calc(var(--bg-top-hold) + var(--bg-top-fade))
+  );
+}
+
+/* ---------- Status bar ---------- */
+.status-bar {
+  position: relative;
+  z-index: var(--z-local-60);
+  height: var(--status-h);
+  padding: 0 26px 8px 32px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex: none;
+  color: var(--label);
+  pointer-events: none;
+}
+
+.status-bar__time {
+  font: var(--t-body);
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+  padding-bottom: 1px;
+}
+
+.status-bar__icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.96;
+}
+
+@media (display-mode: standalone) {
+  .status-bar {
+    display: none;
+  }
+}
+
+/* ---------- Home indicator ---------- */
+.home-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  width: 138px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--label);
+  opacity: 0.28;
+  z-index: var(--z-home-indicator);
+  pointer-events: none;
+}
+
+@media (display-mode: standalone) {
+  .home-indicator {
+    display: none;
+  }
+}
+
+/* ---------- Screen scaffolding ---------- */
+.app-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  z-index: var(--z-local-10);
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(var(--sp-2)) var(--gutter) calc(var(--tab-h) + 46px);
+  scrollbar-width: none;
+}
+
+.screen--pushed {
+  padding-bottom: calc(40px + env(safe-area-inset-bottom));
+}
+
+.screen--flush {
+  padding: 0;
+}
+
+.screen--no-tab {
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+
+.scroll-fade-top {
+  position: sticky;
+  top: 0;
+  height: 1px;
+}
+
+/* ---------- Type utilities ----------
+ * 字号/行高/字重/字距成对：font 简写负责前三项，letter-spacing 必须单独声明，
+ * 因此每一档都在这里成对消费 --t-* + --tracking-*，组件不再各写 em 值。
+ */
+.t-large,
+.t-display {
+  font: var(--t-large-title);
+  letter-spacing: var(--tracking-display);
+}
+.t-title-1 {
+  font: var(--t-title-1);
+  letter-spacing: var(--tracking-title-1);
+}
+.t-title-2 {
+  font: var(--t-title-2);
+  letter-spacing: var(--tracking-title-2);
+}
+.t-title-3 {
+  font: var(--t-title-3);
+  letter-spacing: var(--tracking-title-3);
+}
+.t-headline {
+  font: var(--t-headline);
+  letter-spacing: var(--tracking-headline);
+}
+.t-body {
+  font: var(--t-body);
+  letter-spacing: var(--tracking-body);
+}
+.t-control {
+  font: var(--t-control);
+  letter-spacing: var(--tracking-control);
+}
+.t-label {
+  font: var(--t-label);
+  letter-spacing: var(--tracking-label);
+}
+.t-footnote {
+  font: var(--t-footnote);
+  letter-spacing: var(--tracking-footnote);
+}
+.t-caption {
+  font: var(--t-caption);
+  letter-spacing: var(--tracking-caption);
+}
+.t-caption-2,
+.t-tab {
+  font: var(--t-tab);
+  letter-spacing: var(--tracking-tab);
+}
+.t-secondary {
+  color: var(--label-2);
+}
+.t-tertiary {
+  color: var(--label-3);
+}
+
+/* ---------- Layout utilities ---------- */
+/* 仅供读屏的状态播报：视觉隐藏但保留在无障碍树中（定位/同步等瞬时反馈用）。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* fieldset 只做语义分组；视觉由内部 SettingsRow/FormField 承担。 */
+.fieldset-reset {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+}
+.gap-3 {
+  gap: 12px;
+}
+}

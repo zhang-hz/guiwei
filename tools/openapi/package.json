@@ -1,0 +1,11 @@
+{
+  "name": "@guiwei/openapi-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenAPI 类型生成工具链包：包内锁定 TypeScript 6 与 openapi-typescript，与应用的 TypeScript 7 隔离（ADR-154）",
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~6.0.3"
+  }
+}

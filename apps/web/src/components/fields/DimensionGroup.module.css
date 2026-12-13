@@ -1,0 +1,43 @@
+/* 层：components（已收层）｜owner：共享原语（DimensionGroup）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：长/宽/高三个输入与单位标签；输入外观仍来自 styles/fields.css 的 `.form-input`。
+ */
+
+
+
+@layer components {
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--sp-2);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.label {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.unit {
+  padding-bottom: var(--sp-3);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.hint {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+}

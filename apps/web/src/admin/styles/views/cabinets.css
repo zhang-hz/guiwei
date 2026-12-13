@@ -1,0 +1,180 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   柜子视图布局
+   -------------------------------------------------------------------------
+   只写柜子视图与新建/编辑对话框的网格、列宽、顺序与 3D 舞台几何；说明文字、
+   模板卡、结构/确认/预览面板、检查器分区的表面与字体在
+   `components/screens/AdminCabinets.module.css`；共享控件视觉不在此复刻。
+   ========================================================================= */
+
+
+@layer pages {
+.cab-view {
+  gap: var(--sp-3);
+}
+
+/* ---- 新建/编辑对话框 ---- */
+.cab-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.cab-form__main {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.cab-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.cab-form__grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cab-templates {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.cab-template {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-1);
+  cursor: pointer;
+}
+
+.cab-template svg {
+  width: 46px;
+  height: 58px;
+}
+
+.cab-form__structure {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.cab-form__structure-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.cab-form__confirm {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.cab-form__confirm-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.cab-form__preview {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.cab-form__preview-stage {
+  display: grid;
+  place-items: center;
+  min-height: 196px;
+}
+
+.cab-form__preview-stage svg {
+  width: 150px;
+  height: 200px;
+}
+
+.cab-form__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  text-align: center;
+}
+
+.cab-form__facts div {
+  display: grid;
+  gap: 2px;
+  padding: var(--sp-2) 4px;
+}
+
+/* ---- 柜内 3D 舞台几何（底衬/圆角在 AdminCabinets Module） ---- */
+.cab-3d-stage {
+  position: relative;
+  height: min(58vh, 560px);
+  overflow: hidden;
+}
+
+.cab-3d-stage__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* ---- Inspector 结构分区布局 ---- */
+.cab-inspector__sections {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.cab-inspector__section {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "title meta"
+    "rows rows";
+  gap: 2px var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.cab-inspector__section-title {
+  grid-area: title;
+}
+
+.cab-inspector__section-meta {
+  grid-area: meta;
+  justify-self: end;
+}
+
+.cab-inspector__section-rows {
+  grid-area: rows;
+}
+
+@media (max-width: 1180px) {
+  .cab-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cab-form__preview {
+    position: static;
+    grid-template-columns: 160px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .cab-form__preview-stage {
+    min-height: 160px;
+  }
+
+  .cab-templates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+}

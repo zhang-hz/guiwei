@@ -1,0 +1,113 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   行内反馈与权限提示（跨页面）
+   -------------------------------------------------------------------------
+   反馈条、权限说明与提示文字在家庭 / 收件箱 / 物品 / 设置等多个页面复用；
+   放在共享层，避免只有访问过家庭页的路由才拿到样式。页面只传语义类名，
+   不再各自定义颜色、圆角与字号。
+   ========================================================================= */
+
+@layer components {
+.inline-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0 0 var(--card-gap);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  font: var(--t-footnote);
+}
+
+.inline-feedback--error {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+
+.inline-feedback--notice {
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+}
+
+.permission-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+  font: var(--t-caption);
+}
+
+.inline-hint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* 认证/账号页的随行说明（原 auth.css 的 .auth-hint）：居中的次要正文，
+   被欢迎/登录/邀请/账号等多处表单复用，视觉放共享层、页面只决定出现位置。 */
+.auth-hint {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+  text-align: center;
+}
+
+/* 定位反馈：从封面卡 / 深链跳到某一分组时，给目标一次短暂描边。
+   空间页「房间卡 → 该房间柜子」依赖它把“页面滚动了”变成“我看清落在哪”。
+   描边用 accent 而非阴影，避免与卡片自身阴影叠加造成脏边。 */
+.focus-flash {
+  animation: focus-flash 1600ms var(--ease-out);
+  border-radius: var(--r-lg);
+}
+
+@keyframes focus-flash {
+  0% {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  55% {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+/* 语义文字色：页面用类名表达错误/成功，不再写内联 color。
+   页面基础类可能后加载，工具类需要跨导入顺序稳定覆盖，因此这里用 。 */
+.text-danger {
+  color: var(--danger);
+}
+
+.text-success {
+  color: var(--sage);
+}
+
+/* 行内提示块（跨页面）：柜体管理与添加物品共用；页面只传语义类名。
+ * 放在 .text-danger 之后，保持「页面层提示色」的覆盖关系。 */
+.container-tip {
+  display: block;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background: var(--surface-2);
+  font: var(--t-footnote);
+  color: var(--label-3);
+}
+}
+
+@layer components {
+
+/* 警告 Toast 在堆叠容器内恢复为文档流（容器负责固定定位与居中）。 */
+.toast--stacked {
+  position: static;
+  left: auto;
+  bottom: auto;
+  max-width: 100%;
+  transform: none;
+  white-space: normal;
+}
+}

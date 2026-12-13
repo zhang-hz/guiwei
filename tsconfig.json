@@ -1,0 +1,21 @@
+// 工作区 TypeScript 解决方案入口：只声明项目引用，不直接包含源码。
+// `tsc -b tsconfig.json` 会按依赖顺序构建 packages/* 与 apps/{api,worker,cli}；
+// apps/web 原型使用独立的前端 tsconfig（Vite），不并入本解决方案。
+// 测试代码的类型检查在独立 `tsconfig.test.json`（noEmit，Bundler 解析），由根 `typecheck` 脚本追加执行，
+// 从而保证测试不进入构建产物（dist）。
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/shared" },
+    { "path": "./packages/clay-kit" },
+    { "path": "./packages/clay-compiler" },
+    { "path": "./packages/clay-render" },
+    { "path": "./packages/clay-library" },
+    { "path": "./packages/harness" },
+    { "path": "./packages/backend" },
+    { "path": "./apps/api" },
+    { "path": "./apps/worker" },
+    { "path": "./apps/renderer" },
+    { "path": "./apps/cli" }
+  ]
+}

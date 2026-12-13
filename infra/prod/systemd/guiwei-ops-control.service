@@ -1,0 +1,27 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ ops control proxy (local queue/status for admin console)
+Documentation=file:@ENV_ROOT@/docs/architecture/operations/control-plane-design.md
+After=local-fs.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+Group=@API_GID@
+# 只监听 Unix socket；队列与状态目录不挂载到 API 容器，API 只经本 socket 访问。
+ExecStart=/usr/bin/python3 @APP_ROOT@/infra/prod/scripts/ops_control_proxy.py --socket /run/guiwei-ops/control.sock --ops-dir @ENV_ROOT@/ops --api-gid @API_GID@
+RuntimeDirectory=guiwei-ops
+RuntimeDirectoryMode=0770
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@ENV_ROOT@/ops/queue /run/guiwei-ops
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

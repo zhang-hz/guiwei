@@ -1,0 +1,379 @@
+/* 层：components（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台视图共享原语（`.adm-*` 组合层）
+   -------------------------------------------------------------------------
+   职责：多个管理台视图重复出现的行内反馈、行内动作、表格单元文本、表单错误
+   摘要、次要说明、表格脚注、空/错态、徽标 tone、批量结果与导出进度。视图
+   （admin/styles/views/*.css）只组合这些类并写自己的网格/列宽，不再复制视觉声明。
+   边界：不定义按钮/输入/徽标/页签控件本身（来自客户端 L1）；不含具体视图
+   的列宽或业务布局。
+   依赖方向：只消费 styles/tokens.css 与 admin/app/tokens.css；被 views/*.css
+   与 admin 组件消费。
+   ========================================================================= */
+
+@layer components {
+/* ---- 行内反馈（表格上方/表单顶部的 state-banner） ---- */
+.adm-feedback {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.adm-feedback__text {
+  min-width: 0;
+  flex: 1;
+}
+
+.adm-feedback--error {
+  border-color: color-mix(in oklab, var(--danger) 40%, transparent);
+}
+
+/* ---- 行内动作组：只负责间距排版；28px 视觉高度与命中区由 TableRowAction 组件提供 ---- */
+.adm-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.adm-row-actions--wrap {
+  flex-wrap: wrap;
+}
+
+/* ---- 表格单元：两行文本网格（标题 + 说明） ---- */
+.adm-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 主键列标题加粗是密度更高的柜体表格的差异，用显式修饰类表达。 */
+.adm-cell--name-strong strong {
+  font-weight: var(--weight-semibold);
+}
+
+.adm-cell__sub {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* ---- 表单错误摘要 ---- */
+.adm-form-errors {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-xs);
+  background: color-mix(in oklab, var(--danger) 10%, var(--surface));
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+.adm-form-errors p {
+  margin: 0;
+}
+
+/* ---- 次要说明与表格脚注 ---- */
+.adm-muted {
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  white-space: nowrap;
+}
+
+.adm-table__footnote {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+/* ---- 视图通用文本/提示小件（原共享桌面表格文件，归属视图原语层） ---- */
+.adm-hint {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.adm-footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.adm-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 行内反馈：成功/提示 */
+.adm-inline-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  color: var(--label);
+  background: color-mix(in oklab, var(--success) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--success) 28%, transparent);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 行内反馈：错误（role=alert 使用） */
+.adm-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 26%, transparent);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+/* 视图级错误态：标题 + 可读原因 + 重试 */
+.adm-error {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px 18px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 0 0 1px color-mix(in oklab, var(--danger) 22%, transparent);
+}
+
+.adm-error > strong {
+  color: var(--danger);
+  font: var(--type-field-label);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+/* 视图级空态 */
+.adm-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 44px 24px;
+  text-align: center;
+}
+
+.adm-empty__glyph {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.adm-empty__title {
+  margin: 0;
+  color: var(--label);
+  font: var(--type-section-title);
+  letter-spacing: var(--tracking-role-section-title);
+}
+
+/* ---- 批量条 / 逐行批量结果 / 导出进度（物品·低库存与交换视图共用） ---- */
+.adm-bulkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 24%, transparent);
+}
+
+.adm-bulkbar__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font: var(--type-field-label);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-role-field-label);
+  white-space: nowrap;
+}
+
+.adm-bulkbar__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-bulkbar__divider {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+}
+
+.adm-bulkbar__close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--label-3);
+  cursor: pointer;
+}
+
+.adm-bulkbar__close:hover {
+  color: var(--label);
+  background: var(--surface-2);
+}
+
+.adm-bulkbar__note {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.adm-bulkresult {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 0 0 1px var(--separator);
+}
+
+.adm-bulkresult__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-bulkresult__title {
+  font: var(--type-field-label);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.adm-bulkresult__head > button:last-child {
+  margin-left: auto;
+}
+
+.adm-bulkresult__rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.adm-bulkresult__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px dashed var(--separator);
+  font: var(--t-footnote);
+}
+
+.adm-bulkresult__row:first-child {
+  border-top: 0;
+}
+
+.adm-bulkresult__id {
+  flex: none;
+  color: var(--label-3);
+  font: var(--t-caption);
+  font-family: var(--font-mono);
+}
+
+.adm-bulkresult__message {
+  color: var(--label-2);
+}
+
+.adm-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.adm-export__label {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.adm-export__label code {
+  color: var(--label-3);
+  font-family: var(--font-mono);
+}
+
+.adm-export__bar {
+  position: relative;
+  flex: 1 1 120px;
+  height: 6px;
+  min-width: 80px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.adm-export__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.adm-export__close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--label-3);
+  cursor: pointer;
+}
+
+.adm-export__close:hover {
+  color: var(--label);
+  background: var(--surface-2);
+}
+
+/* ---- 进度条几何（运维/交换等管理台视图共用；轨道与填充视觉在视图组件 Module） ---- */
+.adm-progress {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.adm-progress__bar {
+  display: block;
+  height: 100%;
+}
+}

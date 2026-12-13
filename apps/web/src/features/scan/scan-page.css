@@ -1,0 +1,112 @@
+/* 层：pages（已收层）｜owner：页面/功能｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 扫码沉浸页与脚手架的接缝（页面只写布局）。
+ *
+ * 取景页在 ScreenScaffold 的 immersive 变体里铺满安全区之间的内容区：顶部/底部安全区由脚手架行承担，
+ * 因此这里覆盖旧取景样式对 env(safe-area-inset-*) 的消费，并把舞台相对 `.scan-screen` 定位。
+ *
+ * 边界：本文件只负责页面区域布局（取景区 / 提示区 / 底部操作区的几何）；
+ * 相机 HUD 材质、动效与组件内部几何在 `components/surfaces/scan/ScanHud.module.css`，
+ * 「条码商品」对话框内容视觉在 `features/catalog/components/barcode-product-sheet.module.css`。
+ * 页面不得在这里新增颜色/字体/背景/阴影等视觉声明。
+ */
+
+
+@layer pages {
+/*
+ * 取景页深色表面由 `ScreenScaffold surface="scan"` 切壳层 `.app-bg` 承担；
+ * 页面根不再自绘第二份背景，避免同一颜色画两遍、切换时闪变。
+ */
+.scan-page .scan-screen {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 顶部栏从内容区顶边开始；刘海/灵动岛空间已由脚手架第 1 行让出。 */
+.scan-page .scan-top {
+  padding: var(--sp-2) var(--sp-4) var(--sp-1);
+}
+
+/* 底部操作区在内容区底边收口；Home 指示条空间已由脚手架第 6 行让出。 */
+.scan-page .scan-controls {
+  padding: var(--sp-1) var(--sp-5) var(--sp-5);
+}
+
+/* 顶部栏与底部操作区之间的取景内容区：纵向排布取景框与提示。 */
+.scan-main {
+  position: relative;
+  z-index: var(--z-local-2);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 0;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+/* 全屏取景：相机画面铺满顶部栏与底部操作区之间的区域，四角标记定义「扫描区」。 */
+.scan-frame {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 相机画面铺满取景框；可见性（只有 active 时可见）由 HUD Module 负责。 */
+.scan-camera {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 解码 ROI：位置与可点性归页面，框外压暗与圆角归 HUD Module。 */
+.scan-roi {
+  position: absolute;
+  left: 8%;
+  top: 28%;
+  width: 84%;
+  height: 44%;
+  pointer-events: none;
+}
+
+/* 取景提示横向铺满内容区；文字列可收缩，窄屏折行时左侧图标不会被挤出屏幕。 */
+.scan-hint {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  padding-inline: var(--gutter);
+  gap: 7px;
+  text-align: left;
+}
+
+.scan-hint > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 隐私脚注位于取景提示与底部操作之间；行盒布局在这里，材质与字级在 HUD Module。 */
+.scan-privacy {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 0;
+  padding: 7px 9px;
+}
+
+/* 矮屏（小尺寸手机横屏）固定取景框高度，保证操作区仍在首屏内。 */
+@media (max-height: 720px) {
+  .scan-frame {
+    height: 178px;
+  }
+}
+}

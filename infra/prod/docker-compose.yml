@@ -1,0 +1,206 @@
+# 归位 GUIWEI 部署栈（api + worker + postgres；renderer 在 docker-compose.renderer.yml）。
+#
+# 环境定位：开发（.51）与生产使用同一套无 Caddy 栈，由 deploy.env 选择目录、卷名与项目名；
+# 入口路由、TLS/ACME、CSP/安全响应头、其它宿主站点/宿主服务与静态/文档目录由服务器 ops 的宿主 Caddy
+# 承载，不在本栈内运行，也不在本仓库交付。
+# 凭据：全部来自仓库外 secrets 文件（env_file），本文件不含任何密码/密钥；
+#       secrets 缺失时用 required:false 保持可校验，但真正 up 之前必须先创建（infra/prod/README.md）。
+# 镜像：api/worker 镜像由 CI 构建、按 digest 部署；骨架见 infra/docker/Dockerfile.*。
+#       postgres 按 digest 固定（防 tag 移动）；更新流程见 infra/docker/README.md「digest 更新流程」。
+# 约束：不得使用 docker compose down -v（会删除命名卷，等同删除数据）；发布回滚见 deploy-prep。
+name: ${GUIWEI_COMPOSE_PROJECT:-guiwei}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    # 运维设计 §5：容器日志轮转上限 50MB × 5
+    max-size: "50m"
+    max-file: "5"
+
+x-restart: &default-restart unless-stopped
+
+services:
+  api:
+    # 占位镜像名：P8 由 CI 构建后按 digest 固定；GUIWEI_IMAGE_TAG 由部署环境注入
+    image: guiwei/api:${GUIWEI_IMAGE_TAG:-p8-pending}
+    restart: *default-restart
+    # 与镜像内 node 用户一致（uid/gid 1000）：媒体目录、控制代理 socket 的宿主属主按该 uid/gid 协作。
+    user: "1000:1000"
+    # 根文件系统只读；可写点仅 /tmp（tmpfs）与已挂载的媒体目录。
+    read_only: true
+    init: true
+    cap_drop:
+      - ALL
+    ulimits:
+      nofile: 4096
+    env_file:
+      # 运行期配置（PUBLIC_ORIGIN、DATABASE_URL、SESSION_SECRET、MEDIA_ROOT 等；0600，仓库外）
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example/secrets}/prod-api.env
+        required: false
+      # AI/目录密钥单独存放（既有 ai.env；本阶段不读取内容）
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example/secrets}/ai.env
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: UTC
+      # 监听地址与端口：应用只读 API_HOST/API_PORT（单一来源，不使用 PORT）。
+      # 容器内监听 0.0.0.0；宿主只发布回环 127.0.0.1:3000，供服务器 ops 的宿主 Caddy 反代。
+      API_HOST: 0.0.0.0
+      API_PORT: "3000"
+      # 管理台运维中心：只经本机控制代理的 Unix socket 访问队列与状态；
+      # 队列/状态目录不挂载到 API 容器（ADR-179）。
+      OPS_CONTROL_SOCKET: /run/guiwei-ops/control.sock
+    volumes:
+      # MediaStore 根目录与主机目录共用；内容寻址，仅 api/worker 可写
+      - ${GUIWEI_MEDIA_DIR:-/srv/example/data/files}:/data/files
+      # 运维中心：只读挂载控制代理运行目录，暴露 0660 Unix socket；不暴露队列/状态文件。
+      - ${GUIWEI_OPS_RUNTIME_DIR:-/run/guiwei-ops}:/run/guiwei-ops:ro
+    ports:
+      # 只发布宿主回环：入口/公网暴露由服务器 ops 的宿主 Caddy 负责，容器不直接暴露端口。
+      - "127.0.0.1:3000:3000"
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    healthcheck:
+      # healthz（存活）+ readyz（PG/迁移/MEDIA_ROOT/jobs 就绪）同时通过才健康；
+      # 端口来自 API_PORT，避免与 Dockerfile/应用出现双源不一致。
+      test:
+        - CMD
+        - node
+        - -e
+        - "Promise.all([fetch('http://127.0.0.1:'+(process.env.API_PORT||'3000')+'/healthz'),fetch('http://127.0.0.1:'+(process.env.API_PORT||'3000')+'/readyz')]).then((r) => process.exit(r.every((x) => x.ok) ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # API 优雅停机上限 30s（apps/api 服务内），宽限需大于它，避免 SIGKILL 中断在途请求/SSE 关闭
+    stop_grace_period: 40s
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 512M
+          pids: 256
+    logging: *default-logging
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    image: guiwei/worker:${GUIWEI_IMAGE_TAG:-p8-pending}
+    restart: *default-restart
+    # 与 api 相同的非 root 运行身份；媒体目录是唯一业务可写挂载。
+    user: "1000:1000"
+    read_only: true
+    init: true
+    cap_drop:
+      - ALL
+    ulimits:
+      nofile: 4096
+    env_file:
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example/secrets}/prod-api.env
+        required: false
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example/secrets}/ai.env
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: UTC
+    volumes:
+      - ${GUIWEI_MEDIA_DIR:-/srv/example/data/files}:/data/files
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    healthcheck:
+      # worker 不监听端口：以容器内 PID 1（init 转发的 node 进程）存活作为容器级存活探针；
+      # 任务积压/失败仍由指标与日志判断，不用 TCP 探针伪造业务就绪。
+      test: ["CMD", "node", "-e", "process.kill(1, 0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # Worker 在途任务排空上限默认 60s（JOB_SHUTDOWN_GRACE_MS），宽限留余量避免 SIGKILL 中断回队
+    stop_grace_period: 75s
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+          pids: 256
+    logging: *default-logging
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # 迁移必须先于 worker 启动（发布流程用一次性 migrate 任务；此处仅表达顺序意图）
+      api:
+        condition: service_started
+
+  postgres:
+    # digest 固定（pgvector/pgvector:pg17-trixie@sha256:01215e09…，D-15：与 dev 同一 PG17 变体）
+    image: pgvector/pgvector:pg17-trixie@sha256:01215e09bd4bd582d20230e025b6c971deeeffee49ceef1aae167e839cb62a7e
+    restart: *default-restart
+    # 官方入口以 root 初始化数据目录后降权到 postgres；只保留 chown/setuid/setgid 等初始化所需能力。
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    ulimits:
+      nofile: 4096
+    env_file:
+      # POSTGRES_USER / POSTGRES_DB / POSTGRES_PASSWORD；0600，仓库外
+      - path: ${GUIWEI_SECRETS_DIR:-/srv/example/secrets}/prod-db.env
+        required: false
+    # 生产库不发布宿主端口（仅 data 网络内可达），备份通过 docker compose exec 执行
+    expose:
+      - "5432"
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - max_connections=100
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    shm_size: 256m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1G
+          pids: 256
+    logging: *default-logging
+    networks:
+      - data
+
+volumes:
+  pgdata:
+    # 命名卷 + bind 落点：与 dev 相同模式，数据固定落在主机目录，便于备份/迁移/容量检查
+    name: ${GUIWEI_PG_VOLUME:-example-prod-pgdata}
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${GUIWEI_PG_DIR:-/srv/example/data/prod-pg}
+networks:
+  data:
+    # 不使用 internal:true：worker 需要出网调用 AI Provider；postgres 无端口发布，不在宿主暴露。
+    # renderer 不在本网络（见 docker-compose.renderer.yml 的 render 内部网络）。
+    driver: bridge

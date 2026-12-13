@@ -1,0 +1,30 @@
+/* 层：components（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 首页浮动添加按钮。
+ *
+ * 材质：品牌色玻璃（`.glass--accent` + `.glass--bar`），不是实色块把底下的
+ * 内容整块盖住；投影与受光来自 tokens，随 data-glass 三档一起降级。
+ */
+
+@layer components {
+.shell-fab {
+  position: absolute;
+  right: 18px;
+  bottom: calc(102px + var(--safe-bottom));
+  z-index: var(--z-fab);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 50px;
+  padding: 0 18px 0 15px;
+  border-radius: 25px;
+  font: var(--t-subhead);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.shell-fab:active {
+  transform: scale(0.96);
+}
+}

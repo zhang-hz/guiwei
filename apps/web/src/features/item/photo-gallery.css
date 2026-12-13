@@ -1,0 +1,241 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品照片图集与表单照片网格的页面布局（视觉在 `components/screens/ItemGallery.module.css`）。
+ *
+ * 只保留组件根/区块的盒模型、定位、尺寸与间距；颜色/圆角/阴影/字体/材质全部由组件
+ * Module 承担。图集主图叠缩略条、表单网格与工具行的出现顺序由组件决定。
+ */
+
+@layer pages {
+/*
+ * 图集根铺满共享 MediaStage 槽位：比例与高度由槽位决定，图集自身不再声明 aspect-ratio。
+ * 暂停/失败说明是瞬时浮标（绝对定位），不会把照片模式撑得比 3D 模式高。
+ */
+.item-gallery {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+}
+
+.item-gallery__stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.item-gallery__hero {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.item-gallery__hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item-gallery__hero-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+}
+
+/*
+ * 「管理照片」定位在非 tap-target 的外层：tap-target 的命中区规则会把元素
+ * 强制为 position:relative，绝对定位必须由外层承担，按钮只负责视觉尺寸与居中。
+ */
+.item-gallery__manage {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+}
+
+.item-gallery__manage-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+
+.item-gallery__count {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 5px 9px;
+}
+
+.item-gallery__strip {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px;
+  scrollbar-width: none;
+}
+
+.item-gallery__strip::-webkit-scrollbar {
+  display: none;
+}
+
+.item-gallery__thumb {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.item-gallery__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item-gallery__primary-badge {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 2px 4px;
+}
+
+.item-gallery__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 22px 16px;
+  text-align: center;
+}
+
+.item-gallery__empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+}
+
+.item-gallery__empty-caption {
+  max-width: 260px;
+}
+
+.item-gallery__zoom {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-local-80);
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.item-gallery__zoom img {
+  max-width: 100%;
+  max-height: 78vh;
+  object-fit: contain;
+}
+
+.item-gallery__zoom-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.photo-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.photo-manager__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.photo-manager__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+
+.photo-manager__tile {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.photo-manager__thumb {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.photo-manager__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-manager__badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 2px 5px;
+}
+
+.photo-manager__tools {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.photo-manager__tool {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+
+.photo-manager__add {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+}

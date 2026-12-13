@@ -1,0 +1,177 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：家庭商品目录表单（扫码结果 Sheet 内容）。
+ *
+ * 职责：表单的紧凑双列布局、范围徽标、规格行、包装三列、错误条与底部动作列。
+ * 边界：Sheet 外壳与滚动由公共 Sheet 承担，输入外观复用 L1 `.form-input`，
+ * 按钮复用共享 Button；本 Module 不重写按钮高度/对齐/背景。
+ * 依赖方向：components → lib/icons；不导入 features 或数据层。
+ * 关键不变量：表单字段与校验逻辑在 `features/catalog/catalog-form`，这里只有视觉与布局。
+ */
+
+
+@layer components {
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.scope {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  font: var(--t-caption-2);
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.hint {
+  font: var(--t-caption-2);
+  color: var(--label-3);
+  text-align: right;
+}
+
+.reason {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font: var(--type-table-header);
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+}
+
+.row > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowThree > * {
+  flex: 1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field > span {
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.label {
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.link {
+  font: var(--type-table-header);
+  color: var(--accent);
+}
+
+.link:disabled {
+  opacity: 0.45;
+}
+
+.muted {
+  margin: 0;
+  font: var(--type-table-header);
+  color: var(--label-3);
+}
+
+.specRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.specRow :global(.form-input) {
+  flex: 1;
+  min-width: 0;
+}
+
+.remove {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+.remove:disabled {
+  opacity: 0.4;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--type-table-header);
+  color: var(--label-2);
+}
+
+.error {
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  font: var(--type-table-header);
+}
+
+.error p {
+  margin: 0;
+}
+
+.footnote {
+  margin: 0;
+  font: var(--t-tab);
+  color: var(--label-3);
+}
+
+/* 两个出口等宽：容器负责均分，按钮只消费共享 .btn 视觉。 */
+.actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.actions > :global(.btn) {
+  flex: 1;
+}
+}

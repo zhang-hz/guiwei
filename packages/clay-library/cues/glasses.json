@@ -1,0 +1,69 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "glasses",
+  "family": "wearable.eyewear",
+  "displayName": "黑框眼镜",
+  "categoryHints": [
+    "衣物与配饰"
+  ],
+  "silhouette": {
+    "plan": "flat",
+    "height": "low",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "front_marker"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "左右镜框",
+      "geometric": "两个左右对称的扁 Torus 镜框，中心距约 6 cm"
+    },
+    {
+      "id": "CU2",
+      "text": "浅色镜片",
+      "geometric": "嵌入镜框的 Circle/Plate 浅色半透明镜片，表面略高于框面"
+    },
+    {
+      "id": "CU3",
+      "text": "鼻梁",
+      "geometric": "两镜框内侧之间 3 段短 Cyl 首尾相接成向上拱起的鼻梁"
+    },
+    {
+      "id": "CU4",
+      "text": "两侧镜腿",
+      "geometric": "镜框外侧铰链处向后延伸的两条细 Cyl 镜腿，末端接一小段下弯 Cyl 贴合耳后"
+    },
+    {
+      "id": "CU5",
+      "text": "鼻托",
+      "geometric": "鼻梁下方成对的 Sphere 鼻托"
+    }
+  ],
+  "negative": [
+    "不是墨镜",
+    "不是护目镜"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.7,
+      0.9
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Torus",
+    "Circle",
+    "Tube",
+    "Cyl",
+    "Sphere"
+  ],
+  "fewShotRefs": [
+    "passport",
+    "headlamp"
+  ]
+}

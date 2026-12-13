@@ -1,0 +1,87 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 回收站页面组件私有视觉。
+ *
+ * 职责：多选入口胶囊三态、剩余天数徽标与警示、原位置说明、过期提示条、批量彻底删除
+ * 确认面板（警示底/描边/输入框/焦点态）的颜色、字体、圆角与边框。
+ *
+ * 边界：不承担回收站状态与彻底删除逻辑；列表行视觉复用 ItemLists Module。
+ */
+
+@layer components {
+:global(.trash-select-mode) {
+  border-radius: 17px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: var(--t-caption);
+}
+
+:global(.trash-select-mode):disabled {
+  color: var(--label-3);
+  background: var(--surface-2);
+}
+
+:global(.trash-select-mode)[aria-pressed="true"] {
+  color: var(--label-2);
+  background: var(--surface-2);
+}
+
+.rowMeta {
+  font: var(--t-caption);
+}
+
+.daysRoot {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.daysWarning {
+  border-radius: 8px;
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  font: var(--t-caption);
+}
+
+.original {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.expiredNote {
+  border-radius: var(--r-md);
+  color: var(--label-2);
+  background: var(--card-tint);
+  font: var(--t-caption);
+}
+
+.batchConfirmRoot {
+  border: 1px solid color-mix(in oklab, var(--danger) 30%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--danger) 6%, var(--surface));
+}
+
+.batchConfirmText {
+  color: var(--label);
+  font: var(--t-callout);
+  line-height: 1.5;
+}
+
+.batchConfirmLabel {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.batchConfirmInput {
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  color: var(--label);
+  background: var(--surface);
+  font: var(--t-body);
+}
+
+.batchConfirmInput:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+}

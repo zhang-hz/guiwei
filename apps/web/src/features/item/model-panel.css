@@ -1,0 +1,304 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品详情 3D 模型相关页面布局：主媒体槽内的模型视图、只读模型摘要、模型管理 Sheet。
+ *
+ * 职责：媒体槽比例/浮标定位、推荐确认行、摘要事实行、Sheet 内分区与控件行间距；
+ * 视觉（卡片材质、状态徽标、占位/失败态、色板与滑杆的标签值）在
+ * `components/screens/ItemModel.module.css`。3D 画布本身不在此文件。
+ *
+ * 边界：不承担页面底部留白（脚手架 + 壳层 dock 规则）；不写颜色/圆角/阴影。
+ */
+
+@layer pages {
+/* ---- 主媒体槽内的 3D 视图（与照片共用 MediaStage 的固定比例槽） ---- */
+/* 槽位比例由 MediaStage 决定；这里只负责铺满，不再声明第二套比例/高度。 */
+.model-media {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+.model-media__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.model-media__status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.model-media__placeholder {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 8px;
+}
+
+.model-media__recommend-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 8px;
+}
+
+.model-media__recommend-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.model-media__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+}
+
+/* ---- 只读模型摘要（卡片本身由 CardSection 提供） ---- */
+.model-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.model-summary__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.model-summary__status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.model-summary__note {
+  margin: 0;
+}
+
+.model-summary__facts {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--sp-1);
+}
+
+.model-summary__color {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 模型管理 Sheet 内容 ---- */
+.model-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.model-edit__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+
+.model-edit__status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.model-edit__recommend-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.model-edit__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.model-edit__note {
+  margin: 0;
+}
+
+.model-edit__recommend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.model-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.model-edit__reason {
+  margin: 0;
+}
+
+.model-edit__error {
+  margin: 0;
+}
+
+.model-edit__controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+}
+
+.model-edit__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.model-edit__divider {
+  height: 1px;
+  margin: var(--sp-2) 0;
+}
+
+.model-edit__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.model-edit__row .slider {
+  flex: 1;
+}
+
+.model-edit__value {
+  min-width: 44px;
+  text-align: right;
+}
+
+
+/* ---- 模型目录选择器（详情页「更换模型」与模型管理 Sheet 内共用） ---- */
+.model-picker__hint {
+  margin: 0 0 var(--sp-2);
+}
+
+.model-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--sp-2);
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.model-picker__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.model-picker__thumb {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.model-picker__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.model-picker__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-picker__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-picker__current {
+  padding: 2px 6px;
+}
+
+.model-picker__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 18px 12px;
+  text-align: center;
+}
+
+.model-picker__preview {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.model-picker__preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.model-picker__reason {
+  margin: var(--sp-2) 0 0;
+}
+
+.model-picker__error {
+  margin: var(--sp-2) 0 0;
+}
+
+.model-picker__actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.model-picker__actions .btn {
+  flex: 1;
+}
+
+}

@@ -1,0 +1,169 @@
+{
+  "format": "guiwei.model",
+  "formatVersion": 1,
+  "id": "2f8c1e6a-9d4b-4c7e-8a3f-5b6d1c9e0a42",
+  "revision": 1,
+  "meta": {
+    "name": "陶土收纳盒（fixture）",
+    "category": "form.box",
+    "aliases": [],
+    "tags": [
+      "recipe",
+      "clay.box"
+    ],
+    "defaultDimsCm": [
+      28,
+      18,
+      12
+    ]
+  },
+  "parameters": [],
+  "baseShapes": [
+    {
+      "id": "clay-box-body",
+      "version": 1,
+      "name": "圆角收纳盒-body",
+      "category": "form.box",
+      "parameters": [],
+      "geometry": {
+        "kernel": "roundedBox",
+        "params": {
+          "width": 26.32,
+          "height": 15.48,
+          "depth": 11.28,
+          "radius": 0.72,
+          "segments": 24
+        }
+      },
+      "styleHints": {
+        "material": "clay",
+        "finish": "matte"
+      }
+    },
+    {
+      "id": "clay-box-lid",
+      "version": 1,
+      "name": "圆角收纳盒-lid",
+      "category": "form.box",
+      "parameters": [],
+      "geometry": {
+        "kernel": "roundedBox",
+        "params": {
+          "width": 28,
+          "height": 2.88,
+          "depth": 12,
+          "radius": 0.432,
+          "segments": 24,
+          "material": "secondary"
+        }
+      },
+      "styleHints": {
+        "material": "clay",
+        "finish": "matte"
+      }
+    },
+    {
+      "id": "clay-box-label",
+      "version": 1,
+      "name": "圆角收纳盒-label",
+      "category": "form.box",
+      "parameters": [],
+      "geometry": {
+        "kernel": "roundedBox",
+        "params": {
+          "width": 10.08,
+          "height": 1.4,
+          "depth": 6,
+          "radius": 0.2,
+          "segments": 24,
+          "material": "accent"
+        }
+      },
+      "styleHints": {
+        "material": "clay",
+        "finish": "matte"
+      }
+    }
+  ],
+  "assembly": {
+    "type": "group",
+    "children": [
+      {
+        "type": "shape",
+        "shape": "clay-box-body",
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "type": "shape",
+        "shape": "clay-box-lid",
+        "transform": {
+          "position": [
+            0,
+            15.68,
+            0
+          ]
+        }
+      },
+      {
+        "type": "shape",
+        "shape": "clay-box-label",
+        "transform": {
+          "position": [
+            0,
+            18.759999999999998,
+            0
+          ]
+        }
+      }
+    ]
+  },
+  "style": {
+    "shapeStyle": {
+      "roundness": 0.62,
+      "faceting": "smooth"
+    },
+    "surface": {
+      "material": "clay",
+      "roughness": 0.86,
+      "metalness": 0,
+      "vertexAO": true
+    },
+    "palette": [
+      {
+        "key": "primary",
+        "label": "主体",
+        "default": "#C9B8A3"
+      },
+      {
+        "key": "secondary",
+        "label": "细节",
+        "default": "#b7a691"
+      },
+      {
+        "key": "accent",
+        "label": "点缀",
+        "default": "#a5947f"
+      }
+    ]
+  },
+  "contract": {
+    "units": "cm",
+    "up": "y",
+    "front": "z",
+    "origin": "bottom-center",
+    "compiler": ">=1.0 <2.0",
+    "triangleBudget": 30000,
+    "maxNodes": 300,
+    "maxDepth": 12
+  },
+  "provenance": {
+    "source": "system",
+    "references": []
+  }
+}

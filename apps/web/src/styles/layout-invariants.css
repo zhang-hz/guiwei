@@ -1,0 +1,280 @@
+/* 层：components + utilities（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   全局布局不变量
+   -------------------------------------------------------------------------
+   只放「所有页面共同依赖、页面不得覆盖」的盒模型、视口、换行与触控规则。
+   页面级样式不应重复这里的内容；需要例外时用 data-* 变体，而不是提高声明重要性。
+   ========================================================================= */
+
+/* ---- 视口与文档滚动 ---- */
+
+@layer utilities {
+/* ---- 文本溢出策略（页面只套类，不写 overflow/ellipsis） ----
+   1. 标题、关键操作（保存/删除/移动/取用等）不省略：自然换行（`.u-wrap`）或缩短文案；
+   2. 次要信息（列表行副标题、KPI 说明、通知正文）用 `.u-clamp-1` / `.u-clamp-2`
+      明确省略，同时在组件上提供 `title` 或 `aria-label` 承载完整文本；
+   3. 等宽 token（邀请链接、条码）允许 break-all，由组件局部样式负责；
+   4. 页面/feature CSS 不得新增 text-overflow / line-clamp / overflow:hidden 截断，
+      统一引用本节工具类，便于全局审查。 */
+.u-clamp-1 {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u-clamp-2 {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.u-clamp-3 {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* 关键操作文案 / 长说明：允许换行，不省略。 */
+.u-wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+}
+
+@layer components {
+html {
+  /*
+   * 根表面：页面外区域与所有兜底区域的唯一底色来源。
+   * 消费 --surface-underpage（随 data-surface 与 data-mood 变化），不再固定为 --bg-1；
+   * 固定的根底色会让亮色条带压在深色页面之上（上白下黑）。
+   * 系统顶部条带在 iOS 26+ 取壳层顶部取色元素（styles/shell.css），这里保留为旧系统
+   * /Safari/Android 与取色元素不可用时的同源兜底。
+   */
+  background-color: var(--surface-underpage);
+  /*
+   * 壳层高度链：html = 可见视口高度（--app-h），body/#root 依次 100% 继承。
+   * --app-h 由 tokens 定义为 dvh，并在运行期由 viewport-anchor 写入实测像素值，
+   * 保证 iOS 主屏模式「100vh > 可视高度」时底部 TabBar/FAB 不被裁出屏幕。
+   */
+  height: var(--app-h);
+  min-height: var(--app-h);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body,
+#root {
+  /* 高度由 html 的 --app-h 传递；文档本身永远不滚动，滚动只发生在 [data-scroll-root]。 */
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: transparent;
+}
+
+body {
+  color: var(--label);
+  font: var(--t-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---- 盒模型与媒体 ---- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:where(img, svg, video, canvas) {
+  display: block;
+  max-width: 100%;
+}
+
+/* ---- 中文文本换行策略 ----
+   标签/按钮用 nowrap + 省略；用户内容允许换行但必须有行数上限；
+   等宽 token（邀请链接、条码）才允许 break-all。 */
+:where(p, li, dd, dt, figcaption, .text) {
+  overflow-wrap: break-word;
+}
+
+/* ---- 网格/弹性子项 ----
+   任何会承载文本或输入控件的布局容器，其直接子项默认允许收缩，
+   避免 max-content 把容器撑破（中文标签被压成单字竖排的根因）。 */
+:where(.screen__body, .page-column, .card-section__body, .toolbar__row, .action-bar) > * {
+  min-width: 0;
+}
+
+/* ---- 横向溢出与横向滚动的唯一入口 ----
+   所有横向滚动容器必须带 `data-hscroll`，滚动条外观/吸附/滚动链只在本节声明一次，
+   页面与组件不得再各写一套。
+
+   - 原生滚动条一律隐藏：横向条会压在卡片缩略图、图标与文字上（iOS 覆盖层滚动条），
+     且 iOS 26 之前只认 `::-webkit-scrollbar`，两条都要写。
+   - 吸附用 `proximity` 不用 `mandatory`：mandatory 会在没有交互意图时把初始位置、
+     回弹位置强行吸到最近的卡，表现为「页面刚打开就自己偏了一格」。
+   - 容器有 inline padding 时，`scroll-padding-inline` 必须等于它，否则 `start`
+     吸附会吃掉这段内边距，把首项贴到屏幕边缘。
+   - 通栏列表（贴屏幕左右边缘、首尾保留页面 gutter）统一用 `data-hscroll="bleed"`；
+     页面只声明 display/gap，不再自己写负边距、内边距与吸附。 */
+[data-hscroll] {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+[data-hscroll]::-webkit-scrollbar {
+  display: none;
+}
+
+/* 通栏横向列表：负边距出血到屏幕边缘，内边距把首尾项拉回页面 gutter，
+ * 吸附落点用同一 gutter。不能保留 `max-width: 100%`：它会把负边距撑出的宽度
+ * 压回内容列宽，右侧到不了屏幕边缘（左右出血不对称）。 */
+[data-hscroll="bleed"] {
+  max-width: none;
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  scroll-padding-inline: var(--gutter);
+}
+
+/* ---- 触控命中区 ---- */
+:where(button, a[href], input, select, textarea, [role="button"]) {
+  touch-action: manipulation;
+}
+
+/* ---- 触控命中区（HIG：可点区域 ≥ 44pt） ----
+   视觉尺寸可以小于 44pt（图标钮、chip、分段项、行内动作），但命中区必须够大。
+   做法：`inset: 0` + `margin: auto` + `min-width/min-height: 44px`，伪元素在
+   自身盒内居中并至少 44pt。不要写 `inset: max(0px, calc((44px - 100%) / 2))`：
+   inset 的百分比相对「包含块」而不是自身，结果恒为 0，命中区根本没扩大。
+
+   使用约定（框架层唯一入口）：
+   - 共享组件类由本文件统一扩；页面/feature 不得再写 padding、min-height 或伪元素来补命中区；
+   - 业务自定义控件用通用 `.tap-target`（::after）显式 opt-in，
+     若 ::after 已被视觉占用则用 `.tap-target--before`；
+   - 输入型控件可用 `.tap-input`，只增加可点高度，不改变默认视觉（transparent/无边框输入）；
+   - 命中区伪元素不参与布局，不会改变视觉密度；但会扩大 scrollWidth，
+     审计按「视觉盒 ∩ 裁剪容器 ∪ 指针可交互伪元素」的有效命中区计量。 */
+:where(
+  .tap-target,
+  .tap-target--before,
+  .chip,
+  .room-order-btn,
+  .sheet__close,
+  .search__clear,
+  .search__mic,
+  .search-launcher__mic,
+  .segmented__item,
+  .switch,
+  .btn--sm,
+  .section-header__action,
+  .member-row__action,
+  .notify-action,
+  .notify-tab,
+  .notify-kind-tab,
+  .item-lists-action,
+  .trash-select-mode,
+  .inventory-btn,
+  .find-mode__btn,
+  .scan-icon-btn,
+  .scan-control,
+  .scan-privacy__close,
+  .app-sidebar__search,
+  .app-sidebar__foot-link,
+) {
+  position: relative;
+}
+
+/* 业务控件 opt-in：视觉不动，伪元素把命中区补到 44pt。
+   ::after 已被视觉占用时用 .tap-target--before；输入控件用 .tap-input。 */
+.tap-target::after,
+.tap-target--before::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+:where(
+  .chip,
+  .room-order-btn,
+  .sheet__close,
+  .search__clear,
+  .search__mic,
+  .search-launcher__mic,
+  .segmented__item,
+  .switch,
+  .btn--sm,
+  .section-header__action,
+  .member-row__action,
+  .notify-action,
+  .notify-tab,
+  .notify-kind-tab,
+  .item-lists-action,
+  .trash-select-mode,
+  .inventory-btn,
+  .find-mode__btn,
+  .scan-icon-btn,
+  .scan-control,
+  .scan-privacy__close,
+  .app-sidebar__search,
+  .app-sidebar__foot-link,
+)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+/* 模型/物品颜色圆点：::after 已被选中环占用，命中区改用 ::before。 */
+.model-swatch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+/* 输入型命中区：文字/数字/搜索输入至少 44pt；透明/无边框输入只扩热区，不换视觉。 */
+:where(.tap-input, .slider) {
+  min-height: var(--touch-target);
+}
+
+/* 独立图标钮没有可用伪元素（.glass 占用 ::after）：直接用最小尺寸保证 44pt。 */
+:where(.icon-circle, .nav-circle) {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+/* ---- 键盘焦点 ---- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+}

@@ -1,0 +1,40 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：AI 识别失败的诊断信息块（问题编号 / 请求编号 / 建议等待）。
+ *
+ * 职责：识别失败阶段底部的诊断信息两列布局与等宽数字；不回显状态码以外的
+ * 服务端 detail 或堆栈。
+ * 边界：不判定失败分类与文案——{@link RecognitionFailure} 消费
+ * `features/ai/recognize` 归一后的 `RecognizeFailure`。
+ *
+ */
+
+
+@layer components {
+.errorMeta {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.errorMeta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--type-table-header);
+}
+
+.errorMeta dt {
+  color: var(--label-3);
+}
+
+.errorMeta dd {
+  margin: 0;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+  text-align: right;
+}
+}

@@ -1,0 +1,32 @@
+/* 层：components（已收层）｜owner：共享原语（QuantityStepper）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：数量值与单位的排布；库存型只读态改用竖向说明。
+ * 数值控件本体外观由 layout/NumberStepper 的 module 负责，本文件不重复定义。
+ */
+
+
+
+@layer components {
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.unit,
+.hint {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.readonly {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.value {
+  color: var(--label);
+  font: var(--t-body);
+}
+}

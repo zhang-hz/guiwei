@@ -1,0 +1,70 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   商品目录视图布局
+   -------------------------------------------------------------------------
+   只写页签行、筛选行与商品对话框的网格/列宽；页签只读标记、说明文字与表单
+   分区表面/标题在 `components/screens/AdminCatalog.module.css`；共享控件视觉
+   不在此复刻。
+   ========================================================================= */
+
+
+@layer pages {
+.cat-view {
+  gap: var(--sp-3);
+}
+
+.cat-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.cat-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- 商品对话框 ---- */
+.cat-form {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.cat-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.cat-form__grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cat-form__section {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.cat-form__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.cat-form__spec-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+/* 输入框外观统一在 styles/fields.css；规格行只负责网格布局。 */
+.cat-form__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+}

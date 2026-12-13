@@ -1,0 +1,138 @@
+/* 层：components（已收层）｜owner：共享桌面组件（Dialog）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：桌面模态的面板宽度档、头部/正文/页脚与双列正文排布。
+ * 遮罩（`.desk-overlay`）与液态玻璃材质（`.glass` / `.glass--thick`）由共享桌面层提供；
+ * 本文件不定义定位宿主、材质与按钮/表单外观。
+ */
+
+
+@layer components {
+.root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(720px, 100%);
+  max-height: min(86vh, 920px);
+  overflow: hidden;
+  color: var(--label);
+  border-radius: var(--r-lg);
+}
+
+/* 宽度档：440 / 720 / 980 / 1120，对应确认、常规表单、编辑器、复杂布局编辑器。 */
+.sizeSm {
+  width: min(440px, 100%);
+}
+
+.sizeMd {
+  width: min(720px, 100%);
+}
+
+.sizeLg {
+  width: min(980px, 100%);
+}
+
+.sizeXl {
+  width: min(1120px, 100%);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--sp-6) var(--sp-4);
+  border-bottom: 1px solid var(--separator);
+}
+
+.heading {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--type-dialog-title);
+  letter-spacing: var(--tracking-role-dialog-title);
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  margin: var(--sp-1) 0 0;
+  color: var(--label-2);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  min-height: 0;
+  padding: var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 内容面必须不透明：浮层外框可以用玻璃，但承载密集阅读/录入的对话框正文
+   * 若继续透出背后表格文字，会形成两层文字叠在同一视线里（可读性缺陷）。 */
+  background: var(--surface);
+  /* 细滚动条：管理台滚动条视觉的唯一来源是管理台 token（壳层不再用后代选择器点名组件内部）。 */
+  scrollbar-width: thin;
+  scrollbar-color: var(--adm-scrollbar-color) transparent;
+}
+
+.body::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--adm-scrollbar-thumb) padding-box;
+}
+
+.body > :first-child {
+  margin-top: 0;
+}
+
+/* 双列详情对话框：左侧只读档案、右侧编辑表单。
+ * 两栏等宽，列间距 32；视觉秩序由角色字号与 24 的分组节奏建立，不靠栏宽偏置。
+ * 窄窗口回退单列（管理台 <1280 用抽屉）。 */
+.bodySplit {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--sp-8);
+  /* 单滚动根：滚动由父 .body 统一承担，两列不再各自滚动。 */
+}
+
+/* 双栏之间的 1px 分隔线：固定在正中，不随任一栏滚动。 */
+.bodySplit::before {
+  content: "";
+  position: absolute;
+  top: var(--sp-6);
+  bottom: var(--sp-6);
+  left: 50%;
+  width: 1px;
+  background: var(--separator);
+  pointer-events: none;
+}
+
+/* 双列各自滚动：右侧长表单不会把左侧档案一起顶走。 */
+.bodySplit > * {
+  min-width: 0;
+}
+
+@media (max-width: 1279px) {
+  .bodySplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--separator);
+  background: color-mix(in srgb, var(--label) 4%, transparent);
+}
+}

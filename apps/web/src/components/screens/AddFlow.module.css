@@ -1,0 +1,63 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* 组件私有视觉：添加物品流程的跨阶段共享视觉块。
+ *
+ * 职责：入口页头说明、行内提示条、动作列三个被多个添加阶段共用的视觉块。
+ * 边界：不承载布局编排与状态判定；阶段页/表单/识别面板只组合本 Module 的类。
+ * 依赖方向：components → lib/icons；不导入 screens、features 或数据层。
+ *
+ */
+
+/* ---------- 页头说明（入口与识别失败共用） ---------- */
+
+@layer components {
+.hero {
+  padding: 2px 2px 20px;
+}
+
+.heroEyebrow {
+  margin-bottom: 6px;
+  color: var(--accent);
+  font: var(--type-badge);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.heroTitle {
+  font: var(--type-page-title);
+}
+
+.heroCaption {
+  max-width: 320px;
+  margin-top: var(--sp-2);
+  color: var(--label-2);
+  font: var(--type-body);
+}
+
+/* ---------- 行内提示（入口 AI 说明 / 表单反馈 / 识别失败原因共用） ---------- */
+.note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 16px 4px 0;
+  font: var(--t-footnote);
+  color: var(--label-3);
+}
+
+.noteCenter {
+  justify-content: center;
+}
+
+/* 危险色调沿用共享工具类 `.text-danger`，不在这里复制颜色。 */
+
+/* ---------- 动作列（识别失败、上传失败与成功页共用） ---------- */
+.actions {
+  position: relative;
+  width: 100%;
+  max-width: 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+}

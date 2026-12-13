@@ -1,0 +1,40 @@
+/* 层：tokens（已收层）｜owner：设计系统｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   Design tokens · components（组件契约）
+   -------------------------------------------------------------------------
+   组件专用尺寸与行数契约：按钮三档、图标钮三档、表格行内动作、页签三层、卡片行数。
+        名称即组件 API 的一部分，页面与组件只读这些名字；新增组件契约先在这里登记并由设计评审。
+        依赖方向：引用 primitives（tokens 目录内部）；不得引用页面局部 token。
+   ========================================================================= */
+
+@layer tokens {
+  :root {
+  /* ---- 控件尺寸（唯一来源；页面与 feature 不新造高度） ----
+     * 按钮视觉高度只有 sm/md/lg（36/46/53）三档，分别对应 36/46/53pt；
+     * 视觉不足 44pt 的档位（sm、图标钮、文字动作）由组件统一挂 `tap-target`
+     * 把命中区扩到 --button-h-hit，页面不得再写 padding/伪元素补命中区。
+     * 管理台表格行内动作是唯一允许 28px 视觉高度的例外（--row-action-h），
+     * 只由 TableRowAction 消费；任何新高度必须先进入这里与设计文档。 */
+  --button-h-sm: var(--p-size-36);
+  --button-pad-sm: var(--p-size-15);
+  --button-h-md: var(--p-size-46);
+  --button-pad-md: var(--p-size-20);
+  --button-h-lg: var(--p-size-53);
+  --button-pad-lg: var(--p-size-20);
+  --button-gap: var(--p-size-6);
+  --icon-button-size-sm: var(--p-size-28);
+  --icon-button-size-md: var(--p-size-34);
+  --icon-button-size-lg: var(--p-size-40);
+  --row-action-h: var(--p-size-28);
+  /* ---- 页签控件（三层：Segmented 玻璃分段 / 页签条 / 分类 chip） ----
+     * 三个高度值是三类页签各自的唯一来源；页面只通过共享组件或共享类消费，
+     * 不再在 feature CSS 里写 26/28/30/32/38 的局部高度。 */
+  --segment-h: var(--p-size-38);
+  --segment-item-h: var(--p-size-32);
+  --tab-strip-h: var(--p-size-50);
+  --chip-h: var(--p-size-32);
+  /* ---- 卡片文字行数（卡片基类统一省略，页面不写 line-clamp） ---- */
+  --card-title-lines: var(--p-number-2);
+  --card-caption-lines: var(--p-number-2);
+  }
+}

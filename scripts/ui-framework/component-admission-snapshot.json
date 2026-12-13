@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "tool": "scripts/ui-framework-check.mjs --write-admission-snapshot",
+  "note": "存量组件豁免基线：只包含组件准入制建立时已存在的组件；新组件不得加入，必须走提案 + 独立评审 + Lead 批准。变更需 Lead 批准。",
+  "components": {
+    "components/fields/Checkbox.tsx": [
+      "Checkbox"
+    ],
+    "components/fields/ColorPicker.tsx": [
+      "ColorPicker"
+    ],
+    "components/fields/DimensionGroup.tsx": [
+      "DimensionGroup"
+    ],
+    "components/fields/Input.tsx": [
+      "Input"
+    ],
+    "components/fields/PackagingEditor.tsx": [
+      "PackagingEditor"
+    ],
+    "components/fields/QuantityStepper.tsx": [
+      "QuantityStepper"
+    ],
+    "components/fields/Radio.tsx": [
+      "Radio"
+    ],
+    "components/fields/SearchField.tsx": [
+      "SearchField"
+    ],
+    "components/fields/SpecRows.tsx": [
+      "SpecRows"
+    ],
+    "components/fields/StatusField.tsx": [
+      "StatusField"
+    ],
+    "components/fields/Switch.tsx": [
+      "Switch"
+    ],
+    "components/fields/TagEditor.tsx": [
+      "TagEditor"
+    ],
+    "components/fields/Textarea.tsx": [
+      "Textarea"
+    ],
+    "components/layout/AccountMenu.tsx": [
+      "AccountMenu"
+    ],
+    "components/layout/ActionBar.tsx": [
+      "ActionBar"
+    ],
+    "components/layout/ActionTile.tsx": [
+      "ActionTile"
+    ],
+    "components/layout/Badge.tsx": [
+      "Badge"
+    ],
+    "components/layout/Banner.tsx": [
+      "Banner"
+    ],
+    "components/layout/CardSection.tsx": [
+      "CardSection"
+    ],
+    "components/layout/Chip.tsx": [
+      "Chip"
+    ],
+    "components/layout/ChipsScroller.tsx": [
+      "ChipsScroller"
+    ],
+    "components/layout/ConfirmDialog.tsx": [
+      "ConfirmDialog"
+    ],
+    "components/layout/FloatingTaskPill.tsx": [
+      "FloatingTaskPill"
+    ],
+    "components/layout/FormField.tsx": [
+      "FormField"
+    ],
+    "components/layout/ListRow.tsx": [
+      "ListRow"
+    ],
+    "components/layout/MediaCard.tsx": [
+      "MediaCard"
+    ],
+    "components/layout/NotificationBell.tsx": [
+      "NotificationBell"
+    ],
+    "components/layout/NumberStepper.tsx": [
+      "NumberStepper"
+    ],
+    "components/layout/PageHeader.tsx": [
+      "PageHeader"
+    ],
+    "components/layout/ReminderRow.tsx": [
+      "ReminderRow"
+    ],
+    "components/layout/RoomCard.tsx": [
+      "RoomCard"
+    ],
+    "components/layout/ScreenScaffold.tsx": [
+      "ScreenScaffold"
+    ],
+    "components/layout/SectionHeader.tsx": [
+      "SectionHeader"
+    ],
+    "components/layout/Segmented.tsx": [
+      "Segmented"
+    ],
+    "components/layout/SelectField.tsx": [
+      "SelectField"
+    ],
+    "components/layout/SettingsRow.tsx": [
+      "SettingsRow"
+    ],
+    "components/layout/SetupGuide.tsx": [
+      "SetupGuide"
+    ],
+    "components/layout/Sheet.tsx": [
+      "Sheet"
+    ],
+    "components/layout/shell-chrome.tsx": [
+      "ShellChromeProvider"
+    ],
+    "components/layout/SliderField.tsx": [
+      "SliderField"
+    ],
+    "components/layout/StatBlock.tsx": [
+      "StatBlock"
+    ],
+    "components/layout/StatePanel.tsx": [
+      "StatePanel"
+    ],
+    "components/layout/Toolbar.tsx": [
+      "Toolbar",
+      "ToolbarRow"
+    ],
+    "components/patterns/AdminView.tsx": [
+      "AdminView"
+    ],
+    "components/patterns/ConfirmFlow.tsx": [
+      "ConfirmFlow"
+    ],
+    "components/patterns/DetailPage.tsx": [
+      "DetailPage"
+    ],
+    "components/patterns/FormPage.tsx": [
+      "FormPage"
+    ],
+    "components/patterns/ListPage.tsx": [
+      "ListPage"
+    ],
+    "components/patterns/SettingsPage.tsx": [
+      "SettingsPage"
+    ],
+    "components/ui/Button.tsx": [
+      "Button"
+    ],
+    "components/ui/ChipButton.tsx": [
+      "ChipButton"
+    ],
+    "components/ui/IconButton.tsx": [
+      "IconButton"
+    ],
+    "components/ui/LinkButton.tsx": [
+      "LinkButton"
+    ],
+    "components/ui/RowButton.tsx": [
+      "RowButton"
+    ],
+    "components/ui/TableRowAction.tsx": [
+      "TableRowAction"
+    ],
+    "features/account/components/AccountDeviceSection.tsx": [
+      "AccountDeviceSection"
+    ],
+    "features/account/components/AccountSecuritySheets.tsx": [
+      "AddPasskeySheet",
+      "ChangePasswordSheet",
+      "RemovePasskeySheet",
+      "RenamePasskeySheet",
+      "SetPasswordSheet"
+    ],
+    "features/auth/components/AuthForms.tsx": [
+      "AuthErrorNotice",
+      "BootstrapForm",
+      "InviteForm",
+      "InviteTokenEntry",
+      "PasswordForm",
+      "RecoveryCodesPanel",
+      "RecoveryForm"
+    ],
+    "features/auth/components/AuthLayout.tsx": [
+      "AuthLayout"
+    ],
+    "features/auth/components/PairQrScanner.tsx": [
+      "PairQrScanner"
+    ],
+    "features/batch/components/BatchActionBar.tsx": [
+      "BatchActionBar"
+    ],
+    "features/batch/components/BatchResultPanel.tsx": [
+      "BatchResultPanel"
+    ],
+    "features/borrow/components/BorrowPanel.tsx": [
+      "BorrowBadge",
+      "BorrowPanel"
+    ],
+    "features/borrow/components/BorrowSheet.tsx": [
+      "BorrowSheet"
+    ],
+    "features/cabinet/components/CabinetActionsSheet.tsx": [
+      "CabinetActionsSheet"
+    ],
+    "features/cabinet/components/CellDetailSheet.tsx": [
+      "CellDetailSheet"
+    ],
+    "features/cabinet/components/CellMovePicker.tsx": [
+      "CellMovePicker"
+    ],
+    "features/cabinet/components/ContainerDetailSheet.tsx": [
+      "ContainerDetailSheet"
+    ],
+    "features/cabinet/components/ContainerEditorFields.tsx": [
+      "ContainerEditorFields"
+    ],
+    "features/cabinet/components/ContainerLayoutSheet.tsx": [
+      "ContainerLayoutSheet"
+    ],
+    "features/cabinet/components/ContainerMoveSheet.tsx": [
+      "ContainerMoveSheet"
+    ],
+    "features/cabinet/components/CreateContainerSheet.tsx": [
+      "CreateContainerSheet"
+    ],
+    "features/cabinet/components/FocusOverlay.tsx": [
+      "FocusOverlay"
+    ],
+    "features/cabinet/components/ItemGroupSheet.tsx": [
+      "ItemGroupSheet"
+    ],
+    "features/cabinet/components/NewContainerSheet.tsx": [
+      "NewContainerSheet"
+    ],
+    "features/cabinet/components/SceneStage.tsx": [
+      "SceneStage"
+    ],
+    "features/cabinets/components/SpaceModelSheet.tsx": [
+      "SpaceModelSheet",
+      "SpaceModelSheetView"
+    ],
+    "features/catalog/components/FamilyCatalogSheet.tsx": [
+      "FamilyCatalogSheet",
+      "FamilyCatalogSheetView"
+    ],
+    "features/codes/components/CodeChip.tsx": [
+      "CodeChip"
+    ],
+    "features/codes/components/RetireCodeDialog.tsx": [
+      "RetireCodeDialog"
+    ],
+    "features/codes/components/ScanResultView.tsx": [
+      "ScanResultView"
+    ],
+    "features/codes/components/TransferSheet.tsx": [
+      "TransferSheet"
+    ],
+    "features/family/components/AccountSecurityForms.tsx": [
+      "PasswordSheet",
+      "RecoveryCodesSheet",
+      "SecurityActionRow",
+      "SecurityError",
+      "SecuritySectionHead"
+    ],
+    "features/family/components/AppearanceSection.tsx": [
+      "AppearanceSection"
+    ],
+    "features/family/components/ContrastControl.tsx": [
+      "ContrastControl"
+    ],
+    "features/family/components/FamilyFeedbackBar.tsx": [
+      "FamilyFeedbackBar"
+    ],
+    "features/family/components/FamilyIdentityCard.tsx": [
+      "FamilyIdentityCard"
+    ],
+    "features/family/components/FamilySection.tsx": [
+      "FamilySection"
+    ],
+    "features/family/components/FamilySections.tsx": [
+      "AppearanceSection",
+      "FamilySection"
+    ],
+    "features/family/components/InviteSheet.tsx": [
+      "InviteSheet"
+    ],
+    "features/family/components/MembersInvitationsSection.tsx": [
+      "MembersInvitationsSection"
+    ],
+    "features/family/components/OwnershipTransferSection.tsx": [
+      "OwnershipTransferSection"
+    ],
+    "features/family/components/SettingsAccountPanel.tsx": [
+      "SettingsAccountPanel"
+    ],
+    "features/family/components/SettingsAiPanel.tsx": [
+      "SettingsAiPanel"
+    ],
+    "features/family/components/SettingsAppearancePanel.tsx": [
+      "SettingsAppearancePanel"
+    ],
+    "features/family/components/SettingsBasicFields.tsx": [
+      "SettingsBasicFields"
+    ],
+    "features/family/components/SettingsBasicPanel.tsx": [
+      "SettingsBasicPanel"
+    ],
+    "features/family/components/SettingsCapacityFields.tsx": [
+      "SettingsCapacityFields"
+    ],
+    "features/family/components/SettingsDataPanel.tsx": [
+      "SettingsDataPanel"
+    ],
+    "features/family/components/SettingsEntryCard.tsx": [
+      "SettingsEntryCard"
+    ],
+    "features/family/components/SettingsReminderFields.tsx": [
+      "SettingsReminderFields"
+    ],
+    "features/family/components/SettingsSaveBar.tsx": [
+      "SettingsSaveBar"
+    ],
+    "features/family/components/SettingsTabs.tsx": [
+      "SettingsTabs"
+    ],
+    "features/home/components/EntryCard.tsx": [
+      "EntryCard"
+    ],
+    "features/inbox/components/BatchMoveSheet.tsx": [
+      "BatchMoveSheet"
+    ],
+    "features/inventory/components/InventoryPanel.tsx": [
+      "InventoryPanel"
+    ],
+    "features/inventory/components/LotManageSheet.tsx": [
+      "LotManageSheet"
+    ],
+    "features/inventory/components/StockLogList.tsx": [
+      "StockLogList"
+    ],
+    "features/item-center/components/ItemCenterFilterSheet.tsx": [
+      "ItemCenterFilterSheet"
+    ],
+    "features/item-center/components/ItemCenterRow.tsx": [
+      "ItemCenterEmpty",
+      "ItemCenterRow"
+    ],
+    "features/item/components/AddItemForm.tsx": [
+      "AddItemForm"
+    ],
+    "features/item/components/AddItemLots.tsx": [
+      "AddItemLots",
+      "EditItemLots"
+    ],
+    "features/item/components/AddLocationPicker.tsx": [
+      "AddLocationPicker"
+    ],
+    "features/item/components/AddStages.tsx": [
+      "CaptureStage",
+      "RecognizingStage",
+      "SuccessStage"
+    ],
+    "features/item/components/AddStageViews.tsx": [
+      "AddCameraStage",
+      "AddRecognitionFailureStage",
+      "AddRecognizingStage",
+      "AddSuccessStage"
+    ],
+    "features/item/components/DraftPhotoManager.tsx": [
+      "DraftPhotoManager"
+    ],
+    "features/item/components/ItemContextMenu.tsx": [
+      "ItemContextMenu"
+    ],
+    "features/item/components/ItemEditSheet.tsx": [
+      "ItemConflictBar",
+      "ItemEditForm",
+      "ItemEditSheet"
+    ],
+    "features/item/components/ItemInfoFields.tsx": [
+      "ItemInfoAttributeFields",
+      "ItemInfoCoreFields",
+      "ItemInfoFields"
+    ],
+    "features/item/components/ItemInfoSection.tsx": [
+      "ItemInfoSection"
+    ],
+    "features/item/components/ItemPhotoGallery.tsx": [
+      "ItemPhotoGallery",
+      "ItemPhotoGalleryView",
+      "ItemPhotoManager",
+      "ItemPhotoManagerView"
+    ],
+    "features/item/components/ItemPlacementSummary.tsx": [
+      "ItemPlacementSummary"
+    ],
+    "features/item/components/ItemStatusControl.tsx": [
+      "ItemStatusControl"
+    ],
+    "features/item/components/ModelPickerSheet.tsx": [
+      "ModelPickerPanel",
+      "ModelPickerSheet",
+      "ModelPickerView"
+    ],
+    "features/item/components/ModelSuggestion.tsx": [
+      "ItemModelSuggestionBar"
+    ],
+    "features/item/components/MoveItemSheet.tsx": [
+      "MoveItemSheet"
+    ],
+    "features/labels/components/BatchEntityList.tsx": [
+      "BatchEntityList"
+    ],
+    "features/labels/components/BatchFilters.tsx": [
+      "BatchFilters"
+    ],
+    "features/labels/components/BatchPrintPanel.tsx": [
+      "BatchPrintPanel"
+    ],
+    "features/labels/components/BatchThumb.tsx": [
+      "BatchThumb"
+    ],
+    "features/labels/components/LabelPaperPreview.tsx": [
+      "LabelPaperPreview"
+    ],
+    "features/labels/components/LabelsCenter.tsx": [
+      "LabelsCenter"
+    ],
+    "features/labels/components/LabelsSheet.tsx": [
+      "LabelsSheet"
+    ],
+    "features/labels/components/LabelStatusRow.tsx": [
+      "LabelStatusRow"
+    ],
+    "features/labels/components/LabelTemplateEditor.tsx": [
+      "LabelTemplateEditor"
+    ],
+    "features/labels/components/PrintCheckList.tsx": [
+      "PrintCheckList"
+    ],
+    "features/labels/components/PrintGuideSheet.tsx": [
+      "PrintGuideSheet"
+    ],
+    "features/model/components/ClayModelLibrary.tsx": [
+      "ClayFilterChips",
+      "ClayLibraryCard",
+      "ClayLibraryStatusBadge",
+      "ClayLibraryTabs",
+      "ClayTaskCard",
+      "ClayTaskDiagnostics",
+      "ClayTaskGroupSection"
+    ],
+    "features/model/components/ModelBindSheet.tsx": [
+      "ModelBindSheet"
+    ],
+    "features/model/components/ModelCreateItemSheet.tsx": [
+      "ModelCreateItemSheet"
+    ],
+    "features/model/components/ModelDetailPanel.tsx": [
+      "ModelDetailPanel",
+      "ModelDetailSheet"
+    ],
+    "features/model/components/ModelFormFeedback.tsx": [
+      "ModelFormFeedback"
+    ],
+    "features/model/components/ModelGenerationSteps.tsx": [
+      "ModelGenerationSteps"
+    ],
+    "features/model/components/ModelJobCancelButton.tsx": [
+      "ModelJobCancelButton"
+    ],
+    "features/model/components/ModelPreviewPanel.tsx": [
+      "ModelPreviewPanel"
+    ],
+    "features/model/components/ModelReferenceUploader.tsx": [
+      "ModelReferenceUploader"
+    ],
+    "features/model/components/ModelReviewForm.tsx": [
+      "ModelReviewForm"
+    ],
+    "features/model/components/ModelRollbackForm.tsx": [
+      "ModelRollbackForm"
+    ],
+    "features/model/components/ModelRunSheet.tsx": [
+      "ModelRunSheet"
+    ],
+    "features/model/components/ModelRunSheetParts.tsx": [
+      "BindingPicker",
+      "CompletionPanel",
+      "RUN_VIEW_LABEL",
+      "RunContextSummary",
+      "RunEvaluation",
+      "RunPreview"
+    ],
+    "features/model/components/ModelStudio.tsx": [
+      "ModelStudio"
+    ],
+    "features/notify/components/NotificationPreferencesSheet.tsx": [
+      "NotificationPreferencesSheet"
+    ],
+    "features/placement/components/PlacementPicker.tsx": [
+      "PlacementPicker"
+    ],
+    "features/placement/components/PlacementTargetList.tsx": [
+      "PlacementTargetList"
+    ],
+    "features/rooms/components/RoomEditorSheet.tsx": [
+      "RoomEditorSheet"
+    ],
+    "features/taxonomy/components/TaxonomyFields.tsx": [
+      "TaxonomyFields"
+    ],
+    "features/taxonomy/components/TaxonomyManagerSheet.tsx": [
+      "TaxonomyManagerSheet"
+    ],
+    "features/trash/components/TrashAssetRow.tsx": [
+      "TrashAssetRow"
+    ],
+    "features/trash/components/TrashBatchConfirm.tsx": [
+      "TrashBatchConfirm"
+    ],
+    "features/trash/components/TrashItemRow.tsx": [
+      "TrashItemRow"
+    ],
+    "features/trash/components/TrashRetentionMeta.tsx": [
+      "TrashRetentionMeta"
+    ],
+    "features/trash/components/TrashTabs.tsx": [
+      "TrashTabs"
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+/* 层：components（已收层）｜owner：共享媒体槽（MediaStage）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 只负责固定比例槽的几何与填充层；不画卡片材质（颜色/圆角/阴影由媒体内容自己的
+ * 视觉 Module 承担），也不承载设置控件。比例由组件内联 `aspect-ratio` 决定，
+ * 唯一档位来自 `MediaStageRatio` 白名单。
+ */
+
+@layer components {
+.root {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.content {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 子媒体铺满槽位：媒体自己不再声明比例/固定高度，切换媒体时槽位高度不变。 */
+.content > * {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+}

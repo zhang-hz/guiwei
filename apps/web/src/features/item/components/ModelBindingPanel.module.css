@@ -1,0 +1,59 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   物品模型绑定选择器组件视觉。
+   -------------------------------------------------------------------------
+   职责：候选模型行的缩略图、文本层级与间距；列表容器。
+   边界：不复刻按钮/徽章（共享 Button/Badge/RowButton）；不写页面级网格。
+   依赖方向：components 层 Module，只消费 token；被 ModelBindingSheet.tsx 导入。
+   ========================================================================= */
+
+@layer components {
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.rowThumb {
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+}
+
+.rowThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rowThumbFallback {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rowTitle {
+  color: var(--label);
+  font: var(--t-body);
+}
+
+.rowMeta {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+}

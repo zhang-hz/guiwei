@@ -1,0 +1,71 @@
+/* 层：pages（已收层）｜owner：管理台壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   管理台「运维中心」详情与确认弹窗布局（M1–M5 下钻）。
+   约束：只声明布局；弹窗/Inspector 外壳视觉来自共享桌面组件 Module
+   （components/desktop/{Dialog,Inspector}.module.css），命令块/描边盒/状态色来自
+   L1 工具类（.adm-code-block / .adm-outline-box / .adm-tone-*）；本文件不复制视觉属性。
+   ========================================================================= */
+
+@layer pages {
+/* ---- 确认弹窗内容 ---- */
+.ocenter-dialog {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ocenter-dialog__command-label,
+.ocenter-dialog__impacts-title {
+  margin: 0;
+}
+
+.ocenter-dialog__command {
+  display: block;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+
+.ocenter-dialog__context {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.ocenter-dialog__context-title {
+  margin: 0;
+}
+
+.ocenter-dialog__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ocenter-dialog__list li {
+  overflow-wrap: anywhere;
+}
+
+/* ---- 详情 Inspector 紧凑明细（仅详情内使用） ---- */
+.ocenter-detail__mono {
+  overflow-wrap: anywhere;
+}
+
+.ocenter-detail-table-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+
+.ocenter-detail-table th {
+  padding: 6px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ocenter-detail-table td {
+  padding: 6px 8px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+}

@@ -1,0 +1,31 @@
+// 测试代码独立类型检查：包含跨包测试基建（tests/）、各包 test/ 与各应用 test/。
+//
+// 设计取舍：
+// - 独立于 build 工程（tsconfig.json 的 project references）：测试不进入 dist，也不影响生产构建；
+// - `moduleResolution: Bundler` + `allowImportingTsExtensions` 模拟 Vitest/Vite 运行期解析，
+//   允许测试用无扩展名相对导入，也允许 .mjs 工具以显式 .ts 扩展名导入 role-matrix 等共享测试数据；
+// - `noEmit`：本工程只做类型检查，不产出 JS/声明文件。
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": [
+    "tests/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "apps/*/test/**/*.ts",
+    // 应用源码中的类型扩展（如 Fastify 模块增强）需要参与测试类型检查。
+    "apps/*/src/**/*.d.ts",
+    // 包内仅为第三方包补声明的环境声明（不产出到 dist，测试类型检查需直接包含）。
+    "packages/*/src/**/*.d.ts"
+  ]
+}

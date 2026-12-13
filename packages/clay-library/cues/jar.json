@@ -1,0 +1,62 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "jar",
+  "family": "container.box",
+  "displayName": "储物罐",
+  "categoryHints": [
+    "家居装饰与收纳",
+    "食品与干货"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "low",
+    "symmetry": "axial"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "closed",
+    "lid"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "上大下小圆台",
+      "geometric": "Cyl radiusTop > radius 的罐身"
+    },
+    {
+      "id": "CU2",
+      "text": "宽盖沿",
+      "geometric": "顶部更深一档、略宽的圆柱盖"
+    },
+    {
+      "id": "CU3",
+      "text": "口部细环",
+      "geometric": "盖下细 Torus 环"
+    }
+  ],
+  "negative": [
+    "不是细颈瓶",
+    "不是软袋"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.7,
+      0.85
+    ],
+    "lidHeightRatio": [
+      0.12,
+      0.22
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Cyl",
+    "Torus"
+  ],
+  "fewShotRefs": [
+    "bottle",
+    "box"
+  ]
+}

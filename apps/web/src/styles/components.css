@@ -1,0 +1,14 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * components.css 拆分入口（保留原导入路径与层叠顺序）。
+ *
+ * 说明：本文件只负责按职责引入子样式；子文件顺序即原文件中的书写顺序，
+ * 保证同优先级选择器的层叠结果不变。新增样式请放入对应职责子文件，勿在此写规则。
+ */
+@import "./navigation.css";
+@import "./controls.css";
+@import "./fields.css";
+@import "./feedback.css";
+@import "./overlays.css";
+@import "./primitives.css";
+@import "./content-blocks.css";

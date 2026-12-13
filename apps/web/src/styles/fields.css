@@ -1,0 +1,227 @@
+/* 层：components（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/* =========================================================================
+   表单控件（唯一外观来源）
+   -------------------------------------------------------------------------
+   所有标准文本控件（input / textarea / select）共享同一套高度、字号、内边距、
+   圆角与焦点环：
+   - 高度 ≥ 44pt（--control-h），iOS 上不触发输入缩放；
+   - 字号使用 control-text 角色（16/23），永远不大于标题（section-title 起）；
+   - inline 宽度由 FormField 的 width="inline" 统一为 --field-inline-w；
+   - 带前后缀的控件（价格/单位/色板）用 `.field-affix` 包成一个统一外壳，
+     外壳高度与普通输入一致，内部 input 不再有第二层边框。
+   页面只负责布局宽度（grid/flex），不得再写控件外观。
+   ========================================================================= */
+
+
+@layer components {
+.form-input,
+.form-textarea,
+.form-select,
+.settings-row__input,
+.add-lots__input,
+.adm-input,
+.model-form__input,
+.model-form__select,
+.model-form__textarea,
+.adm-field > input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.adm-field > select,
+.adm-field__control :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select),
+.cat-form__spec-row input:not([type="checkbox"]):not([type="radio"]),
+.con-layout__field input:not([type="checkbox"]):not([type="radio"]),
+.con-move__field select,
+.form-field__control
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(
+        .field-affix__input
+      ),
+    textarea,
+    select
+  ) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--control-pad-x);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--label);
+  font: var(--type-control-text);
+  letter-spacing: var(--tracking-role-control-text);
+  text-align: left;
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  transition:
+    box-shadow var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.form-input::placeholder,
+.form-textarea::placeholder,
+.settings-row__input::placeholder,
+.adm-input::placeholder,
+.model-form__input::placeholder,
+.model-form__textarea::placeholder,
+.form-field__control :where(input, textarea)::placeholder {
+  color: var(--label-3);
+}
+
+.form-input:hover:not(:disabled):not([readonly]),
+.form-textarea:hover:not(:disabled):not([readonly]),
+.adm-input:hover:not(:disabled):not([readonly]),
+.model-form__input:hover:not(:disabled):not([readonly]),
+.form-field__control
+  :where(input:not(.field-affix__input), textarea):hover:not(:disabled):not([readonly]) {
+  box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.form-input:focus,
+.form-input:focus-visible,
+.form-textarea:focus,
+.form-textarea:focus-visible,
+.settings-row__input:focus-visible,
+.adm-input:focus,
+.adm-input:focus-visible,
+.model-form__input:focus-visible,
+.model-form__select:focus-visible,
+.model-form__textarea:focus-visible,
+.adm-field__control :where(input, textarea, select):focus-visible,
+.form-field__control
+  :where(input:not(.field-affix__input), textarea, select):focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-soft);
+}
+
+.form-input:disabled,
+.form-textarea:disabled,
+.settings-row__input:disabled,
+.adm-input:disabled,
+.adm-input[readonly],
+.model-form__input:disabled,
+.form-field__control :where(input, textarea, select):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.form-input[aria-invalid="true"],
+.form-textarea[aria-invalid="true"],
+.adm-input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+/* textarea：多行控件用 min-height，保持可拖拽、不破坏表格布局。 */
+.form-textarea,
+.model-form__textarea,
+.adm-field > textarea,
+textarea.adm-input,
+.adm-field__control textarea,
+.form-field__control textarea {
+  height: auto;
+  min-height: 96px;
+  padding: var(--sp-3) var(--control-pad-x);
+  line-height: var(--leading-body);
+  resize: vertical;
+}
+
+/*
+ * select：全局 reset 去掉了原生箭头，这里统一自绘；
+ * 箭头尺寸固定 12×8，颜色取三级文字，深浅主题都可读。
+ */
+.form-select,
+select.form-input,
+select.adm-input,
+.adm-field > select,
+.con-move__field select,
+.form-field__control select {
+  padding-right: calc(var(--control-pad-x) + 24px);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23847a6b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--control-pad-x) center;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+/* ---- 前后缀字段：货币、单位、色板 ----
+ * 外壳承担边框、高度与焦点环；内部 input 透明无边框，因此「¥ / 元」不会把
+ * 输入框压成比同列其他控件更短的一条。颜色 swatch 也走同一外壳。
+ */
+.field-affix {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--control-pad-x);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  transition:
+    box-shadow var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.field-affix:hover {
+  box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.field-affix:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-soft);
+}
+
+.field-affix__prefix,
+.field-affix__suffix {
+  flex: none;
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.form-field__control .field-affix__input,
+.field-affix__input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--label);
+  font: var(--type-control-text);
+  letter-spacing: var(--tracking-role-control-text);
+  box-shadow: none;
+}
+
+.form-field__control .field-affix__input:focus-visible,
+.field-affix__input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ---- FormField 宽度变体 ----
+ * full：占满字段列（默认，表单主字段）；
+ * inline：短值/数字字段共用一个宽度，标签与控件同一行时不随文案长短变化。
+ */
+.form-field[data-width="full"] .form-field__control {
+  width: 100%;
+}
+
+.form-field[data-width="inline"] .form-field__control {
+  width: var(--field-inline-w);
+  max-width: 100%;
+  justify-self: end;
+}
+
+.form-field[data-width="inline"][data-layout="stack"] .form-field__control {
+  justify-self: stretch;
+}
+
+.form-field__control > :where(input, textarea, select) {
+  width: 100%;
+}
+}

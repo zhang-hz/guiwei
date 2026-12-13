@@ -1,0 +1,20 @@
+[Unit]
+Description=GUIWEI @ENV_LABEL@ backup (ops backup)
+Documentation=file:@ENV_ROOT@/docs/architecture/operations/devops-platform.md
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/ops backup --label scheduled
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=@ENV_ROOT@ /var/tmp
+StandardOutput=journal
+StandardError=journal

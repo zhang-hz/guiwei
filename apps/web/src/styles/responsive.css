@@ -1,0 +1,67 @@
+/* 层：responsive（已收层）｜owner：壳层｜层与所有权矩阵见 styles/layers.css。 */
+/* ==========================================================================
+   宽度适配：壳层容器查询
+   --------------------------------------------------------------------------
+   `.app` 是唯一的命名容器（container-name: app），壳层与共享内容块按「应用实际
+   宽度」重排：设备预览会在同一窗口里渲染不同设备宽度，因此外壳宽度适配必须用容器
+   查询而不是窗口媒体查询；窗口/显示模式等环境规则属于 wide-device-preview.css。
+   宽屏设备档的变体在 styles/wide-*.css（媒体查询表达设备档、容器查询表达宽度）；本文件只保留按宽度
+   切换的壳层/共享组合，页面与功能的宽度适配改用各自的组件容器查询，本文件不新增页面
+   选择器。
+   ========================================================================== */
+
+
+@layer responsive {
+.app {
+  container-type: size;
+  container-name: app;
+}
+
+@container app (min-width: 700px) {
+  /* 脚手架页面的留白唯一 owner 是壳层 layout 层；这里只服务未迁移的旧 .screen。 */
+  .screen:not([data-scaffold]) {
+    padding-left: 40px;
+    padding-right: 40px;
+    padding-bottom: 54px;
+  }
+
+  /* 空间：内容列宽由 ScreenScaffold 的 measure=page 承担 */
+  .cabinet-card {
+    width: auto;
+  }
+
+  /* 推入页面内容居中，限制阅读宽度由 ScreenScaffold 的 measure=form 承担 */
+  .item-screen .item-hero {
+    max-width: 820px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .item-screen .item-body {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+
+  .navbar {
+    left: 30px;
+    right: 30px;
+  }
+
+  /* Tab Bar 更宽一点 */
+  .tabbar__glass {
+    max-width: 540px;
+  }
+  .tab {
+    height: 54px;
+  }
+
+  /* Sheet 限宽 */
+  .sheet {
+    left: max(0px, calc(50% - 340px));
+    right: max(0px, calc(50% - 340px));
+  }
+  .toast-host {
+    bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+}
+}

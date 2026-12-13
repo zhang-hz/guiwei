@@ -1,0 +1,88 @@
+/* 层：pages（已收层）｜owner：页面｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 找物页布局（L3）。
+ *
+ * 只负责内容列/工具栏栅格、建议词换行、结果状态行与 3D 入口间距；页头、搜索框、
+ * 命中卡、AI 理解卡与提示条的视觉由 `components/screens/**` 的组件 Module 承担。
+ *
+ * 页头规则：手机只留标题行（隐藏 caption 与 AI 徽标），宽屏（内容容器 ≥700）
+ * 再展开 caption + 单行内联徽标；两种宽度都不居中页面标题（tab 页标题左对齐内容列）。
+ */
+
+@layer pages {
+.find-toolbar {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* 分段是共享控件：不在本页拉伸，按内容宽度靠左。 */
+.find-toolbar .segmented {
+  justify-self: start;
+}
+
+/* 工具行本身已由脚手架提供左右留白；搜索框占剩余宽度，扫码按钮同行不换行。 */
+.find-toolbar .find-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: 0;
+}
+
+.find-toolbar .find-head .search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.find-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+/* 空态面板与建议词的纵向排布；面板与 chip 的视觉分别由 PageState / 芯片层提供。 */
+.find-empty {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+/* 建议词横向换行：按钮视觉来自共享 .chip，本页只决定排布。 */
+.find-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 关键词结果状态行：文字层级来自 utility 类，这里只清掉段落默认外边距。 */
+.find-result-status {
+  margin: 0;
+}
+
+/* 3D 入口是命中分组末行的次要动作：只保留与上方列表的间距。 */
+.find-3d-hint {
+  margin-top: var(--sp-2);
+}
+
+/* 页头：手机只留标题行；宽屏再展开 caption 与 AI 徽标。 */
+.find-page-head {
+  display: flex;
+}
+
+.find-page-head .page-head__caption,
+.find-page-head .page-head__actions {
+  display: none;
+}
+
+@container app (min-width: 700px) {
+  .find-page-head .page-head__caption {
+    display: block;
+  }
+
+  .find-page-head .page-head__actions {
+    display: flex;
+  }
+}
+}

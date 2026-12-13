@@ -1,0 +1,54 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "plant",
+  "family": "organic.plant",
+  "displayName": "盆栽",
+  "categoryHints": [
+    "家居装饰与收纳"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "medium",
+    "symmetry": "radial"
+  },
+  "open": "open_top",
+  "requiredCues": [],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "圆台花盆",
+      "geometric": "radiusTop > radius 的 Cyl 盆体"
+    },
+    {
+      "id": "CU2",
+      "text": "盆口沿",
+      "geometric": "盆口略宽的短 Cyl 环"
+    },
+    {
+      "id": "CU3",
+      "text": "径向叶片",
+      "geometric": "6 片压扁椭球叶绕 Y 均布，两色交替"
+    }
+  ],
+  "negative": [
+    "不是花瓶",
+    "不是假花"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.35,
+      0.55
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Cyl",
+    "Sphere"
+  ],
+  "fewShotRefs": [
+    "dish",
+    "jar"
+  ]
+}

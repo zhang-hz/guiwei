@@ -1,0 +1,19 @@
+{
+  "name": "@guiwei/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Worker 应用：任务宿主（轮询、handler、内置定时器；渲染经 clay.render → apps/renderer HTTP）",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@guiwei/backend": "workspace:*",
+    "@guiwei/clay-library": "workspace:*",
+    "@guiwei/shared": "workspace:*",
+    "sharp": "^0.35.5"
+  }
+}

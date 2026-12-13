@@ -1,0 +1,75 @@
+{
+  "format": "guiwei.clay.cue",
+  "version": 1,
+  "cueVersion": 1,
+  "shape": "kettle",
+  "family": "appliance.kettle",
+  "displayName": "电热水壶",
+  "categoryHints": [
+    "厨房与餐具"
+  ],
+  "silhouette": {
+    "plan": "round",
+    "height": "medium",
+    "symmetry": "bilateral"
+  },
+  "open": "closed",
+  "requiredCues": [
+    "handle",
+    "lid",
+    "spout"
+  ],
+  "identityCues": [
+    {
+      "id": "CU1",
+      "text": "圆润壶身",
+      "geometric": "Lathe 旋转体，最大半径约 8 cm，肩部向壶口收窄"
+    },
+    {
+      "id": "CU2",
+      "text": "斜向上壶嘴",
+      "geometric": "壶身上部一侧斜伸的锥形 Cyl 壶嘴，轴线与水平约 35°"
+    },
+    {
+      "id": "CU3",
+      "text": "侧置 C 形手柄",
+      "geometric": "Torus 截段手柄连接壶身上部与下部，与壶身之间留出握持空隙"
+    },
+    {
+      "id": "CU4",
+      "text": "上盖与盖钮",
+      "geometric": "壶口 Plate 平盖，中央叠一个 Sphere 盖钮"
+    },
+    {
+      "id": "CU5",
+      "text": "底部电源座",
+      "geometric": "壶身下方略宽的短 Cyl 电源底座"
+    }
+  ],
+  "negative": [
+    "不是保温杯",
+    "不是花瓶"
+  ],
+  "proportion": {
+    "bodyHeightRatio": [
+      0.55,
+      0.7
+    ],
+    "lidHeightRatio": [
+      0.08,
+      0.15
+    ],
+    "minThicknessCm": 0.2
+  },
+  "componentHints": [
+    "Lathe",
+    "Cyl",
+    "Torus",
+    "Plate",
+    "Sphere"
+  ],
+  "fewShotRefs": [
+    "thermos",
+    "bottle"
+  ]
+}

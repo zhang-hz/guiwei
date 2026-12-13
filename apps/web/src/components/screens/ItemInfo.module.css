@@ -1,0 +1,47 @@
+/* 层：components（已收层）｜owner：组件｜层与所有权矩阵见 styles/layers.css。 */
+/**
+ * 物品信息填写与详情展示的组件私有视觉。
+ *
+ * 职责：信息区分组标题与标签的文字角色、价格前后缀、颜色色块、批次行标题/元信息的
+ * 颜色与字级、批次行之间的分隔线。
+ *
+ * 边界：不承担字段校验、焦点管理与保存逻辑；输入控件外观仍由共享 `.form-input` 提供。
+ */
+
+@layer components {
+.groupTitle {
+  font: var(--t-headline);
+  color: var(--label);
+}
+
+.priceSymbol {
+  color: var(--label-3);
+  font: var(--t-subhead);
+  line-height: 1;
+}
+
+.priceSuffix {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.colorSwatch {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.lot + .lot {
+  border-top: 1px solid var(--separator);
+}
+
+.lotTitle {
+  font: var(--t-headline);
+  color: var(--label);
+}
+
+.lotMeta {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+}
