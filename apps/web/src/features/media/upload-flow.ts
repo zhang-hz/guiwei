@@ -10,6 +10,8 @@
  * - 重试复用同一会话（`uploadId` / `contentUrl`）时，先把任务视图恢复到 `uploading`：
  *   `UploadClient` 的续传路径不会重发 `creating`/`uploading` 事件，失败态直接写内容
  *   会被状态机丢弃；没有会话的失败则从头开始，避免用默认 MIME 误建会话；
+ * - 客户端不限制上传总时长：仅在内容写入阶段按「无进度」计时，进度事件重置计时器；
+ *   上传会话自身的 1 小时 TTL 仍由服务端裁决；
  * - 上传取消单独标记，页面不应把取消当作错误提示。
  */
 import {
@@ -35,8 +37,8 @@ export type PhotoUploadResult =
   | { ok: true; fileId: string; task: UploadTask }
   | { ok: false; task: UploadTask; error: PhotoUploadError; canceled: boolean };
 
-/** 默认上传超时（毫秒）；覆盖「会话已创建但内容写入永远不返回」的挂起场景。 */
-export const DEFAULT_UPLOAD_TIMEOUT_MS = 60_000;
+/** 内容写入的默认无进度超时（毫秒）；覆盖「会话已创建但内容写入永远不返回」的挂起场景。 */
+export const DEFAULT_UPLOAD_IDLE_TIMEOUT_MS = 60_000;
 
 /** 上传选项：`resumeFrom` 为重试入口，`onTaskChange` 用于进度展示。 */
 export interface PhotoUploadOptions {
@@ -46,7 +48,11 @@ export interface PhotoUploadOptions {
   resumeFrom?: UploadTask;
   signal?: AbortSignal;
   onTaskChange?: (task: UploadTask) => void;
-  /** 单次上传超时；默认 60 秒，测试可缩短。 */
+  /**
+   * 内容写入的无进度超时（毫秒）；默认 60 秒，`0` 关闭。
+   *
+   * 它不是总时长上限：内容传输持续有进度时不会超时；创建会话与完成校验使用各自请求超时。
+   */
   timeoutMs?: number;
 }
 
@@ -108,23 +114,34 @@ export function createPhotoUploader(
         };
       }
 
-      // 上传状态机自身不设超时：内容写入挂起时任务会永远停在 uploading。
-      // 这里用独立的 AbortController 计时，超时后把任务归一为可续传的 failed。
+      // 上传状态机自身不设超时。这里只用独立 AbortController 监测内容写入的无进度挂起：
+      // 不限制总时长，进度事件会重置计时；超时后把任务归一为可续传的 failed。
       const controller = new AbortController();
       const forwardAbort = () => controller.abort();
       if (options.signal?.aborted) controller.abort();
       else options.signal?.addEventListener("abort", forwardAbort, { once: true });
       let timedOut = false;
-      const timeoutMs = options.timeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MS;
-      const timer =
-        timeoutMs > 0
-          ? setTimeout(() => {
-              timedOut = true;
-              controller.abort();
-            }, timeoutMs)
-          : null;
+      const timeoutMs = options.timeoutMs ?? DEFAULT_UPLOAD_IDLE_TIMEOUT_MS;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const clearIdleTimer = () => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+      const armIdleTimer = () => {
+        clearIdleTimer();
+        if (timeoutMs > 0) {
+          timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, timeoutMs);
+        }
+      };
       let task: UploadTask;
       try {
+        // 续传路径不会先发出 creating/uploading 事件；先起表，正常流程的首个事件会按阶段重置/停表。
+        armIdleTimer();
         task = await client.upload(
           {
             fileName: file.name,
@@ -137,21 +154,27 @@ export function createPhotoUploader(
             localId,
             resumeFrom: resumableTask(options.resumeFrom),
             signal: controller.signal,
-            onTaskChange: options.onTaskChange,
+            onTaskChange: (next) => {
+              // 只有内容写入阶段存在无进度挂起风险；创建、完成校验与处理阶段由各自请求超时约束。
+              if (next.status === "uploading") armIdleTimer();
+              else clearIdleTimer();
+              options.onTaskChange?.(next);
+            },
           },
         );
       } finally {
-        if (timer !== null) clearTimeout(timer);
+        clearIdleTimer();
         options.signal?.removeEventListener("abort", forwardAbort);
       }
 
-      if (timedOut) {
+      if (timedOut && task.status !== "done") {
+        const seconds = Math.max(1, Math.round(timeoutMs / 1000));
         const timeoutTask: UploadTask = {
           ...task,
           status: "failed",
           error: {
             code: "UPLOAD_TIMEOUT",
-            message: `上传超时（${Math.round(timeoutMs / 1000)} 秒），请检查网络后重试。`,
+            message: `上传超时（${seconds} 秒无进度），请检查网络后重试。`,
           },
         };
         return {

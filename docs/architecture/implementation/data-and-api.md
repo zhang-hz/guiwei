@@ -356,7 +356,7 @@ export const FamilySettings = z.object({
 | 请求头 | `X-Request-Id`（客户端可传 ULID；缺省服务端生成）、`Idempotency-Key`、`If-Match`、`If-None-Match`、`Accept`；非 GET/HEAD 请求还必须携带与 `PUBLIC_ORIGIN` 一致的 `Origin`（或同源 `Referer`） |
 | 响应头 | `X-Request-Id`、`ETag`、`Idempotent-Replayed`、`RateLimit-Limit/Remaining/Reset`、`Retry-After`、`Deprecation`/`Sunset`（废弃期） |
 | 校验 | 请求 Zod `strict()`：未知字段 422；响应 schema 由共享包校验；客户端忽略未知字段 |
-| 体积 | 请求体不设应用层上限；单文件上传上限由部署配置 `UPLOAD_MAX_BYTES` 决定（默认 100MiB；头像前端预检 5MiB）；当前不接收 GLB/扫描参考 |
+| 体积 | 请求体不设应用层上限；单文件上传上限由部署配置 `UPLOAD_MAX_BYTES` 决定（默认 100MiB，且不高于共享契约的 100MiB 绝对值；头像前端预检 5MiB）；当前不接收 GLB/扫描参考 |
 | 端无关 | 不返回导航、布局或设备字段；iPhone / iPad / PC 消费同一 DTO |
 | 查询布尔参数 | 只接受 `0/1/true/false`（共享 `BooleanQuery`，其余 422）；示例统一写显式值，如 `?trash=1`、`?inbox=1` |
 | 响应状态码 | 资源创建 201、动作/计算 200、无响应体成功 204、上传 201、异步导出 202 |
@@ -469,7 +469,7 @@ export const Page = <T extends z.ZodTypeAny>(item: T) => z.object({
 | PC 扫码登录 | `start` 10 次/分钟/IP 且同 IP 同时 pending ≤3；`status` 60 次/分钟/IP；`inspect` 20 次/分钟/IP+会话；`approve`/`deny` 各 10 次/分钟/IP+会话 | 来源 IP；IP+会话 | 429 `RATE_LIMITED` + `Retry-After` |
 | 恢复码/换新 Passkey | 5 次/小时 | 来源 IP | 429 `RATE_LIMITED` + `Retry-After` |
 | 账号安全写 | 改密、恢复码轮换、登出全部各 5 次/分钟；撤销 Passkey 10 次/分钟 | 会话成员 | 429 `RATE_LIMITED` + `Retry-After` |
-| 上传会话 | 20 个/小时/家庭，并发 3 | 家庭 | 429 |
+| 上传会话 | 创建 30 次/分钟/主体，并发 3/家庭 | 会话成员或来源 IP；家庭 | 429 |
 | 搜索 / AI 找物 | 搜索 30 次/分钟（用户）；AI 找物 10 次/分钟（家庭） | 用户；家庭 | 429 `RATE_LIMITED` + `Retry-After` |
 | 标签：扫码 resolve | 120 次/分钟 | 会话成员（无家庭维度） | 429 `RATE_LIMITED` + `Retry-After` |
 | 标签：手输 resolve | 20 次/分钟（独立 operation key） | 会话成员 | 429 `RATE_LIMITED` + `Retry-After` |

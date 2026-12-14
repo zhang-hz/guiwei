@@ -13,8 +13,19 @@ export type QueryValue = string | number | boolean | null | undefined;
 /** 查询参数集合；未定义/`null` 的键不进入 URL。 */
 export type QueryParams = Readonly<Record<string, QueryValue>>;
 
+/**
+ * 单次请求的总时长覆盖。
+ *
+ * 缺省使用 HTTP 客户端的普通请求超时；`0` 或 `null` 关闭总时长上限。上传、导入与
+ * 环境级长事务的完成时间取决于数据量或服务端事务预算，不能套用普通请求的固定 10 秒。
+ */
+export interface RequestTimeoutOptions {
+  /** 本次请求的总超时（毫秒）；`0` 或 `null` 表示不设总时长上限。 */
+  timeoutMs?: number | null;
+}
+
 /** 读请求选项。 */
-export interface ReadOptions {
+export interface ReadOptions extends RequestTimeoutOptions {
   /** 取消信号；路由切换/参数变化时由调用方中止。 */
   signal?: AbortSignal;
   /** 缓存中的弱 ETag；命中返回 304 时不替换数据。 */
@@ -24,7 +35,7 @@ export interface ReadOptions {
 }
 
 /** 写请求选项。 */
-export interface WriteOptions {
+export interface WriteOptions extends RequestTimeoutOptions {
   /** 取消信号。 */
   signal?: AbortSignal;
   /** 版本化写入：数字自动格式化 `W/"<version>"`；缺失触发 428，由服务端判定。 */

@@ -330,7 +330,7 @@ interface DataSource {
 
 1. 页面/feature 只依赖注入的 `DataSource`（`useDataSource()`），不直接 `fetch`；测试注入内存实现。
 2. 每个方法返回**解析后的 DTO**；错误抛 `AppError`（§7），不返回 `{ok:false}` 形状。
-3. 读方法支持 `{ signal, etag }` 选项用于取消与 304；写方法统一接收 `{ ifMatch?, idempotencyKey? }`。
+3. 读方法支持 `{ signal, etag, timeoutMs? }` 选项用于取消、304 与单次超时覆盖；写方法统一接收 `{ ifMatch?, idempotencyKey?, timeoutMs? }`。
 4. 写方法分 `write` 与 `writeIdempotent` 两个入口：需要幂等键的端点必须走 `writeIdempotent`（缺省生成 16–128 字符 key，调用方可传固定 key 复用）；`POST /family`、邀请接受、恢复码变更与账号安全写使用该入口。
 5. 文件上传不经过普通 JSON 方法，由 `data/upload` 的会话状态机封装（§8.2）。
 
@@ -341,12 +341,14 @@ interface DataSource {
 | 基路径与同源 | 业务 API 同源 `/api/v1`，`credentials: "include"`；业务请求无 CORS、无 token 存储（Cookie 为 `__Host-` HttpOnly）；媒体/模型资产 URL 由服务端下发，公开路由跨源无凭据 |
 | 请求头 | 读：`If-None-Match`（有 etag 时）；写：`If-Match`（版本化资源）、`Idempotency-Key`（创建/库存/拆分/发布/上传完成/邀请接受）、`X-Request-Id`（ULID，客户端生成） |
 | 响应 | `application/json`；304 复用缓存；错误 `application/problem+json` 统一转 `AppError` |
-| 超时 | 普通请求 10s；上传/SSE 独立；超时视为可重试网络错误 |
+| 超时 | 普通请求默认 10s，单次调用可覆盖或关闭（上传、导入、环境级长事务），超时视为可重试网络错误；SSE 使用独立连接策略 |
 | 重试 | GET/HEAD：网络错误与 5xx 重试 2 次（指数退避 + 抖动）；写：不自动重试，除非操作幂等且复用同一 `Idempotency-Key`（用户重试按钮触发） |
 | 幂等键生命周期 | 用户发起操作时生成 ULID；同一操作的网络重试与用户重试复用；操作成功或放弃后丢弃；`IDEMPOTENCY_KEY_REUSED` 视为客户端缺陷并上报 |
 | 版本获取 | 资源 DTO 的 `version`/`ETag` 保存在查询缓存元数据；写后以响应 `version` 更新；冲突后重取 |
 | 认证失效 | `AUTH_REQUIRED`/`SESSION_REVOKED` 的 401 → 全局登录跳转；`INVALID_CREDENTIALS`/`RECOVERY_CODE_INVALID` 与认证页挑战失败就地展示；403 → 页面内权限提示；429 → 展示 `Retry-After` 与限流原因 |
 | 取消 | 路由切换/参数变更通过 `AbortController` 取消未完成读请求 |
+
+- 长操作默认超时：发行物导出/预演/preflight、CSV 导入预览与媒体上传完成为 10 分钟；发行物 apply/cutover、CSV 导入应用/回滚为 60 分钟；各调用可按 `timeoutMs` 覆盖或关闭。服务端事务预算仍是最终裁决。
 
 ### 5.4 测试与开发实现
 
@@ -672,7 +674,7 @@ interface AppError {
 
 | 场景 | 行为 |
 |------|------|
-| 请求超时（10s） | 视为网络错误；有缓存则显示缓存 + 顶部「连接不稳定，显示上次内容」；无缓存则 error 页面 + 重试 |
+| 普通请求超时（默认 10s；上传与长事务按端点配置） | 视为网络错误；有缓存则显示缓存 + 顶部「连接不稳定，显示上次内容」；无缓存则 error 页面 + 重试 |
 | 完全离线 | 顶部细条「离线 · 只读」；写按钮禁用并解释；已缓存页面可读；不自动轮询 |
 | 恢复联网 | 重取当前页面 stale 查询；若服务端版本变化且本地有未提交草稿，进入冲突流程 |
 | 5xx | 自动重试一次（GET）；仍失败显示 error 页面；写操作不自动重试 |
@@ -753,8 +755,9 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 | 规则 | 说明 |
 |------|------|
 | 文件用途（kind） | `item_photo`（物品照片）、`room_cover`（房间封面）、`cabinet_photo`（柜子封面）、`avatar`；模型生成的参考图使用 `reference_source` 且必须带 `referenceContext=model_generation`（每模型 ≤4 张） |
-| 本地预检 | 类型白名单（jpeg/png/webp/avif；HEIC/HEIF 首版不支持，选择时提示转换为上述格式）、单文件大小上限（图片 ≤100MB）、像素上限；失败立即提示 |
+| 本地预检 | 类型白名单（jpeg/png/webp/avif；HEIC/HEIF 首版不支持，选择时提示转换为上述格式）、单文件大小上限（图片 ≤100MB）、空文件；失败立即提示。像素上限由服务端解码校验（单边 ≤12000、总数 ≤6000 万像素） |
 | 进度 | 前台可见；切后台/锁屏提示可能中断；首版流式上传（`mode=api_stream`），分片/续传为 P1 边界 |
+| 超时 | 内容写入按无进度计时（默认 60 秒，进度事件重置计时器），不设总时长上限；创建/完成请求使用各自请求超时；服务端上传会话 TTL 为 1 小时 |
 | 并发 | 同一物品多张照片串行或限制并发 2；每项独立状态，不因一张失败阻塞其余 |
 | 失败 | 不自动重试；用户可重试/取消（`POST /media/uploads/:id/abort`）；已上传成功的照片保留 |
 | 派生状态 | `complete` 返回 `derivativeJobId`（非空）时先展示原图占位，经 `GET /jobs/:id/events` 跟踪缩略图任务，完成后刷新图片 |

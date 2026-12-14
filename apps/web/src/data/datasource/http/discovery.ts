@@ -122,6 +122,14 @@ export class AiApiHttp extends HttpGroup implements AiApi {
   }
 }
 
+/**
+ * 媒体上传完成请求的客户端总超时。
+ *
+ * 完成请求由服务端计算整体哈希、校验格式并落库；其事务预算为 10 秒，且大文件哈希与
+ * 内容寻址归档需要额外时间。客户端留足余量，避免普通请求 10 秒超时先于服务端完成。
+ */
+const MEDIA_COMPLETE_TIMEOUT_MS = 10 * 60_000;
+
 export class MediaApiHttp extends HttpGroup implements MediaApi {
   createUpload(input: CreateUploadRequest, options?: WriteOptions) {
     // data-and-api §7.17：上传会话创建为幂等必填端点，缺 Idempotency-Key 会被 422。
@@ -141,7 +149,7 @@ export class MediaApiHttp extends HttpGroup implements MediaApi {
       "POST",
       `/media/uploads/${segment(uploadId)}/complete`,
       input,
-      options,
+      { ...options, timeoutMs: options?.timeoutMs ?? MEDIA_COMPLETE_TIMEOUT_MS },
     );
   }
 

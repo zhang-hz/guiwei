@@ -169,6 +169,18 @@ describe("HttpClient.read", () => {
     expect((failure as AppError).status).toBe(0);
   });
 
+  it("按调用关闭总超时后，慢请求不会被默认超时中止", async () => {
+    const fetchImpl: FetchLike = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return jsonResponse({ ok: true });
+    };
+    const client = createHttpClient({ fetchImpl, timeoutMs: 5, readRetries: 0 });
+
+    const result = await client.read<{ ok: boolean }>("/items", { timeoutMs: 0 });
+
+    expect(result.data).toEqual({ ok: true });
+  });
+
   it("成功读取的全局警告交给提示总线并携带请求路径，304 不发布", async () => {
     const { fetchImpl } = recordingFetch(async (_call, index) => {
       if (index === 0) {
@@ -348,5 +360,27 @@ describe("HttpClient.write", () => {
     } finally {
       unsubscribe();
     }
+  });
+});
+
+describe("HttpClient.writeRawJson", () => {
+  it("原始字节上传可关闭默认总超时", async () => {
+    const fetchImpl: FetchLike = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return jsonResponse({ manifest: { formatVersion: 1 } });
+    };
+    const client = createHttpClient({ fetchImpl, timeoutMs: 5 });
+
+    const result = await client.writeRawJson<{ manifest: { formatVersion: number } }>(
+      "POST",
+      "/admin/model-library/releases/import/package",
+      {
+        rawBody: new Blob(["zip"]),
+        contentType: "application/octet-stream",
+        timeoutMs: null,
+      },
+    );
+
+    expect(result.data).toEqual({ manifest: { formatVersion: 1 } });
   });
 });
