@@ -66,6 +66,22 @@ import type { ReadOptions, WriteOptions } from "../../http/types";
 import type { ModelLibraryApi } from "../types";
 import { HttpGroup, segment } from "./base";
 
+/**
+ * 环境级只读/预演操作的客户端总超时。
+ *
+ * 服务端对应事务预算为 30 秒；客户端留足响应传输与大型系统集处理余量，避免普通请求
+ * 10 秒超时或过紧的客户端等待先于服务端结果触发。
+ */
+const RELEASE_READ_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * 导入应用与 RuntimeProfile 切换的客户端总超时。
+ *
+ * 服务端事务预算为 180 秒；客户端等待远高于该预算，使服务端超时/冲突语义能正常返回，
+ * 而不是由浏览器在服务端完成或传输前中止请求。
+ */
+const RELEASE_TRANSACTION_TIMEOUT_MS = 60 * 60_000;
+
 /** 模型库分组实现。 */
 export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
   // ---------- 读 ----------
@@ -300,7 +316,7 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
     return this.http.write<ModelReleaseExportResponse>(
       "POST",
       "/admin/model-library/releases/export",
-      { ...options },
+      { ...options, timeoutMs: options?.timeoutMs ?? RELEASE_READ_TIMEOUT_MS },
     );
   }
 
@@ -309,7 +325,7 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
       "POST",
       "/admin/model-library/releases/import/preview",
       input,
-      options,
+      { ...options, timeoutMs: options?.timeoutMs ?? RELEASE_READ_TIMEOUT_MS },
     );
   }
 
@@ -318,7 +334,7 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
       "POST",
       "/admin/model-library/releases/import/apply",
       input,
-      options,
+      { ...options, timeoutMs: options?.timeoutMs ?? RELEASE_TRANSACTION_TIMEOUT_MS },
     );
   }
 
@@ -326,7 +342,13 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
     return this.http.writeRawJson<ModelReleasePackageUploadResponse>(
       "POST",
       "/admin/model-library/releases/import/package",
-      { ...options, rawBody: bytes, contentType: "application/octet-stream" },
+      {
+        ...options,
+        // 上传时长随包体积与链路变化，不设客户端总时长上限；取消由调用方信号或页面生命周期控制。
+        timeoutMs: options?.timeoutMs ?? null,
+        rawBody: bytes,
+        contentType: "application/octet-stream",
+      },
     );
   }
 
@@ -336,6 +358,8 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
       `/model-assets/${segment(sha256Hex)}`,
       {
         ...options,
+        // 原始字节写入同样不设客户端总时长上限；服务端按资产内容与存储返回。
+        timeoutMs: options?.timeoutMs ?? null,
         query: { mime },
         rawBody: bytes,
         contentType: "application/octet-stream",
@@ -348,7 +372,7 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
       "POST",
       "/admin/model-library/profile/preflight",
       input,
-      options,
+      { ...options, timeoutMs: options?.timeoutMs ?? RELEASE_READ_TIMEOUT_MS },
     );
   }
 
@@ -357,7 +381,7 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
       "POST",
       "/admin/model-library/profile/cutover",
       input,
-      options,
+      { ...options, timeoutMs: options?.timeoutMs ?? RELEASE_TRANSACTION_TIMEOUT_MS },
     );
   }
 }

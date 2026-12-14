@@ -40,6 +40,7 @@
 
 - `PUBLIC_ORIGIN` 是 WebAuthn RP、Cookie 域、二维码载荷与来源校验的唯一权威；API/Worker 启动时校验必填、https、无 path/query/fragment/尾斜杠/凭据，`ops deploy` 预检校验 secrets 中的值等于目标站点 origin。
 - 写请求在 API 传输层校验 `Origin`（缺失回退 `Referer`）与 `PUBLIC_ORIGIN` 精确匹配，存在 `Sec-Fetch-Site` 时只接受 `same-origin`/`none`，并限制 JSON/octet-stream 内容类型；拒绝事件写审计。
+- 入口代理的请求体上限与读写超时覆盖应用上传契约：模型发行物整包上限 2 GiB，单文件与 CSV 导入上限 100 MiB；入口不以更小的请求体上限提前拒绝，也不以固定总时长截断仍在传输的上传。该配置由服务器 ops 落实与验证，应用、`ops` 与 `.51`/生产主机侧的入口配置不进入本仓库。
 - CSP 违规报告端点为 `/api/v1/security/csp-report`，应用脱敏后写入审计与日志；CSP 策略本身（含报告模式）由服务器 ops 的入口配置落实，本仓库不生成、不分发、不校验该配置。
 - HSTS、COOP/CORP、XFO、nosniff、Referrer-Policy 与 Permissions-Policy 由服务器 ops 的入口配置落实；应用只依赖入口不剥离这些头，并在测试中验证自己的来源与 Cookie 语义。
 

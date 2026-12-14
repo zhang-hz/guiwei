@@ -5,7 +5,8 @@
  * - Cookie 会话（`credentials: include`），无 CORS、无 token 存储；
  * - 请求头：读 `If-None-Match`、写 `If-Match`/`Idempotency-Key`、全请求 `X-Request-Id`；
  * - 响应：JSON 解析、304 复用、Problem+JSON → {@link AppError}；
- * - 超时：普通请求 10s；读请求网络错误/5xx 指数退避重试 2 次；写请求不自动重试；
+ * - 超时：普通请求默认 10s，单次调用可覆盖或关闭；上传与大预算管理操作不套用普通请求超时；
+ *   读请求网络错误/5xx 指数退避重试 2 次；写请求不自动重试；
  * - 取消：外部 AbortSignal 中止后不重试、不转换成业务错误。
  *
  * 约束：本模块不持有 React 状态、不读写业务缓存；只对单次 HTTP 交换负责。
@@ -47,7 +48,7 @@ export interface HttpClientOptions {
   baseUrl?: string;
   /** fetch 实现；测试注入假实现。 */
   fetchImpl?: FetchLike;
-  /** 单次请求超时，默认 10s。 */
+  /** 默认单次请求超时，默认 10s；单次调用可用 `timeoutMs` 覆盖或关闭。 */
   timeoutMs?: number;
   /** 读请求重试次数，默认 2。 */
   readRetries?: number;
@@ -160,12 +161,16 @@ export class HttpClient {
 
     for (let attempt = 0; ; attempt += 1) {
       try {
-        const response = await this.fetchWithTimeout(url, {
-          method: "GET",
-          headers,
-          credentials: "include",
-          signal: options.signal,
-        });
+        const response = await this.fetchWithTimeout(
+          url,
+          {
+            method: "GET",
+            headers,
+            credentials: "include",
+            signal: options.signal,
+          },
+          this.requestTimeoutMs(options.timeoutMs),
+        );
         const etag = response.headers.get(API_HEADERS.etag);
         if (response.status === 304) {
           return { data: null, etag: etag ?? options.etag ?? null, notModified: true };
@@ -213,13 +218,17 @@ export class HttpClient {
 
     let response: Response;
     try {
-      response = await this.fetchWithTimeout(url, {
-        method,
-        headers,
-        credentials: "include",
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: options.signal,
-      });
+      response = await this.fetchWithTimeout(
+        url,
+        {
+          method,
+          headers,
+          credentials: "include",
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          signal: options.signal,
+        },
+        this.requestTimeoutMs(options.timeoutMs),
+      );
     } catch (error) {
       if (isAbortError(error)) throw error;
       throw this.normalizeError(error);
@@ -268,13 +277,17 @@ export class HttpClient {
 
     let response: Response;
     try {
-      response = await this.fetchWithTimeout(url, {
-        method,
-        headers,
-        credentials: "include",
-        body: options.rawBody,
-        signal: options.signal,
-      });
+      response = await this.fetchWithTimeout(
+        url,
+        {
+          method,
+          headers,
+          credentials: "include",
+          body: options.rawBody,
+          signal: options.signal,
+        },
+        this.requestTimeoutMs(options.timeoutMs),
+      );
     } catch (error) {
       if (isAbortError(error)) throw error;
       throw this.normalizeError(error);
@@ -329,13 +342,17 @@ export class HttpClient {
     if (options.body !== undefined) headers.set("Content-Type", "application/json");
     let response: Response;
     try {
-      response = await this.fetchWithTimeout(url, {
-        method,
-        headers,
-        credentials: "include",
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: options.signal,
-      });
+      response = await this.fetchWithTimeout(
+        url,
+        {
+          method,
+          headers,
+          credentials: "include",
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          signal: options.signal,
+        },
+        this.requestTimeoutMs(options.timeoutMs),
+      );
     } catch (error) {
       if (isAbortError(error)) throw error;
       throw this.normalizeError(error);
@@ -371,12 +388,27 @@ export class HttpClient {
   }
 
   /**
-   * 单次 fetch + 超时控制。
+   * 解析本次请求的有效总超时。
    *
-   * 外部取消与超时通过两个信号合并：外部取消原样抛 AbortError 交给调用方；
+   * 调用级覆盖优先于客户端默认；`0`、负数与 `null` 均表示不设总时长上限，避免把上传或
+   * 服务端已有事务预算的长操作误判为普通请求超时。
+   */
+  private requestTimeoutMs(override: number | null | undefined): number | null {
+    const value = override === undefined ? this.timeoutMs : override;
+    return value !== null && value > 0 ? value : null;
+  }
+
+  /**
+   * 单次 fetch + 可选总超时控制。
+   *
+   * 外部取消始终透传；只有调用方（或客户端默认）给出有效超时值时才启动计时器。
    * 超时转换为网络错误（可重试），并在 detail 中标注超时来源。
    */
-  private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit,
+    timeoutMs: number | null,
+  ): Promise<Response> {
     const controller = new AbortController();
     const external = init.signal ?? null;
     let timedOut = false;
@@ -385,17 +417,20 @@ export class HttpClient {
       if (external.aborted) abortExternal();
       else external.addEventListener("abort", abortExternal, { once: true });
     }
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, this.timeoutMs);
+    const timer =
+      timeoutMs === null
+        ? null
+        : setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, timeoutMs);
     try {
       return await this.fetchImpl(url, { ...init, signal: controller.signal });
     } catch (error) {
       if (timedOut) throw appErrorFromNetwork(error, { timeout: true });
       throw error;
     } finally {
-      clearTimeout(timer);
+      if (timer !== null) clearTimeout(timer);
       external?.removeEventListener("abort", abortExternal);
     }
   }

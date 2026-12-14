@@ -65,6 +65,22 @@ import type {
 import { createImportContentWriter } from "../../http/import-upload";
 import { HttpGroup, segment } from "./base";
 
+/**
+ * CSV 导入预览的客户端总超时。
+ *
+ * 服务端读取完整 CSV、解析并生成差异摘要；文件上限 100 MiB，客户端等待留足余量，
+ * 不能沿用普通请求 10 秒超时。
+ */
+const IMPORT_PREVIEW_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * CSV 导入应用/回滚的客户端总超时。
+ *
+ * 应用在单事务内写入最多 5000 行物品，回滚逐项处理并汇总；完成时间受服务端事务预算与行数
+ * 影响，客户端等待远高于服务端预算，避免在服务端完成或返回错误前显示超时。
+ */
+const IMPORT_TRANSACTION_TIMEOUT_MS = 60 * 60_000;
+
 export class NotifyApiHttp extends HttpGroup implements NotifyApi {
   list(query?: NotificationsQuery, options?: ReadOptions) {
     return this.read<NotificationListResponse>("/notify/notifications", query, options);
@@ -281,11 +297,17 @@ export class AdminApiHttp extends HttpGroup implements AdminApi {
   }
 
   previewImport(input: ImportPreviewRequest, options?: WriteOptions) {
-    return this.write<ImportPreviewResponse>("POST", "/admin/items/import/preview", input, options);
+    return this.write<ImportPreviewResponse>("POST", "/admin/items/import/preview", input, {
+      ...options,
+      timeoutMs: options?.timeoutMs ?? IMPORT_PREVIEW_TIMEOUT_MS,
+    });
   }
 
   applyImport(input: ImportApplyRequest, options?: WriteOptions) {
-    return this.writeIdempotent<ImportApplyResponse>("POST", "/admin/items/import/apply", input, options);
+    return this.writeIdempotent<ImportApplyResponse>("POST", "/admin/items/import/apply", input, {
+      ...options,
+      timeoutMs: options?.timeoutMs ?? IMPORT_TRANSACTION_TIMEOUT_MS,
+    });
   }
 
   rollbackImport(batchId: string, options?: WriteOptions) {
@@ -293,7 +315,7 @@ export class AdminApiHttp extends HttpGroup implements AdminApi {
       "POST",
       `/admin/items/import/${segment(batchId)}/rollback`,
       undefined,
-      options,
+      { ...options, timeoutMs: options?.timeoutMs ?? IMPORT_TRANSACTION_TIMEOUT_MS },
     );
   }
 

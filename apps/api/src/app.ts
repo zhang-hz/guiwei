@@ -36,6 +36,11 @@ export async function buildApiServer(deps: ApiDependencies): Promise<FastifyInst
     requestIdHeader: false,
     genReqId: (rawRequest) => resolveRequestId(rawRequest.headers),
     trustProxy: false,
+    // 接收整个请求不设总时长上限：上传体积固定但链路上传耗时不受服务端控制，不能由
+    // Node 默认的请求接收超时截断。Fastify 5 默认值本身为 0，这里显式固定，避免升级时
+    // 默认值变化在生产变成不可见的 408；慢请求头仍由 Node headersTimeout 约束，
+    // 请求体仍由各上传端点的 bodyLimit 与入口请求体上限约束。
+    requestTimeout: 0,
   });
 
   app.decorate('deps', deps);

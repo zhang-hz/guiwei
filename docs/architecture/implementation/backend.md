@@ -165,6 +165,8 @@ items/spaces/models/clay/search/media ← jobs（异步任务）
 | 9 | 响应 schema 校验、ETag/`Idempotent-Replayed`/限流头 |
 | 10 | 错误映射：`Problem+JSON`；5xx 记录堆栈与 `requestId`，响应不含内部细节 |
 
+HTTP 传输层不设接收整个请求的总时长上限（`requestTimeout=0`），避免按固定时长截断仍在传输的上传；慢请求头、请求体大小仍分别由 Node 的头部超时、端点 `bodyLimit` 与服务器 ops 入口配置约束。上传完成后由业务事务预算与资源配额裁决，不把传输耗时折算为业务超时。
+
 AI 请求分两类：运行时 AI 在 API 进程内经 Harness Profile 同步执行，只写一条 `runs(kind=runtime)` 摘要，不写 `run_steps`；生产 AI 在事务内写 `jobs` 与 `runs(kind=production, queued)`，由 Worker 领取后执行并写 `run_steps`，不占用 HTTP 生命周期。renderer 不在请求路径上，只在 Worker 的模型任务中被内部调用。
 
 ---
@@ -846,7 +848,7 @@ interface JobResult { result?: Record<string, unknown>; }         // 写入 jobs
 | `AUTH_IP_FAILURE_LIMIT` | int 2–1000 | `30` | 否 | 部署 | authFamily | 来源 IP 维度失败阈值 |
 | `AUTH_LOCK_BASE_SECONDS` | int 1–3600 | `30` | 否 | 部署 | authFamily | 短期锁定基础退避（秒） |
 | `AUTH_LOCK_MAX_SECONDS` | int 60–86400 | `900` | 否 | 部署 | authFamily | 短期锁定退避上限（秒，必须 ≥ 基础值） |
-| `UPLOAD_MAX_BYTES` | int | `104857600` | 否 | 部署 | media | 单文件上限（100MB） |
+| `UPLOAD_MAX_BYTES` | int | `104857600` | 否 | 部署 | media | 单文件上限（默认 100MB）；共享上传契约另以 100MiB 为绝对值上限 |
 | `MEDIA_QUOTA_BYTES` | int | `21474836480` | 否 | 部署 | media | 家庭媒体配额（20GB） |
 | `SSE_MAX_CONN_PER_PROC` | int 1–256 | `64` | 否 | 部署 | api/jobs | 每 API 进程 SSE 上限 |
 | `API_HOST` | string | `127.0.0.1` | 否 | 部署 | api | API 监听地址；容器内为 `0.0.0.0`，宿主只发布回环 `127.0.0.1:3000` |

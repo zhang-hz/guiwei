@@ -56,6 +56,42 @@ describe("照片上传编排", () => {
     expect(result.task.contentUrl).toContain("up_1");
   });
 
+  it("内容写入持续有进度时按无进度超时判断，不因总时长超过阈值而失败", async () => {
+    const media = fakeMedia();
+    const writer = {
+      write: ({
+        onProgress,
+        signal,
+      }: {
+        onProgress?: (receivedBytes: number) => void;
+        signal?: AbortSignal;
+      }) =>
+        new Promise<void>((resolve, reject) => {
+          let sent = 0;
+          const interval = setInterval(() => {
+            sent += 1;
+            onProgress?.(sent);
+            if (sent === 15) {
+              clearInterval(interval);
+              resolve();
+            }
+          }, 5);
+          signal?.addEventListener(
+            "abort",
+            () => {
+              clearInterval(interval);
+              reject(new DOMException("上传已取消", "AbortError"));
+            },
+            { once: true },
+          );
+        }),
+    };
+    const uploader = createPhotoUploader(media, writer);
+    const result = await uploader.upload(photoFile(), { timeoutMs: 50 });
+
+    expect(result.ok).toBe(true);
+  });
+
   it("外部取消仍按 canceled 返回，不冒充超时失败", async () => {
     const media = fakeMedia();
     const controller = new AbortController();
