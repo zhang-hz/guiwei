@@ -82,6 +82,19 @@ describe("添加物品草稿", () => {
     expect(merged.sizeCm).toEqual([7, 22, 7]);
   });
 
+  it("AI 色名归一为 hex，未知色名保留 trim 原文，跳过的字段不变", () => {
+    const base = createAddItemDraft();
+    expect(applyRecognizedDraft(base, { ...recognized, color: "黑色" }).color).toBe("#2B2B2B");
+    expect(applyRecognizedDraft(base, { ...recognized, color: " 玫瑰金 " }).color).toBe("玫瑰金");
+
+    const skipped = applyRecognizedDraft(
+      createAddItemDraft({ color: "#7D8F72" }),
+      { ...recognized, color: "黑色" },
+      { skipFields: new Set(["color"]) },
+    );
+    expect(skipped.color).toBe("#7D8F72");
+  });
+
   it("校验名称、数量与位置缺失", () => {
     const empty = validateAddItemDraft(createAddItemDraft());
     expect(empty.name).toBe("请填写物品名称");
@@ -483,6 +496,11 @@ describe("编辑模式回填", () => {
     );
     expect(draft.location).toEqual({ kind: "container", containerId: "cont-1", cellKey: "s0:r0:c0" });
     expect(draftFromItem(serverItem({ cellKey: null, containerId: null })).location).toEqual({ kind: "inbox" });
+  });
+
+  it("历史色名回填归一为 hex，未知色名保留原文", () => {
+    expect(draftFromItem(serverItem({ color: "黑色" })).color).toBe("#2B2B2B");
+    expect(draftFromItem(serverItem({ color: "玫瑰金" })).color).toBe("玫瑰金");
   });
 });
 

@@ -357,10 +357,11 @@
 
 /* ---- Run 阶段 ---- */
 
+/* 阶段步骤条：6 个等宽步骤；已完成/当前/待处理只由 token 颜色区分，文本始终可读。 */
 .runStages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -368,18 +369,38 @@
 
 .runStage {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--sp-1);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-pill);
-  background: var(--surface-3);
-  color: var(--label-2);
-  font: var(--t-caption-2);
+  min-width: 0;
 }
 
-.runStageActive {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+.runStageBar {
+  display: block;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+}
+
+.runStage[data-state="done"] .runStageBar {
+  background: var(--success);
+}
+
+.runStage[data-state="current"] .runStageBar {
+  background: var(--accent);
+}
+
+.runStageLabel {
+  color: var(--label-3);
+  font: var(--t-caption-2);
+  overflow-wrap: anywhere;
+}
+
+.runStage[data-state="done"] .runStageLabel {
+  color: var(--label-2);
+}
+
+.runStage[data-state="current"] .runStageLabel {
+  color: var(--accent);
 }
 
 /* ---- 表单 ---- */

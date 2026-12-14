@@ -1,4 +1,4 @@
-import { API_BASE_PATH } from '@guiwei/shared';
+import { API_BASE_PATH, MAX_RELEASE_PACKAGE_BYTES } from '@guiwei/shared';
 import { CLAY_RENDER_CLIENT_MAX_FRAME_BYTES } from '@guiwei/shared/schemas/clay-render-client';
 import type { Config } from '@guiwei/backend';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -49,7 +49,7 @@ export interface RequestSecurityPolicy {
  */
 export interface RawWriteRoute {
   /** 稳定标识（审计/测试用）。 */
-  readonly id: 'media.upload' | 'clay.render.complete' | 'model.release-asset';
+  readonly id: 'media.upload' | 'clay.render.complete' | 'model.release-asset' | 'model.release-package';
   /** 允许的 HTTP 方法；必须与路由注册一致（媒体上传 PUT、渲染完成 POST）。 */
   readonly method: 'POST' | 'PUT';
   /** 精确路径正则（已转义 API 基路径，且以 `$` 结尾）。 */
@@ -126,6 +126,13 @@ export function createRawWriteRoutes(mediaUploadMaxBytes: number): readonly RawW
       method: 'PUT' as const,
       path: rawPath('/model-assets/[0-9a-f]{64}'),
       maxBytes: mediaUploadMaxBytes,
+    }),
+    // 发行物整包上传：管理员一次提交 ZIP，服务端解包并暂存全部资产；大小受发行物格式上限约束。
+    Object.freeze({
+      id: 'model.release-package' as const,
+      method: 'POST' as const,
+      path: rawPath('/admin/model-library/releases/import/package'),
+      maxBytes: MAX_RELEASE_PACKAGE_BYTES,
     }),
   ]);
 }

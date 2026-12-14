@@ -19,6 +19,7 @@ import {
   ModelReleaseImportApplyRequest,
   ModelReleaseImportPreviewRequest,
   API_BASE_PATH,
+  MAX_RELEASE_PACKAGE_BYTES,
 } from '@guiwei/shared';
 import { runWithRequestContext } from '@guiwei/backend';
 import type { FastifyInstance } from 'fastify';
@@ -150,6 +151,45 @@ export function registerAdminModelLibraryRoutes(app: FastifyInstance): void {
         },
       );
     },
+  });
+
+  // ---------- 发行物整包上传（octet-stream 原始字节；服务端解包校验并暂存全部资产） ----------
+  app.register(async (plugin) => {
+    plugin.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer' },
+      (_request, body, done) => {
+        done(null, body);
+      },
+    );
+    plugin.post(
+      `${API_BASE_PATH}/admin/model-library/releases/import/package`,
+      { bodyLimit: MAX_RELEASE_PACKAGE_BYTES },
+      async (request, reply) => {
+        await runWithRequestContext({ requestId: request.id }, async () => {
+          const session = (await authenticate(request, app.deps, 'admin')) as SessionContext;
+          const contentType = (request.headers['content-type'] ?? '')
+            .split(';')[0]
+            ?.trim()
+            .toLowerCase();
+          if (contentType !== 'application/octet-stream') {
+            throw new HttpError(
+              'UNSUPPORTED_FORMAT',
+              '发行物整包上传必须使用 application/octet-stream 字节流',
+            );
+          }
+          const body = request.body;
+          if (!Buffer.isBuffer(body) || body.length === 0) {
+            throw new HttpError('VALIDATION_FAILED', '发行物整包内容不能为空');
+          }
+          const result = await modelLibraryServices(app.deps).release.uploadPackage(
+            { requestId: request.id, actor: actorOf(session) },
+            { bytes: body },
+          );
+          reply.code(200).send(result);
+        });
+      },
+    );
   });
 
   // ---------- 导入资产暂存（octet-stream 原始字节；独立作用域注册该内容类型解析器） ----------

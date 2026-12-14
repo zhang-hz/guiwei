@@ -569,6 +569,10 @@ export function createPreviewModelLibrary(
       return notReady("发行物导入应用");
     },
 
+    async uploadReleasePackage() {
+      return notReady("发行物整包上传");
+    },
+
     async stageAsset() {
       return notReady("发行物资产暂存");
     },

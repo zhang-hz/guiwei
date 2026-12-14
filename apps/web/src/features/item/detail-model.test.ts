@@ -8,6 +8,7 @@ import {
   itemContextActions,
   itemSceneDeepLink,
   modelOverrideView,
+  modelOverrideDraft,
   modelStatusView,
   percentFromScale,
   previewItemOf,
@@ -106,6 +107,23 @@ describe("3D 预览映射", () => {
     expect(preview.modelScale).toBe(1);
     expect(preview.rotationY).toBe(0);
     expect(modelStatusView(item.model).key).toBe("none");
+  });
+
+  it("历史色名归一为 hex，未知色名保留原文交由渲染层忽略", () => {
+    expect(previewItemOf(makeItem({ color: "黑色" })).color).toBe("#2B2B2B");
+    expect(previewItemOf(makeItem({ color: "玫瑰金" })).color).toBe("玫瑰金");
+    expect(
+      previewItemOf(makeItem({ color: "黑色", model: model({ overrides: { primaryColor: "黑色" } }) }))
+        .color,
+    ).toBe("#2B2B2B");
+  });
+
+  it("模型覆盖草稿回落到归一后的物品颜色", () => {
+    expect(modelOverrideDraft(makeItem({ color: "黑色" })).primaryColor).toBe("#2B2B2B");
+    expect(
+      modelOverrideDraft(makeItem({ color: "玫瑰金", model: model({ overrides: { primaryColor: "#7D8F72" } }) }))
+        .primaryColor,
+    ).toBe("#7D8F72");
   });
 
   it("覆盖参数优先于物品颜色，角度转弧度", () => {

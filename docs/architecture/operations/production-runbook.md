@@ -19,9 +19,11 @@
 
 动手前确认主机、域名、Compose 项目、数据卷与 secrets 路径属于公网环境；确认命令是 `ops` 提供的受支持子命令；破坏性操作（生产恢复、回滚、删除卷）必须由 Lead 确认并先取得有效备份。禁止在开发环境与公网环境之间复制数据库、媒体、证书、账号或 secrets。
 
-环境选择：生产主机安装标识后，`ops` 默认读取 `/etc/guiwei/ops-env`；首次 bootstrap 或标识缺失时使用 `ops --env production <命令>`。命令发现环境标识、主机、域名、Compose 项目或 secrets 路径与所选环境不一致时退出 3 并停止，不得删除标识、改环境变量或换目录绕过。
+环境选择：生产主机安装标识后，`ops` 默认读取 `/etc/example/ops-env`；首次初始化或标识缺失时使用 `ops --env production <命令>`。命令发现环境标识、主机、域名、Compose 项目或 secrets 路径与所选环境不一致时退出 3 并停止，不得删除标识、改环境变量或换目录绕过。
 
-真实身份由宿主环境文件提供（默认 `/etc/guiwei/ops-env-values.sh`，可由 `GUIWEI_OPS_ENV_VALUES` 覆盖），仓库只保留占位默认。宿主文件缺失时 `ops` 使用占位默认，只允许本地/测试操作；生产部署、回滚、备份与恢复前必须先安装并校验该文件，不得以环境变量注入主机、域名或路径。
+真实身份由宿主环境文件提供（默认 `/etc/example/ops-env-values.sh`，可由 `GUIWEI_OPS_ENV_VALUES` 覆盖；示例随控制面归档安装到 `$ROOT/app/infra/prod/ops-env-values.sh.example`，安装为 0600 root:root 后取消赋值行注释并填写身份键（CDN 启用时 16 个，禁用时 12 个），production 必须 `OPS_ENV_OSS_ENABLED=1`），仓库只保留占位默认。宿主文件缺失、为空或未显式提供必需键时只允许只读/本地测试操作。生产写路径（`bootstrap` 非 `--check`、`backup`、`deploy` 非 `--dry-run`、`rollback` 非 `--list`/`--dry-run`、`restore`、`release fetch`、`gc` 非 `--dry-run`、`maintenance pause|resume`、`cdn` 变更动作、`account`、`labels-backfill --apply`、`db-repair --apply`、`library export|import stage|import apply|profile cutover`、`agent run`、`drill`）在写前以退出码 3 拒绝；只读命令（`status`、`doctor`、`_env-check`、`verify`、`backup lifecycle --status`、`maintenance status`、`cdn status|verify|cert-status`、`rollback --list`、`library status|import preview|profile preflight`、所有 `--dry-run`）保留占位身份。不得修改仓库 `_env.sh`，也不得以环境变量注入主机、域名或路径。
+
+初始化顺序固定：先按[部署设计](./deployment-design.md) §2.4 步骤 1–4 完成 values、完整 bundle、控制面与 `/usr/local/bin/ops` 入口安装，再执行 `ops --env production bootstrap --pre-deploy` 初始化目录、环境标识、systemd 单元与操作队列；该模式只做初始化、不要求运行面就绪，未部署主机上随后的 `ops doctor` 仍会报告运行面缺失，属于预期。控制面安装器默认 `--environment production`，省略 `--unit-prefix` 时从宿主 values 的 `OPS_ENV_UNIT_PREFIX` 读取；values 未提供该键时才需显式传。完成步骤 5 后，已有运行面与回滚点的主机按 §2.4 步骤 6 执行普通 `ops deploy --release <release-id>`；空白主机（无 `site/current`、无本项目容器、`data/prod-pg` 为空、api 端口 3000 未监听）执行 `ops deploy --release <release-id> --initial`。`--initial` 要求 bundle 含 control-plane 与 seed，不需要 `--backup-id`；失败不自动回滚，成功后生成一次基线备份。
 
 ## 2. 日常检查
 
@@ -60,6 +62,8 @@ ops doctor --json
 | CDN 证书 | `ops cdn cert-issue` → `ops cdn cert-deploy`；续期 `ops cdn cert-renew` |
 | CDN 缓存刷新 | `ops cdn refresh <url...>`（CDN 域名下 `/assets/` 或 `/api/v1/cdn/`；用于站点资源与已删除媒体/模型资产的边缘失效） |
 | 构建本地包 | `ops ci`（开发/构建机） |
+
+首次启用 CDN：先 `ops cdn status` 读出缺口，按固定动作补齐 `set-origin`、`set-cache`、`cert-issue`、`cert-deploy`，再执行 `ops cdn verify`。
 
 ## 3. 发布
 
@@ -121,7 +125,7 @@ GitHub Release 链启用时，`release` profile 构建的 bundle 就是上传 Re
 | 检查 | 通过条件 |
 |---|---|
 | 命令结果 | 退出成功，部署历史写入，来源字段与实际一致 |
-| 状态 | `ops status --json` 显示新 release、容器健康、备份新鲜 |
+| 状态 | `ops status --json` 核对 release、备份与定时器；容器健康用 `ops doctor --json` |
 | 入口 | 首页、关键 API、静态资源摘要正确 |
 | CDN | `ops cdn verify` 通过：入口引用、回源摘要、缓存头与规则权重一致，规则包含 `/api/v1/cdn/` 一年 immutable；br/`Vary` 另行复核 |
 | 冒烟 | 关键只读旅程通过，短窗口错误率无异常 |
@@ -129,30 +133,45 @@ GitHub Release 链启用时，`release` profile 构建的 bundle 就是上传 Re
 
 发布失败时不要手工修补运行面：自动回滚会先恢复旧控制面，再把镜像与站点恢复到上一 release，失败原因写入部署历史与问题记录；人工只处理回滚失败或迁移不兼容，并按第 6 节流程决定是否恢复数据。
 
-### 3.1 受控重建（fresh 基线）
+### 3.1 受控重建与空白主机首装（fresh / initial）
 
-适用场景：首次基线部署、经批准的重建验收，或数据库需要回到“空 schema + 当前 bundle 迁移 + minimal seed”的可运行基线。该操作会清空目标库 `public` schema，必须由 Lead 在变更窗口执行。
+适用场景分两种：
+
+- fresh：已有运行面主机的首次基线重建、经批准的重建验收，或数据库需要回到“空 schema + 当前 bundle 迁移 + minimal seed”的可运行基线。该操作会清空目标库 `public` schema，必须已有 `--backup-id` 指向的最近全量备份。
+- initial：空白主机首次基线（无 `site/current`、无本项目容器（安装 renderer override 时含 renderer）、`data/prod-pg` 为空、api 端口 3000 未监听；不要求既有备份，也没有回滚点）。bundle 必须含 control-plane 与 seed，不需要 `--backup-id`。
+
+两者都必须由 Lead 在变更窗口执行，且 `--initial` 与 `--fresh-db`/`--backup-id`/`--confirm-fresh-db` 互斥。普通发布不重建 schema、不执行 seed。
 
 ```text
 ops status --json
 ops doctor --json
 # GitHub Release 链启用时先执行：ops release fetch <tag>
 # 本地包来源跳过 fetch，直接使用已暂存的 release-id
+
+# fresh（已有运行面）
 ops backup --label pre-fresh --no-prune      # 生成新鲜恢复点
 ops verify
 ops --env production deploy --release <release-id> --fresh-db \
     --backup-id <备份目录名> --confirm-fresh-db --dry-run
 ops --env production deploy --release <release-id> --fresh-db \
     --backup-id <备份目录名> --confirm-fresh-db
+
+# initial（空白主机；bundle 含 control-plane 与 seed）
+ops --env production deploy --release <release-id> --initial --dry-run
+ops --env production deploy --release <release-id> --initial
 ```
 
-执行前确认：目标 bundle 含 `seed-<release-id>.tar.gz`；`--backup-id` 必须是最近一次全量备份且 `ops verify` 通过；dry-run 输出的目标库、迁移版本与 seed 计数符合预期；回滚点镜像与站点版本仍可用。
+执行前确认：fresh 的目标 bundle 含 `seed-<release-id>.tar.gz`；`--backup-id` 必须是最近一次全量备份且 `ops verify` 通过；dry-run 输出的目标库、迁移版本与 seed 计数符合预期；回滚点镜像与站点版本仍可用。initial 的目标 bundle 同时含 control-plane 与 seed；空白检查命中（`site/current`、`site/releases`、本项目 postgres/api/worker 容器、安装 override 时的 renderer 容器、`data/prod-pg`、api 端口 3000）时退出 3，bundle 缺归档退出 4；`$SECRETS_DIR/prod-db.env` 的 `POSTGRES_USER`/`POSTGRES_DB` 必须是 `guiwei`，否则退出 3；dry-run 输出空白判定、迁移版本、seed 计数与失败语义。
 
 fresh 部署写路径：变更锁（部署锁 + 维护锁）→ 备份门禁 → 停 api/worker（保留 postgres/renderer）→ 仅重建 `guiwei` 库 `public` schema → 从 bundle 迁移 `0001..bundle 声明的最高版本` → minimal seed → 控制面/站点安装（不切 current）→ 单槽替换 → 容器与 API 回环健康门禁（含 API 契约探针）→ 站点切换 → 终检（公网入口）。它不删除 PG 卷、容器或其它数据库。
 
-fresh 基线落地后可直接执行 `ops backup` 与 `ops verify`：备份判定把 minimal seed 基线（模型数为 0、系统商品与条码非零）标注为 `baseline=fresh-minimal`，不按空库拒绝。后续 `ops deploy` 的部署前备份依赖该判定；真正空库、半初始化 seed 或 schema 低于 `0019` 仍会被拒绝并给出诊断。
+initial 部署写路径：bundle 含 control-plane 与 seed（缺任一退出 4）→ 环境/目标身份与 Compose 配置校验 → 空白判定（含按需 renderer，命中退出 3）→ 从 `$SECRETS_DIR/prod-db.env` 读取 `POSTGRES_USER`/`POSTGRES_DB` 且必须为 `guiwei`（否则退出 3）→ 变更锁 → 资源检查 → 启动空 postgres（`compose up -d --no-deps postgres`）→ 确认目标库 `public` 无业务表 → `db-rebuild.py` 重建 schema、应用 bundle 迁移、执行 minimal seed → 控制面/站点安装（无既有 current，跳过 `--adopt-current`）→ 单槽替换 → 容器与 API 回环健康门禁 → 站点切换 → 终检（公网入口）→ 记录 `initial: true` → 基线备份。它不删除 PG 卷、容器或其它数据库。
 
-失败处置：命令失败后 `api`/`worker` 保持停写（`ops/maintenance.json` 为 `paused`），站点未切换；不要手工启动旧容器。先执行 `ops maintenance status` 与 `ops doctor`，再二选一：
+fresh/initial 基线落地后可直接执行 `ops backup` 与 `ops verify`：备份判定把 minimal seed 基线（模型数为 0、系统商品与条码非零）标注为 `baseline=fresh-minimal`，不按空库拒绝。后续 `ops deploy` 的部署前备份依赖该判定；真正空库、半初始化 seed 或 schema 低于 `0019` 仍会被拒绝并给出诊断。
+
+失败处置：
+
+fresh 命令失败后 `api`/`worker` 保持停写（`ops/maintenance.json` 为 `paused`），站点未切换；不要手工启动旧容器。先执行 `ops maintenance status` 与 `ops doctor`，再二选一：
 
 ```text
 # 重跑 fresh（保持/接管维护态，重新重建）
@@ -163,7 +182,9 @@ ops deploy --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db
 ops restore --from-oss --date <id> --target production --yes --allow-production
 ```
 
-维护态处置：`ops maintenance resume` 只会在当前镜像迁移版本等于数据库版本时启动 api/worker；schema 已重建而镜像不兼容时它会拒绝启动并提示重跑 fresh 或恢复。`ops maintenance pause` 用于受控停写窗口，保留数据库与 renderer；不要以 `docker compose stop/start` 代替。生产 `ops restore` 会自行写入并清理维护态：失败后保持 `paused` 并记录 `lastError`，成功恢复后为 `resolved`（`result=restored`），不需要手工改 `maintenance.json`。
+initial 命令失败后不自动回滚、不恢复控制面，也不自动重试；已安装控制面、容器、数据卷与证据保留，部署历史只记 `failed` 并输出 `OPS_DEPLOY_INITIAL_FAILED=1`。恢复需人工评估后按受控流程处理，不得直接删除数据卷或容器。成功后自动生成基线备份（dev 隔离本地归档 / production OSS），失败只记 WARN，恢复点按常规备份与校验流程补齐。
+
+维护态只属于 fresh 路径；initial 不写 `ops/maintenance.json`。`ops maintenance resume` 只会在当前镜像迁移版本等于数据库版本时启动 api/worker；schema 已重建而镜像不兼容时它会拒绝启动并提示重跑 fresh 或恢复。`ops maintenance pause` 用于受控停写窗口，保留数据库与 renderer；不要以 `docker compose stop/start` 代替。生产 `ops restore` 会自行写入并清理维护态：失败后保持 `paused` 并记录 `lastError`，成功恢复后为 `resolved`（`result=restored`），不需要手工改 `maintenance.json`。
 
 ## 4. 回滚
 
@@ -337,7 +358,7 @@ ops gc --bundles --images
 - 禁止通过管理台执行发布、回滚、恢复、演练、站点切换或任意 shell 命令。
 - 禁止跳过部署前备份、跳过健康检查、跳过 `SHA256SUMS` 校验。
 - 禁止把失败发布、未校验产物或“本地构建认为相同”的产物部署到公网环境。
-- 禁止手工下载/拼接 Release 资产绕过 `ops release fetch` 与 `deploy-preflight`；镜像地址与令牌不得写入命令历史、日志或文档。
+- 禁止手工下载/拼接 Release 资产绕过 `ops release fetch` 与 `deploy-preflight`；镜像地址与令牌不得写入命令历史、日志或文档。手工经受控通道传输 bundle 只允许 Release 链未启用时的本地 `ops ci` 产物（写入 `releases/<release-id>/` 并按 `SHA256SUMS` 校验）；Release 链启用后必须走 `ops release fetch`。唯一例外是[部署设计](./deployment-design.md) §2.4 的受控 seed：只含 `build-info.json`、`release.json`、`SHA256SUMS` 与控制面归档四个文件，校验后回到 bootstrap 步骤，其余资产仍必须经 `ops release fetch` 与 `deploy-preflight`。
 - 禁止用 `psql` 直接写模型、revision、当前发布指针或资产引用，禁止手工复制模型资产；发行物只能经模型库导入通道应用，导入前必须完成备份。
 - 禁止删除问题记录、审计记录或用于回滚的保留版本以“清理现场”。
 
@@ -350,6 +371,7 @@ ops gc --bundles --images
 | 操作 | 顺序 | 禁止 |
 |---|---|---|
 | 发布（本地包，Release 链未启用） | `ops test --profile release` → 创建 tag → `ops ci` → 受控暂存到 `releases/<release-id>/` → `ops status`/`ops doctor` → `ops deploy --release <release-id> --dry-run` → `ops deploy --release <release-id>` → `ops cdn verify` → 观察健康与冒烟 → 记录结果 | 跳过测试、跳过校验、手工切 current、在 VPS 构建源码 |
+| 空白主机首次基线 | 受控暂存完整 bundle（含 control-plane 与 seed）→ `bootstrap --pre-deploy` → `ops deploy --release <release-id> --initial --dry-run` → `ops deploy --release <release-id> --initial` → `ops status`/`ops doctor` → 记录基线备份 | 把已有运行面或 `--backup-id` 当作前提、跳过 control-plane/seed、手工建库或切 current |
 | 发布（Release 链启用） | `ops status` → 确认 tag 与 Release → `ops release fetch <tag>` → `ops deploy --release <tag> --dry-run` → `ops deploy --release <tag>` → `ops cdn verify` → 观察健康与冒烟 → 记录结果 | 跳过测试或校验、手工下载资产、手工切 current |
 | 应用回滚 | `ops rollback --release <prev>` → 观察健康 → 记录操作与原因 | 回滚数据库、删除旧站点版本 |
 | 系统模型发行物导入 | 目标环境 `ops backup` → 管理员导出并传送发行物 → 模型库工作台导入 dry-run → 应用导入 → `ops status` 核对 | 无备份导入、`psql` 注入、手工复制资产 |

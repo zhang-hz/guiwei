@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = REPO_ROOT / "infra" / "prod" / "scripts"
 LIB = SCRIPTS_DIR / "_lib.sh"
-IDENTITY = Path("/etc/guiwei/ops-env")
+IDENTITY = Path("/etc/example/ops-env")
 
 
 def read_script(name: str) -> str:

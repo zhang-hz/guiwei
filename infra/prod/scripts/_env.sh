@@ -4,6 +4,7 @@
 # 职责：定义 dev 与 production 两套环境的占位默认（主机、域名、目录、Compose
 # 项目、secrets 路径、证书方式、CDN 配置）；真实身份由宿主环境文件提供。解析显式
 # 环境选择，并在目标路径、域名、项目或本机环境标识与所选环境不一致时 fail-closed。
+# 另提供 production 写命令的宿主身份守卫。
 #
 # 边界：不读取任何 secrets 值、不访问网络、不写主机、不执行命令；不负责命令参数解析、
 # 帮助文案与运行面操作；不判断目标主机当前是否可达。
@@ -14,6 +15,17 @@
 # 关键不变量：
 # - 环境值只来自宿主覆盖文件与本文件的占位表；`--env`/`OPS_ENV` 只能选择环境名，
 #   不能覆盖主机、路径、域名或项目；宿主文件缺失时使用占位默认，只允许本地/测试操作；
+# - values 文件只在存在、可读且非空时 source；`GUIWEI_OPS_ENV_VALUES` 显式给出但路径
+#   不存在/不可读/是目录时置 `OPS_ENV_VALUES_ERROR`，`ops_env_resolve` 在开头退出 3，
+#   不静默回落到占位默认；`/dev/null` 是显式“无身份”的测试隔离，允许且 `LOADED=0`；
+# - `OPS_ENV_VALUES_LOADED` 只在文件至少非空显式赋值一个身份键时为 1；
+#   `OPS_ENV_VALUES_PROVIDED` 记录文件非空显式赋值的键，空值与占位默认都不计入；
+#   CDN 关闭时 CDN 域名/源站等占位默认不生效，显式空值保持为空，避免“未启用 CDN”
+#   被误判成“配置了 CDN”；
+# - `ops_env_require_production_identity` 只在 `OPS_ENV_NAME=production` 时生效：要求
+#   values 文件已加载且必需身份键全部由文件显式赋值（CDN 组在启用时必需），
+#   `OPS_ENV_OSS_ENABLED` 必须为 1；缺失时列出键名并退出 3，OSS 未启用或启用标记
+#   非法同样退出 3；dev 直接放行；`/dev/null` 在 production 写命令上必须被拒绝；
 # - 选择优先级为显式 `--env` > `OPS_ENV` > 本机标识文件；同时给出且冲突立即拒绝；
 #   三者都没有时不猜测、不回退，直接拒绝；
 # - 任一本地标识与所选环境不一致时退出 3；未知环境名按用法错误退出 2；
@@ -28,7 +40,7 @@ OPS_EXIT_PREREQ=4
 
 # 本机环境标识：bootstrap 写入，内容为环境名（dev 或 production）。
 # 这是宿主协议常量，必须指向真实固定路径，不使用占位值。
-OPS_ENV_IDENTITY_FILE="/etc/guiwei/ops-env"
+OPS_ENV_IDENTITY_FILE="/etc/example/ops-env"
 # 目标根目录内的副本标识；用于发现“ops 指向了另一套目录”的错误。
 OPS_ENV_ROOT_MARKER=".guiwei-environment"
 
@@ -55,53 +67,158 @@ for _ops_env_key in $_OPS_ENV_VALUE_KEYS; do
   unset "$_ops_env_key"
 done
 unset _ops_env_key
-OPS_ENV_VALUES_FILE="${GUIWEI_OPS_ENV_VALUES:-/etc/guiwei/ops-env-values.sh}"
-if [ -r "$OPS_ENV_VALUES_FILE" ]; then
+
+# values 文件加载事实：路径、是否加载、错误与文件显式赋值过的键。
+# LOADED=0 表示“没有可用的宿主身份”（文件缺失、为空、只有注释或不是普通文件），
+# 此时 ops_env_set_values 使用占位默认；这是只读/本地测试可用的状态，也是 production
+# 写命令必须拒绝的状态。
+OPS_ENV_VALUES_FILE="/etc/example/ops-env-values.sh"
+OPS_ENV_VALUES_EXPLICIT=0
+if [ -n "${GUIWEI_OPS_ENV_VALUES:-}" ]; then
+  OPS_ENV_VALUES_FILE="$GUIWEI_OPS_ENV_VALUES"
+  OPS_ENV_VALUES_EXPLICIT=1
+fi
+OPS_ENV_VALUES_LOADED=0
+OPS_ENV_VALUES_ERROR=""
+OPS_ENV_VALUES_PROVIDED=""
+
+# 加载宿主 values 文件，并记录加载事实。
+#
+# 规则：只有普通文件、可读且非空才 source；显式指定的路径不存在/不可读/是目录时记录
+# OPS_ENV_VALUES_ERROR，由 ops_env_resolve 在解析开头拒绝，绝不回落到占位默认。
+# 非普通文件（例如 /dev/null）不 source，作为显式“无身份”的测试隔离使用。
+_ops_env_values_load() {
+  if [ "$OPS_ENV_VALUES_EXPLICIT" -eq 1 ]; then
+    if [ ! -e "$OPS_ENV_VALUES_FILE" ]; then
+      OPS_ENV_VALUES_ERROR="宿主 values 文件不存在：$OPS_ENV_VALUES_FILE（来自 GUIWEI_OPS_ENV_VALUES）"
+      return 0
+    fi
+    if [ -d "$OPS_ENV_VALUES_FILE" ]; then
+      OPS_ENV_VALUES_ERROR="宿主 values 路径是目录：$OPS_ENV_VALUES_FILE（来自 GUIWEI_OPS_ENV_VALUES）"
+      return 0
+    fi
+    if [ ! -r "$OPS_ENV_VALUES_FILE" ]; then
+      OPS_ENV_VALUES_ERROR="宿主 values 文件不可读：$OPS_ENV_VALUES_FILE（来自 GUIWEI_OPS_ENV_VALUES）"
+      return 0
+    fi
+  fi
+  if [ ! -f "$OPS_ENV_VALUES_FILE" ] || [ ! -s "$OPS_ENV_VALUES_FILE" ]; then
+    return 0
+  fi
   # shellcheck disable=SC1090
   . "$OPS_ENV_VALUES_FILE"
-fi
+  local key
+  for key in $_OPS_ENV_VALUE_KEYS; do
+    # 身份键在 source 前已全部 unset；只有非空显式赋值才算身份，空值不算，
+    # 否则空值会被后续占位默认覆盖后绕过生产守卫。
+    if [ -n "${!key:-}" ]; then
+      OPS_ENV_VALUES_PROVIDED="${OPS_ENV_VALUES_PROVIDED}${OPS_ENV_VALUES_PROVIDED:+ }$key"
+    fi
+  done
+  [ -z "$OPS_ENV_VALUES_PROVIDED" ] || OPS_ENV_VALUES_LOADED=1
+  return 0
+}
+_ops_env_values_load
+
+# 判断某个身份键是否由宿主 values 文件显式赋值（占位默认不算）。内部使用。
+_ops_env_value_provided() {
+  local key="${1:-}"
+  [ -n "$key" ] || return 1
+  case " $OPS_ENV_VALUES_PROVIDED " in
+    *" $key "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# production 写命令的宿主身份守卫。
+#
+# 只在 OPS_ENV_NAME=production 时生效：要求 values 文件至少非空显式赋值一个身份键，并且
+# 写路径依赖的身份键（CDN 组在启用时）全部由文件非空显式提供；缺失时列出键名并退出 3，
+# 指向示例文件。dev 直接放行；/dev/null 或默认路径缺失在 production 上因 LOADED=0 一律拒绝。
+# 调用方必须在解析环境之后、任何写操作之前调用（运维脚本经 ops.sh 的 runtime_env_write）。
+ops_env_require_production_identity() {
+  [ "${OPS_ENV_NAME:-}" = "production" ] || return 0
+  if [ "$OPS_ENV_VALUES_LOADED" -ne 1 ]; then
+    ops_env_fail_env "production 写命令需要已加载的宿主 values 文件：${OPS_ENV_VALUES_FILE} 缺失、为空或未显式提供身份键；示例见 infra/prod/ops-env-values.sh.example"
+  fi
+  local pairs pair key var missing=""
+  pairs="HOST:OPS_ENV_HOST DOMAIN:OPS_ENV_DOMAIN BASE_URL:OPS_ENV_BASE_URL \
+ROOT:OPS_ENV_ROOT PROJECT:OPS_ENV_PROJECT CERT_MODE:OPS_ENV_CERT_MODE \
+UNIT_PREFIX:OPS_ENV_UNIT_PREFIX CONFIG_DIR:OPS_ENV_CONFIG_DIR \
+OSS_ENV_FILE:OPS_ENV_OSS_ENV_FILE OSS_ENABLED:OPS_ENV_OSS_ENABLED \
+CDN_ENABLED:OPS_ENV_CDN_ENABLED ACME_EMAIL:OPS_ENV_ACME_EMAIL"
+  if [ "${OPS_ENV_CDN_ENABLED:-}" = "1" ]; then
+    pairs="$pairs CDN_DOMAIN:OPS_ENV_CDN_DOMAIN CDN_ORIGIN:OPS_ENV_CDN_ORIGIN \
+CDN_PROFILE:OPS_ENV_CDN_PROFILE CDN_CERT_NAME:OPS_ENV_CDN_CERT_NAME"
+  fi
+  for pair in $pairs; do
+    key="${pair%%:*}"
+    var="${pair#*:}"
+    if ! _ops_env_value_provided "$var" || [ -z "${!var:-}" ]; then
+      missing="${missing}${missing:+ }$key"
+    fi
+  done
+  [ -z "$missing" ] \
+    || ops_env_fail_env "production 写命令缺少宿主身份键：$missing；必须在 $OPS_ENV_VALUES_FILE 中显式赋值（变量名 OPS_ENV_<键>，示例见 infra/prod/ops-env-values.sh.example）"
+  # production 的唯一权威备份在 OSS；OSS 关闭会让备份链路退化为隔离本地归档，
+  # 生产写命令不得在这种身份下执行（非法值同样在此拒绝）。
+  [ "${OPS_ENV_OSS_ENABLED:-}" = "1" ] \
+    || ops_env_fail_env "production 写命令要求 OPS_ENV_OSS_ENABLED=1（OSS 是唯一权威备份存储；当前值：${OPS_ENV_OSS_ENABLED:-空}）"
+  return 0
+}
 
 # 为环境名写入占位默认；宿主文件已在加载阶段写入同名变量时保留宿主值。
+# 身份键默认只在变量“未赋值”时生效（`${VAR-default}`）：显式空值保持为空，
+# 交给 ops_env_validate_values 拒绝，避免空值被占位默认覆盖后绕过生产身份守卫。
 # 所有路径都是绝对路径；secrets 只出现路径，不出现内容。
 ops_env_set_values() {
   local name="$1"
   OPS_ENV_NAME="$name"
   case "$name" in
     dev)
-      OPS_ENV_HOST="${OPS_ENV_HOST:-192.0.2.51}"
-      OPS_ENV_DOMAIN="${OPS_ENV_DOMAIN:-ab.invalid}"
-      OPS_ENV_BASE_URL="${OPS_ENV_BASE_URL:-https://ab.invalid}"
-      OPS_ENV_ROOT="${OPS_ENV_ROOT:-/srv/example}"
-      OPS_ENV_PROJECT="${OPS_ENV_PROJECT:-example}"
-      OPS_ENV_CERT_MODE="${OPS_ENV_CERT_MODE:-internal-ca}"
-      OPS_ENV_UNIT_PREFIX="${OPS_ENV_UNIT_PREFIX:-guiwei}"
-      OPS_ENV_CONFIG_DIR="${OPS_ENV_CONFIG_DIR:-/etc/example}"
-      OPS_ENV_OSS_ENV_FILE="${OPS_ENV_OSS_ENV_FILE:-}"
-      OPS_ENV_OSS_ENABLED="${OPS_ENV_OSS_ENABLED:-0}"
-      OPS_ENV_CDN_ENABLED="${OPS_ENV_CDN_ENABLED:-0}"
-      OPS_ENV_CDN_DOMAIN="${OPS_ENV_CDN_DOMAIN:-}"
-      OPS_ENV_CDN_ORIGIN="${OPS_ENV_CDN_ORIGIN:-}"
-      OPS_ENV_CDN_PROFILE="${OPS_ENV_CDN_PROFILE:-}"
-      OPS_ENV_CDN_CERT_NAME="${OPS_ENV_CDN_CERT_NAME:-}"
-      OPS_ENV_ACME_EMAIL="${OPS_ENV_ACME_EMAIL:-}"
+      OPS_ENV_HOST="${OPS_ENV_HOST-192.0.2.51}"
+      OPS_ENV_DOMAIN="${OPS_ENV_DOMAIN-ab.invalid}"
+      OPS_ENV_BASE_URL="${OPS_ENV_BASE_URL-https://ab.invalid}"
+      OPS_ENV_ROOT="${OPS_ENV_ROOT-/srv/example}"
+      OPS_ENV_PROJECT="${OPS_ENV_PROJECT-example}"
+      OPS_ENV_CERT_MODE="${OPS_ENV_CERT_MODE-internal-ca}"
+      OPS_ENV_UNIT_PREFIX="${OPS_ENV_UNIT_PREFIX-guiwei}"
+      OPS_ENV_CONFIG_DIR="${OPS_ENV_CONFIG_DIR-/etc/example}"
+      OPS_ENV_OSS_ENV_FILE="${OPS_ENV_OSS_ENV_FILE-}"
+      OPS_ENV_OSS_ENABLED="${OPS_ENV_OSS_ENABLED-0}"
+      OPS_ENV_CDN_ENABLED="${OPS_ENV_CDN_ENABLED-0}"
+      OPS_ENV_CDN_DOMAIN="${OPS_ENV_CDN_DOMAIN-}"
+      OPS_ENV_CDN_ORIGIN="${OPS_ENV_CDN_ORIGIN-}"
+      OPS_ENV_CDN_PROFILE="${OPS_ENV_CDN_PROFILE-}"
+      OPS_ENV_CDN_CERT_NAME="${OPS_ENV_CDN_CERT_NAME-}"
+      OPS_ENV_ACME_EMAIL="${OPS_ENV_ACME_EMAIL-}"
       ;;
     production)
-      OPS_ENV_HOST="${OPS_ENV_HOST:-203.0.113.10}"
-      OPS_ENV_DOMAIN="${OPS_ENV_DOMAIN:-abcde.example.invalid}"
-      OPS_ENV_BASE_URL="${OPS_ENV_BASE_URL:-https://abcde.example.invalid}"
-      OPS_ENV_ROOT="${OPS_ENV_ROOT:-/srv/example-prod}"
-      OPS_ENV_PROJECT="${OPS_ENV_PROJECT:-example-prod}"
-      OPS_ENV_CERT_MODE="${OPS_ENV_CERT_MODE:-acme}"
-      OPS_ENV_UNIT_PREFIX="${OPS_ENV_UNIT_PREFIX:-example-prod}"
-      OPS_ENV_CONFIG_DIR="${OPS_ENV_CONFIG_DIR:-/etc/example-prod}"
-      OPS_ENV_OSS_ENV_FILE="${OPS_ENV_OSS_ENV_FILE:-/etc/example-prod/backup-oss.env}"
-      OPS_ENV_OSS_ENABLED="${OPS_ENV_OSS_ENABLED:-1}"
-      OPS_ENV_CDN_ENABLED="${OPS_ENV_CDN_ENABLED:-1}"
-      OPS_ENV_CDN_DOMAIN="${OPS_ENV_CDN_DOMAIN:-cdn.abcde.example.invalid}"
-      OPS_ENV_CDN_ORIGIN="${OPS_ENV_CDN_ORIGIN:-abcde.example.invalid}"
-      OPS_ENV_CDN_PROFILE="${OPS_ENV_CDN_PROFILE:-example-cdn}"
-      OPS_ENV_CDN_CERT_NAME="${OPS_ENV_CDN_CERT_NAME:-cdn-cert}"
-      OPS_ENV_ACME_EMAIL="${OPS_ENV_ACME_EMAIL:-ops@example.test}"
+      OPS_ENV_HOST="${OPS_ENV_HOST-203.0.113.10}"
+      OPS_ENV_DOMAIN="${OPS_ENV_DOMAIN-abcde.example.invalid}"
+      OPS_ENV_BASE_URL="${OPS_ENV_BASE_URL-https://abcde.example.invalid}"
+      OPS_ENV_ROOT="${OPS_ENV_ROOT-/srv/example-prod}"
+      OPS_ENV_PROJECT="${OPS_ENV_PROJECT-example-prod}"
+      OPS_ENV_CERT_MODE="${OPS_ENV_CERT_MODE-acme}"
+      OPS_ENV_UNIT_PREFIX="${OPS_ENV_UNIT_PREFIX-example-prod}"
+      OPS_ENV_CONFIG_DIR="${OPS_ENV_CONFIG_DIR-/etc/example-prod}"
+      OPS_ENV_OSS_ENV_FILE="${OPS_ENV_OSS_ENV_FILE-/etc/example-prod/backup-oss.env}"
+      OPS_ENV_OSS_ENABLED="${OPS_ENV_OSS_ENABLED-1}"
+      # CDN 关闭时不得用占位域名补空：显式空值必须保持为空，否则 CDN 组校验会把
+      # “未启用 CDN”判成“配置了 CDN 域名”。只有启用 CDN 才使用占位默认。
+      OPS_ENV_CDN_ENABLED="${OPS_ENV_CDN_ENABLED-1}"
+      if [ "$OPS_ENV_CDN_ENABLED" = "1" ]; then
+        OPS_ENV_CDN_DOMAIN="${OPS_ENV_CDN_DOMAIN-cdn.abcde.example.invalid}"
+        OPS_ENV_CDN_ORIGIN="${OPS_ENV_CDN_ORIGIN-abcde.example.invalid}"
+        OPS_ENV_CDN_PROFILE="${OPS_ENV_CDN_PROFILE-example-cdn}"
+        OPS_ENV_CDN_CERT_NAME="${OPS_ENV_CDN_CERT_NAME-cdn-cert}"
+      else
+        OPS_ENV_CDN_DOMAIN="${OPS_ENV_CDN_DOMAIN-}"
+        OPS_ENV_CDN_ORIGIN="${OPS_ENV_CDN_ORIGIN-}"
+        OPS_ENV_CDN_PROFILE="${OPS_ENV_CDN_PROFILE-}"
+        OPS_ENV_CDN_CERT_NAME="${OPS_ENV_CDN_CERT_NAME-}"
+      fi
+      OPS_ENV_ACME_EMAIL="${OPS_ENV_ACME_EMAIL-ops@example.test}"
       ;;
     *)
       return 1
@@ -114,7 +231,7 @@ ops_env_set_values() {
   OPS_ENV_OPS="$OPS_ENV_ROOT/ops"
   OPS_ENV_ENV_FILE="$OPS_ENV_ROOT/deploy.env"
   OPS_ENV_OSS_CONFIG="$OPS_ENV_SECRETS/ossutilconfig"
-  OPS_ENV_CERT_DIR="/etc/letsencrypt/live/${OPS_ENV_CDN_CERT_NAME:-cdn-cert}"
+  OPS_ENV_CERT_DIR="/etc/letsencrypt/live/${OPS_ENV_CDN_CERT_NAME-cdn-cert}"
   OPS_ENV_DB_ENV_FILE="$OPS_ENV_SECRETS/prod-db.env"
   OPS_ENV_API_ENV_FILE="$OPS_ENV_SECRETS/prod-api.env"
   OPS_ENV_RENDERER_ENV_FILE="$OPS_ENV_SECRETS/renderer.env"
@@ -159,6 +276,29 @@ ops_env_validate_values() {
     internal-ca|acme) : ;;
     *) ops_env_fail_env "证书方式不合法：$OPS_ENV_CERT_MODE" ;;
   esac
+  case "$OPS_ENV_CONFIG_DIR" in
+    '') : ;;
+    /*) : ;;
+    *) ops_env_fail_env "配置目录不是绝对路径：$OPS_ENV_CONFIG_DIR" ;;
+  esac
+  case "$OPS_ENV_OSS_ENV_FILE" in
+    '') : ;;
+    /*) : ;;
+    *) ops_env_fail_env "OSS 配置文件不是绝对路径：$OPS_ENV_OSS_ENV_FILE" ;;
+  esac
+  case "$OPS_ENV_UNIT_PREFIX" in
+    ''|[!a-z0-9]*|*[!a-z0-9-]*) ops_env_fail_env "systemd 单元前缀不合法：$OPS_ENV_UNIT_PREFIX" ;;
+  esac
+  if [ "$OPS_ENV_CERT_MODE" = "acme" ]; then
+    case "$OPS_ENV_ACME_EMAIL" in
+      *@*) : ;;
+      *) ops_env_fail_env "ACME 邮箱必须非空且包含 @：$OPS_ENV_ACME_EMAIL" ;;
+    esac
+  fi
+  case "$OPS_ENV_OSS_ENABLED" in
+    0|1) : ;;
+    *) ops_env_fail_env "OSS 启用标记不合法：$OPS_ENV_OSS_ENABLED（只允许 0 或 1）" ;;
+  esac
   case "$OPS_ENV_CDN_ENABLED" in
     0)
       [ -z "$OPS_ENV_CDN_DOMAIN" ] && [ -z "$OPS_ENV_CDN_ORIGIN" ] \
@@ -167,6 +307,14 @@ ops_env_validate_values() {
     1)
       [ -n "$OPS_ENV_CDN_DOMAIN" ] && [ -n "$OPS_ENV_CDN_ORIGIN" ] \
         || ops_env_fail_env "启用 CDN 的环境必须同时配置域名与源站"
+      [ -n "$OPS_ENV_CDN_PROFILE" ] && [ -n "$OPS_ENV_CDN_CERT_NAME" ] \
+        || ops_env_fail_env "启用 CDN 的环境必须同时配置配置档案与证书名"
+      case "$OPS_ENV_CDN_DOMAIN" in
+        ''|.*|*..*|*[!a-z0-9.-]*) ops_env_fail_env "CDN 域名不合法：$OPS_ENV_CDN_DOMAIN" ;;
+      esac
+      case "$OPS_ENV_CDN_ORIGIN" in
+        ''|.*|*..*|*[!a-z0-9.-]*) ops_env_fail_env "CDN 源站域名不合法：$OPS_ENV_CDN_ORIGIN" ;;
+      esac
       ;;
     *) ops_env_fail_env "CDN 启用标记不合法：$OPS_ENV_CDN_ENABLED" ;;
   esac
@@ -188,6 +336,11 @@ _ops_env_check_identity_file() {
 # 解析环境选择并写入 OPS_ENV_*；成功返回 0，任何不确定都退出。
 # 显式选择由 ops.sh 通过 OPS_ENV_SELECTED 传入；OPS_ENV 是调用方环境变量。
 ops_env_resolve() {
+  # 显式指定的宿主 values 路径不可用时不得继续：占位默认只允许只读/本地测试，
+  # 但“显式给了错误路径”是配置错误，必须在任何命令写路径之前拒绝。
+  if [ -n "$OPS_ENV_VALUES_ERROR" ]; then
+    ops_env_fail_env "$OPS_ENV_VALUES_ERROR"
+  fi
   local selected="${OPS_ENV_SELECTED:-}" from_var="${OPS_ENV:-}"
   if [ -n "$selected" ] && [ -n "$from_var" ] && [ "$selected" != "$from_var" ]; then
     ops_env_fail_env "环境选择冲突：--env=$selected OPS_ENV=$from_var"

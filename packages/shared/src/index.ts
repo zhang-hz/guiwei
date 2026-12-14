@@ -77,3 +77,4 @@ export * from './pure/label-code.js';
 export * from './pure/label-payload.js';
 export * from './pure/label-media.js';
 export * from './pure/user-agent.js';
+export * from './pure/item-color.js';

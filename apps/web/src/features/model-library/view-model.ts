@@ -167,6 +167,40 @@ export const RUN_STATUS_LABELS: Readonly<Record<ModelRunStatus, string>> = {
   cancelled: "已取消",
 };
 
+/** 内容链阶段的稳定顺序（与共享契约的阶段字符串一致）。 */
+export const RUN_STAGE_ORDER = [
+  "authoring",
+  "validating",
+  "compiling",
+  "rendering",
+  "reviewing",
+  "drafting",
+] as const;
+
+/** 内容链阶段中文名。 */
+export const RUN_STAGE_LABELS: Readonly<Record<(typeof RUN_STAGE_ORDER)[number], string>> = {
+  authoring: "创作内容",
+  validating: "校验",
+  compiling: "编译",
+  rendering: "渲染预览",
+  reviewing: "检查评价",
+  drafting: "整理候选",
+};
+
+/**
+ * 读取阶段中文名。
+ *
+ * 已知阶段返回中文标签；未知阶段原样返回，避免把内容链新增阶段显示成空白；
+ * `null`/`undefined`/空串返回 null（调用方不渲染阶段）。
+ *
+ * @param stage 内容链端口阶段字符串。
+ * @returns 中文标签、原字符串或 null。
+ */
+export function runStageLabel(stage?: string | null): string | null {
+  if (stage === undefined || stage === null || stage === "") return null;
+  return RUN_STAGE_LABELS[stage as keyof typeof RUN_STAGE_LABELS] ?? stage;
+}
+
 /** run 状态徽标色调。 */
 export function runStatusTone(
   status: ModelRunStatus,
@@ -506,7 +540,7 @@ export function canStartTargetRun(target: ModelTargetView | undefined): boolean 
 export interface ModelTargetInput {
   /** 生产模式：`create` 从空 Source 生成；`instruction` 在已有模型上按自然语言要求生成。 */
   readonly mode: "create" | "instruction";
-  /** 参考照片文件 id（≤4；/import 上传得到）。 */
+  /** 参考照片文件 id（≤4；生成表单上传得到）。 */
   readonly referenceFileIds?: readonly string[];
   /** 自然语言生成/修订要求（1–2000 字符）。 */
   readonly instruction: string;

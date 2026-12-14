@@ -123,6 +123,17 @@ describe("共享渲染接入", () => {
     expect(ir.palette.primary).toBe("#c9805c");
   });
 
+  it("颜色名覆盖不导致挂载抛错，主色回落到 IR palette", () => {
+    const ir = makeIr();
+    const mounted = mountClayPreview(ir, { preset: "hero", overrides: { primaryColor: "黑色" } });
+    try {
+      expect(mounted.primaryColor).toBe("#c9805c");
+      expect(mounted.triangles).toBeGreaterThan(0);
+    } finally {
+      mounted.dispose();
+    }
+  });
+
   it("同输入两次挂载相机/材质/包围盒一致（确定性）", () => {
     const first = mountClayPreview(makeIr(), { preset: "hero" });
     const second = mountClayPreview(makeIr(), { preset: "hero" });

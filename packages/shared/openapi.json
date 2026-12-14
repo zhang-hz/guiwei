@@ -3,7 +3,7 @@
   "info": {
     "title": "归位 GUIWEI API",
     "version": "1.0.0",
-    "description": "归位 GUIWEI 服务端 HTTP 契约。由 `packages/shared` 的 Zod schema 生成（ADR-150）；权威文档：docs/architecture/implementation/data-and-api.md。REST/JSON + SSE，同源 Cookie 会话。操作计数：242 = 240 个业务端点 + 2 个运维健康端点（/healthz、/readyz，不属于业务 API）。"
+    "description": "归位 GUIWEI 服务端 HTTP 契约。由 `packages/shared` 的 Zod schema 生成（ADR-150）；权威文档：docs/architecture/implementation/data-and-api.md。REST/JSON + SSE，同源 Cookie 会话。操作计数：243 = 241 个业务端点 + 2 个运维健康端点（/healthz、/readyz，不属于业务 API）。"
   },
   "servers": [
     {
@@ -832,7 +832,7 @@
     "/admin/items/import/uploads": {
       "post": {
         "operationId": "createAdminImportUpload",
-        "summary": "创建 CSV 导入上传会话（text/csv，≤5 MiB；内容以 PUT …/content 写入）",
+        "summary": "创建 CSV 导入上传会话（text/csv，≤100 MiB；内容以 PUT …/content 写入）",
         "tags": [
           "admin"
         ],
@@ -1593,6 +1593,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ModelReleaseImportApplyRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/model-library/releases/import/package": {
+      "post": {
+        "operationId": "uploadModelLibraryReleasePackage",
+        "summary": "上传发行物整包（application/octet-stream；服务端解包校验并暂存全部资产）",
+        "tags": [
+          "admin"
+        ],
+        "x-permission": "admin",
+        "responses": {
+          "200": {
+            "description": "整包上传结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelReleasePackageUploadResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN：无系统库管理权限",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MODEL_RELEASE_INVALID：发行物包格式/摘要/资产校验失败",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem+JSON 错误响应（code 来自错误码注册表）。",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -15880,7 +15932,7 @@
           "sizeBytes": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 5242880
+            "maximum": 104857600
           },
           "sha256": {
             "type": "string",
@@ -32553,7 +32605,7 @@
           "sizeBytes": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 20971520
+            "maximum": 104857600
           },
           "sha256": {
             "type": "string",
@@ -46730,6 +46782,271 @@
         },
         "required": [
           "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "ModelReleasePackageUploadResponse": {
+        "description": "发行物整包上传响应（服务端解包校验并暂存全部资产）",
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "formatVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "runtimeProfile": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "exportedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "category": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tags": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
+                        "coverAssetDigest": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^sha256:[0-9a-f]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "description",
+                        "category",
+                        "tags",
+                        "coverAssetDigest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "publishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "currentRevision": {
+                      "type": "object",
+                      "properties": {
+                        "contentDigest": {
+                          "type": "string",
+                          "pattern": "^sha256:[0-9a-f]{64}$"
+                        },
+                        "runtimeProfile": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "irAssetDigest": {
+                          "type": "string",
+                          "pattern": "^sha256:[0-9a-f]{64}$"
+                        },
+                        "assets": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "digest": {
+                                "type": "string",
+                                "pattern": "^sha256:[0-9a-f]{64}$"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "preview_hero",
+                                  "preview_front",
+                                  "preview_right",
+                                  "preview_back",
+                                  "preview_left",
+                                  "cover",
+                                  "evidence",
+                                  "ir"
+                                ]
+                              },
+                              "ordinal": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "sizeBytes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "mime": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                              }
+                            },
+                            "required": [
+                              "digest",
+                              "role",
+                              "ordinal",
+                              "sizeBytes",
+                              "mime"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "versionVector": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "measurements": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "evaluation": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "contentDigest",
+                        "runtimeProfile",
+                        "irAssetDigest",
+                        "assets",
+                        "versionVector",
+                        "measurements",
+                        "evaluation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "metadata",
+                    "publishedAt",
+                    "currentRevision"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "assets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "mime": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "digest",
+                    "sizeBytes",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "manifestDigest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "formatVersion",
+              "runtimeProfile",
+              "exportedAt",
+              "models",
+              "assets",
+              "manifestDigest"
+            ],
+            "additionalProperties": false
+          },
+          "manifestDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "stagedAssets": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "manifest",
+          "manifestDigest",
+          "stagedAssets"
         ],
         "additionalProperties": false
       },

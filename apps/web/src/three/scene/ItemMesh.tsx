@@ -11,6 +11,7 @@
  */
 
 import { useMemo } from "react";
+import { normalizeItemColor } from "@guiwei/shared";
 
 import * as Lib from "./shared";
 import type { ScenePlacement } from "./buildScene";
@@ -85,7 +86,12 @@ export function ItemMesh({
       <ClayObject
         ir={renderIr}
         paletteRemap={source.paletteRemap}
-        overrides={{ primaryColor: item.color, scale: 1, rotationY: 0 }}
+        overrides={{
+          // 颜色名在应用层归一；未知颜色不传覆盖，避免渲染层收到非法 hex。
+          primaryColor: normalizeItemColor(item.color) ?? undefined,
+          scale: 1,
+          rotationY: 0,
+        }}
       />
       {focused && copyIndex === 0 && (
         <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>

@@ -119,6 +119,7 @@ const MODEL_LIBRARY_SCHEMAS: readonly OpenApiSchemaRegistration[] = [
   { name: 'ModelLibraryStateView', schema: modelLibrary.ModelLibraryStateView, description: '系统模型库状态' },
   { name: 'ModelLibraryHealthView', schema: modelLibrary.ModelLibraryHealthView, description: '系统模型库健康' },
   { name: 'ModelReleaseExportResponse', schema: modelLibrary.ModelReleaseExportResponse, description: '发行物导出响应（manifest+资产清单）' },
+  { name: 'ModelReleasePackageUploadResponse', schema: modelLibrary.ModelReleasePackageUploadResponse, description: '发行物整包上传响应（服务端解包校验并暂存全部资产）' },
   { name: 'ModelReleasePlanView', schema: modelLibrary.ModelReleasePlanView, description: '发行物导入计划（新增/更新/冲突）' },
   { name: 'ModelReleaseApplyResponse', schema: modelLibrary.ModelReleaseApplyResponse, description: '发行物导入应用结果' },
   { name: 'ModelProfilePlanView', schema: modelLibrary.ModelProfilePlanView, description: 'RuntimeProfile 切换计划' },

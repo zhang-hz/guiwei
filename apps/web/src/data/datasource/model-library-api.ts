@@ -31,6 +31,7 @@ import type {
   ModelReleaseApplyResponse,
   ModelReleaseExportResponse,
   ModelReleaseImportApplyRequest,
+  ModelReleasePackageUploadResponse,
   ModelReleaseImportPreviewRequest,
   ModelReleasePlanView,
   ModelRevisionListQuery,
@@ -206,6 +207,11 @@ export interface ModelLibraryApi {
     input: ModelReleaseImportApplyRequest,
     options?: WriteOptions,
   ): Promise<WriteResult<ModelReleaseApplyResponse>>;
+  /** 发行物整包上传（octet-stream；服务端解包校验并暂存全部资产，返回清单）。 */
+  uploadReleasePackage(
+    bytes: Blob,
+    options?: WriteOptions,
+  ): Promise<WriteResult<ModelReleasePackageUploadResponse>>;
   /** 发行物资产暂存（内容寻址；同摘要同内容幂等）。 */
   stageAsset(
     sha256Hex: string,

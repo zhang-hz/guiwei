@@ -39,8 +39,10 @@ class BashSyntaxTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("bash"), "需要 bash 才能做语法检查")
     def test_changed_scripts_parse(self) -> None:
         for name in (
+            "_env.sh",
             "_lib.sh",
             "ops.sh",
+            "ops-bootstrap.sh",
             "ops-backup.sh",
             "ops-backup-local.sh",
             "ops-verify.sh",
@@ -407,6 +409,80 @@ class BackupObjectManifestAndStatusTests(unittest.TestCase):
         source = read("backup-baseline.py")
         self.assertNotIn("FRESH_ZERO_FIELDS", source)
         self.assertIn("zip(INT_FIELDS", source)
+
+
+class ProductionIdentityWriteGuardTests(unittest.TestCase):
+    """写命令在写前要求生产宿主身份；bootstrap 的 pre-deploy 与结果语义保持显式。"""
+
+    def case_branch(self, source: str, name: str) -> str:
+        """提取入口 case 的单个分支源码（到下一个同级命令标签为止）。"""
+        start = source.index(f"\n  {name})\n")
+        rest = source[start + 1 :]
+        match = re.search(r"\n  [a-z][a-z-]*\)\n", rest)
+        return rest if match is None else rest[: match.start()]
+
+    def test_write_commands_use_production_identity_guard(self) -> None:
+        ops = read("ops.sh")
+        self.assertIn("runtime_env_write() {", ops)
+        self.assertIn("ops_env_require_production_identity", ops)
+        for name in ("backup", "deploy", "restore", "release", "rollback", "drill", "agent"):
+            with self.subTest(command=name):
+                self.assertIn("runtime_env_write", self.case_branch(ops, name))
+
+    def test_library_write_selection(self) -> None:
+        """library 只有 export/stage/apply/profile cutover 是写路径，其余保持只读。"""
+        branch = self.case_branch(read("ops.sh"), "library|model-library")
+        self.assertIn("ML_WRITE=0", branch)
+        self.assertEqual(4, branch.count("ML_WRITE=1"))
+        self.assertIn('if [ "$ML_SUB" = "stage" ]; then', branch)
+        self.assertIn('if [ "$ML_WRITE" -eq 1 ]', branch)
+        self.assertIn("runtime_env_write", branch)
+        self.assertIn("runtime_env", branch)
+
+    def test_lifecycle_dry_run_stays_read_only(self) -> None:
+        """backup lifecycle --apply --dry-run 不写 OSS，保留只读身份语义。"""
+        branch = self.case_branch(read("ops.sh"), "backup")
+        self.assertIn(
+            '[ "$LC_ACTION" = "status" ] || has_flag --dry-run "$@"', branch
+        )
+
+    def test_read_only_commands_keep_runtime_env(self) -> None:
+        ops = read("ops.sh")
+        for name in ("doctor", "status", "verify"):
+            branch = self.case_branch(ops, name)
+            with self.subTest(command=name):
+                self.assertIn("runtime_env", branch)
+                self.assertNotIn("runtime_env_write", branch)
+
+    def test_ops_help_declares_bootstrap_pre_deploy(self) -> None:
+        ops = read("ops.sh")
+        self.assertIn("用法：ops bootstrap [--check] [--pre-deploy]", ops)
+        self.assertIn('validate_flags bootstrap "--check --pre-deploy" ""', ops)
+
+    def test_bootstrap_pre_deploy_guard_and_skip(self) -> None:
+        bootstrap = read("ops-bootstrap.sh")
+        self.assertIn("PRE_DEPLOY=1", bootstrap)
+        self.assertIn("PRE_DEPLOY", bootstrap)
+        self.assertIn("WARN_COUNT", bootstrap)
+        self.assertIn("warn()", bootstrap)
+        self.assertIn("DOCTOR_RESULT=skipped", bootstrap)
+        self.assertIn('--check 与 --pre-deploy 不能同时使用', bootstrap)
+        # 守卫必须发生在创建根目录等写操作之前，且 --check 不调用。
+        guard_call = '[ "$CHECK_ONLY" -eq 1 ] || ops_env_require_production_identity'
+        self.assertIn(guard_call, bootstrap)
+        guard = bootstrap.index(guard_call)
+        self.assertLess(guard, bootstrap.index('ensure_dir "$ROOT"'))
+
+    def test_bootstrap_result_is_independent_of_doctor_result(self) -> None:
+        bootstrap = read("ops-bootstrap.sh")
+        self.assertIn("RESULT=succeeded", bootstrap)
+        self.assertIn("'doctorResult': doctor_result", bootstrap)
+        self.assertIn("'result': result", bootstrap)
+        self.assertIn("'preDeploy': pre_deploy == '1'", bootstrap)
+        self.assertIn("'warnings': int(warnings)", bootstrap)
+        self.assertIn('ops_audit_append bootstrap "$RESULT"', bootstrap)
+        self.assertIn("doctor=$DOCTOR_RESULT warnings=$WARN_COUNT", bootstrap)
+        self.assertIn("preDeploy=$PRE_DEPLOY", bootstrap)
 
 
 if __name__ == "__main__":

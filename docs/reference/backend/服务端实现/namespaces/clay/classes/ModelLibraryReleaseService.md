@@ -582,19 +582,13 @@ stageAsset(context: CommandContext, input: {
 }>;
 ```
 
-导入前暂存资产：事务外写入内容寻址存储，事务内登记暂存引用（幂等）。
-
 #### Parameters
 
 ##### context
 
 [`CommandContext`](../interfaces/CommandContext.md)
 
-命令上下文（管理员快照）。
-
 ##### input
-
-期望摘要、字节与媒体类型。
 
 ###### bytes
 
@@ -615,12 +609,6 @@ stageAsset(context: CommandContext, input: {
   `mime`: `string`;
   `sizeBytes`: `number`;
 \}\>
-
-暂存摘要、大小与媒体类型。
-
-#### Throws
-
-import('./errors.js').ModelLibraryError 摘要不一致 422。
 
 ***
 
@@ -649,3 +637,135 @@ status(context: CommandContext): Promise<ModelReleaseStatus>;
 #### Throws
 
 import('./errors.js').ModelLibraryError 非管理员 403，状态未初始化 503。
+
+***
+
+### uploadPackage()
+
+```ts
+uploadPackage(context: CommandContext, input: {
+  bytes: Buffer;
+}): Promise<{
+  manifest: {
+     assets: {
+        digest: string;
+        mime: string;
+        sizeBytes: number;
+     }[];
+     exportedAt: string;
+     formatVersion: 1;
+     manifestDigest: string;
+     models: {
+        currentRevision: {
+           assets: {
+              digest: string;
+              mime: string;
+              ordinal: number;
+              role:   | "preview_hero"
+                 | "preview_front"
+                 | "preview_right"
+                 | "preview_back"
+                 | "preview_left"
+                 | "cover"
+                 | "evidence"
+                 | "ir";
+              sizeBytes: number;
+           }[];
+           contentDigest: string;
+           evaluation: Record<string, unknown>;
+           irAssetDigest: string;
+           measurements: Record<string, unknown>;
+           runtimeProfile: string;
+           versionVector: Record<string, unknown>;
+        };
+        id: string;
+        metadata: {
+           category: string | null;
+           coverAssetDigest: string | null;
+           description: string | null;
+           name: string;
+           tags: string[];
+        };
+        publishedAt: string;
+     }[];
+     runtimeProfile: string;
+  };
+  manifestDigest: string;
+  stagedAssets: number;
+}>;
+```
+
+整包上传：解析发行物 ZIP、暂存全部资产并返回清单（不写模型/目录）。
+
+#### Parameters
+
+##### context
+
+[`CommandContext`](../interfaces/CommandContext.md)
+
+命令上下文（管理员快照）。
+
+##### input
+
+###### bytes
+
+`Buffer`
+
+发行物 ZIP 原始字节。
+
+#### Returns
+
+`Promise`\<\{
+  `manifest`: \{
+     `assets`: \{
+        `digest`: `string`;
+        `mime`: `string`;
+        `sizeBytes`: `number`;
+     \}[];
+     `exportedAt`: `string`;
+     `formatVersion`: `1`;
+     `manifestDigest`: `string`;
+     `models`: \{
+        `currentRevision`: \{
+           `assets`: \{
+              `digest`: `string`;
+              `mime`: `string`;
+              `ordinal`: `number`;
+              `role`:   \| `"preview_hero"`
+                 \| `"preview_front"`
+                 \| `"preview_right"`
+                 \| `"preview_back"`
+                 \| `"preview_left"`
+                 \| `"cover"`
+                 \| `"evidence"`
+                 \| `"ir"`;
+              `sizeBytes`: `number`;
+           \}[];
+           `contentDigest`: `string`;
+           `evaluation`: `Record`\<`string`, `unknown`\>;
+           `irAssetDigest`: `string`;
+           `measurements`: `Record`\<`string`, `unknown`\>;
+           `runtimeProfile`: `string`;
+           `versionVector`: `Record`\<`string`, `unknown`\>;
+        \};
+        `id`: `string`;
+        `metadata`: \{
+           `category`: `string` \| `null`;
+           `coverAssetDigest`: `string` \| `null`;
+           `description`: `string` \| `null`;
+           `name`: `string`;
+           `tags`: `string`[];
+        \};
+        `publishedAt`: `string`;
+     \}[];
+     `runtimeProfile`: `string`;
+  \};
+  `manifestDigest`: `string`;
+  `stagedAssets`: `number`;
+\}\>
+
+发行物清单、摘要与已暂存资产数。
+
+#### Throws
+
+import('./errors.js').ModelLibraryError 包非法 422；资产摘要不符 422。

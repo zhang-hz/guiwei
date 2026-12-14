@@ -42,6 +42,7 @@ import type {
   ModelReleaseApplyResponse,
   ModelReleaseExportResponse,
   ModelReleaseImportApplyRequest,
+  ModelReleasePackageUploadResponse,
   ModelReleaseImportPreviewRequest,
   ModelReleasePlanView,
   ModelRevisionListQuery,
@@ -318,6 +319,14 @@ export class ModelLibraryApiHttp extends HttpGroup implements ModelLibraryApi {
       "/admin/model-library/releases/import/apply",
       input,
       options,
+    );
+  }
+
+  uploadReleasePackage(bytes: Blob, options?: WriteOptions) {
+    return this.http.writeRawJson<ModelReleasePackageUploadResponse>(
+      "POST",
+      "/admin/model-library/releases/import/package",
+      { ...options, rawBody: bytes, contentType: "application/octet-stream" },
     );
   }
 

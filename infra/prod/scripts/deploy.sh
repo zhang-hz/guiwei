@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# 目标环境部署编排：预检 → 部署前备份 → 控制面安装/校验 → postgres 配置同步 → 站点版本安装
-# → 数据库迁移 → 单槽替换 → 健康检查 → 站点 current 切换 → 提交历史；失败时自动恢复旧控制面
-# 并回滚镜像与站点（schema 不回滚）。宿主入口、TLS 与静态目录路由由服务器 ops 承载。
+# 目标环境部署编排：预检 → 部署前备份（initial 跳过）→ 控制面安装/校验 → postgres 配置同步
+# → 站点版本安装 → 数据库迁移 → 单槽替换 → 健康检查 → 站点 current 切换 → 提交历史；失败时
+# 自动恢复旧控制面并回滚镜像与站点（schema 不回滚）。initial 没有回滚点，失败不自动回滚。
+# 宿主入口、TLS 与静态目录路由由服务器 ops 承载。
 #
 # fresh 模式（`--fresh-db`）在受控维护态中先重建目标库 public schema，再按 bundle 迁移与
 # minimal seed，然后复用同一部署链完成控制面/站点安装、镜像替换、健康与站点切换；失败时
 # 保持维护态（api/worker 停写）并输出恢复路径，不切换站点。
 #
-# 职责：解析目标根目录 `releases/<release-id>/` 的本地 bundle，校验基础四资产与控制面归档与
+# initial 模式（`--initial`）用于空白主机首次基线：只读预检拒绝任何既有运行面痕迹
+# （site/current、site/releases、本项目 api/worker/postgres 容器、postgres 数据目录非空、
+# api 端口 3000 监听），要求 bundle 同时包含 control-plane 与 seed；不要求既有镜像、站点、
+# 数据库版本与备份。写路径启动空 postgres，用 `db-rebuild.py` 完成 bundle 迁移与 minimal
+# seed，再复用控制面/站点安装、镜像替换、健康门禁与站点切换；成功后生成一次基线备份。
+# initial 无回滚点：任一步失败都不自动回滚，保留已安装控制面、容器/数据卷与现场并输出
+# `OPS_DEPLOY_INITIAL_FAILED=1`。
+#
+# 职责：解析目标根目录 `releases/<release-id>/` 的本地 bundle，校验基础四资产、控制面归档与
 # `SHA256SUMS`/`build-info.json`/`release.json`，再执行写路径。`--dry-run` 只做预检。
 # 显式 `--fetch` 时先经 `release-fetch.py` 下载、校验并原子暂存；缺省不联网。
 #
@@ -17,12 +26,13 @@
 # 发布产物保留清理（`ops-gc.sh --bundles --images`，见第 14 节）：清理失败只记 WARN，不回滚
 # 已通过的部署。
 #
-# 依赖方向：`_env.sh` → `_lib.sh` → 本脚本；bundle 校验委托 `deploy-preflight.py`，
-# 控制面安装/恢复委托 `control-plane-install.py`，版本守卫委托 `control-plane-guard.py`，
-# postgres compose/容器配置比较委托 `service-config-check.py`，迁移委托 `apply-migrations.py`，
-# 站点安装/切换委托 `publish-site.sh`/`rollback-site.sh`，备份委托 `ops-backup.sh`（OSS）
-# 或 `ops-backup-local.sh`（未启用 OSS 的 dev 隔离归档）；备份恢复点按 `BACKUP_KIND`
-# 委托 `deploy-backup-gate.py` 校验，OSS 另经 `ops-verify.sh` 做远端对象对账。
+# 依赖方向：`_env.sh` → `_lib.sh` → 本脚本；initial 的空白判定/空库启动/重建/基线备份原语
+# 委托 `_deploy_initial.sh`，bundle 校验委托 `deploy-preflight.py`，控制面安装/恢复委托
+# `control-plane-install.py`，版本守卫委托 `control-plane-guard.py`，postgres compose/容器
+# 配置比较委托 `service-config-check.py`，迁移委托 `apply-migrations.py`，站点安装/切换委托
+# `publish-site.sh`/`rollback-site.sh`，备份委托 `ops-backup.sh`（OSS）或
+# `ops-backup-local.sh`（未启用 OSS 的 dev 隔离归档）；备份恢复点按 `BACKUP_KIND` 委托
+# `deploy-backup-gate.py` 校验，OSS 另经 `ops-verify.sh` 做远端对象对账。
 #
 # 关键不变量：
 # - 部署只消费目标根目录 `releases/<release-id>/` 的完整 bundle；来源缺失或摘要不符
@@ -30,9 +40,12 @@
 # - `fetch.json` 存在时记录下载/分发来源（github-release / mirror）；缺失时按 build-info 的
 #   构建来源记录；部署历史 `source` 取分发来源，`buildSource` 保留构建来源；
 # - dry-run 全程只读：临时文件仅写 /tmp，运行面与状态目录保持不变；
-# - 环境不匹配（主机标识/域名/项目/目录）或锁被持有退出 3；
+# - 环境不匹配（主机标识/域名/项目/目录）或锁被持有退出 3；initial 发现既有运行面同样退出 3；
 # - 写路径顺序固定：备份成功才迁移；迁移成功才替换容器；健康通过才切站点 current；
 #   任一步失败自动恢复旧控制面并回滚镜像与站点并保留现场；迁移成功后 schema 不回退；
+#   initial 无回滚点，失败只保留现场、不自动回滚、不删除容器或数据卷；
+# - initial 只在空白主机执行：任一既有运行面痕迹即拒绝；数据库初始化由 `db-rebuild.py`
+#   复核 guiwei 库/用户身份后执行，`database.before` 固定为 `none`；
 # - 部署前备份按种类校验：OSS 备份是远端 URI（不得当成本地目录），必须与 backup.json
 #   的 lastBackup 一致且 `ops verify` 远端对账通过；本地归档目录必须存在可读；未知种类拒绝；
 # - 幂等：同一 release 重复部署复用已存在的站点版本目录（归档逐文件摘要一致）、镜像加载
@@ -49,6 +62,7 @@
 # 切换后的校验阶段强制失败，用于验证自动回滚路径。生产环境传入即拒绝，不是生产行为。
 #
 # 用法：deploy.sh --release <release-id> [--dry-run] [--simulate-health-failure]
+#       deploy.sh --release <release-id> --initial [--dry-run]
 #       deploy.sh --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db [--dry-run]
 #       deploy.sh --release <release-id> --fetch [--mirror URL]
 set -euo pipefail
@@ -57,6 +71,8 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/_lib.sh"
 # shellcheck source=_oss.sh
 source "$SCRIPT_DIR/_oss.sh"
+# shellcheck source=_deploy_initial.sh
+source "$SCRIPT_DIR/_deploy_initial.sh"
 needs_root
 require_file "$ENV_FILE"
 # 统一站点守卫：部署的站点安装/切换只能操作环境配置目录；改道在预检前拒绝。
@@ -66,6 +82,7 @@ RELEASE=""
 DRY_RUN=0
 SIMULATE_HEALTH_FAILURE=0
 FRESH_DB=0
+INITIAL=0
 BACKUP_ID=""
 CONFIRM_FRESH_DB=0
 FETCH=0
@@ -75,12 +92,13 @@ while [ "$#" -gt 0 ]; do
     --release) RELEASE="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --fresh-db) FRESH_DB=1; shift ;;
+    --initial) INITIAL=1; shift ;;
     --backup-id) BACKUP_ID="${2:-}"; shift 2 ;;
     --confirm-fresh-db) CONFIRM_FRESH_DB=1; shift ;;
     --simulate-health-failure) SIMULATE_HEALTH_FAILURE=1; shift ;;
     --fetch) FETCH=1; shift ;;
     --mirror) MIRROR="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,48p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo pipefail$/{/^set -euo pipefail$/d;p}' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die_usage "deploy 未知参数：$1" ;;
   esac
 done
@@ -89,6 +107,13 @@ case "$RELEASE" in
   ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._-]*) die_usage "release 标识只允许字母/数字/._-，且以字母或数字开头" ;;
 esac
 [ "${#RELEASE}" -le 64 ] || die_usage "release 标识最长 64 字符"
+# initial 是空白主机首次基线，没有既有备份、镜像、站点与可重建的旧 schema；与受控重建
+# 入口互斥，避免把“无回滚点首装”和“有恢复点的重建”混成同一条路径。
+if [ "$INITIAL" -eq 1 ]; then
+  [ "$FRESH_DB" -eq 0 ] || die_usage "deploy 的 --initial 不能与 --fresh-db 组合"
+  [ -z "$BACKUP_ID" ] || die_usage "deploy 的 --initial 不能与 --backup-id 组合"
+  [ "$CONFIRM_FRESH_DB" -eq 0 ] || die_usage "deploy 的 --initial 不能与 --confirm-fresh-db 组合"
+fi
 if [ "$FRESH_DB" -eq 1 ]; then
   [ -n "$BACKUP_ID" ] || die_usage "deploy --fresh-db 需要 --backup-id <id>"
   printf '%s' "$BACKUP_ID" | grep -Eq '^[0-9]{8}T[0-9]{6}Z(-[A-Za-z0-9._-]+)?$' \
@@ -108,6 +133,9 @@ fi
 if [ "$FETCH" -eq 1 ] && [ "$DRY_RUN" -eq 1 ]; then
   die_usage "deploy --dry-run 保持只读，不能与 --fetch 组合；请先单独执行 ops release fetch"
 fi
+# 部署记录的内嵌 Python 保持 26 个位置实参契约不变：initial 标记经环境变量传入，
+# 由写入逻辑落盘为 record.initial 与 deploy.json.initial。
+export DEPLOY_INITIAL="$INITIAL"
 
 RELEASE_ROOT="$ROOT/releases"
 BUNDLE_DIR="$RELEASE_ROOT/$RELEASE"
@@ -213,6 +241,18 @@ CONTROL_PLANE_PRESENT=$(pf_get_optional controlPlane.present)
 [ -n "$CONTROL_PLANE_PRESENT" ] || CONTROL_PLANE_PRESENT=False
 SEED_PRESENT=$(pf_get_optional seed.present)
 [ -n "$SEED_PRESENT" ] || SEED_PRESENT=False
+# 空白主机首装必须能从同一 bundle 安装控制面并建立最小数据基线；缺任一归档即退出 4，
+# 不把“先部署空壳、以后再补”当成成功。
+if [ "$INITIAL" -eq 1 ]; then
+  INITIAL_MISSING=""
+  [ "$CONTROL_PLANE_PRESENT" = "True" ] || INITIAL_MISSING="control-plane"
+  [ "$SEED_PRESENT" = "True" ] || INITIAL_MISSING="${INITIAL_MISSING:+$INITIAL_MISSING、}seed"
+  if [ -n "$INITIAL_MISSING" ]; then
+    printf '%s [deploy:preflight] FAIL  initial 部署要求 bundle 同时包含 control-plane 与 seed 归档；当前缺少：%s\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$INITIAL_MISSING" >&2
+    exit "$OPS_EXIT_PREREQ"
+  fi
+fi
 # bundle 内镜像引用与镜像 ID（build-info.json 已由 release.json 摘要绑定校验）。
 python3 - "$BUNDLE_DIR/build-info.json" > "$TMP/images.tsv" <<'PY'
 import json, sys
@@ -329,6 +369,21 @@ except Exception:
 PY
 )
 fi
+if [ "$INITIAL" -eq 1 ]; then
+  # 空白主机没有当前 tag/site/容器/API：按 initial 契约置空，并做只读空白判定；
+  # 任一既有运行面痕迹都拒绝，不启动数据库、不写状态。
+  CURRENT_TAG=""
+  CURRENT_IMAGE_ID=""
+  CURRENT_SITE=""
+  CURRENT_SITE_DIR=""
+  FRESH_TAKEOVER=0
+  if ! initial_blank_host_preflight; then
+    printf '%s [deploy:preflight] RESULT: 预检失败；--initial 拒绝在已有运行面的主机上执行\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&2
+    exit "$OPS_EXIT_ENV"
+  fi
+  preflight_ok "空白主机：site/current 与 site/releases 不存在，本项目容器/数据目录为空，api 端口 3000 未监听"
+else
 CURRENT_TAG=$(ops_running_image_tag 2>/dev/null || true)
 DEPLOY_ENV_TAG=$(env_value "$ENV_FILE" GUIWEI_IMAGE_TAG)
 if [ -z "$CURRENT_TAG" ] && [ "$FRESH_DB" -eq 1 ] && [ -n "$DEPLOY_ENV_TAG" ]; then
@@ -389,11 +444,25 @@ for endpoint in healthz readyz; do
   esac
 done
 preflight_ok "运行面：tag=${CURRENT_TAG:-none} image=${CURRENT_IMAGE_ID:-none} site=${CURRENT_SITE:-none}"
+fi
 preflight_ok "postgres 配置：写路径在控制面安装后按新 compose 同步；配置漂移时重建一次（保留数据卷）"
 
 # ---------------------------------------------------------------------------
 # 4. 迁移版本（只读查询）
 # ---------------------------------------------------------------------------
+if [ "$INITIAL" -eq 1 ]; then
+  # 空白主机的 postgres 尚未启动：目标库身份来自 prod-db.env，迁移版本固定为 none；
+  # 实际 schema 在写路径由 db-rebuild.py 建立，database.before 固定记为 none。
+  DB_VERSION="none"
+  DB_COUNT=0
+  DB_BEFORE="none"
+  ROLLBACK_VERDICT="no-current-db"
+  ROLLBACK_MIGRATIONS=""
+  DB_TARGET=""
+  initial_database_identity || true
+  [ "$PREFLIGHT_FAIL" -eq 0 ] || exit "$OPS_EXIT_ENV"
+  preflight_ok "initial 目标库：$DB_NAME（user=$DB_USER；迁移与 seed 由 db-rebuild.py 在写路径建立）"
+else
 DB_USER=$(compose exec -T postgres printenv POSTGRES_USER 2>/dev/null | tr -d '\r\n' || true)
 DB_NAME=$(compose exec -T postgres printenv POSTGRES_DB 2>/dev/null | tr -d '\r\n' || true)
 DB_VERSION=""
@@ -476,14 +545,15 @@ if [ "$FRESH_DB" -eq 1 ]; then
   preflight_ok "fresh 目标库：$DB_TARGET（仅重建 public schema，不触碰其它库/卷/容器）"
   preflight_ok "显式确认：--confirm-fresh-db 已给出；备份门禁 ID=$BACKUP_ID"
 fi
+fi
 PSQL_CMD=(docker compose --env-file "$ENV_FILE" -p "$PROJECT" -f "$COMPOSE_FILE")
 [ -f "$RENDERER_COMPOSE_FILE" ] && PSQL_CMD+=(-f "$RENDERER_COMPOSE_FILE")
 PSQL_CMD+=(exec -T postgres psql -U "$DB_USER" -d "$DB_NAME")
 
 # 迁移条件开关：fresh 路径在停写后不能再 exec api 容器，因此预检阶段先确定取值；
-# 取值只来自 secrets 键或运行中容器环境，不打印内容。
+# initial 的 api 尚未启动，只从 secrets 键读取；取值不打印内容。
 EMBEDDING_RAW=$(env_value "$SECRETS_DIR/prod-api.env" EMBEDDING_ENABLED)
-if [ -z "$EMBEDDING_RAW" ]; then
+if [ -z "$EMBEDDING_RAW" ] && [ "$INITIAL" -eq 0 ]; then
   EMBEDDING_RAW=$(compose exec -T api printenv EMBEDDING_ENABLED 2>/dev/null | tr -d '\r\n' || true)
 fi
 case "$EMBEDDING_RAW" in
@@ -491,6 +561,7 @@ case "$EMBEDDING_RAW" in
   *) EMBEDDING_FLAG=0 ;;
 esac
 [ "$FRESH_DB" -eq 1 ] && preflight_ok "迁移条件：embedding=$EMBEDDING_FLAG（条件迁移 0011 按此跳过/执行）"
+[ "$INITIAL" -eq 1 ] && preflight_ok "迁移条件：embedding=$EMBEDDING_FLAG（initial 从 prod-api.env 读取，不依赖运行容器）"
 
 # ---------------------------------------------------------------------------
 # 5. 资源、备份链路、变更锁与 fresh 门禁
@@ -514,6 +585,8 @@ done
 if [ "$MAINTENANCE_STATE" = "paused" ]; then
   if [ "$FRESH_DB" -eq 1 ]; then
     preflight_ok "WARN  检测到未结束的维护态（api/worker 已停写）：本次 fresh 部署接管维护态并重新重建"
+  elif [ "$INITIAL" -eq 1 ]; then
+    preflight_fail "维护态进行中（api/worker 已停写）：空白主机首次基线不应存在维护态记录；先核对 ops maintenance status 与主机状态"
   else
     preflight_fail "维护态进行中（api/worker 已停写）；先 ops maintenance resume，或使用 deploy --fresh-db 重新部署"
   fi
@@ -547,8 +620,10 @@ if [ "${MEM_AVAIL_KB:-0}" -lt 524288 ]; then
   preflight_fail "可用内存不足：$((MEM_AVAIL_KB / 1024))MiB（至少 512MiB）"
 fi
 
-# 5.4 备份门禁
-if [ "$FRESH_DB" -eq 1 ]; then
+# 5.4 备份门禁（initial 无既有数据与恢复点，跳过门禁；成功后另生成基线备份）
+if [ "$INITIAL" -eq 1 ]; then
+  preflight_ok "initial：无既有数据可丢，跳过备份门禁与部署前备份"
+elif [ "$FRESH_DB" -eq 1 ]; then
   # fresh 的恢复点是 --backup-id 指定的最近一次已校验全量备份：必须新鲜、已验证、
   # 可读（OSS listing 只读核对或本地归档摘要复算），并在 RPO 内。
   GATE_ARGS=(--state-dir "$OPS_DIR" --backup-id "$BACKUP_ID" --rpo-hours 24)
@@ -619,21 +694,31 @@ else
 fi
 
 # 5.5 回滚点完整性：当前镜像必须在本机保留，站点目录必须可读。
-for image in api worker renderer; do
-  if ! docker image inspect "guiwei/$image:$CURRENT_TAG" >/dev/null 2>&1; then
-    preflight_fail "回滚点镜像缺失：guiwei/$image:$CURRENT_TAG"
-  fi
-done
+if [ "$INITIAL" -eq 0 ]; then
+  for image in api worker renderer; do
+    if ! docker image inspect "guiwei/$image:$CURRENT_TAG" >/dev/null 2>&1; then
+      preflight_fail "回滚点镜像缺失：guiwei/$image:$CURRENT_TAG"
+    fi
+  done
+else
+  preflight_ok "initial：无既有镜像/站点/数据库，跳过回滚点完整性检查"
+fi
 
 if [ "$PREFLIGHT_FAIL" -ne 0 ]; then
   printf '%s [deploy:preflight] RESULT: 预检失败；运行面未改动\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&2
   exit "$OPS_EXIT_PREREQ"
 fi
 
-preflight_ok "回滚点：image=guiwei/api:$CURRENT_TAG (${CURRENT_IMAGE_ID:-unknown}) site=$CURRENT_SITE"
+if [ "$INITIAL" -eq 1 ]; then
+  preflight_ok "initial：无回滚点（无既有镜像/站点/数据库）；失败不自动回滚"
+else
+  preflight_ok "回滚点：image=guiwei/api:$CURRENT_TAG (${CURRENT_IMAGE_ID:-unknown}) site=$CURRENT_SITE"
+fi
 preflight_ok "资源：disk_avail=$((AVAIL_KB / 1024))MiB inode_avail=$AVAIL_INODE mem_avail=$((MEM_AVAIL_KB / 1024))MiB"
 if [ "$FRESH_TAKEOVER" -eq 1 ]; then
   preflight_ok "健康：postgres/renderer 可用；api/worker 处于维护停写（fresh 接管后由镜像替换步骤启动）"
+elif [ "$INITIAL" -eq 1 ]; then
+  preflight_ok "健康：初始部署不检查既有容器/API；postgres 在写路径启动，应用由替换后的健康门禁复核"
 else
   preflight_ok "健康：postgres/api/worker/renderer 均可用；API 回环 /healthz /readyz 200"
 fi
@@ -679,8 +764,26 @@ PY
 )
 fi
 
+# initial 计划：空白主机没有可连接的既有数据库，计划由 bundle 预检事实组成；
+# dry-run 不启动 postgres、不写状态，写路径按同一顺序执行。
+if [ "$INITIAL" -eq 1 ]; then
+  INITIAL_SEED_COUNTS=$(python3 - "$TMP/bundle.json" <<'PY' 2>/dev/null || true
+import json, sys
+seed = (json.load(open(sys.argv[1], encoding='utf-8')).get('seed') or {})
+counts = seed.get('counts') or {}
+print(f"分类 {counts.get('categories', '?')}、商品 {counts.get('catalogProducts', '?')}、条码 {counts.get('barcodes', '?')}")
+PY
+)
+  preflight_ok "initial 计划：启动 postgres → 确认目标库为空 → 重建 public schema → bundle 迁移 0001..$MIGRATION_LATEST（$(pf_get migrations.count) 个）→ minimal seed（${INITIAL_SEED_COUNTS:-计数见 bundle}）→ 控制面/站点安装 → 镜像加载与单槽替换 → 健康门禁 → 切换 site/current → 终检"
+  preflight_ok "initial 目标：db=$DB_NAME user=$DB_USER 站点版本=$RELEASE；数据库从 none 建立到 $MIGRATION_LATEST"
+  preflight_ok "initial 失败语义：无回滚点，不自动回滚；保留已安装控制面、容器/数据卷与现场，输出 OPS_DEPLOY_INITIAL_FAILED=1"
+  preflight_ok "initial 备份：跳过部署前备份；成功后生成一次基线备份（dev 隔离本地归档 / production OSS），失败只 WARN"
+fi
+
 if [ "$DRY_RUN" -eq 1 ]; then
-  if [ "$FRESH_DB" -eq 1 ]; then
+  if [ "$INITIAL" -eq 1 ]; then
+    preflight_ok "RESULT: 预检通过（dry-run）；initial 计划已输出，未写状态/审计/历史，未启动容器、未重建数据库、未加载镜像、未切换站点"
+  elif [ "$FRESH_DB" -eq 1 ]; then
     preflight_ok "RESULT: 预检通过（dry-run）；fresh 计划已输出，未写状态/审计/历史，未停写、未重建数据库、未加载镜像、未重启容器"
   else
     preflight_ok "RESULT: 预检通过（dry-run）；未写状态、未加载镜像、未修改 deploy.env、未重启容器"
@@ -758,6 +861,9 @@ if len(sys.argv[1:]) != expected_args:
  started, finished, finished_iso, site_version, tag, previous_tag, previous_site,
  db_before, db_bundle, backup_path, operator, artifact_source, build_source,
  bundle_dir, rollback_verdict, rollback_migrations, deploy_previous_tag) = sys.argv[1:]
+# initial 标记经环境变量传入，不改变 26 个位置实参契约；用于部署历史与 deploy.json
+# 区分“空白主机首次基线”和“有恢复点的普通部署/受控重建”。
+initial = os.environ.get('DEPLOY_INITIAL') == '1'
 started_iso = datetime.fromtimestamp(int(started), timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 steps = []
 try:
@@ -805,6 +911,7 @@ record = {
     'result': result,
     'stage': stage,
     'reason': reason or None,
+    'initial': initial,
     'at': finished_iso,
     'startedAt': started_iso,
     'durationSeconds': int(duration),
@@ -819,7 +926,9 @@ record = {
             'appliedMigrations': [item for item in rollback_migrations.split() if item],
             'previousTag': deploy_previous_tag or None,
             'note': (
-                '旧 release 回滚在新 schema 上受支持（迁移声明前向兼容，schema 不回退）'
+                '空白主机首次基线：无既有 release/站点/数据库可回滚（no-current-db）'
+                if initial
+                else '旧 release 回滚在新 schema 上受支持（迁移声明前向兼容，schema 不回退）'
                 if rollback_verdict.startswith('forward-compatible:')
                 else '部署后旧 release 回滚可能不可用（forward-only）；以 ops rollback 门禁为准'
                 if rollback_verdict not in ('equal', 'no-current-db')
@@ -875,6 +984,7 @@ segment.update({
     'lastReason': reason or None,
     'durationSeconds': int(duration),
     'environment': environment,
+    'initial': initial,
 })
 tmp = deploy_path + '.tmp'
 with open(tmp, 'w', encoding='utf-8') as handle:
@@ -1238,16 +1348,20 @@ auto_rollback() {
   exit "$OPS_EXIT_FAIL"
 }
 
-# 失败入口：已进入写路径时自动回滚；备份/站点安装阶段失败不改变运行面，只记录。
+# 失败入口：已进入写路径时自动回滚；initial 没有回滚点，只保留现场；备份/站点安装阶段
+# 失败不改变运行面，只记录。
 deploy_fail() {
   local reason="$1" cp_restore_ok=1
   FAIL_REASON="$reason"
   step_fail "$reason"
-  if [ "$IMAGES_SWAPPED" -eq 1 ] || [ "$SITE_SWITCHED" -eq 1 ]; then
+  if [ "$INITIAL" -eq 0 ] && { [ "$IMAGES_SWAPPED" -eq 1 ] || [ "$SITE_SWITCHED" -eq 1 ]; }; then
     auto_rollback "$reason"
   fi
-  # 尚未替换镜像/站点时失败：恢复控制面，避免无意义地重启容器。
-  if [ "$CONTROL_PLANE_ATTEMPTED" -eq 1 ] && [ "$CONTROL_PLANE_CHANGED" -gt 0 ]; then
+  # 普通/fresh 尚未替换镜像/站点时失败：恢复控制面，避免无意义地重启容器。
+  # initial 是空白主机首次安装，`--backup-dir` 里没有旧控制面可恢复；此时恢复会删掉
+  # 刚安装的 ops 与系统单元，连重跑入口都会丢失，因此 initial 保留已安装控制面与现场。
+  if [ "$INITIAL" -eq 0 ] \
+      && [ "$CONTROL_PLANE_ATTEMPTED" -eq 1 ] && [ "$CONTROL_PLANE_CHANGED" -gt 0 ]; then
     if restore_control_plane; then
       step_log "控制面已恢复到部署前版本（运行面未替换）"
     else
@@ -1283,6 +1397,13 @@ PY
     log "恢复路径：重跑 ops deploy --release $RELEASE --fresh-db --backup-id ${BACKUP_ID:-<backup-id>} --confirm-fresh-db"
     log "或按备份恢复：ops restore --from-oss --date ${BACKUP_ID:-<backup-id>} --target production --yes --allow-production"
     log "恢复写入前先核对：ops maintenance status / ops verify --backup-id ${BACKUP_ID:-<backup-id>}"
+  fi
+  if [ "$INITIAL" -eq 1 ]; then
+    # 首次基线没有上一镜像/站点/数据库可回退：不自动回滚、不删除容器或数据卷，
+    # 已安装控制面、postgres 与已加载的 schema 保留供排障；修复后重跑 --initial
+    # 或改走备份恢复。
+    step_log "initial 失败：无回滚点，不自动回滚；已安装控制面、容器/数据卷与现场 $STATE_DIR 保留"
+    log "OPS_DEPLOY_INITIAL_FAILED=1"
   fi
   exit "$OPS_EXIT_FAIL"
 }
@@ -1351,7 +1472,7 @@ PY
 then
   deploy_fail "部署前状态快照写入失败（未进入备份/迁移；运行面未改变）"
 fi
-step_done ok "tag=$CURRENT_TAG site=$CURRENT_SITE db=$DB_VERSION"
+step_done ok "tag=${CURRENT_TAG:-none} site=${CURRENT_SITE:-none} db=$DB_VERSION"
 
 # ---------------------------------------------------------------------------
 # 5.6 fresh：进入维护态（停 api/worker；保留 postgres/renderer）
@@ -1371,6 +1492,19 @@ if [ "$FRESH_DB" -eq 1 ]; then
   DOWNTIME_START=$(date +%s)
   cp -p "$OPS_DIR/maintenance.json" "$STATE_DIR/maintenance.json" 2>/dev/null || true
   step_done ok "api/worker 已停写；维护态记录已写入"
+fi
+
+# ---------------------------------------------------------------------------
+# 5.7 initial：启动空 postgres（无既有数据/无回滚点）
+# ---------------------------------------------------------------------------
+# 空白主机只启动 postgres；api/worker/renderer 在镜像替换步骤按 bundle 镜像启动。
+# 失败保留容器与数据目录现场，不自动回滚、不删除卷。
+if [ "$INITIAL" -eq 1 ]; then
+  step_begin "启动 postgres（initial 空库）"
+  if ! initial_start_postgres; then
+    deploy_fail "initial：postgres 启动或健康等待失败（未写数据库；容器/数据目录保留）"
+  fi
+  step_done ok "postgres 已启动且 healthy；目标库 $DB_NAME"
 fi
 
 # ---------------------------------------------------------------------------
@@ -1427,7 +1561,14 @@ verify_deploy_backup() {
 }
 
 step_begin "部署前备份"
-if [ "$FRESH_DB" -eq 1 ]; then
+if [ "$INITIAL" -eq 1 ]; then
+  # 空白主机没有既有数据库/媒体可丢，部署前备份不产生额外恢复价值；初始基线建立后
+  # 由第 15 节生成下一次恢复点。恢复点字段如实记录“无备份”而不伪造 backup-id。
+  BACKUP_PATH=""
+  BACKUP_KIND="initial-none"
+  step_log "initial：目标库为空，无既有数据可丢；跳过部署前备份"
+  step_done ok "skipped kind=$BACKUP_KIND"
+elif [ "$FRESH_DB" -eq 1 ]; then
   # 数据库已进入维护态但尚未重建；此时再生成备份会得到与门禁备份重复的点。fresh 的
   # 恢复点固定为 --backup-id（预检已校验最新/verified/RPO/远端可读），并写入证据。
   BACKUP_PATH="$BACKUP_ID"
@@ -1523,6 +1664,55 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
+# 6.2 initial：确认空库 → 重建 public schema → bundle 迁移 → minimal seed
+# ---------------------------------------------------------------------------
+# postgres 已在 5.7 启动；这里先确认 public schema 没有业务表（空库预检的数据库侧
+# 复核），再由 db-rebuild.py 一次性完成重建、迁移与 minimal seed。失败保留容器、
+# 数据卷与已执行版本，不自动回滚、不删除现场。
+if [ "$INITIAL" -eq 1 ]; then
+  step_begin "数据库初始化（空库校验 + bundle 迁移 + minimal seed）"
+  if ! initial_assert_empty_database; then
+    deploy_fail "initial：目标库 public schema 非空或不可读（表数=${INITIAL_EMPTY_TABLE_COUNT:-unknown}），拒绝在已有数据上建立基线；已有运行面请走普通 deploy 或 --fresh-db（需备份）"
+  fi
+  INITIAL_REBUILD_RC=0
+  initial_rebuild_database || INITIAL_REBUILD_RC=$?
+  if [ "$INITIAL_REBUILD_RC" -ne 0 ]; then
+    tail -20 "$STATE_DIR/fresh-db.log" >&2 2>/dev/null || true
+    cat "$STATE_DIR/fresh-db.json" >&2 2>/dev/null || true
+    case "$INITIAL_REBUILD_STAGE" in
+      unpack-migrations|unpack-seed)
+        deploy_fail "initial：bundle 迁移包/seed 包解包失败（未写数据库；容器与数据卷保留）" ;;
+      *)
+        deploy_fail "initial：db-rebuild.py 重建/迁移/seed 失败（已执行版本保留；容器与数据卷保留）" ;;
+    esac
+  fi
+  DB_VERSION=$(python3 - "$STATE_DIR/fresh-db.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+print((data.get('after') or {}).get('version') or 'unknown')
+PY
+)
+  DB_AFTER_COUNT=$(python3 - "$STATE_DIR/fresh-db.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+print((data.get('after') or {}).get('migrationCount') or 0)
+PY
+)
+  DB_COUNT="$DB_AFTER_COUNT"
+  if [ "$DB_VERSION" != "$MIGRATION_LATEST" ]; then
+    deploy_fail "initial：重建后数据库版本 ${DB_VERSION:-unknown} 未达到 bundle 最新 $MIGRATION_LATEST"
+  fi
+  INITIAL_SEED_SUMMARY=$(python3 - "$STATE_DIR/fresh-db.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+seed = data['seed']['counts']
+print(f"分类={seed['categories']} 商品={seed['catalogProducts']} 条码={seed['barcodes']}")
+PY
+)
+  step_done ok "schema=$DB_VERSION（$DB_COUNT 条）；minimal seed $INITIAL_SEED_SUMMARY"
+fi
+
+# ---------------------------------------------------------------------------
 # 7. 控制面安装与校验（compose/systemd/ops 脚本；失败恢复旧控制面）
 # ---------------------------------------------------------------------------
 step_begin "控制面安装与校验"
@@ -1611,6 +1801,10 @@ esac
 # 9. 站点版本安装（不可变目录；不切 current）
 # ---------------------------------------------------------------------------
 step_begin "站点版本安装"
+if [ "$INITIAL" -eq 1 ]; then
+  # 空白主机没有既有 current，也没有可纳入 releases 布局的旧站点；直接安装首个版本。
+  step_log "initial：无既有 site/current，跳过 --adopt-current"
+else
 case "$CURRENT_SITE_DIR" in
   "$SITE"/releases/*) : ;;
   *)
@@ -1620,6 +1814,7 @@ case "$CURRENT_SITE_DIR" in
     fi
     ;;
 esac
+fi
 SITE_PUBLISH_ARGS=(--tgz "$BUNDLE_DIR/site-$RELEASE.tar.gz" --version "$RELEASE" --source deploy --no-switch)
 # 构建期资源基址由 bundle 决定：非空时传给站点清单并在 index 中核对，不在主机侧改写。
 [ -n "$SITE_ASSET_BASE" ] && SITE_PUBLISH_ARGS+=(--cdn-base "$SITE_ASSET_BASE")
@@ -1630,7 +1825,11 @@ INSTALLED_INDEX=$(sha256sum "$SITE/releases/$RELEASE/index.html" 2>/dev/null | c
 if [ "$INSTALLED_INDEX" != "$SITE_INDEX_SHA" ]; then
   deploy_fail "站点版本入口摘要不一致：${INSTALLED_INDEX:-none} vs $SITE_INDEX_SHA"
 fi
-step_done ok "releases/$RELEASE（current 仍为 $CURRENT_SITE，资源基址 ${SITE_ASSET_BASE:-<同源>}）"
+if [ "$INITIAL" -eq 1 ]; then
+  step_done ok "releases/$RELEASE（首次安装，current 尚未建立；资源基址 ${SITE_ASSET_BASE:-<同源>}）"
+else
+  step_done ok "releases/$RELEASE（current 仍为 $CURRENT_SITE，资源基址 ${SITE_ASSET_BASE:-<同源>}）"
+fi
 
 # ---------------------------------------------------------------------------
 # 10. 数据库迁移（前向；schema 不回滚）
@@ -1784,8 +1983,30 @@ if [ "$GC_RC" -eq 0 ]; then
 else
   step_log "WARN  保留清理返回 $GC_RC（不影响已完成的部署）；见 $STATE_DIR/gc.log"
 fi
-step_log "部署完成：release=$RELEASE commit=$COMMIT schema=$DB_VERSION site=$RELEASE prev=$CURRENT_SITE"
-step_log "停机窗口约 $((DOWNTIME_END - DOWNTIME_START))s；备份 $BACKUP_PATH（kind=$BACKUP_KIND）"
+
+# ---------------------------------------------------------------------------
+# 15. initial 基线备份（成功后钩子）
+# ---------------------------------------------------------------------------
+# 首次基线提交后生成下一个恢复点：production 写 OSS，dev 写隔离本地归档。备份失败
+# 只记 WARN，不回滚已提交的部署；输出下一步命令，避免静默留下“无恢复点”的运行面。
+if [ "$INITIAL" -eq 1 ]; then
+  step_begin "initial 基线备份"
+  if initial_backup_after_success; then
+    step_done ok "backup=$INITIAL_BACKUP_PATH kind=$INITIAL_BACKUP_KIND"
+    log "OPS_DEPLOY_INITIAL_BACKUP=$INITIAL_BACKUP_PATH"
+  else
+    step_log "WARN  initial 基线备份未完成（kind=${INITIAL_BACKUP_KIND:-failed}；部署已提交，不回滚）；下一步执行 ops backup 与 ops verify"
+    step_done "backup-failed" "见 $STATE_DIR/initial-backup.log"
+    log "OPS_DEPLOY_INITIAL_BACKUP_FAILED=1"
+  fi
+fi
+
+step_log "部署完成：release=$RELEASE commit=$COMMIT schema=$DB_VERSION site=$RELEASE prev=${CURRENT_SITE:-none}"
+if [ "$INITIAL" -eq 1 ]; then
+  step_log "initial 基线：备份 ${INITIAL_BACKUP_PATH:-未完成（见 WARN）}（kind=${INITIAL_BACKUP_KIND:-failed}）；无自动回滚点"
+else
+  step_log "停机窗口约 $((DOWNTIME_END - DOWNTIME_START))s；备份 $BACKUP_PATH（kind=$BACKUP_KIND）"
+fi
 log "OPS_DEPLOY_OK=$RELEASE"
 log "OPS_DEPLOY_SITE=$RELEASE"
 log "OPS_DEPLOY_SCHEMA=$DB_VERSION"

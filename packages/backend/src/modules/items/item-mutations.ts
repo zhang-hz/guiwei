@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Tx } from '../../db/uow.js';
 
 import type { CreateItemRequest, MoveItemRequest, PatchItemRequest, SplitItemRequest } from '@guiwei/shared';
+import { normalizeItemColor } from '@guiwei/shared';
 
 import { getActiveBorrow, getFamilyMemberDisplayName, getItem, insertItem, insertItemEvent, insertItemPhotos, listItemPhotos, moveItem, purgeItem, replaceItemTags, restoreItem, softDeleteItem, updateItem } from './repository.js';
 import type { PlacementState } from './repository.js';
@@ -14,6 +15,21 @@ import { assertCategoryAssignable, assertTagsAssignable } from './taxonomy.js';
 import { insertItemAudit } from './item-audit.js';
 import { activeBorrowDto } from './item-dto.js';
 import { applyInitialStock } from '../inventory/initial-stock.js';
+
+/**
+ * 物品颜色的持久化归一。
+ *
+ * 已知颜色名/合法 hex（大小写不敏感）→ 规范大写 `#RRGGBB`；未知非空文本原样保留，
+ * 不拒绝用户自由输入或历史数据；null/undefined/空白 → null（清空）。
+ *
+ * @param value 创建/更新请求或拆分来源中的颜色值。
+ * @returns 可写入 `items.color` 的文本；空值返回 null。本函数不抛错。
+ */
+export function normalizeItemColorForStorage(value: string | null | undefined): string | null {
+  const text = value?.trim() ?? '';
+  if (text.length === 0) return null;
+  return normalizeItemColor(text) ?? text;
+}
 
 export class ItemMutationMethods extends ItemServiceCore {
   /** 创建物品（位置唯一：格位或容器；inbox 即待归位；同一事务内落初始库存与批次）。 */
@@ -68,7 +84,7 @@ export class ItemMutationMethods extends ItemServiceCore {
       barcode: input.barcode,
       manufacturer: input.manufacturer,
       modelName: input.modelName,
-      color: input.color,
+      color: normalizeItemColorForStorage(input.color),
       material: input.material,
       dimensionsCm: input.dimensionsCm,
       attributes: input.attributes ?? {},
@@ -184,6 +200,8 @@ export class ItemMutationMethods extends ItemServiceCore {
       for (const [key, column] of map) {
         if (input[key] !== undefined) patch[column] = input[key];
       }
+      // 颜色写路径统一归一到规范 hex；未知值保留原样，避免丢失用户自由输入。
+      if (input.color !== undefined) patch.color = normalizeItemColorForStorage(input.color);
       const updated = await updateItem(tx, {
         familyId: scope.familyId,
         itemId,
@@ -345,7 +363,7 @@ export class ItemMutationMethods extends ItemServiceCore {
           barcode: null,
           manufacturer: source.manufacturer,
           modelName: source.model_name,
-          color: source.color,
+          color: normalizeItemColorForStorage(source.color),
           material: source.material,
           dimensionsCm: source.dimensions_cm,
           attributes: source.attributes,

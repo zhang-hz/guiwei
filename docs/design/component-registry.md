@@ -2,7 +2,7 @@
 
 本文是共享 UI 组件库的唯一权威清单：登记 `components/ui`、`components/layout`、`components/fields`、`components/patterns` 中允许存在的组件、所属能力族、准入状态、唯一职责与禁止重复规则；同时登记 feature 私有领域组合与未准入待合并组件。任何新增组件默认拒绝，必须经提案、独立对抗评审与 Lead 批准后才能出现在本表。
 
-<!-- ui-framework-registry-fingerprint:c8e6b5547a27 -->
+<!-- ui-framework-registry-fingerprint:a7b9d9151d79 -->
 
 ## 1. 准入规则（默认拒绝）
 
@@ -17,7 +17,7 @@
 
 | 能力族 | 组件（导出） | 准入状态 | 视觉归属 | 审批/评审 | 消费文件数 | 唯一职责 |
 |---|---|---|---|---|---|---|
-| 按钮与点击触发 | `Button` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 104 | 填充/描边/幽灵/危险/文字链按钮的唯一公共入口；三档尺寸与 loading/disabled 契约。 |
+| 按钮与点击触发 | `Button` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 105 | 填充/描边/幽灵/危险/文字链按钮的唯一公共入口；三档尺寸与 loading/disabled 契约。 |
 | 按钮与点击触发 | `IconButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 8 | 纯图标按钮的唯一入口；视觉尺寸 28/34/40，命中区由 L1 扩到 44。 |
 | 按钮与点击触发 | `LinkButton` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 23 | 行内文字链式动作的唯一入口（行尾“查看/管理”等次级动作）。 |
 | 按钮与点击触发 | `TableRowAction` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 8 | 表格/列表行内 28px 动作的唯一形态；命中区由 L1 扩到 44。 |
@@ -68,7 +68,7 @@
 | 表单控件与字段 | `DimensionGroup` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 长/宽/高（cm）三边同填或同空的唯一尺寸组。 |
 | 表单控件与字段 | `PackagingEditor` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 包装计量链编辑器的唯一入口（外/内/基础单位与换算）。 |
 | 表单控件与字段 | `SpecRows` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 规格行编辑器的唯一入口（表头 + 可增删行，最多 20 行）。 |
-| 页面骨架与结构原语 | `ScreenScaffold` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 26 | 页面唯一允许的根结构（安全区/导航/工具栏/唯一滚动视口/操作行）。 |
+| 页面骨架与结构原语 | `ScreenScaffold` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 25 | 页面唯一允许的根结构（安全区/导航/工具栏/唯一滚动视口/操作行）。 |
 | 页面骨架与结构原语 | `Stack` | canonical（已批准） | 零视觉（结构/几何/纯组合） | 评审（私有进度记录） | 20 | 语义间距堆叠的唯一结构（section/group/field/tight 四档 gap，禁止页面写像素 gap）。 |
 | 页面骨架与结构原语 | `Toolbar`、`ToolbarRow` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 6 | 导航之下、滚动区之上的固定工具行唯一结构（筛选/搜索/分段）。 |
 | 页面骨架与结构原语 | `SetupGuide` | canonical（存量豁免） | 拥有共享视觉 | 存量豁免 | 2 | 编号步骤引导块的唯一结构（开始使用/安装步骤）。 |
@@ -96,16 +96,18 @@
 | item | `features/item/components/ItemHistorySection.tsx` | `ItemHistorySection` | feature 私有视觉 | Lead 评审（私有进度记录） | `CardSection`、`Button` | `screens/ItemDetail.tsx` |
 | item | `features/item/components/UnitField.tsx` | `UnitField` | feature 私有视觉 | Lead 评审（私有进度记录） | `FormField` | `features/item/components/AddItemFormFields.tsx` |
 | model-library | `features/model-library/components/ModelCatalog.tsx` | `ModelCatalogGrid`、`ModelCatalogTile` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Chip`、`MediaCard` | `features/model-library/components/ModelLibraryTabsView.tsx` |
-| model-library | `features/model-library/components/ModelDetailPanel.tsx` | `ModelDetailPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader`、`Stack` | `screens/ModelsScreen.tsx` |
+| model-library | `features/model-library/components/ModelDetailPanel.tsx` | `ModelDetailPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader`、`Stack` | `features/model-library/components/ModelLibraryOverlays.tsx` |
 | model-library | `features/model-library/components/ModelForms.tsx` | `ModelBatchForm`、`ModelCreateForm`、`ModelMetadataForm`、`ModelTargetForm` | feature 私有视觉 | Lead 评审（私有进度记录） | `Button`、`Input`、`Textarea` | `features/model-library/components/ClientModelFormSheets.tsx` |
-| model-library | `features/model-library/components/ImportModelForm.tsx` | `ImportModelForm` | feature 私有视觉 | Lead 评审（私有进度记录） | `Button`、`FormField`、`Input`、`Textarea` | `screens/ImportScreen.tsx` |
+| model-library | `features/model-library/components/ModelGenerationForm.tsx` | `ModelGenerationForm` | feature 私有视觉 | Lead 评审（私有进度记录） | `Button`、`FormField`、`Input`、`Textarea` | `features/model-library/components/ClientModelFormSheets.tsx` |
 | model-library | `features/model-library/components/ModelLibraryTabsView.tsx` | `ModelLibraryTabsView` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`Segmented`、`StatePanel` | `screens/ModelsScreen.tsx` |
 | model-library | `features/model-library/components/ClientModelFormSheets.tsx` | `ClientModelFormSheets` | feature 私有视觉 | Lead 评审（私有进度记录） | `ModelBatchForm`、`ModelCreateForm`、`ModelMetadataForm`、`ModelTargetForm`、`Sheet` | `screens/ModelsScreen.tsx` |
-| model-library | `features/model-library/components/ModelSafetyDialogs.tsx` | `DeleteModelDialog`、`PreviewConfirmDialog`、`PromoteModelDialog`、`PublishRevisionDialog` | feature 私有视觉 | Lead 评审（私有进度记录） | `ConfirmDialog` | `screens/ModelsScreen.tsx` |
-| model-library | `features/model-library/components/RevisionPreviewPanel.tsx` | `RevisionPreviewPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader`、`Stack`、`Textarea` | `screens/ModelsScreen.tsx` |
-| model-library | `features/model-library/components/RunPanel.tsx` | `RunPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader`、`Textarea` | `screens/ModelsScreen.tsx` |
-| model-library | `features/model-library/components/BatchPanel.tsx` | `BatchPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader` | `screens/ModelsScreen.tsx` |
+| model-library | `features/model-library/components/ModelSafetyDialogs.tsx` | `DeleteModelDialog`、`PreviewConfirmDialog`、`PromoteModelDialog`、`PublishRevisionDialog` | feature 私有视觉 | Lead 评审（私有进度记录） | `ConfirmDialog` | `features/model-library/components/ModelLibraryConfirmDialogs.tsx` |
+| model-library | `features/model-library/components/RevisionPreviewPanel.tsx` | `RevisionPreviewPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader`、`Stack`、`Textarea` | `features/model-library/components/ModelLibraryOverlays.tsx` |
+| model-library | `features/model-library/components/RunPanel.tsx` | `RunPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader`、`Textarea` | `features/model-library/components/ModelLibraryOverlays.tsx` |
+| model-library | `features/model-library/components/BatchPanel.tsx` | `BatchPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`CardSection`、`SectionHeader` | `features/model-library/components/ModelLibraryOverlays.tsx` |
 | model-library | `features/model-library/components/model-facts.tsx` | `DigestLabel`、`HealthCount`、`MetricFact` | feature 私有视觉 | Lead 评审（私有进度记录） | `Stack` | `features/model-library/components/ModelDetailPanel.tsx`、`features/model-library/components/RevisionPreviewPanel.tsx`、`features/model-library/components/RunPanel.tsx` |
+| model-library | `features/model-library/components/ModelLibraryOverlays.tsx` | `ModelLibraryOverlays` | feature 私有视觉 | Lead 评审（私有进度记录） | `Sheet`、`ActionBar`、`Segmented`、`Stack`、`Input`、`Button`、`ModelDetailPanel`、`RevisionPreviewPanel`、`RunPanel`、`BatchPanel` | `screens/ModelsScreen.tsx` |
+| model-library | `features/model-library/components/ModelLibraryConfirmDialogs.tsx` | `ModelLibraryConfirmDialogs` | feature 私有视觉 | Lead 评审（私有进度记录） | `ConfirmDialog`、`DeleteModelDialog`、`PreviewConfirmDialog`、`PromoteModelDialog`、`PublishRevisionDialog` | `screens/ModelsScreen.tsx` |
 | item | `features/item/components/ModelBindingSheet.tsx` | `ModelBindingPanel` | feature 私有视觉 | Lead 评审（私有进度记录） | `Badge`、`Button`、`RowButton`、`StatePanel` | `features/item/components/ModelEditSheet.tsx` |
 | catalog | `features/catalog/components/BarcodeProductSheet.tsx` | `BarcodeProductSheet` | feature 私有视觉 | Lead 评审（私有进度记录） | `Sheet`、`ActionBar` | `screens/Scan.tsx`、`screens/AddItem.tsx` |
 

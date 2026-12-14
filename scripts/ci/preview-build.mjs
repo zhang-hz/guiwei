@@ -13,7 +13,7 @@
  *   不读取目标环境 secrets、不修改站点清单；
  * - 不定义预览用质量检查：检查集合来自 `profiles.mjs` 的 `preview` profile，本入口只负责调用唯一测试入口；
  * - 不构建镜像、迁移包或控制面归档：预览部署只替换站点版本，不改镜像/DB schema/生产控制面；
- * - 生产环境标识（`/etc/guiwei/ops-env` 为 `production`）上一律拒绝执行。
+ * - 生产环境标识（`/etc/example/ops-env` 为 `production`）上一律拒绝执行。
  *
  * 依赖方向：Node 内置模块、`git`、`tar`、`sha256sum` 与仓库 `infra/prod/scripts/ops.sh`（测试入口分发）；
  * 禁止导入 Web/后端业务源码；被 `ops preview build` 分派，禁止反向依赖 ops.sh。
@@ -22,7 +22,8 @@
  * - release-id 固定为 `preview-<HEAD8>-<UTC时间>` 或调用方显式给出的 `preview-*`，不得包含 `-cdn`；
  * - bundle 目录不可变：同 release-id 已存在时拒绝覆盖；
  * - 站点构建不设置 `VITE_ASSET_BASE_URL`，产物所有资源引用保持同源相对路径；
- * - 任一检查失败、产物缺失、CDN 引用或摘要不一致时不产生可部署 bundle（退出码非 0）；
+ * - 同源检查只看 URL 主机名（非裸子串）：管理台 `ops cdn ...` 文案不得被误判为 CDN 引用；
+ * - 任一检查失败、产物缺失、CDN 主机引用或摘要不一致时不产生可部署 bundle（退出码非 0）；
  * - 干净工作树是默认前提；`--allow-dirty` 只允许构建并在 `build-info.json` 记录 `dirty=true`。
  *
  * 用法：
@@ -34,6 +35,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { findForbiddenSiteUrl } from './site-origin-check.mjs';
 
 /** 仓库根目录：入口位于 `<repo>/scripts/ci/`。 */
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -49,9 +52,6 @@ const OPS_ENTRY = join(REPO_ROOT, 'infra', 'prod', 'scripts', 'ops.sh');
 
 /** 必须存在的站点入口文件；缺失表示构建未完成或产物不完整。 */
 const REQUIRED_SITE_FILES = ['index.html', 'sw.js', 'manifest.webmanifest'];
-
-/** 产物中禁止出现的 CDN 主机/构建期运营域名；命中即视为非同源构建。 */
-const FORBIDDEN_SITE_MARKERS = ['cdn', 'example.invalid'];
 
 /** 需要按文本扫描的扩展名；其它二进制文件只计入统计。 */
 const TEXT_EXTENSIONS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt', '.map']);
@@ -166,7 +166,7 @@ function readGitFacts() {
 /** 读取本机环境标识；无法读取按未知处理。 */
 function readEnvironmentIdentity() {
   try {
-    return readFileSync('/etc/guiwei/ops-env', 'utf8').trim();
+    return readFileSync('/etc/example/ops-env', 'utf8').trim();
   } catch {
     return '';
   }
@@ -266,9 +266,14 @@ function siteStats(directory) {
 /**
  * 校验站点产物为同源构建。
  *
+ * 检查文本产物中的绝对/协议相对 URL 主机名，而不是裸子串：管理台运维中心存在
+ * `ops cdn cert-renew`、`admin-ops-host-cdn` 等命令与文案，按裸子串扫描会误报；
+ * 真实 CDN 主机（`https://cdn...`）与构建期域名（`example.invalid`）仍由
+ * `findForbiddenSiteUrl` 拦截。
+ *
  * @param {string} directory 站点目录。
  * @returns {void}
- * @throws {PreviewBuildError} 缺少入口文件、出现 CDN/构建期基址标记或 index 引用绝对 URL 时抛出。
+ * @throws {PreviewBuildError} 缺少入口文件、出现 CDN/构建期主机 URL 或 index 引用绝对 URL 时抛出。
  */
 function assertSameOriginSite(directory) {
   for (const name of REQUIRED_SITE_FILES) {
@@ -280,13 +285,12 @@ function assertSameOriginSite(directory) {
     const extension = filePath.slice(filePath.lastIndexOf('.'));
     if (!TEXT_EXTENSIONS.has(extension)) continue;
     const text = readFileSync(filePath, 'utf8');
-    for (const marker of FORBIDDEN_SITE_MARKERS) {
-      if (text.includes(marker)) {
-        throw new PreviewBuildError(
-          `预览站点产物含非同源标记「${marker}」：${relative(directory, filePath)}`,
-          EXIT.FAILED,
-        );
-      }
+    const forbiddenUrl = findForbiddenSiteUrl(text);
+    if (forbiddenUrl !== null) {
+      throw new PreviewBuildError(
+        `预览站点产物引用非同源 URL「${forbiddenUrl}」：${relative(directory, filePath)}`,
+        EXIT.FAILED,
+      );
     }
   }
   const indexHtml = readFileSync(join(directory, 'index.html'), 'utf8');

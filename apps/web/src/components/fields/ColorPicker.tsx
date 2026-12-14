@@ -8,18 +8,20 @@
  * - 基础色与「其它（自定义/无颜色）」分开，自定义/无颜色是两个明确选项。
  *
  * 边界：
- * - 颜色仍是字符串契约（hex 或颜色名，服务端校验），组件不解析多部位配色、
- *   不引入新的数据字段；多部位颜色需要契约扩展，不在本组件内伪造；
+ * - 颜色契约是持久化大写 `#RRGGBB`；组件展示时经共享色表映射中文名，未知自定义值
+ *   原样展示、不静默改写，也不解析多部位配色；
  * - 不负责标签、提示与错误（由 FormField 承担），无颜色 ≠ 未设置（二者都映射空值）；
  * - 命中区 ≥44pt（--touch-target）；选中态用 `aria-pressed` 语义，不新增状态类。
  *
- * 依赖方向：components/fields → lib/icons；不依赖 feature/页面。
+ * 依赖方向：components/fields → lib/icons、@guiwei/shared；不依赖 feature/页面。
  *
  * 关键不变量：
  * - 每个预设都有可读名称与 aria-label；选中勾对比色按亮度选择，浅色块不丢勾；
  * - 预设值大小写不敏感比较（既有数据可能大写 hex）；
- * - 当前值不在预设内时不丢值、不阻止保存，只在槽位显示原值。
+ * - 当前值不在预设内时不丢值、不阻止保存，槽位优先显示规范中文色名。
  */
+import { itemColorLabel, normalizeItemColor } from "@guiwei/shared";
+
 import { Icon } from "../../lib/icons";
 
 import styles from "./ColorPicker.module.css";
@@ -94,7 +96,14 @@ export function ColorPicker({
   const current = value?.trim() ? value : null;
   const isPreset =
     current !== null && presets.some((preset) => preset.value.toLowerCase() === current.toLowerCase());
-  const currentLabel = current === null ? "无颜色" : (presetLabel(presets, current) ?? current);
+  // 规范色表优先（例如 #2B2B2B 显示「黑色」）；不在表内的自定义预设仍使用其自带名称。
+  const canonicalLabel = current === null ? "" : itemColorLabel(current);
+  const currentLabel =
+    current === null
+      ? "无颜色"
+      : canonicalLabel !== current.trim()
+        ? canonicalLabel
+        : (presetLabel(presets, current) ?? canonicalLabel);
   return (
     <div className={styles.root} data-testid={testId} data-value={current ?? ""}>
       <div className={styles.current} data-empty={current === null ? "1" : undefined} data-testid={`${testId}-current`}>
@@ -160,7 +169,7 @@ export function ColorPicker({
               id={id}
               type="color"
               className={styles.customInput}
-              value={current ?? "#000000"}
+              value={normalizeItemColor(current) ?? "#000000"}
               disabled={disabled}
               data-testid={`${testId}-custom`}
               onChange={(event) => onChange(event.target.value.toUpperCase())}

@@ -255,6 +255,7 @@ hero + front + right + back + left
 ### 5.4 材质与颜色
 
 - 物品主色是实例参数：渲染期重映射 palette 的 primary/secondary/accent，保留 paper/ink/rubber/glow 等固定语义色；改色不重新执行 Source。
+- 实例主色覆盖只接受 `#RRGGBB`；颜色名、CSS 函数等非 hex 值在调用方用共享纯函数 `@guiwei/shared` 的 `normalizeItemColor` 解析，渲染层不内置颜色名表。渲染层收到非法覆盖时忽略该覆盖、保留 IR 原 palette 且不抛错；IR 自身颜色非法时保持原值，由 IR 校验显式报告。
 - 材质以哑光、统一明暗层级和简洁细节为目标；roughness、metalness、opacity 与 emissive 来自共享预设，只有功能灯允许自发光。
 - 同一 revision 在不同实例颜色下共享几何缓存，但不共享图片缓存；材质、灯光、色彩管理、阴影与法线由共享预设定义，各端不得自行调整观感。
 

@@ -10,6 +10,7 @@
  * - 分类与标签优先写实体关联（`categoryId` / `tagIds`，服务端校验系统或本家庭归属）；
  *   旧文字通道（`attributes.categoryLabel/tagLabels`）只在没有实体 id 时作为回退，保证
  *   识别草稿里的自由文本不丢；
+ * - 颜色经共享色表归一为规范 hex：AI 草稿与服务端回填中的已知色名转 hex，未知文本保留原值；
  * - 批次只使用 `LotDTO` 已有字段（`batchNo` / `expiresAt` / `quantity` / `note`），
  *   契约没有生产日期与来源字段，不新增字段；批次号输入兼作来源文字，其余说明写入备注；
  * - 新建时登记批次可同时创建库存记录（默认开启，便于详情页库存卡可见）；
@@ -25,6 +26,7 @@ import type {
   RecognizedDraft,
   UnitChain,
 } from "@guiwei/shared";
+import { normalizeItemColor } from "@guiwei/shared";
 
 import { isAppError } from "../../data/http/app-error";
 import type { Item } from "../../data/model";
@@ -265,7 +267,7 @@ export function applyRecognizedDraft(
     ...current,
     name: skip?.has("name") ? current.name : draft.name?.trim() || current.name,
     category: skip?.has("category") ? current.category : draft.category?.trim() || current.category,
-    color: skip?.has("color") ? current.color : draft.color?.trim() || current.color,
+    color: skip?.has("color") ? current.color : normalizeDraftColor(draft.color) ?? current.color,
     tags:
       skip?.has("tags")
         ? current.tags
@@ -282,6 +284,18 @@ export function applyRecognizedDraft(
 function toSizeTuple(size: number[] | null): [number, number, number] | null {
   if (!size || size.length !== 3) return null;
   return [size[0], size[1], size[2]];
+}
+
+/**
+ * AI 草稿颜色归一：已知色名/合法 hex 转规范 hex，未知非空文本保留 trim 原值。
+ *
+ * @param value AI 返回的颜色文本。
+ * @returns 可写入草稿的颜色；空值返回 null（调用方保留当前值）。
+ */
+function normalizeDraftColor(value: string | null | undefined): string | null {
+  const text = value?.trim() ?? "";
+  if (text.length === 0) return null;
+  return normalizeItemColor(text) ?? text;
 }
 
 /**
@@ -502,7 +516,7 @@ export function draftFromItem(item: ItemDTO): AddItemDraft {
     warrantyUntil: item.warrantyUntil ?? "",
     expiresAt: item.expiresAt ?? "",
     quantity: item.quantity,
-    color: item.color || ITEM_COLORS[0] || "#7D8F72",
+    color: normalizeItemColor(item.color) ?? (item.color?.trim() || ITEM_COLORS[0] || "#7D8F72"),
     tags: attributeTags.length > 0 ? uniqueLabels(attributeTags) : item.tags.map((tag) => tag.name ?? tag.id),
     note: item.description ?? "",
     barcode: item.barcode ?? "",

@@ -5,7 +5,7 @@
  * - 导出：existing export API 取 manifest → 逐个读取内容寻址资产 → 共享 `packReleasePackage`
  *   生成与 CLI 同格式的 ZIP（release.json + assets/<sha256>.bin + SHA256SUMS）→ 浏览器下载；
  * - 导入：选择同一格式 ZIP → 共享 `readReleasePackage` 在浏览器校验清单/资产/摘要/SHA256SUMS →
- *   0 写预演（existing preview API）→ 最终危险确认 → 逐个 `stageAsset` 全部成功后再 existing
+ *   一次性整包上传（octet-stream，服务端解包并暂存全部资产）→ 0 写预演 → 最终危险确认 →
  *   apply（planDigest）；任一步失败都不应用；
  * - 预演返回新增/更新/移除/冲突清单；冲突非空时整包不可应用。
  *
@@ -20,7 +20,7 @@
  * 关键不变量：
  * - 导出 ZIP 的资产集合与 manifest.assets 一一对应，任一资产读取失败整体失败、不生成半包；
  * - apply 必须携带预演返回的 planDigest；计划过期由服务端拒绝并提示重新预演；
- * - 资产暂存必须在 apply 之前全部完成，暂存失败绝不调用 apply；
+ * - 资产由服务端在整包上传时暂存，上传失败绝不进入预演或 apply；
  * - 冲突非空时 apply 禁用且整包失败，不产生部分发行物；
  * - 应用是破坏性全量替换，只在最终 ConfirmDialog 中确认（弹窗不承载流程）；
  * - 非管理员不渲染环境级操作入口。
@@ -52,7 +52,7 @@ import {
   useApplyReleaseImportMutation,
   useExportReleaseMutation,
   usePreviewReleaseImportMutation,
-  useStageAssetMutation,
+  useUploadReleasePackageMutation,
 } from "../../../features/model-library/mutations";
 import { useLibraryStateQuery } from "../../../features/model-library/queries";
 import styles from "../../../components/screens/AdminExchange.module.css";
@@ -287,7 +287,7 @@ function SystemSetImport() {
   const { show: showToast } = useToast();
   const previewImport = usePreviewReleaseImportMutation();
   const applyImport = useApplyReleaseImportMutation();
-  const stageAsset = useStageAssetMutation();
+  const uploadPackage = useUploadReleasePackageMutation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   /** 浏览器内校验通过的发行包（清单 + 按摘要索引的资产字节）。 */
@@ -295,14 +295,18 @@ function SystemSetImport() {
     (ReleasePackage & { fileName: string; sizeBytes: number }) | null
   >(null);
   const [selected, setSelected] = useState<{ name: string; size: number } | null>(null);
+  /** 浏览器校验通过的原始 ZIP 字节（整包上传用）。 */
+  const [packageBytes, setPackageBytes] = useState<Uint8Array | null>(null);
+  /** 服务端整包解析后的清单（预演与应用以它为准）。 */
+  const [serverManifest, setServerManifest] = useState<ReleasePackage["manifest"] | null>(null);
   const [reading, setReading] = useState(false);
   const [plan, setPlan] = useState<ModelReleasePlanView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState<{ applied: boolean; manifestDigest: string } | null>(null);
   const [confirmApply, setConfirmApply] = useState(false);
-  /** 最终确认后的执行进度：先逐个暂存资产，全部成功后才应用。 */
+  /** 导入执行进度：先整包上传（服务端暂存资产）并预演，再应用。 */
   const [running, setRunning] = useState<{
-    phase: "staging" | "applying";
+    phase: "uploading" | "previewing" | "applying";
     done: number;
     total: number;
     digest: string | null;
@@ -311,7 +315,6 @@ function SystemSetImport() {
   const step: ImportStep = applied !== null ? 4 : plan !== null ? 3 : loaded !== null ? 2 : 1;
   const conflicts = plan?.conflicts ?? [];
   const canApply = plan !== null && plan.action === "apply" && conflicts.length === 0;
-  const assetCount = loaded?.manifest.assets.length ?? 0;
 
   /** 选择并校验 ZIP：只读浏览器内解析，不写任何数据；校验失败不进入预演。 */
   const handlePackageFile = async (file: File | null) => {
@@ -344,6 +347,8 @@ function SystemSetImport() {
       }
       try {
         const parsed = await readReleasePackage(bytes);
+        setPackageBytes(bytes);
+        setServerManifest(null);
         setLoaded({ ...parsed, fileName: file.name, sizeBytes: file.size });
       } catch (failure) {
         setError(
@@ -355,46 +360,47 @@ function SystemSetImport() {
     }
   };
 
-  /** 0 写预演：服务端返回新增/更新/移除/冲突与计划摘要。 */
+  /**
+   * 上传并预演：整包一次上传（服务端解包、校验并暂存全部资产），随后请求 0 写计划。
+   *
+   * 上传与资产暂存幂等，失败或计划过期后可重复点击重试。
+   */
   const handlePreview = async () => {
-    if (loaded === null) return;
+    if (loaded === null || packageBytes === null) return;
     setError(null);
     setPlan(null);
     setApplied(null);
+    setServerManifest(null);
+    let phase: "uploading" | "previewing" = "uploading";
     try {
-      setPlan(await previewImport.mutateAsync({ manifest: loaded.manifest }));
+      setRunning({ phase, done: 0, total: 0, digest: null });
+      const uploaded = await uploadPackage.mutateAsync(
+        new Blob([packageBytes as unknown as BlobPart], { type: "application/zip" }),
+      );
+      setServerManifest(uploaded.manifest);
+      phase = "previewing";
+      setRunning({ phase, done: 0, total: 0, digest: null });
+      setPlan(await previewImport.mutateAsync({ manifest: uploaded.manifest }));
     } catch (failure) {
-      setError(describeModelLibraryError(failure));
+      setError(
+        phase === "uploading"
+          ? `发行物整包上传失败，未进入预演：${describeModelLibraryError(failure)}`
+          : describeModelLibraryError(failure),
+      );
+    } finally {
+      setRunning(null);
     }
   };
 
-  /** 最终确认：先逐个暂存资产（内容寻址、幂等），全部成功后按计划摘要应用。 */
+  /** 最终确认：按预演计划摘要整包应用；资产已在上传阶段暂存。 */
   const handleApply = async () => {
     if (loaded === null || plan === null) return;
+    const manifest = serverManifest ?? loaded.manifest;
     setError(null);
-    let phase: "staging" | "applying" = "staging";
-    let stagingDigest: string | null = null;
+    setRunning({ phase: "applying", done: 0, total: 0, digest: null });
     try {
-      const assets = loaded.manifest.assets;
-      for (let index = 0; index < assets.length; index += 1) {
-        const asset = assets[index];
-        if (asset === undefined) continue;
-        const bytes = loaded.assets.get(asset.digest);
-        if (bytes === undefined) {
-          throw new Error(`发行物资产缺失：${asset.digest.slice(0, 15)}…`);
-        }
-        stagingDigest = asset.digest;
-        setRunning({ phase: "staging", done: index, total: assets.length, digest: asset.digest });
-        await stageAsset.mutateAsync({
-          sha256Hex: asset.digest.slice("sha256:".length),
-          bytes: new Blob([bytes as unknown as BlobPart], { type: asset.mime }),
-          mime: asset.mime,
-        });
-      }
-      phase = "applying";
-      setRunning({ phase: "applying", done: assets.length, total: assets.length, digest: null });
       const appliedResponse = await applyImport.mutateAsync({
-        manifest: loaded.manifest,
+        manifest,
         planDigest: plan.planDigest,
       });
       setConfirmApply(false);
@@ -404,17 +410,10 @@ function SystemSetImport() {
         appliedResponse.applied ? "系统集已应用：目标环境已整包替换" : "目标状态与发行物一致（no-op）",
       );
     } catch (failure) {
+      // 应用失败（含计划过期）：计划凭证可能已过期，必须重新预演。
       setConfirmApply(false);
-      if (phase === "staging") {
-        // 资产暂存失败不得应用；暂存按内容寻址幂等，保留预演计划允许重试。
-        const digestLabel =
-          stagingDigest === null ? "" : `（资产 ${shortDigest(stagingDigest)}）`;
-        setError(`资产暂存失败${digestLabel}，未应用发行物：${describeModelLibraryError(failure)}`);
-      } else {
-        // 应用失败（含计划过期）：计划凭证可能已过期，必须重新预演。
-        setPlan(null);
-        setError(describeModelLibraryError(failure));
-      }
+      setPlan(null);
+      setError(describeModelLibraryError(failure));
     } finally {
       setRunning(null);
     }
@@ -424,6 +423,8 @@ function SystemSetImport() {
   const resetImport = () => {
     setLoaded(null);
     setSelected(null);
+    setPackageBytes(null);
+    setServerManifest(null);
     setPlan(null);
     setApplied(null);
     setError(null);
@@ -433,7 +434,7 @@ function SystemSetImport() {
   const stagingPercent =
     running === null
       ? 0
-      : running.phase === "applying" || running.total === 0
+      : running.phase !== "uploading" || running.total === 0
         ? 100
         : Math.round((running.done / running.total) * 100);
 
@@ -533,7 +534,8 @@ function SystemSetImport() {
           <div>
             <h3 className={styles.panelTitle}>2. 校验预演</h3>
             <p className={styles.hint}>
-              服务端做 0 写预演：返回新增、更新、移除与冲突清单，不写入任何数据。
+              整包一次上传：服务端解包校验并暂存全部资产，然后做 0 写预演：
+              返回新增、更新、移除与冲突清单，不写入任何数据。
             </p>
           </div>
         </header>
@@ -541,14 +543,32 @@ function SystemSetImport() {
           <Button
             variant="secondary"
             size="sm"
-            loading={previewImport.isPending}
-            disabled={loaded === null}
+            loading={previewImport.isPending || uploadPackage.isPending}
+            disabled={loaded === null || running !== null}
             onClick={() => void handlePreview()}
             testId="admin-system-set-preview"
           >
             {plan === null ? "校验预演" : "重新预演"}
           </Button>
         </div>
+
+        {running !== null && (
+          <div className="adm-exchange__progress" data-testid="admin-system-set-staging">
+            <div className="adm-exchange__progress-track" aria-hidden="true">
+              <span
+                className="adm-exchange__progress-fill"
+                style={{ width: `${String(stagingPercent)}%` }}
+              />
+            </div>
+            <span className={styles.hint}>
+              {running.phase === "uploading"
+                ? `正在上传发行包${loaded === null ? "" : `（${formatBytes(loaded.sizeBytes)}）`}…服务端会解包校验并暂存全部资产。`
+                : running.phase === "previewing"
+                  ? "发行包已上传并完成资产暂存，正在预演…"
+                  : "正在应用系统集…"}
+            </span>
+          </div>
+        )}
 
         {plan && (
           <div className="adm-panel" data-testid="admin-system-set-plan">
@@ -599,10 +619,7 @@ function SystemSetImport() {
             <h3 className={styles.panelTitle}>3. 确认应用</h3>
             <p className={styles.hint}>
               应用会在一个请求内全量替换目标环境系统集：发行物中的模型成为当前集，目标独有系统模型被硬删除；
-              被物品绑定的模型仍存在时整包失败。
-              {loaded === null
-                ? "确认后先逐个暂存发行包内资产，全部成功后才应用。"
-                : `确认后先逐个暂存 ${String(assetCount)} 个资产，全部成功后才应用。`}
+              被物品绑定的模型仍存在时整包失败。资产已在预演阶段暂存，确认后直接应用。
             </p>
           </div>
         </header>
@@ -625,21 +642,6 @@ function SystemSetImport() {
           )}
         </div>
 
-        {running !== null && (
-          <div className="adm-exchange__progress" data-testid="admin-system-set-staging">
-            <div className="adm-exchange__progress-track" aria-hidden="true">
-              <span
-                className="adm-exchange__progress-fill"
-                style={{ width: `${String(stagingPercent)}%` }}
-              />
-            </div>
-            <span className={styles.hint}>
-              {running.phase === "staging"
-                ? `正在暂存资产 ${String(running.done + 1)}/${String(running.total)}（${running.digest === null ? "" : shortDigest(running.digest)}）…全部成功后才会应用。`
-                : `资产已暂存 ${String(running.total)}/${String(running.total)}，正在应用系统集…`}
-            </span>
-          </div>
-        )}
       </section>
 
       <section className="card adm-exchange__panel" data-testid="admin-system-set-step-4">
@@ -682,22 +684,15 @@ function SystemSetImport() {
                 {plan.remove.length}、冲突 {conflicts.length}。
               </span>
             )}
-            {running === null ? (
-              <span data-testid="admin-system-set-staging-note">
-                {" "}
-                确认后先逐个暂存 {assetCount} 个资产，全部成功后才应用。
-              </span>
-            ) : (
-              <span data-testid="admin-system-set-staging-note">
-                {" "}
-                {running.phase === "staging"
-                  ? `正在暂存资产 ${String(running.done + 1)}/${String(running.total)}…`
-                  : "资产已暂存，正在应用系统集…"}
-              </span>
-            )}
+            <span data-testid="admin-system-set-staging-note">
+              {" "}
+              {running === null
+                ? "确认后按预演计划整包应用；资产已在上传阶段暂存。"
+                : "正在应用系统集…"}
+            </span>
           </>
         }
-        confirmLabel="暂存并应用"
+        confirmLabel="应用"
         tone="danger"
         surface="dialog"
         pending={running !== null || applyImport.isPending}

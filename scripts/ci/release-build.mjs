@@ -80,7 +80,7 @@ const TARGET_HOSTS = new Set(['192.0.2.51', '203.0.113.10']);
 
 /** 宿主控制面安装标识；存在即表示当前设备是受管目标主机。 */
 const MANAGED_HOST_MARKERS = [
-  '/etc/guiwei/ops-env',
+  '/etc/example/ops-env',
   '/etc/example-prod/ops-env',
   '/srv/example/.guiwei-environment',
   '/srv/example-prod/.guiwei-environment',

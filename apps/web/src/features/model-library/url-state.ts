@@ -1,8 +1,8 @@
 /**
- * 模型库 URL 状态：页签、作用域/状态筛选、搜索与详情/Run/批次的唯一读写入口。
+ * 模型库 URL 状态：页签、作用域/状态筛选、搜索与详情/生成/Run/批次的唯一读写入口。
  *
  * 职责：把查询参数解析为页面状态，并把状态变化写回 `URLSearchParams`；目录维度/筛选/搜索用 `replace`，
- * 打开详情、revision 预览、Run 面板与批次用 `push`（由调用方传入 `history.replace` 语义）。
+ * 打开详情、revision 预览、生成表单、Run 面板与批次用 `push`（由调用方传入 `history.replace` 语义）。
  *
  * 边界：不持有 React 状态、不访问路由；不解释业务语义（作用域过滤谓词由服务端执行）。
  *
@@ -10,7 +10,8 @@
  *
  * 关键不变量：
  * - 非法值回落默认并清理参数，不渲染空白页；
- * - `tab` 缺省为目录；`run`/`revision`/`batch` 是覆盖层状态，关闭时删除对应参数；
+ * - `tab` 缺省为目录；`compose`/`run`/`revision`/`batch` 是覆盖层状态，关闭时删除对应参数；
+ * - `compose=1` 表示生成表单打开；`item` 是生成上下文物品，不参与目录筛选；
  * - 系统/家庭共用同一组参数，不存在家庭专属参数。
  *
  * 权威文档：`docs/design/pages/models.md` §2；`docs/design/06-admin-console.md` §2.4。
@@ -36,6 +37,10 @@ export interface ModelLibraryUrlState {
   readonly tag: string;
   /** 详情覆盖层目标模型。 */
   readonly modelId: string | null;
+  /** 生成表单是否打开。 */
+  readonly compose: boolean;
+  /** 生成上下文物品 id（来自 `/import?item=` 深链）。 */
+  readonly item: string | null;
   /** revision 预览目标内容摘要（精确 revision）。 */
   readonly revisionDigest: string | null;
   /** Run 面板目标。 */
@@ -53,6 +58,8 @@ export const DEFAULT_MODEL_LIBRARY_URL_STATE: ModelLibraryUrlState = {
   category: "",
   tag: "",
   modelId: null,
+  compose: false,
+  item: null,
   revisionDigest: null,
   runId: null,
   batchId: null,
@@ -94,6 +101,8 @@ export function parseModelLibraryUrlState(params: URLSearchParams): ModelLibrary
     category: readText(params, "category", 64),
     tag: readText(params, "tag", 32),
     modelId: params.get("model")?.trim() || null,
+    compose: params.get("compose") === "1",
+    item: params.get("item")?.trim() || null,
     revisionDigest: params.get("revision")?.trim() || null,
     runId: params.get("run")?.trim() || null,
     batchId: params.get("batch")?.trim() || null,
@@ -109,6 +118,8 @@ export type ModelLibraryUrlPatch = Partial<{
   category: string;
   tag: string;
   modelId: string | null;
+  compose: boolean;
+  item: string | null;
   revisionDigest: string | null;
   runId: string | null;
   batchId: string | null;
@@ -123,6 +134,8 @@ const FIELD_TO_PARAM = {
   category: "category",
   tag: "tag",
   modelId: "model",
+  compose: "compose",
+  item: "item",
   revisionDigest: "revision",
   runId: "run",
   batchId: "batch",
@@ -145,17 +158,23 @@ export function writeModelLibraryUrlState(
   const next = new URLSearchParams(current);
   for (const [field, value] of Object.entries(patch) as [
     keyof ModelLibraryUrlPatch,
-    string | null | undefined,
+    string | boolean | null | undefined,
   ][]) {
     const param = FIELD_TO_PARAM[field];
     if (value === undefined) continue;
+    // `compose` 是布尔覆盖层：true 写 `1`，false 删除；不写入 `0`。
+    if (field === "compose") {
+      if (value === true) next.set(param, "1");
+      else next.delete(param);
+      continue;
+    }
     if (value === null || value === "") {
       if (OMITTED_WHEN_EMPTY.has(field) || value === null) {
         next.delete(param);
       }
       continue;
     }
-    next.set(param, value);
+    next.set(param, String(value));
   }
   // 关闭详情时同步清掉依赖它的覆盖层参数，避免「幽灵预览」。
   if (patch.modelId === null) {

@@ -219,7 +219,9 @@ Run:    queued → running → succeeded / failed / cancelled
 
 表：`items`、`item_photos`、`item_moves`、`item_events`、`item_favorites`、`categories`、`tags`、`item_tags`、`borrow_records`、`item_inventory`、`item_lots`、`stock_logs`、`item_import_batches`、`item_import_batch_items`。
 
-建表与变更：`0004_items_inventory.sql`、`0013_items_quantity_allow_zero.sql`、`0014_items_manufacturer_model.sql`、`0027_categories_tags_borrow_import.sql`。库存不变量与流水语义见[持久化](../backend/persistence.md) §4 与[库存与商品](../backend/inventory-and-catalog.md)。
+建表与变更：`0004_items_inventory.sql`、`0013_items_quantity_allow_zero.sql`、`0014_items_manufacturer_model.sql`、`0027_categories_tags_borrow_import.sql`、`0041_item_color_hex.sql`。库存不变量与流水语义见[持久化](../backend/persistence.md) §4 与[库存与商品](../backend/inventory-and-catalog.md)。
+
+`items.color` 的持久化契约是大写 `#RRGGBB`。创建、PATCH、CSV 导入（经同一创建事务）与集合拆分继承都用共享色表 `ITEM_COLOR_TABLE` 把已知中文 label、单字中文与英文别名归一为表内 hex；未知非空文本原样保留，不清空、不拒绝。`0041_item_color_hex.sql` 是纯数据迁移：只把历史色名与 hex 大小写归一到规范值，不修改 `version`、`updated_at` 或其它列/表，未知颜色保持不变；重复执行结果一致。展示层把色值与色名映射为中文 label，3D 预览只把合法 hex 作为实例主色覆盖（见[Clay 生成器](clay-model-generator-design.md) §5.4）。
 
 ### 4.4 检索索引（`search` 模块拥有）
 
@@ -805,6 +807,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 关键请求与边界：
 
 - `CreateItemRequest` 的必填只有 `name`；位置三选一 `cellKey`/`containerId`/`inbox`，缺省 `inbox`；照片、批次、库存初值可在创建时一起提交；`photoFileIds` 第一张为主图。数量 `quantity` 为 1–9999 的整数，`unit` 默认“件”；`attributes` 是扩展对象的整体读写；`specs[]` 每项 `{label,value}`。
+- 颜色：`color` 持久化为大写 `#RRGGBB`。服务端在创建、PATCH、导入与拆分写路径把已知颜色名（共享色表 label、单字中文与英文别名）归一为表内 hex；未知非空文本原样保存。展示层输出中文 label 而不是裸露 hex；3D 预览只把合法 hex 作为实例主色覆盖，非法覆盖被忽略并保留模型自带配色。
 - `PatchItemRequest` 不负责位置、照片、库存与批次；这些走各自端点，避免 DTO 漂移。`quantity` 只允许无库存语义的物品修改；库存型物品返回 422 `QUANTITY_MANAGED_BY_INVENTORY`。
 - `POST /items/:id/move` 必须带 `If-Match: W/"<item.version>"`；`{to:{inbox:true}}` 清空位置并派生为待归位；响应中的 `capacity` 只是展示值。
 - `POST /items/:id/split` 拆分集合物品；请求 `{splitCount:1–999}`，响应 `{sourceItem, newItems[]}`；库存型物品或数量不足返回 422 `ITEM_NOT_SPLITTABLE`；拆出的物品继承位置、分类、照片引用与模型绑定，历史通过 `split_from_item_id` 关联。
@@ -1012,6 +1015,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 |---|---|---|
 | GET | `/admin/model-library/state`、`GET /admin/model-library/health` | 当前 RuntimeProfile、目录版本、当前发行摘要与只读健康计数 |
 | POST | `/admin/model-library/releases/export` | 导出当前系统集发行物（manifest JSON 与 `manifestDigest`） |
+| POST | `/admin/model-library/releases/import/package` | 整包上传发行物（octet-stream）：服务端解包校验并暂存全部资产，返回清单与摘要 |
 | POST | `/admin/model-library/releases/import/preview` | 导入 dry-run：新增/更新/移除/冲突清单与计划摘要；0 写 |
 | POST | `/admin/model-library/releases/import/apply` | 单事务全量替换系统当前集；目标有引用删除时整包失败；no-op 不写 |
 | POST | `/admin/model-library/profile/preflight` | RuntimeProfile 升级 preflight：映射、缺口、计划摘要；0 写 |
@@ -1097,6 +1101,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | GET | `/admin/model-library/state` | 管理 | `EmptyRequest` | 当前 RuntimeProfile、`catalogVersion`、`currentReleaseDigest` |
 | GET | `/admin/model-library/health` | 管理 | `EmptyRequest` | 只读健康计数 |
 | POST | `/admin/model-library/releases/export` | 管理 | `EmptyRequest` | 发行物 manifest 与 `manifestDigest` |
+| POST | `/admin/model-library/releases/import/package` | 管理 | ZIP 字节流（`application/octet-stream`） | `ModelReleasePackageUploadResponse`（服务端解包校验并暂存全部资产） |
 | POST | `/admin/model-library/releases/import/preview` | 管理 | `ReleaseImportRequest { manifest }` | `ReleasePlanView`（0 写） |
 | POST | `/admin/model-library/releases/import/apply` | 管理 + 幂等 | `{manifest, planDigest}` | `{applied, manifestDigest}` |
 | POST | `/admin/model-library/profile/preflight` | 管理 | `{targetProfile}` | `ProfilePlanView`（0 写） |

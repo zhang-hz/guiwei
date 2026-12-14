@@ -23,6 +23,8 @@
  */
 import { createHash } from 'node:crypto';
 
+import { readReleasePackage } from '@guiwei/shared';
+
 import type {
   ModelReleaseApplyResponse,
   ModelReleaseAsset,
@@ -425,6 +427,49 @@ export class ModelLibraryReleaseService {
    * @returns 暂存摘要、大小与媒体类型。
    * @throws {@link import('./errors.js').ModelLibraryError} 摘要不一致 422。
    */
+  /**
+   * 整包上传：解析发行物 ZIP、暂存全部资产并返回清单（不写模型/目录）。
+   *
+   * @param context 命令上下文（管理员快照）。
+   * @param input.bytes 发行物 ZIP 原始字节。
+   * @returns 发行物清单、摘要与已暂存资产数。
+   * @throws {@link import('./errors.js').ModelLibraryError} 包非法 422；资产摘要不符 422。
+   */
+  public async uploadPackage(
+    context: CommandContext,
+    input: { readonly bytes: Buffer },
+  ): Promise<{
+    readonly manifest: ModelReleaseManifest;
+    readonly manifestDigest: string;
+    readonly stagedAssets: number;
+  }> {
+    assertCanManageEnvironment(context.actor);
+    let pkg;
+    try {
+      pkg = await readReleasePackage(input.bytes);
+    } catch (error) {
+      throw releaseInvalid(
+        `发行物包校验失败：${error instanceof Error ? error.message : '包内容不合法'}`,
+      );
+    }
+    for (const asset of pkg.manifest.assets) {
+      const bytes = pkg.assets.get(asset.digest);
+      if (bytes === undefined) {
+        throw releaseInvalid(`发行物缺少资产 ${asset.digest}`);
+      }
+      await this.stageAsset(context, {
+        sha256Hex: asset.digest.slice('sha256:'.length),
+        bytes: Buffer.from(bytes),
+        mime: asset.mime,
+      });
+    }
+    return {
+      manifest: pkg.manifest,
+      manifestDigest: pkg.manifest.manifestDigest,
+      stagedAssets: pkg.manifest.assets.length,
+    };
+  }
+
   public async stageAsset(
     context: CommandContext,
     input: { readonly sha256Hex: string; readonly bytes: Buffer; readonly mime: string },

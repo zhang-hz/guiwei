@@ -6,7 +6,7 @@
 
 | 页面 | 路由 | 规格 | 已覆盖区块 |
 |---|---|---|---|
-| 首页 | `/` | [home.md](./home.md) | 通知入口/面板、待归位任务入口、任务胶囊、内容流 |
+| 首页 | `/` | [home.md](./home.md) | 通知入口/面板、待归位任务入口、内容流 |
 | 家庭 | `/family` | [family.md](./family.md) | 身份卡内「空间」摘要、成员卡头分组、三块 IA |
 | 家庭设置 | `/family/settings` | [family-settings.md](./family-settings.md) | 五栏目、提醒默认父子依赖、保存/只读/冲突 |
 | 模型库 | `/models` | [models.md](./models.md) | 系统/家庭同构目录、生产工作台、revision 预览、预览确认与发布、角色可见性、空态与反馈、模型简介与 AI 新建匹配 |

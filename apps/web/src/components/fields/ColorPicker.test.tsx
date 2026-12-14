@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { ColorPicker } from "./ColorPicker";
@@ -34,5 +34,24 @@ describe("共享 ColorPicker", () => {
     );
     expect(html).not.toContain('type="text"');
     expect(html).toContain('type="color"');
+  });
+
+  it("当前值为规范常用色时显示中文色名", () => {
+    const html = renderToStaticMarkup(
+      <ColorPicker value="#2B2B2B" presets={PRESETS} onChange={() => undefined} testId="picker" />,
+    );
+    expect(html).toContain("黑色");
+  });
+
+  it("不在色表内的命名预设仍使用预设自带名称", () => {
+    const html = renderToStaticMarkup(
+      <ColorPicker
+        value="#ABCDEF"
+        presets={[{ value: "#ABCDEF", label: "自定义蓝" }]}
+        onChange={() => undefined}
+        testId="picker"
+      />,
+    );
+    expect(html).toContain("自定义蓝");
   });
 });

@@ -93,6 +93,21 @@ class ValidateFlagsStaticTests(unittest.TestCase):
                     f"{command}: 需要值的参数 {sorted(valued_tokens)} 不在允许集合 {sorted(allowed_tokens)}",
                 )
 
+    def test_bootstrap_whitelist(self) -> None:
+        """bootstrap：--check 与 --pre-deploy 都是布尔参数（互斥由脚本体在运行期拒绝）。"""
+        allowed, valued = self.calls["bootstrap"]
+        self.assertEqual({"--check", "--pre-deploy"}, set(allowed.split()))
+        self.assertEqual("", valued)
+
+    def test_deploy_whitelist_includes_initial(self) -> None:
+        """deploy：--initial 是布尔参数，与 fresh 参数共用同一白名单入口。"""
+        allowed, valued = self.calls["deploy"]
+        self.assertIn("--initial", allowed.split())
+        self.assertNotIn("--initial", valued.split())
+        for flag in ("--release", "--fresh-db", "--backup-id", "--confirm-fresh-db", "--fetch", "--mirror"):
+            with self.subTest(flag=flag):
+                self.assertIn(flag, allowed.split())
+
     def test_db_repair_whitelist(self) -> None:
         """db-repair：--target 需要值；--dry-run/--apply/--yes/--json 为布尔参数。"""
         allowed, valued = self.calls["db-repair"]

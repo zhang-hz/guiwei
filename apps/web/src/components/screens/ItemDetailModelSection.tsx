@@ -14,8 +14,10 @@
  * 关键不变量：
  * - 摘要区不出现滑杆、色板、保存按钮；编辑入口只有「模型管理」；
  * - 未绑定时只展示服务端状态说明，不推荐、不自动绑定；
- * - 颜色色块只呈现服务端已保存的主色，标识色值文本便于读屏与核对。
+ * - 颜色行展示规范中文色名与色块，不直接裸露 hex；历史颜色名同样归一后展示。
  */
+import { itemColorLabel, normalizeItemColor } from "@guiwei/shared";
+
 import { CardSection, SettingsRow } from "../layout";
 import { Button } from "../ui";
 
@@ -38,7 +40,7 @@ export interface ItemDetailModelStatus {
 export interface ItemDetailModelFacts {
   /** 来源文案：系统模型 / 家庭模型 / 推荐候选 / 默认盒。 */
   source: string;
-  /** 主色十六进制值。 */
+  /** 主色值（规范 hex 或历史颜色名；展示层归一为中文名与色块）。 */
   color: string;
   /** 大小百分比（60–170）。 */
   scalePercent: number;
@@ -65,6 +67,8 @@ export function ItemDetailModelSection({
   facts,
   onManage,
 }: ItemDetailModelSectionProps) {
+  const colorLabel = itemColorLabel(facts.color);
+  const colorSwatch = normalizeItemColor(facts.color);
   return (
     <CardSection
       title="模型"
@@ -109,12 +113,14 @@ export function ItemDetailModelSection({
             testId="item-model-summary-color"
             value={
               <span className="model-summary__color">
-                <span
-                  className={styles.summarySwatch}
-                  style={{ background: facts.color }}
-                  aria-hidden="true"
-                />
-                {facts.color.toUpperCase()}
+                {colorSwatch === null ? null : (
+                  <span
+                    className={styles.summarySwatch}
+                    style={{ background: colorSwatch }}
+                    aria-hidden="true"
+                  />
+                )}
+                {colorLabel}
               </span>
             }
           />

@@ -573,6 +573,12 @@
   min-width: 0;
 }
 
+/* 工具栏搜索框占满剩余宽度；提交动作在框内，行尾不再放独立搜索按钮。 */
+.toolbar__row > .search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* ---- Sheet 底部槽位：与 .sheet 的安全区只消费一次 ----
  * 玻璃/材质层内部不得出现实色背景块：默认即透明，只保留 1px separator。
  * `footerVariant="default"` 与 `"flush"` 视觉上合并（透明 + 分隔线）；

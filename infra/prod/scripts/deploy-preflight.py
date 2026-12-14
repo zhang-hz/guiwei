@@ -69,6 +69,7 @@ CONTROL_PLANE_TEMPLATES = {
     'prod-vps.env.example',
     'backup-oss.env.example',
     'ossutilconfig.example',
+    'ops-env-values.sh.example',
 }
 MAX_CONTROL_PLANE_FILE = 4 * 1024 * 1024
 MAX_CONTROL_PLANE_TOTAL = 64 * 1024 * 1024

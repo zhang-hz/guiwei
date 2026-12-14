@@ -2,7 +2,9 @@
 # 宿主初始化/修复（幂等、加性）：目录、环境标识、ops 入口、控制面权限、操作队列与 systemd 单元。
 #
 # 职责：把目标环境（dev / production）的固定目录、身份标识、入口链接与单元安装到
-# 本机预期状态；`--check` 只校验不修改。不生成、不修改、不打印任何 secrets 内容。
+# 本机预期状态；`--check` 只校验不修改；`--pre-deploy` 只做初始化、不要求运行面就绪
+# （production 缺少 deploy.env 与必需 secrets 文件降为 WARN，末尾跳过 doctor）。
+# 不生成、不修改、不打印任何 secrets 内容。
 #
 # 边界：不启动/重建应用容器、不改数据库、不切站点指针、不删除卷或证书；不安装
 # 未经本脚本声明的单元；不按主机名猜测环境（环境身份由 `_lib.sh`/`_env.sh` 决定）。
@@ -16,10 +18,15 @@
 # - dev 在 OSS 备份链路未启用时安装备份/校验单元但保持禁用；production 启用全部 timer；
 # - systemd 单元引用的 API 组 gid 必须在单元启用前可在宿主 NSS 解析：缺失时按固定组名
 #   `guiwei-api` 创建（--check 只报失败与修复步骤），不依赖手工加组；
-# - 审计与运行历史在 doctor 结束后写入，记录最终结果；不把安装成功当成命令成功；
+# - apply（除 `--check`）在解析参数后、任何写操作前调用
+#   `ops_env_require_production_identity`：production 必须由宿主 values 文件提供身份；
+# - `--pre-deploy` 与 `--check` 互斥；它只把 production 缺少 deploy.env 与必需 secrets
+#   文件降为 WARN，目录、环境标识、权限、入口、单元与队列仍为 FAIL；
+# - 审计与运行历史在 doctor 结束后写入，记录最终结果；`--pre-deploy` 跳过 doctor 时
+#   `doctorResult=skipped`，命令 result 仍由 FAIL 决定；不把安装成功当成命令成功；
 # - 任何失败都保留现场并以非零退出，不静默降级。
 #
-# 用法：ops [--env dev|production] bootstrap [--check]
+# 用法：ops [--env dev|production] bootstrap [--check] [--pre-deploy]
 set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=_lib.sh
@@ -27,12 +34,26 @@ source "$SCRIPT_DIR/_lib.sh"
 needs_root
 
 CHECK_ONLY=0
-case "${1:-}" in
-  --check) CHECK_ONLY=1 ;;
-  '') : ;;
-  *) die_usage "bootstrap 未知参数：$1（仅支持 --check）" ;;
-esac
-[ "$#" -le 1 ] || die_usage "bootstrap 只接受一个 --check 参数"
+PRE_DEPLOY=0
+for arg in "$@"; do
+  case "$arg" in
+    --check)
+      [ "$CHECK_ONLY" -eq 0 ] || die_usage "bootstrap 的 --check 重复给出"
+      CHECK_ONLY=1
+      ;;
+    --pre-deploy)
+      [ "$PRE_DEPLOY" -eq 0 ] || die_usage "bootstrap 的 --pre-deploy 重复给出"
+      PRE_DEPLOY=1
+      ;;
+    '') : ;;
+    *) die_usage "bootstrap 未知参数：$arg（仅支持 --check / --pre-deploy）" ;;
+  esac
+done
+if [ "$CHECK_ONLY" -eq 1 ] && [ "$PRE_DEPLOY" -eq 1 ]; then
+  die_usage "bootstrap 的 --check 与 --pre-deploy 不能同时使用"
+fi
+# 生产写命令守卫：必须在创建目录与任何文件之前执行；--check 保持只读语义不调用。
+[ "$CHECK_ONLY" -eq 1 ] || ops_env_require_production_identity
 
 OPS_LINK="/usr/local/bin/ops"
 UNIT_DIR="/etc/systemd/system"
@@ -41,6 +62,7 @@ trap 'ops_lock_release; rm -rf "$TMP"' EXIT
 
 FAIL=0
 FAIL_COUNT=0
+WARN_COUNT=0
 CHANGES=0
 UNIT_CHANGED=0
 LOCK_MARKED=0
@@ -55,6 +77,7 @@ changed() {
 }
 noop() { step "保持  $*"; }
 fail() { FAIL=1; FAIL_COUNT=$((FAIL_COUNT + 1)); printf '%s [bootstrap] FAIL  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+warn() { WARN_COUNT=$((WARN_COUNT + 1)); printf '%s [bootstrap] WARN  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
 
 # 创建目录并设置模式；已存在且模式正确时不写元数据。
 ensure_dir() {
@@ -162,6 +185,7 @@ ensure_identity() {
 }
 
 # 生成 deploy.env（非密钥配置）。仅 dev 在缺失时自动生成；production 必须由人工提供。
+# `--pre-deploy` 下 production 缺失降为 WARN：该模式下只做初始化，部署前再补齐。
 ensure_deploy_env() {
   if [ -f "$ENV_FILE" ]; then
     ensure_mode "$ENV_FILE" "$OPS_DEPLOY_ENV_MODE" "deploy.env"
@@ -173,6 +197,10 @@ ensure_deploy_env() {
     return
   fi
   if [ "$OPS_ENV_NAME" != "dev" ]; then
+    if [ "$PRE_DEPLOY" -eq 1 ]; then
+      warn "缺少 deploy.env：$ENV_FILE（--pre-deploy 不阻断，部署前必须由人工提供）"
+      return
+    fi
     fail "缺少 deploy.env：$ENV_FILE（production 不自动生成，需人工提供）"
     return
   fi
@@ -379,9 +407,15 @@ ensure_ops_link
 # ---------------------------------------------------------------------------
 ensure_dir "$SECRETS_DIR" 700 "root:root"
 missing_secret=0
+warned_secret=0
 while IFS= read -r secret; do
   [ -n "$secret" ] || continue
   if [ ! -f "$SECRETS_DIR/$secret" ]; then
+    if [ "$PRE_DEPLOY" -eq 1 ] && [ "$OPS_ENV_NAME" != "dev" ]; then
+      warn "缺少必需文件：$SECRETS_DIR/$secret（--pre-deploy 不阻断，部署前必须提供）"
+      warned_secret=1
+      continue
+    fi
     fail "缺少必需文件：$SECRETS_DIR/$secret"
     missing_secret=1
     continue
@@ -389,7 +423,9 @@ while IFS= read -r secret; do
   ensure_mode "$SECRETS_DIR/$secret" 600 "secrets/$secret"
   ensure_owner "$SECRETS_DIR/$secret" "secrets/$secret" "root:root"
 done < <(ops_required_secret_files)
-[ "$missing_secret" -eq 0 ] && step "必需 secrets 文件就位（未读取内容）"
+if [ "$missing_secret" -eq 0 ] && [ "$warned_secret" -eq 0 ]; then
+  step "必需 secrets 文件就位（未读取内容）"
+fi
 
 # api 容器内的 node 用户需要写 requests 目录、读 results；用容器实际 uid 设置属主。
 API_UID=""
@@ -505,30 +541,38 @@ if [ "$CHECK_ONLY" -eq 0 ]; then
     chmod 700 "$RUN_DIR"
   fi
   # 自检是只读的；释放变更锁后再运行，避免 doctor 把 bootstrap 自己的锁报成占用。
+  # `--pre-deploy` 只做初始化：运行面尚未部署，doctor 必然报告运行面缺失，因此跳过。
   ops_lock_release
-  step "运行 ops doctor"
-  DOCTOR_RESULT=succeeded
-  if bash "$SCRIPT_DIR/ops-doctor.sh"; then
-    step "doctor 通过"
+  if [ "$PRE_DEPLOY" -eq 1 ]; then
+    DOCTOR_RESULT=skipped
+    step "预部署模式：跳过 ops doctor（运行面尚未部署，预期未就绪）"
   else
-    fail "ops doctor 存在失败项（见上方输出）"
-    DOCTOR_RESULT=failed
+    step "运行 ops doctor"
+    DOCTOR_RESULT=succeeded
+    if bash "$SCRIPT_DIR/ops-doctor.sh"; then
+      step "doctor 通过"
+    else
+      fail "ops doctor 存在失败项（见上方输出）"
+      DOCTOR_RESULT=failed
+    fi
   fi
-  # bootstrap 自身的失败项同样决定审计结果；doctor 通过不代表命令成功。
-  [ "$FAIL" -eq 0 ] || DOCTOR_RESULT=failed
+  # 命令结果只由 FAIL 决定；doctorResult 单独表示自检是否通过或按模式跳过。
+  RESULT=succeeded
+  [ "$FAIL" -eq 0 ] || RESULT=failed
   # 审计与运行历史只在 doctor 结束后写入，记录最终结果而不是“安装成功”的中间态。
   if [ -n "$RUN_DIR" ]; then
-    python3 - "$RUN_DIR/summary.json" "$OPS_ENV_NAME" "$CHANGES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$DOCTOR_RESULT" <<'PY'
+    python3 - "$RUN_DIR/summary.json" "$OPS_ENV_NAME" "$CHANGES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RESULT" "$DOCTOR_RESULT" "$PRE_DEPLOY" "$WARN_COUNT" <<'PY'
 import json, os, sys
-path, environment, changes, at, result = sys.argv[1:6]
+path, environment, changes, at, result, doctor_result, pre_deploy, warnings = sys.argv[1:9]
 payload = {'schemaVersion': 1, 'command': 'bootstrap', 'environment': environment,
-           'at': at, 'changes': int(changes), 'doctorResult': result, 'result': result}
+           'at': at, 'changes': int(changes), 'doctorResult': doctor_result,
+           'result': result, 'preDeploy': pre_deploy == '1', 'warnings': int(warnings)}
 with open(path, 'w', encoding='utf-8') as handle:
     json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
     handle.write('\n')
 os.chmod(path, 0o600)
 PY
-    ops_audit_append bootstrap "$DOCTOR_RESULT" "changes=$CHANGES doctor=$DOCTOR_RESULT" "$OPS_ENV_NAME"
+    ops_audit_append bootstrap "$RESULT" "changes=$CHANGES doctor=$DOCTOR_RESULT warnings=$WARN_COUNT preDeploy=$PRE_DEPLOY" "$OPS_ENV_NAME"
     step "运行证据：$RUN_DIR"
   fi
   if [ "$FAIL" -eq 0 ]; then

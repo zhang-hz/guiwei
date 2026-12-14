@@ -1,21 +1,22 @@
 /**
- * 生成入口表单 `/import`：参考照片上传 + 目标名称 + 生成要求。
+ * 模型生成表单：参考照片 + 模型名称 + 可选生成要求 → 一次提交完成模型、生成与运行启动。
  *
- * 职责：收集生成所需的最小输入（参考照片 ≤4 张、名称、文字要求），把上传完成的 `fileId`
- * 交给页面编排「创建家庭草稿 → 创建 target → 启动 run」；上传进度/失败就地展示，不影响已
- * 完成的其他照片。
+ * 职责：收集生成所需的最小输入（参考照片 ≤4 张、名称必填、文字要求可选），把上传完成的
+ * `fileId` 与名称/要求交给页面编排；上传进度/失败就地展示，不影响已完成的其他照片。
  *
- * 边界：不创建模型/target、不启动 run（页面编排）；不实现 Run 处理与确认发布（进入模型库）；
- * 参考照片只用于内容链生产，不提供 GLB/扫描等外部网格入口。
+ * 边界：不创建模型、不创建生成目标、不启动运行（页面经 `useStartGeneration` 编排）；
+ * 不实现运行面板与确认发布（在模型库）；参考照片只用于内容链生产，不提供 GLB/扫描等外部网格入口。
  *
  * 依赖方向：`features/model-library/reference-upload`（上传编排）、`data/index`、共享原语；
  * 禁止依赖页面。
  *
  * 关键不变量：
- * - 上传中或没有文字要求时不能提交；照片失败只影响该张；
+ * - 名称必填；生成要求可留空，编排层以模型名称兜底为 `instruction`；
+ * - 上传中或提交中不能提交；照片失败只影响该张；
  * - 提交失败保留表单与已上传参考照片。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ModelLibraryScope } from "@guiwei/shared";
 
 import { Input, Textarea } from "../../../components/fields";
 import { FormField } from "../../../components/layout";
@@ -60,28 +61,45 @@ const STATUS_LABELS: Partial<Record<UploadStatus, string>> = {
 /** 参考照片上限（与内容链 target spec 一致）。 */
 const MAX_REFERENCE_PHOTOS = 4;
 
-/** 生成入口表单属性。 */
-export interface ImportModelFormProps {
-  /** 提交中（页面正在创建模型/target/run）。 */
+/** 生成表单提交值。 */
+export interface ModelGenerationInput {
+  /** 模型名称（必填；也作为生成要求留空时的兜底 instruction）。 */
+  readonly name: string;
+  /** 生成要求；空串表示留空，由编排层用名称兜底。 */
+  readonly instruction: string;
+  /** 已上传参考照片的 fileId（≤4）。 */
+  readonly referenceFileIds: string[];
+}
+
+/** 生成表单属性。 */
+export interface ModelGenerationFormProps {
+  /** 作用域：客户端为家庭，管理台为系统；只影响提交给服务端的 `scope`。 */
+  readonly scope: ModelLibraryScope;
+  /** 提交中（页面正在创建模型/生成目标/启动运行）。 */
   readonly pending: boolean;
   /** 页面级提交失败原因。 */
   readonly error: string | null;
-  /** 提交：名称、要求与已上传参考照片 id。 */
-  readonly onSubmit: (input: {
-    name: string;
-    instruction: string;
-    referenceFileIds: string[];
-  }) => void;
-  /** 取消（返回上一页）。 */
+  /** 提交：名称、生成要求与已上传参考照片 id。 */
+  readonly onSubmit: (input: ModelGenerationInput) => void;
+  /** 取消（关闭生成表单）。 */
   readonly onCancel: () => void;
+  /** 只建草稿：关闭生成表单并打开新建草稿表单；不提供时不渲染该次级动作。 */
+  readonly onDraft?: (() => void) | undefined;
 }
 
 /**
- * 生成入口表单。
+ * 模型生成表单。
  *
- * @param props 见 {@link ImportModelFormProps}。
+ * @param props 见 {@link ModelGenerationFormProps}。
  */
-export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportModelFormProps) {
+export function ModelGenerationForm({
+  scope,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+  onDraft,
+}: ModelGenerationFormProps) {
   const dataSource = useDataSource();
   const uploader = useMemo(
     () => createReferenceUploader(dataSource.media, dataSource.media.devContentWriter ?? createXhrContentWriter()),
@@ -97,7 +115,7 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
     .filter((item) => item.status === "done" && item.fileId !== undefined)
     .map((item) => item.fileId as string);
   const uploading = items.some((item) => UPLOADING_STATUSES.has(item.status));
-  const canSubmit = name.trim().length > 0 && instruction.trim().length > 0 && !uploading && !pending;
+  const canSubmit = name.trim().length > 0 && !uploading && !pending;
 
   /** 选择文件：本地预检按单张失败展示，不整体失败。 */
   const selectFiles = (files: FileList | null) => {
@@ -142,7 +160,7 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  /** 提交时清空上一轮页面错误。 */
+  /** 输入变化时清空上一轮页面错误。 */
   useEffect(() => {
     setLocalError(null);
   }, [name, instruction]);
@@ -155,17 +173,21 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
         if (!canSubmit) return;
         onSubmit({ name: name.trim(), instruction: instruction.trim(), referenceFileIds: fileIds });
       }}
-      data-testid="import-model-form"
+      data-testid="model-generation-form"
+      data-scope={scope}
     >
       <p className={styles.formHint}>
-        提交后会在家庭作用域创建草稿模型、创建 target 并启动生成，随后进入模型库 Run 面板；
-        确认与发布留在模型库，不在本页完成。
+        提交后创建模型并启动生成，随后进入运行面板；确认与发布在模型库完成。
       </p>
-      <FormField label="参考照片" htmlFor="import-reference-input" hint="≤4 张；可选，用于内容链理解目标">
+      <FormField
+        label="参考照片"
+        htmlFor="model-generation-reference-input"
+        hint="≤4 张；可选，用于内容链理解目标"
+      >
         <div className={styles.formRow}>
           <input
             ref={inputRef}
-            id="import-reference-input"
+            id="model-generation-reference-input"
             className="field"
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -174,7 +196,7 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
             onChange={(event) => selectFiles(event.target.files)}
           />
           {items.length > 0 && (
-            <ul className={styles.statusList} data-testid="import-reference-list">
+            <ul className={styles.statusList} data-testid="model-generation-reference-list">
               {items.map((item) => (
                 <li key={item.localId} className={styles.statusItem}>
                   <span className="u-clamp-1" title={item.fileName}>
@@ -203,7 +225,7 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
         disabled={pending}
         placeholder="例如：露营折叠桌"
         autoComplete="off"
-        testId="import-model-name"
+        testId="model-generation-name"
       />
       <Textarea
         label="生成要求"
@@ -212,12 +234,12 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
         rows={3}
         maxLength={2000}
         disabled={pending}
-        hint="描述用途、形状、材质与颜色倾向；≤2000 字符"
+        hint="可选；留空时按模型名称生成"
         placeholder="例如：原木色折叠桌，桌面圆角，带提手"
-        testId="import-model-instruction"
+        testId="model-generation-instruction"
       />
       {(localError || error) && (
-        <p className={styles.noticeBody} role="alert" data-testid="import-form-error">
+        <p className={styles.noticeBody} role="alert" data-testid="model-generation-error">
           {localError ?? error}
         </p>
       )}
@@ -225,6 +247,11 @@ export function ImportModelForm({ pending, error, onSubmit, onCancel }: ImportMo
         <Button type="submit" variant="primary" size="sm" loading={pending} disabled={!canSubmit}>
           开始生成
         </Button>
+        {onDraft && (
+          <Button variant="ghost" size="sm" disabled={pending} onClick={onDraft}>
+            只建草稿
+          </Button>
+        )}
         <Button variant="ghost" size="sm" disabled={pending} onClick={onCancel}>
           取消
         </Button>

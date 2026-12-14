@@ -24,6 +24,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import type { ItemDTO, ItemHistoryEvent, ModelOverrides } from "@guiwei/shared";
+import { normalizeItemColor } from "@guiwei/shared";
 
 import { usePlatformNavigate } from "../../platform/usePlatformNavigate";
 import type { Item } from "../../data/model";
@@ -51,7 +52,7 @@ const FALLBACK_MODEL_COLOR = MODEL_OVERRIDE_COLORS[0] ?? "#7D8F72";
 export interface ModelSummaryFacts {
   /** 来源文案：系统模型 / 家庭模型 / 推荐候选 / 默认盒。 */
   source: string;
-  /** 颜色十六进制值；无覆盖时回落到物品颜色，保证 3D 预览与摘要一致。 */
+  /** 颜色值；已知色名归一为 hex，未知值原样保留供展示层回退。 */
   color: string;
   /** 大小百分比。 */
   scalePercent: number;
@@ -193,7 +194,11 @@ export function useItemModel({
     source: model
       ? `${model.modelName ?? "绑定模型"}${model.scope === "family" ? " · 家庭模型" : model.scope === "system" ? " · 系统模型" : ""}`
       : "默认盒",
-    color: overrideView.primaryColor ?? item?.color ?? FALLBACK_MODEL_COLOR,
+    color:
+      normalizeItemColor(overrideView.primaryColor) ??
+      overrideView.primaryColor ??
+      normalizeItemColor(item?.color) ??
+      (item?.color?.trim() || FALLBACK_MODEL_COLOR),
     scalePercent: overrideView.scalePercent,
     rotationY: overrideView.rotationY,
   };

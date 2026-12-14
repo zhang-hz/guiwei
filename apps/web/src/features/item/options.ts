@@ -1,4 +1,17 @@
-/** 商品分类、颜色、标签的唯一选项来源，手机添加表单与 PC 编辑器共用。 */
+/**
+ * 商品分类、颜色、标签与单位的唯一选项来源，手机添加表单与 PC 编辑器共用。
+ *
+ * 颜色列表从共享规范色表派生：取色器只消费 curated 8 色（顺序与既有设计色板一致），
+ * 其余常用色只用于颜色名归一与中文展示，不扩展取色器预设。
+ *
+ * 边界：只提供选项与展示名，不负责颜色归一/校验（由 `@guiwei/shared` 的 item-color 负责）。
+ *
+ * 依赖方向：features/item → `@guiwei/shared`；不依赖页面或组件。
+ *
+ * 关键不变量：取色器预设集合恰好为 curated 8 色，顺序、label 与大小写 hex 保持设计色板契约。
+ */
+import { ITEM_COLOR_TABLE } from "@guiwei/shared";
+
 export const ITEM_CATEGORIES = [
   "厨房",
   "衣物",
@@ -11,16 +24,10 @@ export const ITEM_CATEGORIES = [
   "鞋包",
 ];
 
-export const ITEM_COLORS = [
-  "#7D8F72",
-  "#C9805C",
-  "#D2A24C",
-  "#6F8199",
-  "#9786A8",
-  "#C08479",
-  "#EFE8DA",
-  "#5C6068",
-];
+/** 取色器色值列表（curated 8 色，大写 hex，顺序与设计色板一致）。 */
+export const ITEM_COLORS: string[] = ITEM_COLOR_TABLE.filter((entry) => entry.curated).map(
+  (entry) => entry.hex,
+);
 
 /**
  * 命名颜色预设（与 {@link ITEM_COLORS} 同值同序）。
@@ -28,16 +35,9 @@ export const ITEM_COLORS = [
  * 颜色是单值字符串契约，色板只负责把值展示成可读名称；名称是展示层语义，
  * 不参与提交（提交仍是 hex），因此改名不影响已有数据。
  */
-export const ITEM_COLOR_PRESETS: { value: string; label: string }[] = [
-  { value: "#7D8F72", label: "鼠尾草" },
-  { value: "#C9805C", label: "陶土" },
-  { value: "#D2A24C", label: "赭黄" },
-  { value: "#6F8199", label: "雾蓝" },
-  { value: "#9786A8", label: "紫藤" },
-  { value: "#C08479", label: "豆沙" },
-  { value: "#EFE8DA", label: "暖白" },
-  { value: "#5C6068", label: "炭灰" },
-];
+export const ITEM_COLOR_PRESETS: { value: string; label: string }[] = ITEM_COLOR_TABLE.filter(
+  (entry) => entry.curated,
+).map((entry) => ({ value: entry.hex, label: entry.label }));
 
 /**
  * 常用计量单位：给自由文本单位提供可选项，减少「瓶装/瓶」这类同义漂移。

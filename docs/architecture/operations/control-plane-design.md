@@ -126,14 +126,14 @@
 | OSS 备份 | 未启用；测试链路使用隔离归档 | 启用，唯一权威存储 |
 | CDN | 未启用；只读动作走 local-simulation | 启用；分发 `/assets/**` 与公开媒体/模型资产能力 URL |
 
-仓库内固定表只保存上表的占位默认；真实身份由宿主环境文件提供，默认路径 `/etc/guiwei/ops-env-values.sh`，可由 `GUIWEI_OPS_ENV_VALUES` 覆盖。宿主文件在 `ops_env_set_values` 之前加载；加载阶段清除调用方注入的 `OPS_ENV_*` 身份变量，身份值不得通过环境变量覆盖。宿主文件缺失时使用占位默认，只允许本地/测试操作；部署、回滚、备份与恢复不得在占位身份上执行。
+仓库内固定表只保存上表的占位默认；真实身份由宿主环境文件提供，默认路径 `/etc/example/ops-env-values.sh`，可由 `GUIWEI_OPS_ENV_VALUES` 覆盖。宿主文件在 `ops_env_set_values` 之前加载；加载阶段清除调用方注入的 `OPS_ENV_*` 身份变量，身份值不得通过环境变量覆盖。宿主文件缺失时使用占位默认，只允许本地/测试操作；部署、回滚、备份与恢复不得在占位身份上执行。
 
-选择顺序固定为：显式 `--env` > `OPS_ENV` 环境变量 > 本机标识 `/etc/guiwei/ops-env`。三者同时给出且不一致、或全部缺失时拒绝执行；未知环境名按参数错误处理。`--env` 只允许 `dev` 与 `production`，不能借此覆盖主机、路径、域名或项目。首次初始化尚无标识文件时必须显式给出 `--env`；bootstrap 安装标识后，systemd 单元与日常命令使用同一标识。
+选择顺序固定为：显式 `--env` > `OPS_ENV` 环境变量 > 本机标识 `/etc/example/ops-env`。三者同时给出且不一致、或全部缺失时拒绝执行；未知环境名按参数错误处理。`--env` 只允许 `dev` 与 `production`，不能借此覆盖主机、路径、域名或项目。首次初始化尚无标识文件时必须显式给出 `--env`；bootstrap 安装标识后，systemd 单元与日常命令使用同一标识。
 
 fail-closed 校验分两层：
 
 1. **配置自洽**：根目录下的 `app`、`site`、`ops`、`secrets`、`deploy.env` 必须与根目录成组；Compose 项目必须等于根目录名；入口 URL 的 host 必须等于域名；CDN 配置必须属于该环境；`deploy.env` 中出现的 Compose 项目、站点域名与站点/文档/secrets/媒体/数据库/ops 路径键必须与所选环境一致。入口 TLS 与宿主 Caddy 不属于控制面配置，不参与环境自洽校验。
-2. **本机标识**：`/etc/guiwei/ops-env` 与 `$ROOT/.guiwei-environment` 的内容必须与所选环境一致；任一不一致立即停止，不继续执行。
+2. **本机标识**：`/etc/example/ops-env` 与 `$ROOT/.guiwei-environment` 的内容必须与所选环境一致；任一不一致立即停止，不继续执行。
 
 环境摘要只输出环境名、主机、域名、项目、路径与能力开关，不输出任何 secrets 内容。控制面脚本不接受 `GUIWEI_PROD_ROOT`、`GUIWEI_PROD_PROJECT`、`GUIWEI_PROD_URL`、`GUIWEI_PROD_DOMAIN`、`GUIWEI_SITE_DIR`、`GUIWEI_SECRETS_DIR` 等外部路径/项目覆盖；Compose 路径变量由控制面按所选环境导出。
 
@@ -179,7 +179,7 @@ systemd 只运行控制面提供的固定单元；应用发布不能注册单元
 
 控制面版本化来源是 release bundle 中的 `control-plane-<release-id>.tar.gz`：归档包含宿主 `ops` 脚本、systemd 单元模板、compose、非密钥 env 模板与对账/补码 SQL（`scripts/db/reconcile/*.sql` → `app/infra/prod/sql/reconcile/`，`scripts/db/repair/*.sql` → `app/infra/prod/sql/repair/`），不含生产反向代理配置、入口证书或宿主站点定义。清单记录每个文件的安装路径、种类、权限、大小与 SHA-256，以及控制面契约 `revision` 与能力标记；安装路径只允许 `app/infra/prod/` 下的约定目录与 `/etc/systemd/system` 单元。
 
-安装器按清单原子替换文件、校正属主/权限，按 bootstrap 同组占位符渲染单元并写入 `/etc/systemd/system`，按需 `daemon-reload`、对新安装的 timer 单元执行 `enable --now`（已存在单元的启用状态继续由 `bootstrap` 核对）并重启控制代理；成功后原子写 `ops/control-plane-state.json`（release/commit/revision/能力/摘要），作为部署与整包回滚判断版本兼容性的唯一事实。
+安装器按清单原子替换文件、校正属主/权限，按 bootstrap 同组占位符渲染单元并写入 `/etc/systemd/system`，按需 `daemon-reload`、对新安装的 timer 单元执行 `enable --now`（已存在单元的启用状态继续由 `bootstrap` 核对）并重启控制代理；成功后原子写 `ops/control-plane-state.json`（release/commit/revision/能力/摘要），作为部署与整包回滚判断版本兼容性的唯一事实。安装器默认 `--environment production`，dev 必须显式 `--environment dev`；省略 `--unit-prefix` 时从宿主 `/etc/example/ops-env-values.sh` 的 `OPS_ENV_UNIT_PREFIX` 读取（不执行 values 文件、不展开变量；`GUIWEI_OPS_ENV_VALUES` 可覆盖路径），显式参数优先，production 读不到即拒绝，dev 读不到回退 `guiwei`；values 文件必须在安装器之前就位，未提供该键时才需显式传 `--unit-prefix`。
 
 当前控制面契约 `revision=5`，能力集合为 `control-plane-installed-state`、`rollback-control-plane-guard`、`bundle-release-fetch`、`bundle-db-sql` 与 `bundle-data-repair`；revision 4 的入口配置能力 `bundle-caddyfile` 不在该集合内。版本兼容规则：
 
@@ -189,7 +189,7 @@ systemd 只运行控制面提供的固定单元；应用发布不能注册单元
 
 安装态 SQL 以固定清单校验：13 个 reconcile（01–06 + 07a–07g）与 3 个 repair 必须齐全且无多余文件，缺任一即 FAIL（fail-closed）；清单实现与发布侧 SQL 打包白名单同口径。**受管文件剪枝**：已安装状态 `schemaVersion 2` 记录受管文件安装路径；升级时把「上一版记录存在、当前清单已移除」的文件先备份后删除（`--restore-dir` 可还原）。revision 4 状态记录的旧入口反向代理配置（旧安装路径位于 `app/infra/` 子树）在首次安装 revision 5 时按该机制备份并剪枝删除，避免旧入口配置残留；其安装路径只作为旧受管文件识别，不属于当前归档。旧 `schemaVersion 1` 状态无文件清单时只升级不剪枝，下一次升级起可剪枝。
 
-安装失败从安装前备份恢复文件、单元与版本记录；回滚到包含控制面归档的 release 时才同步恢复该 release 的控制面，默认应用/站点回滚保持当前控制面。同一 release 二次部署的文件级变更与版本记录为零。全新主机或首次接入新控制面契约时，先用归档内安装器做一次最小引导，再执行 `ops bootstrap` 与 `ops deploy`。
+安装失败从安装前备份恢复文件、单元与版本记录；回滚到包含控制面归档的 release 时才同步恢复该 release 的控制面，默认应用/站点回滚保持当前控制面。同一 release 二次部署的文件级变更与版本记录为零。主机重建/引导或首次接入新控制面契约时，先用归档内安装器做一次最小引导，再执行 `ops bootstrap --pre-deploy`；已有运行面与回滚点的主机随后执行普通 `ops deploy`，空白主机随后执行 `ops deploy --initial`（bundle 含 control-plane 与 seed，首次建立数据库、站点与镜像基线）。initial 失败保留已安装控制面、容器、数据卷与证据，不回退控制面。
 
 `ops bootstrap` 安装或修复目录、权限、入口链接、systemd 单元与队列权限；`--check` 只校验不修改；它不安装控制面文件内容（由部署链负责），也不从源码构建。`bootstrap` 在启用单元前落实 API 组 gid 映射，审计与运行历史在 `doctor` 结束后写入，记录最终结果而不是安装阶段的中间态。`ops doctor` 至少检查：`ops` 链接目标位于控制面实现、控制面目录与单元的 owner/mode、控制面版本记录合法、应用 release 无法写入控制面目录、API 组 gid 映射、secrets 权限、应用容器未挂载 Docker socket、api 只发布宿主回环 `127.0.0.1:3000`、Compose 项目/卷/网络名称、`site/current` 与 `previous` 指向有效版本、无孤儿变更锁、timer 处于激活状态、磁盘水位（df 口径 75/85/88 阈值）与发布产物构成、OSS 凭据可用但不输出值、状态快照 schema 合法且未过期、最近备份满足新鲜度门禁。它不检查宿主 Caddy、80/443 归属、入口证书或公网入口可达性。
 

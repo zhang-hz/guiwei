@@ -20,8 +20,8 @@ function findEndpoint(method: string, path: string) {
 }
 
 describe('域端点注册', () => {
-  it('全部域端点共 240 个且 operationId 唯一（§7.1–§7.17）', () => {
-    expect(DOMAIN_ENDPOINTS).toHaveLength(240);
+  it('全部域端点共 241 个且 operationId 唯一（§7.1–§7.17）', () => {
+    expect(DOMAIN_ENDPOINTS).toHaveLength(241);
     const operationIds = DOMAIN_ENDPOINTS.map((entry) => entry.operationId);
     expect(new Set(operationIds).size).toBe(operationIds.length);
     const keys = DOMAIN_ENDPOINTS.map((entry) => `${entry.method} ${entry.path}`);
@@ -164,6 +164,6 @@ describe('域端点注册', () => {
         }
       }
     }
-    expect(registrations.endpoints).toHaveLength(242);
+    expect(registrations.endpoints).toHaveLength(243);
   });
 });

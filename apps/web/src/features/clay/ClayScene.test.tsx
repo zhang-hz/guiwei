@@ -119,6 +119,7 @@ describe("ClayScene 失败可见", () => {
     harness.mount.mockImplementation(() => {
       throw new Error("WebGL context creation failed");
     });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const onError = vi.fn();
 
     render(<ClayScene ir={IR} onError={onError} />);
@@ -127,7 +128,22 @@ describe("ClayScene 失败可见", () => {
     expect(fallback.textContent).toContain("3D 预览不可用");
     expect(fallback.textContent).toContain("WebGL");
     expect(onError).toHaveBeenCalledTimes(1);
+    // 原始挂载错误保留在控制台，UI 只显示归一后的可读原因。
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[clay] 3D 场景挂载失败：WebGL"));
     expect(screen.queryByTestId("clay-scene")).toBeNull();
+  });
+
+  it("未知异常只显示「3D 内容初始化失败」，不提示不存在的五视图入口", async () => {
+    harness.mount.mockImplementation(() => {
+      throw new Error("unexpected mount failure");
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    render(<ClayScene ir={IR} />);
+
+    const fallback = await screen.findByTestId("clay-scene-error");
+    expect(fallback.textContent).toContain("3D 内容初始化失败");
+    expect(fallback.textContent).not.toContain("五视图");
   });
 
   it("Canvas 渲染异常由边界接住并显示 fallback", async () => {
