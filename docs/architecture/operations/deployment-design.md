@@ -5,14 +5,14 @@
 ## 1. 边界与不变式
 
 1. **单槽替换**：运行面同一时刻只有一套应用与站点；部署直接替换当前版本，停机 1–5 分钟，不保留并行第二套运行实例。
-2. **唯一部署入口**：`ops deploy --release <release-id>` 是公网部署入口；`ops deploy --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db` 是唯一的受控数据库重建入口。Lead 在 `.51` 受控跳板终端执行，管理台没有部署入口。
+2. **唯一部署入口**：`ops deploy --release <release-id>` 是公网部署入口；`ops deploy --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db` 是已有运行面主机的受控数据库重建入口；`ops deploy --release <release-id> --initial` 是空白主机首次基线入口（无 backup-id、无回滚点）。三者共用同一条部署链，不提供独立首装脚本。Lead 在 `.51` 受控跳板终端执行，管理台没有部署入口。
 3. **不构建**：`--release <release-id>` 指向一个 release bundle（镜像、站点、迁移包、宿主控制面归档与 `SHA256SUMS`、`build-info.json`、`release.json`），部署只读取并校验它；release-id 可以是 GitHub Release 的语义化 tag，也可以是本地 `local-<短提交>[-变体]`。标准来源是 GitHub Release；GitHub Release 链未启用时，生产基线部署解析 `ops ci` 在开发机构建、经受控传输的同口径本地 bundle，暂存于目标根目录 `releases/<release-id>/`。链启用后，通过 `ops release fetch <tag>` 从 Release（或配置镜像）下载并原子暂存，同一 `ops deploy` 命令消费暂存目录。VPS 不构建镜像、站点或迁移包；部署缺省不联网，`--fetch` 是显式下载选项。
 4. **迁移前向兼容**：数据库只执行 Expand/Contract 风格的前向兼容迁移；应用回滚不回滚 schema。
-5. **备份先于变更**：部署流程在迁移前生成部署前备份点并完成校验；生产使用 OSS 权威备份，未启用 OSS 的环境（dev）使用隔离本地归档并在证据中标注口径偏差；备份失败或按种类校验不通过即中止。备份种类决定校验方式：OSS 备份以 `oss://` 远端 URI 标识，必须与 `ops/backup.json` 的最近备份记录一致并通过远端对象对账，不能当成本地目录；隔离本地归档校验目录存在且可读；未知种类拒绝。
-6. **失败自动回滚**：健康检查或关键旅程冒烟失败时，自动把镜像与站点回退到上一保留 release；数据恢复只能另行执行 `ops restore`。
+5. **备份先于变更**：部署流程在迁移前生成部署前备份点并完成校验；生产使用 OSS 权威备份，未启用 OSS 的环境（dev）使用隔离本地归档并在证据中标注口径偏差；备份失败或按种类校验不通过即中止。备份种类决定校验方式：OSS 备份以 `oss://` 远端 URI 标识，必须与 `ops/backup.json` 的最近备份记录一致并通过远端对象对账，不能当成本地目录；隔离本地归档校验目录存在且可读；未知种类拒绝。空白主机 `--initial` 没有既有数据可丢，跳过部署前备份，在基线建立后生成一次基线备份。
+6. **失败自动回滚**：健康检查或关键旅程冒烟失败时，自动把镜像与站点回退到上一保留 release；数据恢复只能另行执行 `ops restore`。空白主机 `--initial` 没有回滚点，失败保留已安装控制面、容器、数据卷与证据，不自动回滚。
 7. **变更串行**：部署与回滚共享宿主变更锁；同一时刻只有一个变更在执行。
 8. **保留窗口与发布产物清理**：`current` 永远受保护；`previous` 在当前版本发布后 24 小时宽限期内继续保留（`keep` 可配置，默认 1 即只保留 current）。保留窗口外的 release bundle 与 release 镜像 tag 由 `ops gc --bundles --images` 清理，部署成功后自动执行一次，每日 timer 兜底；站点 version 指针语义不变，站点版本目录按 `ops gc` 的站点保留策略清理。清理只删可重新获取的发布产物，不删除数据、媒体、secrets 与 OSS 备份。
-9. **身份外置**：主机、域名、生产路径与 ACME 邮箱只存在于宿主环境文件（默认 `/etc/guiwei/ops-env-values.sh`，可由 `GUIWEI_OPS_ENV_VALUES` 覆盖）；仓库内 `_env.sh` 只保存占位默认。宿主文件缺失时使用占位默认，只允许本地/测试操作，部署、备份、回滚与恢复必须拒绝；预检在写操作前确认目标身份与宿主文件一致。
+9. **身份外置**：主机、域名、生产路径与 ACME 邮箱只存在于宿主环境文件（默认 `/etc/example/ops-env-values.sh`，可由 `GUIWEI_OPS_ENV_VALUES` 覆盖）；仓库内 `_env.sh` 只保存占位默认，示例见 `infra/prod/ops-env-values.sh.example`（随控制面归档安装到目标主机）。宿主文件缺失或未显式提供身份键时使用占位默认，只允许本地/测试操作。写路径要求生产宿主身份（`OPS_ENV_OSS_ENABLED=1`，12 个身份键非空显式赋值，CDN 启用时再加 CDN 组）：`bootstrap`（非 `--check`）、`backup`、`deploy`（非 `--dry-run`）、`rollback`（非 `--list`/`--dry-run`）、`restore`、`release fetch`、`gc`（非 `--dry-run`）、`maintenance pause|resume`、`cdn` 变更动作（`refresh`/`set-origin`/`set-cache`/`cert-issue`/`cert-deploy`/`cert-renew`）、`account`、`labels-backfill --apply`、`db-repair --apply`、`library export|import stage|import apply|profile cutover`、`agent run`、`drill`；缺少 values 文件或必需键即退出 3。只读命令保留占位身份：`status`、`doctor`、`_env-check`、`verify`、`backup lifecycle --status`、`maintenance status`、`cdn status|verify|cert-status`、`rollback --list`、`library status|import preview|profile preflight` 与所有 `--dry-run`。`GUIWEI_OPS_ENV_VALUES=/dev/null` 是显式的测试隔离，不构成生产身份。
 
 ## 2. 组成与职责
 
@@ -26,9 +26,11 @@
 | 站点 tar | GitHub Release 或本地暂存 bundle | 同上，解包后核对入口与资源清单 |
 | 迁移包 | GitHub Release 或本地暂存 bundle | 同上，版本连续且与应用代码兼容 |
 | 控制面归档 | GitHub Release 或本地暂存 bundle | 同上；归档清单、安装路径白名单、逐文件摘要与权限元数据一致；不含入口配置；带控制面 revision/能力标记；版本低于已安装记录即拒绝（不降级）；旧 bundle 可缺席并显式记录保持当前控制面 |
-| minimal seed 包 | GitHub Release 或本地暂存 bundle | 同上；`seed/minimal-seed.sql` 与清单的摘要、计数、release/commit 绑定一致；`--fresh-db` 必需，普通前向部署可缺席 |
+| minimal seed 包 | GitHub Release 或本地暂存 bundle | 同上；`seed/minimal-seed.sql` 与清单的摘要、计数、release/commit 绑定一致；`--fresh-db` 与 `--initial` 必需，普通前向部署可缺席 |
 | `fetch.json` | `ops release fetch` 写入暂存目录 | 可选；存在时校验 tag/commit、分发来源（`github-release`/`mirror`）、传输方式、资产与 build-info/release.json 摘要一致；缺失时按本地暂存 bundle 处理 |
 | 部署前备份点 | OSS（生产）；未启用 OSS 的环境使用目标根目录 `backups-local/` 隔离归档 | OSS：目标必须是 `oss://` 备份 URI 且与 `ops/backup.json` 的最近备份记录一致，远端对象、大小、清单与摘要校验通过；隔离归档：目录存在且可读，`SHA256SUMS` 复算、`pg_restore --list` 可读、媒体归档完整，manifest 标注 `authority=local-archive-deviation`；未知备份种类拒绝 |
+
+`--initial` 不要求部署前备份点：空白主机没有既有数据可丢，部署成功后另生成一次基线备份。
 
 `--release <release-id>` 解析一个 release bundle：镜像 tar、站点 tar、迁移包、控制面归档、`SHA256SUMS` 与 `build-info.json`（以及 bundle 清单 `release.json`）的集合。控制面归档安装到目标根目录的 `app/infra/prod/` 控制面路径与 `/etc/systemd/system` 单元路径，是 `ops`、compose 与 systemd 的唯一版本化来源；入口 Caddy 配置不在归档内；归档清单记录 `revision` 与能力标记，安装器写入 `ops/control-plane-state.json`，部署与整包回滚据此拒绝降级；不含 secrets、`deploy.env` 或用户数据。bundle 来源在部署时解析：GitHub Release 链启用后以 Release 为标准来源；链未启用时，生产部署解析开发机 `ops ci` 构建、经受控 SSH 通道写入目标根目录 `releases/<release-id>/` 的同口径本地 bundle。两类来源都按 tag/release-id、commit 与摘要校验，来源差异只写入部署历史，不改变校验口径。
 
@@ -69,6 +71,8 @@
 
 部署预检支持 `--dry-run`：只读取并校验 bundle、目标环境、运行面、资源与迁移版本，输出摘要后退出；不写状态/审计/历史、不加载镜像、不改 `deploy.env`、不切换站点、不重启容器。预检失败按环境/锁（退出 3）或产物/依赖（退出 4）拒绝。非 dry-run 的写路径按上表顺序执行；备份、迁移、健康与站点切换任一步失败都按失败补偿处理，不执行部分成功后的沉默继续。
 
+`--initial` 模式把普通部署的“当前运行面检查 + 部署前备份 + 迁移查询”替换为空白主机判定、启动空 postgres 与 `db-rebuild.py` 的迁移/minimal seed 初始化，其余控制面安装、postgres 配置同步、站点安装、镜像替换、健康门禁与站点切换复用同一写路径；空白判定、失败语义与基线备份见 §2.5。
+
 站点切换后以 `ops cdn verify` 做发布验收：核对入口资源引用指向 CDN、回源与 CDN 摘要一致、`/assets/**` 的 immutable 缓存头与缓存规则权重正确；缓存规则还必须包含 `/api/v1/cdn/` 的一年 immutable 规则。公开媒体/模型资产能力 URL 不随站点切换，部署不刷新它们；删除后的边缘失效由 `ops cdn refresh` 处置。br/gzip 压缩协商与 `Vary` 另行按响应头复核。CDN 不改域名、不切 DNS，也不属于部署写路径；它只消费按内容 hash 发布的新资源与按内容标识寻址的公开资产，因此不需要随每次部署手工刷新整站缓存。验收失败按 CDN 专题处置，不回滚已经通过健康门禁的应用与站点，除非入口资源本身引用错误。
 
 部署预检清单：
@@ -92,7 +96,7 @@
 
 ### 2.3 受控重建部署（fresh production deploy）
 
-当目标数据库需要回到“空 schema + 当前 bundle 迁移 + minimal seed”的可运行基线（首次基线部署、重建验收或经批准的重建窗口）时，使用同一条部署入口的显式重建模式：
+当目标数据库需要回到“空 schema + 当前 bundle 迁移 + minimal seed”的可运行基线（已有运行面主机的首次基线重建、重建验收或经批准的重建窗口）时，使用同一条部署入口的显式重建模式：
 
 ```text
 ops deploy --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db [--dry-run]
@@ -131,22 +135,151 @@ ops deploy --release <release-id> --fresh-db --backup-id <id> --confirm-fresh-db
 - fresh 模式不自动恢复应用写入：任一步失败后 `api`/`worker` 保持停止，站点不切换；操作者必须显式 `ops maintenance resume`（schema 重建后镜像迁移版本必须与数据库版本一致）或重跑 fresh / 执行 `ops restore`。
 - `--dry-run` 输出完整计划（目标库、当前/目标迁移版本、seed 计数、步骤与失败语义），只读校验备份门禁与数据库身份，不写状态/审计/历史、不停写、不重建、不加载镜像。
 - 非 fresh 部署行为不变：没有 `--fresh-db` 时不重建 schema、不执行 seed、不进入维护态。
+- 模式选择：已有运行面、`site/current` 与恢复点的主机用 `--fresh-db`（必须给出 `--backup-id` 与 `--confirm-fresh-db`，在维护态中重建，失败保持维护态）；空白主机（无 `site/current`、无既有容器/数据库；不要求既有备份）用 `--initial`（无 `--backup-id`、不是维护态重建；没有回滚点，失败保留现场）。两者互斥，不能互相替代。
 
-### 2.4 全新主机与引导
+### 2.4 主机重建与引导
 
-发布产物是控制面的唯一来源，但全新主机没有 `ops` 入口，必须先用 bundle 做一次最小引导：
+发布产物是控制面的唯一来源，但目标主机可能没有 `ops` 入口或运行面。引导顺序固定为：建立根目录 → 受控传输完整 bundle → 从控制面归档取出安装器与配置模板 → 生成宿主身份与配置 → 安装控制面与 `ops` 入口 → 初始化 → 部署（空白主机首装或已有运行面主机发布）。步骤 1–4 不依赖仓库文件，也不依赖已有运行面。
 
 ```text
-1. 准备目标根目录、`/etc/example*/ops-env` 环境标识、`deploy.env` 与 root-only secrets（不来自 bundle）；`prod-api.env` 可选配置 `CDN_BASE_URL`（空值保持同源私有路径），`deploy.env` 的 `GUIWEI_CDN_BASE` 只用于站点资源基址。
-2. 在目标主机解包 `control-plane-<release-id>.tar.gz` 到过程目录，执行其中的
-   `control-plane-install.py --bundle <bundle> --release <release-id> --root <根目录>`；
-   安装器复核归档并写入 `app/infra/prod/{scripts,systemd}`、compose 文件与 env 模板。
-3. 建立 `/usr/local/bin/ops` 指向 `app/infra/prod/scripts/ops.sh`，执行 `ops --env <env> bootstrap`
-   创建目录/权限/单元/队列；再执行 `ops deploy --release <release-id>`。
-4. 后续控制面升级只由 `ops deploy` / `ops rollback` 从 bundle 安装，不再手工同步脚本或单元。
+1. 建立目标根目录并放入完整 bundle：
+   ROOT=/srv/<实际根目录>
+   install -d -m 0755 -o root -g root "$ROOT"
+   经受控通道把完整 release bundle 写入 $ROOT/releases/<release-id>/：六类资产
+   （app、renderer、site、migrations、control-plane、按需 seed）+ SHA256SUMS +
+   build-info.json + release.json。首装必须包含 control-plane-<release-id>.tar.gz；
+   `--fresh-db` 与 `--initial` 另需 seed-<release-id>.tar.gz。
+   bundle 来源：已有控制面的主机在 Release 链启用时用
+   ops release fetch <tag> 写入暂存目录；Release 链未启用或主机尚无 ops 入口时，
+   用 ops ci 构建的本地包经受控通道传输。两种来源都按 SHA256SUMS 校验。
+   完整 bundle 校验：cd "$ROOT/releases/<release-id>" && sha256sum -c SHA256SUMS。
+   仅普通前向部署允许 seed 缺席时使用 sha256sum -c --ignore-missing SHA256SUMS，并显式
+   断言 app、renderer、site、migrations 与 control-plane 五个归档都存在：
+     for asset in app renderer site migrations control-plane; do
+       test -f "$ROOT/releases/<release-id>/$asset-<release-id>.tar.gz"
+     done
+   `--fresh-db`/`--initial` 部署时再断言 seed-<release-id>.tar.gz 存在。
+2. 从控制面归档解出安装器、身份示例与配置模板（不访问仓库文件）：
+   bundle 来源见步骤 1：Release 链启用时用 ops release fetch，未启用时用 ops ci
+   本地包受控传输。
+   mkdir -p /var/tmp/example-bootstrap
+   tar -xzf "$ROOT/releases/<release-id>/control-plane-<release-id>.tar.gz" \
+     -C /var/tmp/example-bootstrap \
+     ./control-plane/app/infra/prod/scripts/control-plane-install.py \
+     ./control-plane/app/infra/prod/scripts/_control_plane_common.py \
+     ./control-plane/app/infra/prod/ops-env-values.sh.example \
+     ./control-plane/app/infra/prod/prod-vps.env.example \
+     ./control-plane/app/infra/prod/backup-oss.env.example
+3. 生成宿主身份与配置：
+   - install -d -m 0755 /etc/example
+   - install -m 0600 -o root -g root \
+       /var/tmp/example-bootstrap/control-plane/app/infra/prod/ops-env-values.sh.example \
+       /etc/example/ops-env-values.sh
+     取消赋值行注释并填写身份键（CDN 启用时 16 个，禁用时 12 个）：
+     OPS_ENV_ROOT 必须等于 $ROOT，
+     OPS_ENV_PROJECT 必须等于 basename($ROOT)，production 必须
+     OPS_ENV_OSS_ENABLED=1；CDN 启用时同时填写 CDN 组。
+     values 文件必须先于步骤 4 就位：安装器在省略 --unit-prefix 时读取其中的
+     OPS_ENV_UNIT_PREFIX，values 未提供时才需显式传 --unit-prefix。
+   - set -a; . /etc/example/ops-env-values.sh; set +a
+     后续步骤直接使用 values 文件中的 OPS_ENV_CONFIG_DIR 等变量。
+   - install -m 0600 -o root -g root \
+       /var/tmp/example-bootstrap/control-plane/app/infra/prod/prod-vps.env.example \
+       "$ROOT/deploy.env"
+     填全 Compose 项目、站点地址、站点/文档/secrets/媒体/数据库/ops 目录、独立卷名
+     与镜像 tag（GUIWEI_IMAGE_TAG）。
+   - install -d -m 0700 -o root -g root "$ROOT/secrets"
+     准备 prod-db.env、prod-api.env、ai.env、renderer.env、ossutilconfig 五个文件
+     （0600 root:root，不来自 bundle）。
+   - install -d -m 0755 "$OPS_ENV_CONFIG_DIR"
+     从归档的 ./control-plane/app/infra/prod/backup-oss.env.example 复制为
+     $OPS_ENV_CONFIG_DIR/backup-oss.env（0600 root:root，OSS 非密钥配置）。
+4. 安装控制面并建立 ops 入口：
+   python3 /var/tmp/example-bootstrap/control-plane/app/infra/prod/scripts/control-plane-install.py \
+     --bundle "$ROOT/releases/<release-id>" --release <release-id> --root "$ROOT" \
+     --environment production --api-gid 1000
+   ln -sfn "$ROOT/app/infra/prod/scripts/ops.sh" /usr/local/bin/ops
+   chown -h root:root /usr/local/bin/ops
+   安装器默认 production；省略 --unit-prefix 时从 /etc/example/ops-env-values.sh 的
+   OPS_ENV_UNIT_PREFIX 读取（GUIWEI_OPS_ENV_VALUES 可覆盖路径），values 未提供时才需
+   显式传 --unit-prefix。dev 安装必须显式 --environment dev；prefix 省略时回退 guiwei。
+   --api-gid 取 API 容器实际 gid；当前镜像固定 1000:1000，默认 1000；宿主缺少该 gid
+   映射时安装器会按固定组名创建。
+5. 执行 ops --env production bootstrap --pre-deploy：只初始化目录、环境标识、ops 入口、
+   systemd 单元与操作队列。未部署主机上 doctor 仍会失败，属于预期，不据此判定引导失败。
+6. 部署（按主机状态选择入口）：
+   已有运行面主机：先确认最近备份有效；缺失或过期先执行 ops backup 与 ops verify，
+   再执行普通部署：
+     ops deploy --release <release-id> --dry-run
+     ops deploy --release <release-id>
+   空白主机（无 site/current、无本项目容器、data/prod-pg 为空、api 端口 3000 未监听）：
+   bundle 必须同时包含 control-plane 与 seed，执行首次基线：
+     ops deploy --release <release-id> --initial --dry-run
+     ops deploy --release <release-id> --initial
+   --initial 不要求 --backup-id，不是维护态重建：启动空 postgres → db-rebuild.py
+   执行 bundle 迁移与 minimal seed → 复用控制面/站点/镜像/健康/站点切换。空白判定
+   任一既有运行面痕迹即退出 3；bundle 缺 control-plane 或 seed 退出 4。失败没有回滚点，
+   不自动回滚，保留已安装控制面、容器、数据卷与证据并输出
+   OPS_DEPLOY_INITIAL_FAILED=1；成功后自动生成一次基线备份（dev 隔离本地归档 /
+   production OSS，失败只 WARN），部署记录写 initial: true。完整门禁见 §2.5。
+7. 首次启用 CDN 时按 ops cdn status 的缺口执行 set-origin、set-cache、cert-issue、
+   cert-deploy，再执行 ops cdn verify。
+8. 网络受限时只把 build-info.json、release.json、SHA256SUMS 与
+   control-plane-<release-id>.tar.gz 放入 /var/tmp/<seed>，按步骤 2 从
+   /var/tmp/<seed>/control-plane-<release-id>.tar.gz 解出安装器、身份示例与
+   配置模板，按步骤 3 生成 values/deploy.env/secrets/backup-oss.env，按步骤 4 安装
+   控制面与 ops 入口（--bundle 指向 /var/tmp/<seed>）；随后执行
+     ops --env production release fetch <tag> --mirror <url> --source-order mirror,github
+   拉取完整 bundle，回到步骤 5 执行 bootstrap，再按步骤 6 部署。
+   该过程目录不得位于 $ROOT/releases/<tag>/：fetch 遇到已存在的不完整 bundle 会拒绝
+   覆盖，必须让它原子写入完整暂存目录。
 ```
 
-引导步骤只负责把 `deploy` 所需的最小入口放到约定路径；引导使用同一份归档与安装器，不复制、不改写、不跳过校验。目标根目录必须已存在且属主为 root，安装器只写 `app/infra/prod/` 白名单路径与 systemd 单元。
+引导只把 `deploy` 所需的最小入口与配置放到约定路径：身份、`deploy.env`、secrets 与 OSS 配置不来自 bundle；bundle 只提供控制面、镜像、站点、迁移包与按需的 minimal seed。步骤 2 的安装器与部署链使用同一份归档、同一套清单与路径白名单校验，不复制、不改写、不跳过校验；目标根目录必须已存在且属主为 root，安装器只写 `app/infra/prod/` 白名单路径与 systemd 单元。步骤 6 覆盖两条路径：已有运行面主机执行普通 `ops deploy`，空白主机执行 `ops deploy --initial`；两者都消费同一份 bundle 与控制面归档，空白主机首装的数据库基线、失败语义与基线备份见 §2.5。
+
+### 2.5 空白主机首次基线（initial）
+
+空白主机指没有本项目运行面的目标主机：`site/current` 不存在、`site/releases` 为空、本项目 `postgres`/`api`/`worker` 容器不存在（安装 renderer override 时 `renderer` 容器也不存在）、`$ROOT/data/prod-pg` 为空、api 端口 3000 未监听。此类主机没有既有镜像 tag、站点版本与数据库版本，不要求既有备份；普通部署与 `--fresh-db` 的前置不成立，使用：
+
+```text
+ops deploy --release <release-id> --initial [--dry-run]
+```
+
+`--initial` 与 `--fresh-db`、`--backup-id`、`--confirm-fresh-db` 互斥，`--dry-run` 允许；它要求 bundle 同时包含 `control-plane-<release-id>.tar.gz` 与 `seed-<release-id>.tar.gz`（缺任一退出 4），并通过与普通部署相同的环境身份、Compose、资源与变更锁预检。
+
+门禁顺序固定：
+
+```text
+bundle 含 control-plane 与 seed（缺任一退出 4）
+→ 环境/目标身份与 Compose 配置校验
+→ 空白判定（site/current、site/releases、本项目 postgres/api/worker 容器、安装 override 时的 renderer 容器、$ROOT/data/prod-pg、api 端口 3000；命中退出 3）
+→ 从 $SECRETS_DIR/prod-db.env 读取 POSTGRES_USER/POSTGRES_DB；两者必须是 guiwei（否则退出 3）
+→ 变更锁（冲突检查；写路径获取）
+→ 资源检查（磁盘水位/可用空间/inode/内存；不足退出 4）
+→ 启动 postgres（compose up -d --no-deps postgres）→ 等待 healthy（180s）
+→ 确认目标库 public schema 无业务表
+→ db-rebuild.py：重建 public schema → bundle 迁移 0001..bundle 最高版本（条件迁移按 EMBEDDING_ENABLED）→ minimal seed（单事务、幂等）→ 校验版本/条数/seed 计数
+→ 控制面安装/校验 → postgres 配置同步 → 站点版本安装（无既有 current，跳过 --adopt-current）
+→ 数据库迁移（此时 0 pending）→ 媒体目录属主 → 镜像加载与单槽替换
+→ 容器与 API 回环健康门禁 → 站点 current 切换 → 终检
+→ 写部署历史（initial: true）→ 保留清理 → 基线备份
+```
+
+| 步骤 | 检查或动作 | 失败处理 |
+|---|---|---|
+| bundle 前置 | 必须同时含 control-plane 与 seed 归档 | 退出 4，不进入写路径 |
+| 空白判定 | `site/current` 不存在、`site/releases` 为空、本项目 postgres/api/worker 容器不存在、安装 override 时 renderer 容器不存在、`$ROOT/data/prod-pg` 为空、api 端口 3000 未监听；只读 | 退出 3，不启动数据库、不写状态 |
+| 目标库身份 | 从 `$SECRETS_DIR/prod-db.env` 读取 `POSTGRES_USER`/`POSTGRES_DB`；两者必须是 `guiwei` | 退出 3，不进入写路径 |
+| 变更锁与资源 | 冲突检查后由写路径获取 deploy 锁；检查磁盘水位/可用空间/inode/内存 | 锁冲突退出 3；资源不足退出 4 |
+| 数据库初始化 | 启动空 postgres；确认目标库 public schema 无业务表；`db-rebuild.py` 重建 schema、应用 bundle 迁移、执行 minimal seed 并校验计数 | 不自动回滚；保留已安装控制面、postgres 容器、数据卷与已执行版本；记录 `failed` |
+| 复用部署段 | 与普通部署相同：控制面安装、postgres 配置同步、站点安装（跳过 adopt）、迁移（0 pending）、镜像替换、健康、站点切换、终检 | 无回滚点，不自动回滚；保留现场并输出 `OPS_DEPLOY_INITIAL_FAILED=1` |
+| 基线备份 | 成功后 dev 调用 `ops-backup-local.sh`，production 调用 `ops-backup.sh`；作为下一次恢复点 | 只 WARN，不回滚已提交部署；恢复点按常规备份与校验流程补齐 |
+
+失败语义：`--initial` 没有上一镜像、站点版本或数据库可回退，因此 `deploy_fail` 不执行自动回滚，也不恢复控制面（首次安装没有旧控制面可恢复）；已安装的控制面、容器、数据卷、已执行 schema 与证据目录 `ops/history/deploy-<UTC>/` 全部保留，部署历史只写 `failed` 并输出 `OPS_DEPLOY_INITIAL_FAILED=1`。initial 失败不自动重试；恢复需人工评估后按受控流程处理，不得直接删除数据卷或容器。
+
+部署记录：`ops/deploy-history.json` 与 `ops/deploy.json` 写入 `initial: true`；`previousTag`/`previousSiteVersion` 为空，`database.before` 为 `none`，`database.bundleLatest` 为 bundle 迁移最高版本，`database.rollbackCapability.verdict` 为 `no-current-db`。
+
+`--dry-run` 输出空白判定结果、目标库/用户、bundle 迁移版本与 seed 计数、步骤计划、失败语义与基线备份安排，不写状态/审计/历史，不启动容器、不重建数据库、不加载镜像、不切换站点。
 
 ## 3. 关键流程：迁移门禁
 
@@ -207,6 +340,10 @@ release C：在后续发布中移除旧读写路径与旧结构，不与首次�
 | fresh 备份门禁失败 | 中止；不进入维护态；旧版本与数据库不变 |
 | fresh 重建/迁移/seed 失败 | 保持维护态（api/worker 停写）；不替换镜像、不切站点；输出恢复路径 |
 | fresh 后健康门禁失败 | 按普通部署自动回滚；回滚目标与 schema 不兼容时保持该 release 运行并记 `forward-fixed` |
+| initial 空白判定失败 | 中止；bundle 缺 control-plane/seed 退出 4，其它空白检查命中退出 3；不启动数据库、不写状态 |
+| initial 数据库初始化失败 | 不自动回滚、不恢复控制面；保留已安装控制面、容器、数据卷与已执行版本；记录 `failed` 并输出 `OPS_DEPLOY_INITIAL_FAILED=1` |
+| initial 其余部署段/健康/终检失败 | 无回滚点，不自动回滚；保留当前容器、站点指针与证据；记录 `failed` 并输出 `OPS_DEPLOY_INITIAL_FAILED=1` |
+| initial 基线备份失败 | 部署结果保持成功；只记 WARN；恢复点按常规备份与校验流程补齐 |
 | 容器替换失败 | 恢复旧控制面、上一镜像并重启；旧版本继续服务 |
 | postgres 配置重建失败 | 中止部署；数据库保持旧容器与数据卷，不进入迁移；人工核对 compose/能力后重试 |
 | 健康门禁失败 | 恢复旧控制面，自动回滚镜像与站点；旧版本继续服务 |
@@ -214,7 +351,7 @@ release C：在后续发布中移除旧读写路径与旧结构，不与首次�
 | 自动回滚目标与 schema 不兼容 | 不回退旧镜像，恢复该 release 运行并记 `forward-fixed`；无法恢复健康时记 `needs-operator` |
 | 回滚本身失败 | 自动前向恢复回滚前状态；恢复失败时停止写入、保留现场、生成需人工处置的问题；不继续清理，不猜测恢复点 |
 
-自动回滚先恢复部署前的控制面（安装前备份）与 `deploy.env`（镜像 tag 和部署前文件模式），再回退镜像与站点；控制面恢复失败按 `needs-operator` 保留现场，不连续试错。控制面与镜像/站点都只回退到已验证的版本；数据库恢复只通过 `ops restore` 显式执行：先确认备份、生成新的安全点备份、停止写入、恢复并完成对账；应用回滚遇到 schema 不兼容时，停止写入并转人工恢复或发布兼容修复版本。
+自动回滚先恢复部署前的控制面（安装前备份）与 `deploy.env`（镜像 tag 和部署前文件模式），再回退镜像与站点；控制面恢复失败按 `needs-operator` 保留现场，不连续试错。initial 没有回滚点，不进入自动回滚与控制面恢复路径，失败只保留现场。控制面与镜像/站点都只回退到已验证的版本；数据库恢复只通过 `ops restore` 显式执行：先确认备份、生成新的安全点备份、停止写入、恢复并完成对账；应用回滚遇到 schema 不兼容时，停止写入并转人工恢复或发布兼容修复版本。
 
 `ops rollback --release <release-id>` 是显式回滚入口：默认只回退应用镜像与站点，**保持当前控制面不变**，避免把 `ops`、部署门禁与控制面能力降级到旧 release 而阻断后续部署。目标 bundle 存在时必须先经 `deploy-preflight.py` 校验完整性，并由 `control-plane-guard.py` 计算控制面计划：默认 `preserve` 只记录目标版本；只有显式 `--with-control-plane` 才安装目标控制面，目标 `revision` 必须不低于已安装记录、归档完整；目标 revision 高于已安装记录时允许能力缩减，同一 revision 仍拒绝缩减，否则退出 4。已安装 revision 5 的主机不能回滚到 revision 4 的控制面，应用/站点回滚默认仍可用。显式安装时安装前备份当前控制面与版本记录。站点版本取 `--site-version`，省略时取清单 `previous`。切换前比对目标镜像迁移最高版本与数据库当前版本，不相等即拒绝（退出 4），不执行“试试看”的切换；回滚同样经过健康检查与公网站点终检（`BASE_URL/` 与 `manifest.webmanifest` 200），失败按回滚失败补偿处理。失败时自动前向恢复回滚前状态（仅显式安装时恢复控制面），恢复失败记 `needs-operator` 并保留现场。禁止通过回滚命令恢复数据库。目标 bundle 不含控制面归档时保持当前控制面并在证据中记录，不静默半安装。
 
@@ -246,6 +383,10 @@ release C：在后续发布中移除旧读写路径与旧结构，不与首次�
 | 回滚目标与 schema 不兼容 | 拒绝回滚并保持当前版本运行 | 当前版本、旧镜像与旧站点版本 | 选择兼容 release、发布兼容修复或按恢复流程处置 |
 | 迁移执行 | 停止新版本启动 | 已执行迁移、旧版本服务 | 人工恢复或修复发布 |
 | fresh schema 重建/seed | 保持维护态，不切换站点 | 重建后的数据库、停写的应用、备份门禁证据 | 重跑 fresh 或 `ops restore`；不得用旧应用启动新 schema |
+| initial 空白判定 | 终止；exit 3/4 | 无运行面变化 | 确认主机确实空白；已有运行面改用普通 `ops deploy` 或 `--fresh-db` |
+| initial 数据库初始化 | 不自动回滚；保留已安装控制面、容器、数据卷与已执行版本 | 已安装控制面、postgres 数据、部署证据 | 人工评估后按受控流程处理；不得删卷/容器 |
+| initial 健康门禁/终检 | 无回滚点，不自动回滚；保留现场并输出 `OPS_DEPLOY_INITIAL_FAILED=1` | 当前容器、站点指针、部署证据 | 人工评估后按受控流程处理；不得删卷/容器 |
+| initial 基线备份 | 部署保持成功 | 已部署运行面与证据 | 恢复点按常规备份与校验流程补齐 |
 | 新镜像加载/启动 | 恢复上一镜像，保留旧版本 | 旧版本、旧站点 | 查看日志后重试 |
 | 健康门禁或终检 | 自动回滚镜像与站点；回滚目标不兼容时恢复该 release | 旧版本或该 release、部署历史 | 查看问题与证据 |
 | 站点切换中断 | 按实际指针回切旧站点 | 旧站点、旧 current | 修复后重新部署 |

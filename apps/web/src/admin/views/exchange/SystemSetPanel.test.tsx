@@ -7,7 +7,7 @@
  *   资产读取失败整体失败且无下载；
  * - 导入：只接受 ZIP，`readReleasePackage` 在本地校验包；非 zip/损坏包/超限包就地报错；
  * - 预演计划展示、冲突整包失败与门禁禁用；no-op 禁用应用；
- * - 最终确认后先逐个暂存资产、全部成功才 apply（顺序断言）；暂存失败绝不 apply；
+ * - 预演前先逐个暂存资产、全部成功才发预演（顺序断言）；暂存失败不进入预演；
  * - 非管理员只读。
  *
  * 真实事务、锁与发行链语义由 API/DB 层证明；本层只验证计划展示、门禁、包校验与确认层传参。
@@ -15,7 +15,7 @@
 import { webcrypto } from "node:crypto";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   MAX_RELEASE_PACKAGE_BYTES,
@@ -176,6 +176,14 @@ function renderPanel(overrides: Record<string, unknown> = {}, role: FixtureRole 
     modelLibrary: {
       getLibraryState: async () => READ_OK(makeLibraryState()),
       getLibraryHealth: async () => READ_OK(makeLibraryHealth()),
+      uploadReleasePackage: async (bytes: Blob) => {
+        const pkg = await readReleasePackage(new Uint8Array(await bytes.arrayBuffer()));
+        return WRITE_OK({
+          manifest: pkg.manifest,
+          manifestDigest: pkg.manifest.manifestDigest,
+          stagedAssets: pkg.manifest.assets.length,
+        });
+      },
       ...overrides,
     } as never,
   });
@@ -354,12 +362,21 @@ describe("系统集 ZIP 导入", () => {
     expect(stepItems()[2]?.getAttribute("data-active")).toBe("1");
   });
 
-  it("应用前先逐个暂存资产、全部成功后携带 planDigest 应用", async () => {
+  it("整包上传一次后预演，确认时仅按计划摘要应用", async () => {
     const manifest = await makeManifest();
     const order: string[] = [];
-    const stageAsset = vi.fn(async (sha256Hex: string, _bytes: Blob, _mime: string) => {
-      order.push(`stage:sha256:${sha256Hex}`);
-      return WRITE_OK({ digest: `sha256:${sha256Hex}`, sizeBytes: 1 });
+    const uploadReleasePackage = vi.fn(async (bytes: Blob) => {
+      order.push("upload");
+      const pkg = await readReleasePackage(new Uint8Array(await bytes.arrayBuffer()));
+      return WRITE_OK({
+        manifest: pkg.manifest,
+        manifestDigest: pkg.manifest.manifestDigest,
+        stagedAssets: pkg.manifest.assets.length,
+      });
+    });
+    const previewReleaseImport = vi.fn(async () => {
+      order.push("preview");
+      return WRITE_OK(makeReleasePlan({ conflicts: [], remove: [], planDigest: DIGEST_C }));
     });
     const applyReleaseImport = vi.fn(
       async (_input: { manifest: ModelReleaseManifest; planDigest: string }) => {
@@ -367,108 +384,96 @@ describe("系统集 ZIP 导入", () => {
         return WRITE_OK({ applied: true, manifestDigest: manifest.manifestDigest });
       },
     );
-    renderPanel({
-      previewReleaseImport: async () =>
-        WRITE_OK(makeReleasePlan({ conflicts: [], remove: [], planDigest: DIGEST_C })),
-      stageAsset,
-      applyReleaseImport,
-    });
+    renderPanel({ uploadReleasePackage, previewReleaseImport, applyReleaseImport });
 
     await previewZip(manifest);
     fireEvent.click(screen.getByTestId("admin-system-set-apply"));
     expect(await screen.findByText("应用系统集发行物？")).toBeTruthy();
     expect(screen.getByTestId("admin-system-set-staging-note").textContent).toContain(
-      "先逐个暂存 2 个资产",
+      "资产已在上传阶段暂存",
     );
     fireEvent.click(screen.getByTestId("admin-system-set-apply-confirm-confirm"));
 
     await screen.findByText("系统集发行物已应用");
-    expect(stageAsset).toHaveBeenCalledTimes(manifest.assets.length);
+    expect(uploadReleasePackage).toHaveBeenCalledTimes(1);
+    expect(previewReleaseImport).toHaveBeenCalledTimes(1);
     expect(applyReleaseImport).toHaveBeenCalledTimes(1);
-    // 顺序：manifest.assets 顺序逐个暂存，最后才 apply。
-    expect(order).toEqual([
-      `stage:${manifest.assets[0]?.digest ?? ""}`,
-      `stage:${manifest.assets[1]?.digest ?? ""}`,
-      "apply",
-    ]);
-    expect(stageAsset.mock.calls[0]?.[2]).toBe("application/json");
-    const stagedBytes = await (stageAsset.mock.calls[0]?.[1] as Blob).arrayBuffer();
-    expect(new TextDecoder().decode(new Uint8Array(stagedBytes))).toBe(IR_TEXT);
+    // 顺序：一次整包上传（含资产暂存）→ 预演 → apply。
+    expect(order).toEqual(["upload", "preview", "apply"]);
+    // 上传体就是原始 ZIP（PK 签名）。
+    const uploaded = uploadReleasePackage.mock.calls[0]?.[0] as Blob;
+    const uploadedBytes = new Uint8Array(await uploaded.arrayBuffer());
+    expect(uploadedBytes[0]).toBe(0x50);
+    expect(uploadedBytes[1]).toBe(0x4b);
     expect(applyReleaseImport.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({ planDigest: DIGEST_C, manifest }),
     );
     expect(stepItems()[3]?.getAttribute("data-active")).toBe("1");
   });
 
-  it("确认后显示资产暂存进度，全部暂存成功才继续 apply", async () => {
+  it("上传阶段显示进度，上传成功后才发出预演", async () => {
     const manifest = await makeManifest();
-    const resolvers: (() => void)[] = [];
-    const stageAsset = vi.fn(
-      (sha256Hex: string, _bytes: Blob, _mime: string) =>
+    let release: ((value: unknown) => void) | null = null;
+    const uploadReleasePackage = vi.fn(
+      () =>
         new Promise((resolve) => {
-          resolvers.push(() =>
-            resolve(WRITE_OK({ digest: `sha256:${sha256Hex}`, sizeBytes: 1 })),
-          );
+          release = resolve;
         }),
     );
-    const applyReleaseImport = vi.fn(async () =>
-      WRITE_OK({ applied: true, manifestDigest: manifest.manifestDigest }),
+    const previewReleaseImport = vi.fn(async () =>
+      WRITE_OK(makeReleasePlan({ conflicts: [], remove: [], planDigest: DIGEST_C })),
     );
-    renderPanel({
-      previewReleaseImport: async () =>
-        WRITE_OK(makeReleasePlan({ conflicts: [], remove: [], planDigest: DIGEST_C })),
-      stageAsset,
-      applyReleaseImport,
-    });
+    renderPanel({ uploadReleasePackage, previewReleaseImport });
 
-    await previewZip(manifest);
-    fireEvent.click(screen.getByTestId("admin-system-set-apply"));
-    await screen.findByText("应用系统集发行物？");
-    fireEvent.click(screen.getByTestId("admin-system-set-apply-confirm-confirm"));
+    await selectPackage(zipFile(await makeZip(manifest)));
+    await screen.findByTestId("admin-system-set-package");
+    fireEvent.click(screen.getByTestId("admin-system-set-preview"));
 
     const progress = await screen.findByTestId("admin-system-set-staging");
-    expect(progress.textContent).toContain("正在暂存资产 1/2");
-    expect(applyReleaseImport).not.toHaveBeenCalled();
+    expect(progress.textContent).toContain("正在上传发行包");
+    expect(previewReleaseImport).not.toHaveBeenCalled();
 
     await act(async () => {
-      resolvers[0]?.();
+      release?.(
+        WRITE_OK({
+          manifest,
+          manifestDigest: manifest.manifestDigest,
+          stagedAssets: manifest.assets.length,
+        }),
+      );
     });
-    await waitFor(() => expect(progress.textContent).toContain("正在暂存资产 2/2"));
-    expect(applyReleaseImport).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolvers[1]?.();
-    });
-    expect(await screen.findByText("系统集发行物已应用")).toBeTruthy();
-    expect(applyReleaseImport).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId("admin-system-set-plan")).toBeTruthy();
+    expect(previewReleaseImport).toHaveBeenCalledTimes(1);
   });
 
-  it("资产暂存失败时不应用，保留计划允许重试", async () => {
+  it("整包上传失败时不预演、不应用，重试可成功", async () => {
     const manifest = await makeManifest();
-    let stageCalls = 0;
-    const stageAsset = vi.fn(async (sha256Hex: string, _bytes: Blob, _mime: string) => {
-      stageCalls += 1;
-      if (stageCalls === 2) throw new Error("upload failed");
-      return WRITE_OK({ digest: `sha256:${sha256Hex}`, sizeBytes: 1 });
+    let uploadCalls = 0;
+    const uploadReleasePackage = vi.fn(async () => {
+      uploadCalls += 1;
+      if (uploadCalls === 1) throw new Error("upload failed");
+      return WRITE_OK({
+        manifest,
+        manifestDigest: manifest.manifestDigest,
+        stagedAssets: manifest.assets.length,
+      });
     });
+    const previewReleaseImport = vi.fn(async () =>
+      WRITE_OK(makeReleasePlan({ conflicts: [], remove: [], planDigest: DIGEST_C })),
+    );
     const applyReleaseImport = vi.fn();
-    renderPanel({
-      previewReleaseImport: async () =>
-        WRITE_OK(makeReleasePlan({ conflicts: [], remove: [], planDigest: DIGEST_C })),
-      stageAsset,
-      applyReleaseImport,
-    });
+    renderPanel({ uploadReleasePackage, previewReleaseImport, applyReleaseImport });
 
-    await previewZip(manifest);
-    fireEvent.click(screen.getByTestId("admin-system-set-apply"));
-    await screen.findByText("应用系统集发行物？");
-    fireEvent.click(screen.getByTestId("admin-system-set-apply-confirm-confirm"));
+    await previewZip(manifest).catch(() => null);
+    expect(await screen.findByText(/发行物整包上传失败，未进入预演/)).toBeTruthy();
+    expect(previewReleaseImport).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("admin-system-set-plan")).toBeNull();
+    expect(screen.getByTestId("admin-system-set-apply").hasAttribute("disabled")).toBe(true);
 
-    expect(await screen.findByText(/资产暂存失败（资产 [0-9a-f]{8}），未应用发行物/)).toBeTruthy();
-    expect(applyReleaseImport).not.toHaveBeenCalled();
-    // 预演计划保留，可重试暂存（内容寻址幂等）。
-    expect(screen.getByTestId("admin-system-set-plan")).toBeTruthy();
-    expect(screen.getByTestId("admin-system-set-apply").hasAttribute("disabled")).toBe(false);
+    // 上传与资产暂存幂等：再次点击预演会重新上传并进入预演。
+    fireEvent.click(screen.getByTestId("admin-system-set-preview"));
+    expect(await screen.findByTestId("admin-system-set-plan")).toBeTruthy();
+    expect(previewReleaseImport).toHaveBeenCalledTimes(1);
   });
 
   it("no-op 计划禁用应用并说明无需写入", async () => {

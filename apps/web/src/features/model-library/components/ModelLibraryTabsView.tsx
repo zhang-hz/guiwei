@@ -11,7 +11,8 @@
  * 关键不变量：
  * - 目录空态不为普通成员渲染管理入口；系统目录空态只说明管理员发布后可见；
  * - 筛选空态只提供一个次级「清除筛选」动作；
- * - 页签 `role=tablist` 通过共享 `Segmented` 表达，不手写 tab 语义。
+ * - 页签 `role=tablist` 通过共享 `Segmented` 表达，不手写 tab 语义；
+ * - 生成阶段由页面查询后以 map 传入，本组件不发起查询。
  */
 import type { ModelCatalogItem, WorkbenchModelView } from "@guiwei/shared";
 
@@ -24,6 +25,7 @@ import {
   TARGET_STATUS_LABELS,
   formatModelTime,
   modelStateTone,
+  runStageLabel,
   scopeTone,
   targetStatusTone,
   workbenchPrimaryAction,
@@ -66,8 +68,10 @@ export interface ModelLibraryTabsViewProps {
   readonly onLoadMoreWorkbench: () => void;
   readonly onRetry: () => void;
   readonly onClearFilters: () => void;
-  /** 工作台空态「新建模型」入口（客户端家庭作用域）。 */
+  /** 工作台空态「生成模型」入口（客户端家庭作用域）。 */
   readonly onCreateModel?: (() => void) | undefined;
+  /** 活跃生成的阶段（页面查询后以 map 传入；组件自身不发起查询）。 */
+  readonly runStages?: ReadonlyMap<string, string> | undefined;
 }
 
 /** 目录空态文案：区分「无已发布模型」与「筛选无结果」。 */
@@ -107,14 +111,17 @@ function actionLabel(row: WorkbenchModelView, action: WorkbenchPrimaryAction): s
 /** 客户端工作台行卡片（领域组合，复用共享 Badge/Button）。 */
 function WorkbenchModelTile({
   row,
+  stage,
   onOpen,
   onAction,
 }: {
   row: WorkbenchModelView;
+  stage: string | undefined;
   onOpen: () => void;
   onAction: (action: WorkbenchPrimaryAction) => void;
 }) {
   const action = workbenchPrimaryAction(row, null, null, row.scope);
+  const stageLabel = runStageLabel(stage);
   return (
     <article className={styles.workbenchCard} data-testid={`workbench-row-${row.id}`}>
       <div className={styles.workbenchHead}>
@@ -140,7 +147,15 @@ function WorkbenchModelTile({
             </Badge>
           </span>
         )}
-        {row.activeRun && <span>运行{row.activeRun.cancelRequested ? "取消中" : "中"}</span>}
+        {row.activeRun && (
+          <span>
+            {row.activeRun.cancelRequested
+              ? "生成中 · 取消中"
+              : stageLabel
+                ? `生成中 · ${stageLabel}`
+                : "生成中"}
+          </span>
+        )}
       </div>
       <div className={styles.workbenchActions}>
         <Button variant="ghost" size="sm" onClick={onOpen} testId={`workbench-open-${row.id}`}>
@@ -204,6 +219,7 @@ export function ModelLibraryTabsView({
   onRetry,
   onClearFilters,
   onCreateModel,
+  runStages,
 }: ModelLibraryTabsViewProps) {
   const emptyCatalog = catalogEmptyCopy(state, capabilities);
   const emptyWorkbench = workbenchEmptyCopy(state);
@@ -284,7 +300,7 @@ export function ModelLibraryTabsView({
               {...(hasModelLibraryFilters(state)
                 ? { actionLabel: "清除筛选", onAction: onClearFilters }
                 : onCreateModel
-                  ? { actionLabel: "新建模型", onAction: onCreateModel }
+                  ? { actionLabel: "生成模型", onAction: onCreateModel }
                   : {})}
             />
           ) : (
@@ -294,6 +310,7 @@ export function ModelLibraryTabsView({
                   <WorkbenchModelTile
                     key={row.id}
                     row={row}
+                    stage={runStages?.get(row.activeRun?.id ?? "")}
                     onOpen={() => onOpenModel(row.id)}
                     onAction={(action) => onRowAction(row, action)}
                   />

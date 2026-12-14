@@ -2,7 +2,7 @@
  * 字节流写端点内容类型白名单测试（P0 回归：客户端渲染产物上传）。
  *
  * 覆盖：
- * - 白名单只包含「媒体上传」「客户端渲染产物上传」「模型发行资产写入」三个精确端点，路径/方法/大小上限正确；
+ * - 白名单只包含「媒体上传」「客户端渲染产物上传」「模型发行资产写入」「发行物整包上传」四个精确端点，路径/方法/大小上限正确；
  * - `inspectWriteRequest` 对 `/render-jobs/:id/complete` 的 octet-stream 请求放行，且对错误方法、
  *   近似路径、错误内容类型、超限长度、非法长度逐项拒绝（源回归：complete 被 415 拦截）；
  * - 用真实 Fastify 请求验证 onRequest 钩子不再把 complete 拒绝在内容类型解析器之前。
@@ -11,6 +11,7 @@
  */
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { MAX_RELEASE_PACKAGE_BYTES } from '@guiwei/shared';
 
 import type { ApiDependencies } from '../deps.js';
 import {
@@ -84,15 +85,16 @@ function octetRequest(input: {
 }
 
 describe('createRawWriteRoutes', () => {
-  it('只登记三个精确字节流端点，且大小上限来自配置/共享契约', () => {
+  it('只登记四个精确字节流端点，且大小上限来自配置/共享契约', () => {
     const routes = createRawWriteRoutes(MEDIA_UPLOAD_MAX_BYTES);
     expect(routes.map((route) => route.id)).toEqual([
       'media.upload',
       'clay.render.complete',
       'model.release-asset',
+      'model.release-package',
     ]);
-    // 方法必须与路由注册一致：媒体内容写入是 PUT，客户端渲染完成是 POST，发行资产暂存是 PUT。
-    expect(routes.map((route) => route.method)).toEqual(['PUT', 'POST', 'PUT']);
+    // 方法必须与路由注册一致：媒体内容写入是 PUT，渲染完成/整包上传是 POST，发行资产暂存是 PUT。
+    expect(routes.map((route) => route.method)).toEqual(['PUT', 'POST', 'PUT', 'POST']);
     expect(routes[0]?.maxBytes).toBe(MEDIA_UPLOAD_MAX_BYTES);
     // 客户端渲染帧上限是共享契约常量（16 MiB），必须与路由 bodyLimit 同源。
     expect(routes[1]?.maxBytes).toBe(16 * 1024 * 1024);
@@ -103,6 +105,11 @@ describe('createRawWriteRoutes', () => {
     expect(routes[2]?.path.test(`/api/v1/model-assets/${'a'.repeat(64)}`)).toBe(true);
     expect(routes[2]?.path.test('/api/v1/model-assets/not-a-digest')).toBe(false);
     expect(routes[2]?.path.test(`/api/v1/model-assets/${'a'.repeat(64)}/extra`)).toBe(false);
+    // 发行物整包上传受发行物格式上限约束，路径必须精确。
+    expect(routes[3]?.maxBytes).toBe(MAX_RELEASE_PACKAGE_BYTES);
+    expect(routes[3]?.path.test('/api/v1/admin/model-library/releases/import/package')).toBe(true);
+    expect(routes[3]?.path.test('/api/v1/admin/model-library/releases/import/package/')).toBe(false);
+    expect(routes[3]?.path.test('/api/v1/admin/model-library/releases/import/preview')).toBe(false);
   });
 
   it('路径正则拒绝近似路径：前缀、后缀、多段 id、查询外的尾斜杠', () => {

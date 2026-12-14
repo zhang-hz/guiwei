@@ -1,17 +1,23 @@
 /**
- * 客户端模型库表单浮层：新建模型、生成 target、新建批次、编辑公开元数据。
+ * 客户端模型库表单浮层：生成模型、新建草稿、生成 target、新建批次、编辑公开元数据。
  *
- * 职责：把客户端 `/models` 的四个表单 Sheet 从页面渲染逻辑中抽离；页面只提供开关、提交中状态、
+ * 职责：把客户端 `/models` 的五个表单 Sheet 从页面渲染逻辑中抽离；页面只提供开关、提交中状态、
  * 错误与提交回调，本组件不持有领域状态、不发起请求。
  *
  * 边界：不渲染详情/预览/Run 覆盖层（在页面或 `ModelLibrary` 组件内）；不做校验（表单内负责）。
+ * 生成 Sheet 与新建草稿 Sheet 互斥切换由页面状态控制，本组件只渲染传入的开关。
  *
- * 依赖方向：`features/model-library/components/ModelForms` + 共享 Sheet；禁止依赖页面。
+ * 依赖方向：`features/model-library/components/ModelForms`、`ModelGenerationForm` + 共享 Sheet；
+ * 禁止依赖页面。
  */
 import type { CreateModelRequest, ModelLibraryDetail } from "@guiwei/shared";
 
 import { Sheet } from "../../../components/layout/Sheet";
 import { ModelBatchForm, ModelCreateForm, ModelMetadataForm, ModelTargetForm } from "./ModelForms";
+import {
+  ModelGenerationForm,
+  type ModelGenerationInput,
+} from "./ModelGenerationForm";
 import type { ModelTargetInput } from "../view-model";
 
 /** 目标表单上下文（与页面共用形状）。 */
@@ -23,6 +29,12 @@ export interface ClientTargetFormContext {
 
 /** 客户端表单浮层属性。 */
 export interface ClientModelFormSheetsProps {
+  readonly composeOpen: boolean;
+  readonly onCloseCompose: () => void;
+  readonly composePending: boolean;
+  readonly onComposeSubmit: (input: ModelGenerationInput) => void;
+  /** 「只建草稿」：关闭生成 Sheet 并打开新建草稿 Sheet。 */
+  readonly onDraft: () => void;
   readonly createOpen: boolean;
   readonly onCloseCreate: () => void;
   readonly createPending: boolean;
@@ -50,6 +62,11 @@ export interface ClientModelFormSheetsProps {
 
 /** 客户端表单浮层组。 */
 export function ClientModelFormSheets({
+  composeOpen,
+  onCloseCompose,
+  composePending,
+  onComposeSubmit,
+  onDraft,
   createOpen,
   onCloseCreate,
   createPending,
@@ -71,6 +88,23 @@ export function ClientModelFormSheets({
 }: ClientModelFormSheetsProps) {
   return (
     <>
+      <Sheet
+        open={composeOpen}
+        onClose={onCloseCompose}
+        title="生成模型"
+        subtitle="家庭模型"
+        detent="large"
+      >
+        <ModelGenerationForm
+          scope="family"
+          pending={composePending}
+          error={error}
+          onSubmit={onComposeSubmit}
+          onCancel={onCloseCompose}
+          onDraft={onDraft}
+        />
+      </Sheet>
+
       <Sheet
         open={createOpen}
         onClose={onCloseCreate}

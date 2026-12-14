@@ -15,7 +15,10 @@
  * 关键不变量：
  * - 行主操作唯一（生成/查看运行/预览审核/发布/查看当前版本）；
  * - 破坏性动作二次确认；发布/确认携带模型版本 `If-Match`；
- * - 选中行打开居中详情 Dialog（与客户端 Sheet 同构内容），详情动作与客户端一致。
+ * - 选中行打开居中详情 Dialog（与客户端 Sheet 同构内容），详情动作与客户端一致；
+ * - 统一生成入口一次提交完成模型、生成目标与运行；生成失败保留表单；
+ * - 工作台生成列阶段由页面查询后传入，视图不复制查询逻辑；
+ * - 创建系统模型草稿（生成表单的次级动作）后只打开生成表单并切到工作台，不打开详情。
  */
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -44,12 +47,15 @@ import {
   type AdminRowController,
 } from "../../app/admin-runtime";
 import { sessionRole } from "../../../features/session/model";
+import { useStartGeneration } from "../../../features/model-library/generation";
+import type { ModelGenerationInput } from "../../../features/model-library/components/ModelGenerationForm";
 import {
   useBatchQuery,
   useModelCatalogQuery,
   useModelDetailQuery,
   useRevisionManifestQuery,
   useRunQuery,
+  useRunStages,
   useWorkbenchQuery,
 } from "../../../features/model-library/queries";
 import {
@@ -101,6 +107,7 @@ export default function ModelsView() {
   const capabilities = modelLibraryCapabilities(sessionRole(session));
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => parseModelLibraryUrlState(params), [params]);
+  const [composeOpen, setComposeOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [targetContext, setTargetContext] = useState<TargetFormContext | null>(null);
   const [metadataOpen, setMetadataOpen] = useState(false);
@@ -129,6 +136,7 @@ export default function ModelsView() {
   const previewConfirm = usePreviewConfirmMutation();
   const createBatch = useCreateBatchMutation();
   const cancelBatch = useCancelBatchMutation();
+  const generation = useStartGeneration();
 
   const apply = useCallback(
     (patch: ModelLibraryUrlPatch, history: "push" | "replace" = "replace") => {
@@ -177,24 +185,61 @@ export default function ModelsView() {
     setTargetContext(context);
   }, []);
 
+  /** 打开统一生成对话框；创建草稿是其内部次级动作。 */
+  const openCompose = useCallback(() => {
+    setActionError(null);
+    setComposeOpen(true);
+  }, []);
+
+  /** 提交统一生成：模型 → 生成目标 → 运行，成功后进入运行面板。 */
+  const submitGeneration = async (input: ModelGenerationInput) => {
+    if (!guardWrite()) return;
+    setActionError(null);
+    try {
+      const { run } = await generation.start({ scope: "system", ...input });
+      setComposeOpen(false);
+      apply({ tab: "workbench", runId: run.runId }, "push");
+    } catch (error) {
+      setActionError(describeModelLibraryError(error));
+    }
+  };
+
+  /** 生成对话框的次级动作：只建草稿（关闭生成，打开现有草稿对话框）。 */
+  const openDraftFromCompose = useCallback(() => {
+    setActionError(null);
+    setComposeOpen(false);
+    setCreateOpen(true);
+  }, []);
+
+  /**
+   * 创建系统模型草稿后直接进入生成流程。
+   *
+   * 不打开详情：详情对话框与生成表单同时出现会让刚创建的草稿详情抢占首屏，
+   * 而用户此时需要的是继续填写生成要求。
+   * 「生成系统模型」入口在目录与工作台两个页签都可见，草稿只出现在工作台，因此创建成功后
+   * 切到工作台页签；用 `replace` 不把创建动作写进浏览器历史。
+   */
   const submitCreate = async (input: Parameters<typeof createModel.mutateAsync>[0]) => {
     await runAction(
       async () => {
         const created = await createModel.mutateAsync(input);
         setCreateOpen(false);
-        openModel(created.id);
+        apply({ tab: "workbench", modelId: null }, "replace");
         setTargetContext({ modelId: created.id, modelName: created.name, hasRevision: false });
       },
       "已创建系统模型草稿",
     );
   };
 
-  const submitTarget = async (modelId: string, input: ModelTargetInput) => {
+  /** 提交「创建 target → 启动 run」；生成要求留空时用模型名称兜底。 */
+  const submitTarget = async (modelId: string, modelName: string, input: ModelTargetInput) => {
     await runAction(
       async () => {
         const target = await createTarget.mutateAsync({
           modelId,
-          input: { spec: targetSpecOf(input) },
+          input: {
+            spec: targetSpecOf({ ...input, instruction: input.instruction.trim() || modelName }),
+          },
         });
         const run = await startRun.mutateAsync({ modelId, targetId: target.id });
         setTargetContext(null);
@@ -283,14 +328,20 @@ export default function ModelsView() {
   };
 
   const loadedCatalog = catalogQuery.data?.pages.flatMap((page) => page.items) ?? [];
-  const workbenchRows = workbenchQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const workbenchRows = useMemo(
+    () => workbenchQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [workbenchQuery.data],
+  );
+  // 阶段由页面查询后以 map 传给列定义；表格列自身不发起查询。
+  const activeRunIds = useMemo(
+    () => workbenchRows.flatMap((row) => (row.activeRun === null ? [] : [row.activeRun.id])),
+    [workbenchRows],
+  );
+  const runStages = useRunStages(activeRunIds);
   const detail = detailQuery.data;
 
   const commands = useWorkbenchAdminCommands({
-    onCreate: () => {
-      setActionError(null);
-      setCreateOpen(true);
-    },
+    onCreate: openCompose,
     onRefresh: () => {
       void catalogQuery.refetch();
       void workbenchQuery.refetch();
@@ -321,7 +372,7 @@ export default function ModelsView() {
     hint: "系统 + 本家庭；无跨家庭管理",
   });
 
-  const columns = useWorkbenchColumns({ onRowAction: handleRowAction });
+  const columns = useWorkbenchColumns({ onRowAction: handleRowAction, runStages });
 
   // 生效筛选（搜索/分类/标签/状态）逐项可移除；作用域是目录维度，不进入筛选清空语义。
   const activeFilters = [
@@ -404,8 +455,8 @@ export default function ModelsView() {
             <Button variant="secondary" size="sm" onClick={() => setBatchFormOpen(true)}>
               新建批次
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-              新建系统模型
+            <Button variant="primary" size="sm" onClick={openCompose}>
+              生成系统模型
             </Button>
           </>
         }
@@ -476,7 +527,7 @@ export default function ModelsView() {
               <EmptyState
                 icon="cube"
                 title="没有可管理的模型"
-                caption="新建系统模型，或让家庭成员生成家庭模型后，从草稿开始生成、审核与发布。"
+                caption="生成系统模型，或让家庭成员生成家庭模型后，从草稿开始生成、审核与发布。"
               />
             }
             footer={
@@ -506,6 +557,14 @@ export default function ModelsView() {
 
 
       <ModelLibraryDialogs
+        generation={{
+          open: composeOpen,
+          pending: generation.pending,
+          error: actionError,
+          onClose: () => setComposeOpen(false),
+          onSubmit: (input) => void submitGeneration(input),
+          onDraft: openDraftFromCompose,
+        }}
         detail={{
           open: state.modelId !== null && state.revisionDigest === null && state.runId === null,
           detail,
@@ -576,7 +635,9 @@ export default function ModelsView() {
           error: actionError,
           onClose: () => setTargetContext(null),
           onSubmit: (input) => {
-            if (targetContext) void submitTarget(targetContext.modelId, input);
+            if (targetContext) {
+              void submitTarget(targetContext.modelId, targetContext.modelName, input);
+            }
           },
         }}
         metadata={{

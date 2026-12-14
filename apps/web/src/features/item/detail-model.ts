@@ -6,6 +6,7 @@
  *
  * 约束：
  * - 模型覆盖只消费 `item.model.overrides`（primaryColor/scale/rotationY），不复制服务端解析逻辑；
+ * - 颜色覆盖经共享色表归一：已知色名转 `#RRGGBB`，未知值保留原文本由渲染层忽略；
  * - `ItemPreview` 的尺寸/朝向来自物品真实尺寸与覆盖参数，缺尺寸时用统一占位尺寸；
  * - 模型绑定身份是精确 revision 摘要，渲染内容由该 revision 的不可变 manifest 提供；
  * - 「回退到上一模型」以历史事件里的上一次 `model_changed` 绑定（modelId + revisionDigest）
@@ -19,6 +20,7 @@ import type {
   LocationTreeResponse,
   ModelOverrides,
 } from "@guiwei/shared";
+import { normalizeItemColor } from "@guiwei/shared";
 
 import type { Item } from "../../data/model";
 
@@ -89,7 +91,13 @@ export function previewItemOf(item: ItemDTO): Item {
   const dims = item.dimensionsCm;
   const size: [number, number, number] =
     dims && dims.w > 0 && dims.h > 0 && dims.d > 0 ? [dims.w, dims.h, dims.d] : [...DEFAULT_PREVIEW_SIZE_CM];
-  const color = overrides.primaryColor ?? item.color ?? MODEL_OVERRIDE_COLORS[0] ?? "#7D8F72";
+  const color =
+    normalizeItemColor(overrides.primaryColor) ??
+    overrides.primaryColor ??
+    normalizeItemColor(item.color) ??
+    (item.color?.trim() || null) ??
+    MODEL_OVERRIDE_COLORS[0] ??
+    "#7D8F72";
   return {
     id: item.id,
     name: item.name,
@@ -265,8 +273,11 @@ export interface ModelOverrideDraft {
  */
 export function modelOverrideDraft(item: ItemDTO | null | undefined): ModelOverrideDraft {
   const view = modelOverrideView(item?.model ?? null);
+  // 历史覆盖值可能是颜色名：已知色名先归一为 hex，未知值原样保留由渲染层忽略。
+  const overrideColor = normalizeItemColor(view.primaryColor) ?? view.primaryColor;
+  const itemColor = normalizeItemColor(item?.color) ?? (item?.color?.trim() || null);
   return {
-    primaryColor: view.primaryColor ?? item?.color ?? MODEL_OVERRIDE_COLORS[0] ?? "#7D8F72",
+    primaryColor: overrideColor ?? itemColor ?? MODEL_OVERRIDE_COLORS[0] ?? "#7D8F72",
     scalePercent: view.scalePercent,
     rotationY: view.rotationY,
   };

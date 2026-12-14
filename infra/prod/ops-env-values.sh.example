@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# 宿主 ops 身份 values 文件示例：安装为 /etc/example/ops-env-values.sh。
+#
+# 职责：为目标宿主提供 `ops` 的真实身份（主机、域名、根目录、Compose 项目、证书方式、
+# systemd 单元前缀、配置目录、secrets/OSS 路径与 CDN/ACME 参数）。
+#
+# 边界：只包含非密钥身份值；不包含密码、Token、私钥或 OSS 凭据；不执行命令、不访问网络、
+# 不写主机。文件由 `_env.sh` 在解析环境前 source。
+#
+# 依赖方向：只依赖 bash 赋值语法；被 `infra/prod/scripts/_env.sh` 单向 source，不得反向
+# source 仓库脚本或读取 secrets 文件。
+#
+# 安装（root；示例来自控制面归档的解包目录）：
+#   install -d -m 0755 /etc/example
+#   install -m 0600 -o root -g root \
+#     /var/tmp/example-bootstrap/control-plane/app/infra/prod/ops-env-values.sh.example \
+#     /etc/example/ops-env-values.sh
+#   然后编辑 /etc/example/ops-env-values.sh：取消下面全部赋值行的注释并填入真实值。
+#   变量名固定为 OPS_ENV_*；不要修改仓库 `infra/prod/scripts/_env.sh`，控制面安装会覆盖它。
+#
+# 关键不变量：
+# - 示例中的赋值行全部保持注释：直接 source 本示例不会产生任何身份值，
+#   `OPS_ENV_VALUES_LOADED` 保持 0，因此不会被误当成有效生产身份放行；
+# - production 写命令要求本文件非空显式赋值全部必需键：CDN 启用时 16 个
+#   （12 个基础键 + 4 个 CDN 组键），CDN 禁用时 12 个；且 OPS_ENV_OSS_ENABLED
+#   必须为 1：OSS 是生产唯一权威备份存储，关闭 OSS 会让备份退化为隔离本地归档；
+#   缺失、空值或取值不合法时 `ops` 以退出码 3 拒绝；
+# - 只有本文件非空显式赋值的键计入 `OPS_ENV_VALUES_PROVIDED`；空值与仓库占位默认
+#   都不算身份；
+# - 控制面安装器默认 --environment production；dev 必须显式 --environment dev。
+#   安装器省略 --unit-prefix 时读取本文件的 OPS_ENV_UNIT_PREFIX；因此控制面安装前
+#   必须先安装本文件。production 未提供该键时安装器拒绝；dev 未提供时回退 guiwei。
+# - ROOT 下的 app/site/ops/secrets 与 deploy.env 由 ROOT 派生，不单独配置；
+# - 所有路径必须是绝对路径；secrets 只出现路径，不出现内容。
+#
+# 约束速查（键名去掉 OPS_ENV_ 前缀）：
+#   HOST          主机标识（IP 或主机名；仅用于身份断言与证据，不用于建立连接）
+#   DOMAIN        入口域名（小写字母/数字/点/连字符）
+#   BASE_URL      入口 URL，必须等于 https://<DOMAIN>
+#   ROOT          目标根目录（绝对路径，例如 /srv/example-prod）
+#   PROJECT       Compose 项目，必须等于 basename(ROOT)
+#   CERT_MODE     证书方式：internal-ca 或 acme
+#   UNIT_PREFIX   systemd 单元前缀；安装器省略 --unit-prefix 时读取本键（只允许小写
+#                 字母/数字/连字符；单元名为 <前缀>-<后缀>；production 必需，dev 未配置回退 guiwei）
+#   CONFIG_DIR    /etc 下的非密钥配置目录（绝对路径，例如 /etc/example-prod）
+#   OSS_ENV_FILE  OSS 非密钥配置绝对路径（通常为 $CONFIG_DIR/backup-oss.env）
+#   OSS_ENABLED   production 必须为 1（OSS 是唯一权威备份存储）；0 仅用于 dev 隔离本地归档
+#   CDN_ENABLED   1 启用 CDN；0 表示本地模拟
+#   CDN_DOMAIN    启用 CDN 时必填：CDN 域名
+#   CDN_ORIGIN    启用 CDN 时必填：回源站域名（等于入口域名）
+#   CDN_PROFILE   启用 CDN 时必填：CDN 配置档案标识
+#   CDN_CERT_NAME 启用 CDN 时必填：CDN 证书名（证书目录为 /etc/letsencrypt/live/<名称>）
+#   ACME_EMAIL    ACME 账号邮箱
+#
+# 以下赋值行全部为注释；复制安装后取消注释并填写。占位值带尖括号；未替换时
+# HOST、DOMAIN、BASE_URL、ROOT、PROJECT、UNIT_PREFIX、CONFIG_DIR、OSS_ENV_FILE、
+# CDN_DOMAIN/CDN_ORIGIN 与 CERT_MODE=acme 的 ACME_EMAIL 会因格式/路径校验失败；
+# OSS_ENABLED/CDN_ENABLED 只允许 0/1；CDN_PROFILE、CDN_CERT_NAME 只校验非空，必须
+# 按实际环境填写。
+#
+# OPS_ENV_HOST="<生产主机 IP 或主机名>"
+# OPS_ENV_DOMAIN="<入口域名>"
+# OPS_ENV_BASE_URL="https://<入口域名>"
+# OPS_ENV_ROOT="<目标根目录绝对路径>"
+# OPS_ENV_PROJECT="<ROOT 的 basename>"
+# OPS_ENV_CERT_MODE="acme"
+# OPS_ENV_UNIT_PREFIX="<systemd 单元前缀>"
+# OPS_ENV_CONFIG_DIR="<非密钥配置目录绝对路径>"
+# OPS_ENV_OSS_ENV_FILE="<OSS 非密钥配置绝对路径>"
+# OPS_ENV_OSS_ENABLED="1"
+# OPS_ENV_CDN_ENABLED="1"
+# OPS_ENV_CDN_DOMAIN="<CDN 域名>"
+# OPS_ENV_CDN_ORIGIN="<回源站域名>"
+# OPS_ENV_CDN_PROFILE="<CDN 配置档案标识>"
+# OPS_ENV_CDN_CERT_NAME="<CDN 证书名>"
+# OPS_ENV_ACME_EMAIL="<ACME 账号邮箱>"

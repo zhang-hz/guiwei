@@ -692,6 +692,19 @@ export const MODEL_LIBRARY_ENDPOINTS: readonly OpenApiEndpointRegistration[] = [
   }),
   endpoint({
     method: 'post',
+    path: '/admin/model-library/releases/import/package',
+    operationId: 'uploadModelLibraryReleasePackage',
+    summary: '上传发行物整包（application/octet-stream；服务端解包校验并暂存全部资产）',
+    tag: 'admin',
+    permission: 'admin',
+    responses: [
+      ok('整包上传结果', 'ModelReleasePackageUploadResponse'),
+      problem(403, 'FORBIDDEN：无系统库管理权限'),
+      problem(422, 'MODEL_RELEASE_INVALID：发行物包格式/摘要/资产校验失败'),
+    ],
+  }),
+  endpoint({
+    method: 'post',
     path: '/admin/model-library/releases/import/preview',
     operationId: 'previewModelLibraryReleaseImport',
     summary: '预检发行物导入（计划/冲突；不写库）',

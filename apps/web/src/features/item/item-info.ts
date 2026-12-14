@@ -13,12 +13,13 @@
  *   两条规格行，因此总行数上限按 20 条统一校验；
  * - 详情展示有两档口径：`itemCoreInfoRows`/`itemAttributeRows` 只返回有值字段（紧凑摘要）；
  *   `itemDetailInfoGroups` 面向详情信息区，缺失字段渲染「—」，以便区分「没填写」与「没有这个字段」；
+ * - 颜色行统一显示中文 label 与规范色块；未知色名显示原文且不伪造色块。
  * - 形状不是物品字段：详情不输出形状行，也不从旧 `attributes` 值做展示兜底。
  */
 import type { CreateItemRequest, ItemDTO, ItemSpec } from "@guiwei/shared";
+import { itemColorLabel, normalizeItemColor } from "@guiwei/shared";
 
 import { formatDateTime } from "../../lib/datetime";
-import { ITEM_COLOR_PRESETS } from "./options";
 
 /** 品牌最大长度（与 `CreateItemRequest.brand` 契约一致）。 */
 export const BRAND_MAX = 80;
@@ -327,7 +328,15 @@ export function itemCoreInfoRows(item: ItemDTO): ItemInfoRow[] {
 /** 属性展示行：颜色/材质/尺寸/规格。 */
 export function itemAttributeRows(item: ItemDTO): ItemInfoRow[] {
   const rows: ItemInfoRow[] = [];
-  if (item.color) rows.push({ key: "color", label: "颜色", value: item.color, swatch: item.color });
+  if (item.color) {
+    const swatch = normalizeItemColor(item.color);
+    rows.push({
+      key: "color",
+      label: "颜色",
+      value: colorLabel(item.color),
+      ...(swatch === null ? {} : { swatch }),
+    });
+  }
   if (item.material) rows.push({ key: "material", label: "材质", value: item.material });
   if (item.dimensionsCm) {
     const { w, h, d } = item.dimensionsCm;
@@ -374,12 +383,14 @@ function timeRow(
   };
 }
 
-/** 颜色值 → 可读名称：预设色显示色名，自定义值回退展示原值（提交仍是 hex）。 */
+/**
+ * 颜色值 → 可读名称：规范色表命中显示中文 label，自定义值原样展示（提交仍是 hex）。
+ *
+ * @param value 物品颜色（历史数据可能是颜色名）。
+ * @returns 中文色名；未知自定义值原样返回。
+ */
 export function colorLabel(value: string): string {
-  return (
-    ITEM_COLOR_PRESETS.find((preset) => preset.value.toLowerCase() === value.toLowerCase())?.label ??
-    value
-  );
+  return itemColorLabel(value);
 }
 
 /** 包装计量链 → 一句可读文案（外/内/基础单位 + 换算 + 计量基准）。 */
@@ -423,9 +434,16 @@ export function itemDetailInfoGroups(
     core.push(valueRow("expiresAt", "有效期至", item.expiresAt));
   }
 
+  // 颜色行只对可归一色值渲染色块；未知色名仍展示原文，但不伪造色块。
+  const colorSwatch = normalizeItemColor(item.color);
   const attributes: ItemInfoRow[] = [
     item.color
-      ? { key: "color", label: "颜色", value: colorLabel(item.color), swatch: item.color }
+      ? {
+          key: "color",
+          label: "颜色",
+          value: colorLabel(item.color),
+          ...(colorSwatch === null ? {} : { swatch: colorSwatch }),
+        }
       : { key: "color", label: "颜色", value: EMPTY_VALUE },
     valueRow("material", "材质", item.material),
     item.dimensionsCm

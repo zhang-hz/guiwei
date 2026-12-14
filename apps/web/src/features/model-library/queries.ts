@@ -12,11 +12,20 @@
  * 关键不变量：
  * - 目录与工作台用游标分页（`initialPageParam=null`），参数变化生成新键；
  * - run 轮询只在 queued/running 时继续，终态停止；详情页可手动重试；
+ * - 工作台任一行有活跃生成时每 4s 重取；阶段批量查询与 Run 面板共享同一份 query options；
  * - 详情/目录键只来自 `QK`，不手写数组键。
  *
  * 权威文档：`docs/architecture/implementation/frontend.md` §12.1；查询键规则见 §6.1。
  */
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import {
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+  type InfiniteData,
+  type QueryKey,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import type {
   ModelBatchDetailView,
   ModelBatchListResponse,
@@ -38,6 +47,7 @@ import {
   useDataSource,
   useOnlineStatus,
   useReadQuery,
+  type DataSource,
 } from "../../data/index";
 import type { ModelCatalogQuery, ModelLibraryScope, WorkbenchQuery } from "@guiwei/shared";
 
@@ -46,6 +56,9 @@ import type { ModelLibraryUrlState } from "./url-state";
 
 /** 模型库列表默认每页条数（服务端默认 20、上限 100）。 */
 const MODEL_LIBRARY_PAGE_SIZE = 20;
+
+/** 工作台活跃生成轮询间隔：任一行有活跃 Run 时 4s 重取；离线不轮询。 */
+const MODEL_WORKBENCH_POLL_MS = 4_000;
 
 /** 目录查询参数：筛选 + 服务端游标（游标在 pageParam 中，不进查询键）。 */
 function catalogParams(state: ModelLibraryUrlState): ModelCatalogQuery {
@@ -98,12 +111,26 @@ export function useModelCatalogQuery(state: ModelLibraryUrlState) {
  */
 export function useWorkbenchQuery(state: ModelLibraryUrlState, enabled = true) {
   const dataSource = useDataSource();
+  const online = useOnlineStatus();
   const params = workbenchParams(state);
-  return useInfiniteQuery({
+  return useInfiniteQuery<
+    WorkbenchModelListResponse,
+    Error,
+    InfiniteData<WorkbenchModelListResponse>,
+    QueryKey,
+    string | null
+  >({
     queryKey: [...QK.models.workbench(params), "infinite"],
     initialPageParam: null as string | null,
     staleTime: STALE_TIMES.models,
     enabled,
+    // 工作台只要有一行处于活跃生成就每 4s 重取，让行内阶段跟上内容链；离线不轮询。
+    refetchInterval: (query) => {
+      if (!online) return false;
+      const data = query.state.data as { pages: WorkbenchModelListResponse[] } | undefined;
+      const active = data?.pages.some((page) => page.items.some((row) => row.activeRun !== null));
+      return active ? MODEL_WORKBENCH_POLL_MS : false;
+    },
     queryFn: async ({ pageParam, signal }) => {
       const result = await dataSource.modelLibrary.listWorkbench(
         { ...params, ...(pageParam === null ? {} : { cursor: pageParam }) },
@@ -179,14 +206,16 @@ export function useModelReferencesQuery(modelId: string | null, enabled: boolean
 }
 
 /**
- * Run 投影轮询：queued/running 每 1.5s 重取，终态停止；离线时暂停。
+ * Run 读查询的共享 options：queued/running 每 1.5s 重取，终态停止；离线时暂停。
  *
- * @param runId Run id；null 表示未打开 Run 面板。
+ * 同一份 options 同时服务单 Run 面板与工作台批量阶段读取，保证轮询/缓存/304 语义一致。
  */
-export function useRunQuery(runId: string | null) {
-  const dataSource = useDataSource();
-  const online = useOnlineStatus();
-  return useQuery<ModelRunView>({
+function runQueryOptions(
+  dataSource: DataSource,
+  runId: string | null,
+  online: boolean,
+): UseQueryOptions<ModelRunView, Error> {
+  return {
     queryKey: QK.model.run(runId ?? ""),
     enabled: Boolean(runId),
     staleTime: 0,
@@ -201,7 +230,53 @@ export function useRunQuery(runId: string | null) {
       if (result.notModified) throw new Error("Run 查询不应返回 304");
       return result.data;
     },
+  };
+}
+
+/**
+ * Run 投影轮询：queued/running 每 1.5s 重取，终态停止；离线时暂停。
+ *
+ * @param runId Run id；null 表示未打开 Run 面板。
+ */
+export function useRunQuery(runId: string | null) {
+  const dataSource = useDataSource();
+  const online = useOnlineStatus();
+  return useQuery<ModelRunView>(runQueryOptions(dataSource, runId, online));
+}
+
+/**
+ * 批量读取 Run 阶段（工作台行/首页提示条用）。
+ *
+ * 对去重后的 id 并发同一 Run 查询；返回 `runId → stage`，没有阶段的结果省略。
+ * 空数组不产生请求。查询与 Run 面板共享键与轮询策略，避免两套缓存。
+ *
+ * @param runIds 需要读取阶段的 Run id（允许重复）。
+ * @returns 只读阶段映射。
+ */
+export function useRunStages(runIds: readonly string[]): ReadonlyMap<string, string> {
+  const dataSource = useDataSource();
+  const online = useOnlineStatus();
+  const uniqueIds = useMemo(() => {
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const runId of runIds) {
+      if (runId.length === 0 || seen.has(runId)) continue;
+      seen.add(runId);
+      ids.push(runId);
+    }
+    return ids;
+  }, [runIds]);
+  const results = useQueries({
+    queries: uniqueIds.map((runId) => runQueryOptions(dataSource, runId, online)),
   });
+  return useMemo(() => {
+    const stages = new Map<string, string>();
+    uniqueIds.forEach((runId, index) => {
+      const stage = results[index]?.data?.stage;
+      if (stage !== undefined && stage !== "") stages.set(runId, stage);
+    });
+    return stages;
+  }, [uniqueIds, results]);
 }
 
 /** 批次详情（状态由 target 汇总）。 */

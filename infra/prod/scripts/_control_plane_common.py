@@ -64,6 +64,7 @@ TEMPLATE_NAMES = {
     'prod-vps.env.example',
     'backup-oss.env.example',
     'ossutilconfig.example',
+    'ops-env-values.sh.example',
 }
 
 # 已安装控制面版本记录：安装成功后原子写入；回滚/部署守卫以它判断是否降级。

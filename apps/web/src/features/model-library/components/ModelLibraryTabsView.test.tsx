@@ -55,7 +55,8 @@ function renderTabs(
     capabilities?: ReturnType<typeof modelLibraryCapabilities>;
     catalog?: LibraryListState<ModelCatalogItem>;
     workbench?: LibraryListState<WorkbenchModelView> | null;
-      actions?: Partial<TabsActions>;
+    runStages?: ReadonlyMap<string, string>;
+    actions?: Partial<TabsActions>;
   } = {},
 ) {
   const actions: TabsActions = {
@@ -83,6 +84,7 @@ function renderTabs(
       onRetry={actions.onRetry}
       onClearFilters={actions.onClearFilters}
       onCreateModel={actions.onCreateModel}
+      runStages={overrides.runStages}
     />,
   );
   return actions;
@@ -189,7 +191,7 @@ describe("只读角色", () => {
     expect(screen.queryByRole("tab", { name: "工作台" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "目录" })).toBeTruthy();
     expect(screen.getByTestId("model-catalog-grid")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "新建模型" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "生成模型" })).toBeNull();
   });
 });
 
@@ -204,11 +206,14 @@ describe("工作台页签", () => {
     const actions = renderTabs({
       state: { tab: "workbench" },
       workbench: listState({ items: [draft, running] }),
+      runStages: new Map([["run-1", "compiling"]]),
     });
 
     expect(screen.getByTestId("workbench-row-model-draft").textContent).toContain("草稿篮");
     expect(screen.getByTestId("workbench-row-model-draft").textContent).toContain("尚未发布");
-    expect(screen.getByTestId("workbench-row-model-running").textContent).toContain("运行中");
+    expect(screen.getByTestId("workbench-row-model-running").textContent).toContain(
+      "生成中 · 编译",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "生成新版本：草稿篮" }));
     expect(actions.onRowAction).toHaveBeenCalledWith(
@@ -223,14 +228,37 @@ describe("工作台页签", () => {
     );
   });
 
+  it("活跃生成无阶段时显示「生成中」，取消请求优先显示「取消中」", () => {
+    const staged = makeWorkbenchRow({
+      id: "model-staged",
+      name: "阶段行",
+      activeRun: { id: "run-2", status: "running", cancelRequested: false },
+    });
+    const cancelling = makeWorkbenchRow({
+      id: "model-cancelling",
+      name: "取消行",
+      activeRun: { id: "run-3", status: "running", cancelRequested: true },
+    });
+    renderTabs({
+      state: { tab: "workbench" },
+      workbench: listState({ items: [staged, cancelling] }),
+      runStages: new Map([["run-3", "rendering"]]),
+    });
+
+    expect(screen.getByTestId("workbench-row-model-staged").textContent).toContain("生成中");
+    expect(screen.getByTestId("workbench-row-model-cancelling").textContent).toContain(
+      "生成中 · 取消中",
+    );
+  });
+
   it("工作台空态与加载更多", () => {
     renderTabs({
       state: { tab: "workbench" },
       workbench: listState({ hasMore: true }),
     });
     expect(screen.getByText("还没有可管理的模型")).toBeTruthy();
-    // 顶部入口与空态动作都渲染「新建模型」，点击任一都会触发同一回调。
-    fireEvent.click(screen.getAllByRole("button", { name: "新建模型" })[0]!);
+    // 工作台空态动作渲染「生成模型」，点击后触发页面统一的生成入口回调。
+    fireEvent.click(screen.getByRole("button", { name: "生成模型" }));
     cleanup();
 
     renderTabs({
@@ -248,7 +276,7 @@ describe("工作台页签", () => {
     });
 
     // 工作台只呈现可管理模型；创建主入口由页面 ActionDock 承担，批次入口在筛选面板。
-    expect(screen.queryByRole("button", { name: "新建模型" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "生成模型" })).toBeNull();
     expect(screen.queryByRole("button", { name: "新建批次" })).toBeNull();
     expect(screen.getByTestId("workbench-row-model-workbench-1")).toBeTruthy();
   });

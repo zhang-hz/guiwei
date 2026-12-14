@@ -327,6 +327,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/model-library/releases/import/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 上传发行物整包（application/octet-stream；服务端解包校验并暂存全部资产） */
+        post: operations["uploadModelLibraryReleasePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/model-library/releases/import/preview": {
         parameters: {
             query?: never;
@@ -10819,6 +10836,59 @@ export interface components {
                 manifestDigest: string;
             };
         };
+        /** @description 发行物整包上传响应（服务端解包校验并暂存全部资产） */
+        ModelReleasePackageUploadResponse: {
+            manifest: {
+                /** @constant */
+                formatVersion: 1;
+                runtimeProfile: string;
+                /** Format: date-time */
+                exportedAt: string;
+                models: {
+                    /** Format: uuid */
+                    id: string;
+                    metadata: {
+                        name: string;
+                        description: string | null;
+                        category: string | null;
+                        tags: string[];
+                        coverAssetDigest: string | null;
+                    };
+                    /** Format: date-time */
+                    publishedAt: string;
+                    currentRevision: {
+                        contentDigest: string;
+                        runtimeProfile: string;
+                        irAssetDigest: string;
+                        assets: {
+                            digest: string;
+                            /** @enum {string} */
+                            role: "preview_hero" | "preview_front" | "preview_right" | "preview_back" | "preview_left" | "cover" | "evidence" | "ir";
+                            ordinal: number;
+                            sizeBytes: number;
+                            mime: string;
+                        }[];
+                        versionVector: {
+                            [key: string]: unknown;
+                        };
+                        measurements: {
+                            [key: string]: unknown;
+                        };
+                        evaluation: {
+                            [key: string]: unknown;
+                        };
+                    };
+                }[];
+                assets: {
+                    digest: string;
+                    sizeBytes: number;
+                    mime: string;
+                }[];
+                manifestDigest: string;
+            };
+            manifestDigest: string;
+            stagedAssets: number;
+        };
         /** @description 发行物导入计划（新增/更新/冲突） */
         ModelReleasePlanView: {
             /** @enum {string} */
@@ -14559,6 +14629,53 @@ export interface operations {
                 };
             };
             /** @description MODEL_RELEASE_INVALID：发行物非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem+JSON 错误响应（code 来自错误码注册表）。 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    uploadModelLibraryReleasePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 整包上传结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelReleasePackageUploadResponse"];
+                };
+            };
+            /** @description FORBIDDEN：无系统库管理权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description MODEL_RELEASE_INVALID：发行物包格式/摘要/资产校验失败 */
             422: {
                 headers: {
                     [name: string]: unknown;

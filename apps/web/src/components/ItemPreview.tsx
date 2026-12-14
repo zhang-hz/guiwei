@@ -5,13 +5,15 @@
  * - 已绑定模型：`useClayModelSource` 从精确 revision manifest 拉取 IR（加载中先用库内置 IR 过渡）；
  * - 未绑定：内置库 IR；
  * - 绑定加载失败：显式中性态 + 重试，不伪造模型（04 §5.3）。
- * - 颜色/缩放/朝向覆盖：paletteRemap + overrides 传给 ClayScene（视觉不变量不变）；
+ * - 颜色/缩放/朝向覆盖：颜色先经共享色表归一为 `#RRGGBB`，未知颜色不传覆盖，
+ *   渲染层保留模型自带配色；paletteRemap + overrides 传给 ClayScene（视觉不变量不变）；
  *   外层容器尺寸/`data-still`/className 保持与旧版一致；
  * - `fill` 只改变外层容器尺寸语义（铺满父容器），不改变渲染质量与画布参数：
  *   主媒体槽这类「与照片同槽」的场景由父容器决定比例，预览跟随容器而不是固定像素。
  */
 
 import { useEffect, useMemo } from "react";
+import { normalizeItemColor } from "@guiwei/shared";
 import { Button } from "./ui/Button";
 
 import type { Item } from "../data/model";
@@ -59,6 +61,8 @@ export function ItemPreview({
   const fallbackIr = useMemo(() => builtinIrForShape(null), []);
   const renderIr = source.status === "ready" && source.ir !== null ? source.ir : fallbackIr;
   const failed = source.status === "error";
+  // 颜色名属于应用层语义，渲染层只认 hex；未知颜色不传覆盖，保留模型自带配色。
+  const primaryColor = normalizeItemColor(item.color);
 
   useEffect(() => {
     // 绑定模型加载失败时只在控制台留结构化线索（不伪造外观，UI 显示中性态）。
@@ -90,7 +94,7 @@ export function ItemPreview({
           still={still}
           paletteRemap={source.paletteRemap}
           overrides={{
-            primaryColor: item.color,
+            ...(primaryColor === null ? {} : { primaryColor }),
             scale: item.modelScale,
             // Item.rotationY 为弧度；overrides 用角度。
             rotationY: (item.rotationY * 180) / Math.PI,

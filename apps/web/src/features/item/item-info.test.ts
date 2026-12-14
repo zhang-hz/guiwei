@@ -7,6 +7,7 @@ import {
   formatPrice,
   itemAttributeRows,
   itemCoreInfoRows,
+  itemDetailInfoGroups,
   itemInfoFromItem,
   priceCentsFromYuan,
   priceYuanFromCents,
@@ -161,5 +162,19 @@ describe("编辑回填与详情展示行", () => {
     expect(itemAttributeRows(full).find((row) => row.key === "color")?.swatch).toBe("#C9805C");
     // 形状不是物品字段：详情行不包含形状。
     expect(itemAttributeRows(full).find((row) => row.key === "shape")).toBeUndefined();
+  });
+
+  it("颜色行展示中文名与规范色块，未知色名只显示原文", () => {
+    const known = itemAttributeRows(makeItemDTO({ color: "黑色" })).find((row) => row.key === "color");
+    expect(known).toMatchObject({ value: "黑色", swatch: "#2B2B2B" });
+
+    const unknown = itemAttributeRows(makeItemDTO({ color: "玫瑰金" })).find((row) => row.key === "color");
+    expect(unknown?.value).toBe("玫瑰金");
+    expect(unknown).not.toHaveProperty("swatch");
+
+    const detail = itemDetailInfoGroups(makeItemDTO({ color: "#c9805c" })).attributes.find(
+      (row) => row.key === "color",
+    );
+    expect(detail).toMatchObject({ value: "陶土", swatch: "#C9805C" });
   });
 });

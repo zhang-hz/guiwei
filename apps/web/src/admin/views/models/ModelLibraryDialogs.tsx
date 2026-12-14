@@ -1,8 +1,8 @@
 /**
- * 管理台模型工作室的对话框组：模型详情、新建模型、生成 target、新建批次、编辑元数据、
- * revision 预览、Run 面板与批次详情。
+ * 管理台模型工作室的对话框组：模型详情、生成系统模型、新建草稿、生成 target、新建批次、
+ * 编辑元数据、revision 预览、Run 面板与批次详情。
  *
- * 职责：把管理台 `ModelsView` 的 7 个浮层从视图布局中抽离；视图只提供数据、打开态、提交中状态
+ * 职责：把管理台 `ModelsView` 的 9 个浮层从视图布局中抽离；视图只提供数据、打开态、提交中状态
  * 与回调，本组件不发起查询/命令。
  *
  * 边界：不做业务判定（权限/门禁在服务端与视图）；不复用客户端 Sheet（管理台用桌面 Dialog）。
@@ -21,6 +21,10 @@ import { DesktopDialog } from "../../../components/desktop/Dialog";
 import { PageState } from "../../../app/states/PageState";
 import { BatchPanel } from "../../../features/model-library/components/BatchPanel";
 import { ModelTargetForm, ModelCreateForm, ModelMetadataForm, ModelBatchForm } from "../../../features/model-library/components/ModelForms";
+import {
+  ModelGenerationForm,
+  type ModelGenerationInput,
+} from "../../../features/model-library/components/ModelGenerationForm";
 import { ModelDetailPanel } from "../../../features/model-library/components/ModelDetailPanel";
 import { RevisionPreviewPanel } from "../../../features/model-library/components/RevisionPreviewPanel";
 import { RunPanel } from "../../../features/model-library/components/RunPanel";
@@ -40,6 +44,17 @@ export interface TargetFormContext {
   readonly modelId: string;
   readonly modelName: string;
   readonly hasRevision: boolean;
+}
+
+/** 生成系统模型对话框属性。 */
+export interface GenerationDialogState {
+  readonly open: boolean;
+  readonly pending: boolean;
+  readonly error: string | null;
+  readonly onClose: () => void;
+  readonly onSubmit: (input: ModelGenerationInput) => void;
+  /** 只建草稿：关闭生成对话框并打开新建草稿对话框。 */
+  readonly onDraft: () => void;
 }
 
 /** 创建模型对话框属性。 */
@@ -161,6 +176,7 @@ export interface BatchDetailDialogState {
 /** 模型工作室对话框组属性。 */
 export interface ModelLibraryDialogsProps {
   readonly detail: DetailDialogState;
+  readonly generation: GenerationDialogState;
   readonly create: CreateDialogState;
   readonly target: TargetDialogState;
   readonly metadata: MetadataDialogState;
@@ -173,6 +189,7 @@ export interface ModelLibraryDialogsProps {
 /** 渲染管理台模型工作室的全部对话框。 */
 export function ModelLibraryDialogs({
   detail,
+  generation,
   create,
   target,
   metadata,
@@ -218,6 +235,24 @@ export function ModelLibraryDialogs({
             surface="dialog"
           />
         )}
+      </DesktopDialog>
+
+      <DesktopDialog
+        open={generation.open}
+        title="生成系统模型"
+        subtitle="系统作用域；审核通过后发布到系统目录"
+        onClose={generation.onClose}
+        size="lg"
+        testId="admin-model-generation-dialog"
+      >
+        <ModelGenerationForm
+          scope="system"
+          pending={generation.pending}
+          error={generation.error}
+          onSubmit={generation.onSubmit}
+          onCancel={generation.onClose}
+          onDraft={generation.onDraft}
+        />
       </DesktopDialog>
 
       <DesktopDialog

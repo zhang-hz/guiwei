@@ -884,6 +884,18 @@ export const ModelReleaseExportResponse = z.strictObject({
 /** {@link ModelReleaseExportResponse} 的 TypeScript 类型。 */
 export type ModelReleaseExportResponse = z.infer<typeof ModelReleaseExportResponse>;
 
+/** 发行物整包上传响应：服务端解包校验并暂存全部资产后返回清单（不写模型/目录）。 */
+export const ModelReleasePackageUploadResponse = z.strictObject({
+  /** 发行物文档（服务端解析与规范化后的版本，后续预演/应用以它为准）。 */
+  manifest: ModelReleaseManifest,
+  /** 发行物摘要（与 `manifest.manifestDigest` 相同）。 */
+  manifestDigest: ModelAssetDigest,
+  /** 已暂存（或已是暂存引用）的资产数量。 */
+  stagedAssets: z.number().int().nonnegative(),
+});
+/** {@link ModelReleasePackageUploadResponse} 的 TypeScript 类型。 */
+export type ModelReleasePackageUploadResponse = z.infer<typeof ModelReleasePackageUploadResponse>;
+
 /** 发行物导入 dry-run 请求（只读，不写任何数据）。 */
 export const ModelReleaseImportPreviewRequest = z.strictObject({
   /** 待导入发行物。 */

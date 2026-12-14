@@ -15,6 +15,8 @@
 # - 未知命令、未知参数、缺必填参数一律退出 2，并输出对应帮助；
 # - `--help`/`help <命令>` 无副作用，不解析环境、不要求 root；
 # - 环境选择必须在命令之前显式给出，或由 `OPS_ENV`/本机标识提供；无法确定即拒绝；
+# - 写命令在解析后、写前要求生产宿主身份（`runtime_env_write` → `ops_env_require_production_identity`）：
+#   production 缺少宿主 values 身份时退出 3；只读命令保留占位默认，只用于本地/测试；
 # - 退出码：0 成功、1 运行失败、2 参数/用法、3 环境/权限/锁拒绝、4 能力未就绪/依赖缺失。
 set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
@@ -31,11 +33,13 @@ usage() {
 
 环境（全局参数，必须位于命令之前）：
   --env dev|production   显式选择目标环境。未给出时依次读取 OPS_ENV 与
-                         /etc/guiwei/ops-env（由 bootstrap 安装）；无法确定即拒绝执行，
+                         /etc/example/ops-env（由 bootstrap 安装）；无法确定即拒绝执行，
                          不根据主机名、目录或 Compose 项目猜测。
 
 公开运维命令（11）：
-  bootstrap [--check]                 初始化/校验宿主目录、环境标识、入口、单元与队列（幂等）
+  bootstrap [--check] [--pre-deploy]
+                                      初始化/校验宿主目录、环境标识、入口、单元与队列（幂等）；
+                                      --pre-deploy 只做初始化，不要求运行面就绪
   doctor [--json]                     宿主自检；有失败项退出 1
   status [--json]                     聚合状态并原子写 ops/status.json
   backup [--label L] [--no-prune]     全量备份：OSS 启用环境写 OSS；dev 写隔离本地归档
@@ -45,9 +49,10 @@ usage() {
                                       恢复演练：OSS 解冻下载或 dev 一次性隔离实例（CLI-only）
   restore --from-oss|--from-local [--date latest|ID] --target isolated|production --yes [--allow-production] [--release-tag TAG]
                                       恢复；dev 仅 --from-local 隔离预演，生产覆盖需 --allow-production
-  deploy --release TAG [--dry-run] [--fresh-db --backup-id ID --confirm-fresh-db]
+  deploy --release TAG [--dry-run] [--initial] [--fresh-db --backup-id ID --confirm-fresh-db]
          [--fetch [--mirror URL]]
                                       部署入口：校验产物→备份→迁移→单槽替换→健康检查；
+                                      --initial 用于空白主机首次基线（无回滚点，失败不回滚）；
                                       --fetch 在本地暂存缺失时经 `release fetch` 下载并校验
                                       （不静默联网）；--mirror 指定镜像基址（仅与 --fetch 组合）
   rollback --release TAG [--site-version V] [--with-control-plane] [--dry-run]
@@ -111,11 +116,14 @@ EOF
 
 help_bootstrap() {
   cat <<'EOF'
-用法：ops bootstrap [--check]
+用法：ops bootstrap [--check] [--pre-deploy]
 
 安装或校验宿主目录、环境标识、权限、ops 入口、systemd 单元与操作队列目录；幂等。
-  --check   只检查，不修改；存在失败项时退出 1
-退出码：0 成功；1 失败项；2 用法；3 环境/权限拒绝；4 该环境的初始化能力不可用
+  --check        只检查，不修改；存在失败项时退出 1
+  --pre-deploy   只做初始化，不要求运行面就绪：production 缺少 deploy.env 与必需 secrets
+                 文件降为 WARN；跳过末尾 doctor（summary 的 doctorResult=skipped）
+  --check 与 --pre-deploy 互斥。
+退出码：0 成功；1 失败项；2 用法；3 环境/权限拒绝
 EOF
 }
 
@@ -206,23 +214,32 @@ EOF
 help_deploy() {
   cat <<'EOF'
 用法：ops deploy --release TAG [--dry-run]
+       ops deploy --release TAG --initial [--dry-run]
        ops deploy --release TAG --fresh-db --backup-id ID --confirm-fresh-db [--dry-run]
        ops deploy --release TAG --fetch [--mirror URL]
 
-部署入口：校验 release bundle → 部署前备份 → 控制面安装/校验 → 站点版本安装 → 数据库迁移 →
-单槽替换 → 健康检查 → 站点 current 切换 → 写部署历史；失败恢复旧控制面并自动回滚镜像与站点
-（schema 不回滚）。
+部署入口：校验 release bundle → 部署前备份（initial 跳过）→ 控制面安装/校验 → 站点版本安装 →
+数据库迁移 → 单槽替换 → 健康检查 → 站点 current 切换 → 写部署历史；失败恢复旧控制面并自动
+回滚镜像与站点（schema 不回滚）。initial 用于空白主机首次基线，没有回滚点，失败不自动回滚。
   --release TAG        发布 tag 或本地 bundle 标识（来源：<根目录>/releases/<TAG>）
-  --dry-run            只做预检：校验 bundle、目标环境、运行状态、迁移版本与 fresh 计划；
+  --dry-run            只做预检：校验 bundle、目标环境、运行状态、迁移版本与 fresh/initial 计划；
                        不写状态、不加载镜像、不重启容器
+  --initial            空白主机首次基线：要求 bundle 含 control-plane 与 seed；启动 postgres →
+                       重建空 schema → bundle 迁移 + minimal seed → 控制面/站点/镜像/健康/切站点；
+                       与 --fresh-db、--backup-id、--confirm-fresh-db 互斥。只读预检拒绝已有运行面
+                       （site/current、site/releases、本项目容器、postgres 数据目录、api 端口）；
+                       失败不自动回滚（无回滚点），保留已安装控制面/容器/数据卷并输出
+                       OPS_DEPLOY_INITIAL_FAILED=1；成功后生成一次基线备份（dev 隔离本地归档 /
+                       production OSS），失败只 WARN
   --fresh-db           受控重建：停 api/worker → 仅重建 guiwei 库 public schema → 按 bundle
                        迁移 → minimal seed → 恢复/替换应用 → 健康与站点切换；不删卷/容器
   --backup-id ID       fresh 必需：最近一次全量备份 ID（须已 verify 且在 RPO 内）
   --confirm-fresh-db   fresh 必需：显式确认将重建目标数据库 schema
   --fetch              显式允许在暂存缺失时下载 Release 资产；不给出时绝不联网
   --mirror URL         与 --fetch 组合的镜像资产基址（环境变量 GUIWEI_RELEASE_MIRROR 亦可）
-退出码：0 成功；1 运行/健康门禁失败（已自动回滚）；2 用法；3 环境/权限/锁拒绝；
-        4 产物/依赖/备份/回滚点不可用（不伪造成功）
+退出码：0 成功；1 运行/健康门禁失败（普通/fresh 已自动回滚；initial 保留现场，不自动回滚）；
+        2 用法；3 环境/权限/锁拒绝或 --initial 发现已有运行面；4 产物/依赖/备份/回滚点不可用
+        （不伪造成功）
 EOF
 }
 
@@ -671,6 +688,13 @@ runtime_env() {
   needs_root
 }
 
+# 写命令入口：解析环境后、任何写操作前要求生产宿主身份。
+# `runtime_env` 保持只读语义（只解析环境与校验 root），供 doctor/status 等只读命令复用。
+runtime_env_write() {
+  runtime_env
+  ops_env_require_production_identity
+}
+
 test_repo_root() { cd "$SCRIPT_DIR/../../.." && pwd; }
 
 # 解析测试入口的 Node：优先 .nvmrc 对应的 nvm 安装，其次 PATH；
@@ -777,8 +801,13 @@ fi
 
 case "$CMD" in
   bootstrap)
-    validate_flags bootstrap "--check" "" "$@"
-    runtime_env
+    validate_flags bootstrap "--check --pre-deploy" "" "$@"
+    # 只读检查不要求宿主身份；apply（含 --pre-deploy）在 bootstrap 写任何文件前守卫。
+    if has_flag --check "$@"; then
+      runtime_env
+    else
+      runtime_env_write
+    fi
     exec bash "$SCRIPT_DIR/ops-bootstrap.sh" "$@"
     ;;
   doctor)
@@ -818,7 +847,12 @@ case "$CMD" in
         has_flag --json "$@" && usage_error "--json 只能与 --status 一起使用" backup
         has_flag --dry-run "$@" && LC_ARGS+=(--dry-run)
       fi
-      runtime_env
+      # --status 与 --apply --dry-run 都是只读；只有真正写 bucket lifecycle 才要求身份。
+      if [ "$LC_ACTION" = "status" ] || has_flag --dry-run "$@"; then
+        runtime_env
+      else
+        runtime_env_write
+      fi
       exec bash "$SCRIPT_DIR/ops-backup-lifecycle.sh" "${LC_ARGS[@]}"
     fi
     validate_flags backup "--label --no-prune" "--label" "$@"
@@ -827,7 +861,7 @@ case "$CMD" in
     case "$LABEL" in
       ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._-]*) usage_error "--label 只允许字母/数字/._-，且以字母或数字开头" backup ;;
     esac
-    runtime_env
+    runtime_env_write
     exec bash "$SCRIPT_DIR/ops-backup.sh" "$@"
     ;;
   verify)
@@ -863,7 +897,7 @@ case "$CMD" in
     fi
     has_flag --keep "$@" && DRILL_ARGS+=(--keep)
     [ -n "$TIMEOUT" ] && DRILL_ARGS+=(--timeout "$TIMEOUT")
-    runtime_env
+    runtime_env_write
     exec bash "$SCRIPT_DIR/ops-drill.sh" "${DRILL_ARGS[@]}"
     ;;
   restore)
@@ -900,7 +934,7 @@ case "$CMD" in
     [ -n "$DATE" ] && RESTORE_ARGS+=(--date "$DATE")
     [ -n "$RELEASE_TAG" ] && RESTORE_ARGS+=(--release-tag "$RELEASE_TAG")
     has_flag --allow-production "$@" && RESTORE_ARGS+=(--allow-production)
-    runtime_env
+    runtime_env_write
     exec bash "$SCRIPT_DIR/ops-restore.sh" "${RESTORE_ARGS[@]}"
     ;;
   release)
@@ -947,7 +981,7 @@ case "$CMD" in
     done
     [ -n "$RELEASE_TAG" ] || usage_error "release fetch 缺少 tag" release
     require_tag "$RELEASE_TAG" "release tag" release
-    runtime_env
+    runtime_env_write
     if python3 "$SCRIPT_DIR/release-fetch.py" --tag "$RELEASE_TAG" --root "$ROOT" "${RELEASE_FETCH_ARGS[@]}"; then
       RELEASE_FETCH_RC=0
       RELEASE_FETCH_RESULT=success
@@ -961,14 +995,22 @@ case "$CMD" in
   deploy)
     # --simulate-health-failure 是 dev-only 内部测试缝：不出现在帮助，由 deploy.sh 再做环境校验。
     validate_flags deploy \
-      "--release --dry-run --fresh-db --backup-id --confirm-fresh-db --simulate-health-failure --fetch --mirror" \
+      "--release --dry-run --fresh-db --initial --backup-id --confirm-fresh-db --simulate-health-failure --fetch --mirror" \
       "--release --backup-id --mirror" "$@"
     RELEASE=$(flag_value --release "$@" || true)
     [ -n "$RELEASE" ] || usage_error "deploy 缺少 --release <tag>" deploy
     require_tag "$RELEASE" "--release" deploy
     FRESH_DB=0
     has_flag --fresh-db "$@" && FRESH_DB=1
+    INITIAL=0
+    has_flag --initial "$@" && INITIAL=1
     BACKUP_ID=$(flag_value --backup-id "$@" || true)
+    if [ "$INITIAL" -eq 1 ]; then
+      [ "$FRESH_DB" -eq 0 ] || usage_error "deploy 的 --initial 不能与 --fresh-db 组合" deploy
+      [ -z "$BACKUP_ID" ] || usage_error "deploy 的 --initial 不能与 --backup-id 组合" deploy
+      has_flag --confirm-fresh-db "$@" \
+        && usage_error "deploy 的 --initial 不能与 --confirm-fresh-db 组合" deploy
+    fi
     [ -n "$BACKUP_ID" ] && require_backup_id "$BACKUP_ID" deploy
     if [ "$FRESH_DB" -eq 1 ]; then
       [ -n "$BACKUP_ID" ] || usage_error "deploy --fresh-db 需要 --backup-id <id>" deploy
@@ -979,6 +1021,7 @@ case "$CMD" in
     fi
     DEPLOY_ARGS=(--release "$RELEASE")
     has_flag --dry-run "$@" && DEPLOY_ARGS+=(--dry-run)
+    [ "$INITIAL" -eq 1 ] && DEPLOY_ARGS+=(--initial)
     [ "$FRESH_DB" -eq 1 ] && DEPLOY_ARGS+=(--fresh-db --backup-id "$BACKUP_ID" --confirm-fresh-db)
     if has_flag --fetch "$@"; then
       DEPLOY_ARGS+=(--fetch)
@@ -988,11 +1031,16 @@ case "$CMD" in
       has_flag --mirror "$@" && usage_error "deploy 的 --mirror 只能与 --fetch 一起使用" deploy
     fi
     has_flag --simulate-health-failure "$@" && DEPLOY_ARGS+=(--simulate-health-failure)
-    runtime_env
+    # --dry-run 是只读预检；真实部署在写任何运行面之前要求生产宿主身份。
+    if has_flag --dry-run "$@"; then
+      runtime_env
+    else
+      runtime_env_write
+    fi
     exec bash "$SCRIPT_DIR/deploy.sh" "${DEPLOY_ARGS[@]}"
     ;;
   account)
-    runtime_env
+    runtime_env_write
     exec bash "$SCRIPT_DIR/ops-account.sh" "$@"
     ;;
   library|model-library)
@@ -1000,11 +1048,14 @@ case "$CMD" in
     [ -n "$ML_ACTION" ] || usage_error "library 缺少子命令：export|import|status|profile" library
     shift
     ML_ARGS=("$ML_ACTION")
+    # 写路径标记：export/stage/apply/profile cutover 落盘或写库；status/preview/preflight 只读。
+    ML_WRITE=0
     case "$ML_ACTION" in
       export)
         validate_flags library "--out" "--out" "$@"
         ML_OUT=$(flag_value --out "$@" || true)
         [ -z "$ML_OUT" ] || ML_ARGS+=(--out "$ML_OUT")
+        ML_WRITE=1
         ;;
       status)
         validate_flags library "" "" "$@"
@@ -1019,6 +1070,9 @@ case "$CMD" in
             ML_ARTIFACT=$(flag_value --artifact "$@" || true)
             [ -n "$ML_ARTIFACT" ] || usage_error "library import $ML_SUB 缺少 --artifact" library
             ML_ARGS+=("$ML_SUB" --artifact "$ML_ARTIFACT")
+            if [ "$ML_SUB" = "stage" ]; then
+              ML_WRITE=1
+            fi
             ;;
           apply)
             validate_flags library "--artifact --plan-digest --yes" "--artifact --plan-digest" "$@"
@@ -1028,6 +1082,7 @@ case "$CMD" in
             [ -n "$ML_PLAN_DIGEST" ] || usage_error "library import apply 缺少 --plan-digest（先运行 import preview）" library
             has_flag --yes "$@" || usage_error "library import apply 是破坏性操作，需要 --yes 确认" library
             ML_ARGS+=(apply --artifact "$ML_ARTIFACT" --plan-digest "$ML_PLAN_DIGEST" --yes)
+            ML_WRITE=1
             ;;
           *)
             usage_error "library import 只支持 stage|preview|apply，收到「$ML_SUB」" library
@@ -1053,6 +1108,7 @@ case "$CMD" in
             [ -n "$ML_PLAN_DIGEST" ] || usage_error "library profile cutover 缺少 --plan-digest（先运行 profile preflight）" library
             has_flag --yes "$@" || usage_error "library profile cutover 是原子破坏性操作，需要 --yes 确认" library
             ML_ARGS+=(cutover --target-profile "$ML_TARGET_PROFILE" --plan-digest "$ML_PLAN_DIGEST" --yes)
+            ML_WRITE=1
             ;;
           *)
             usage_error "library profile 只支持 preflight|cutover，收到「$ML_SUB」" library
@@ -1063,7 +1119,11 @@ case "$CMD" in
         usage_error "library 只支持 export|import|status|profile，收到「$ML_ACTION」" library
         ;;
     esac
-    runtime_env
+    if [ "$ML_WRITE" -eq 1 ]; then
+      runtime_env_write
+    else
+      runtime_env
+    fi
     exec bash "$SCRIPT_DIR/ops-library.sh" "${ML_ARGS[@]}"
     ;;
   labels-backfill)
@@ -1092,7 +1152,12 @@ case "$CMD" in
       fi
       LB_ARGS+=(--batch-limit "$LB_BATCH_LIMIT")
     fi
-    runtime_env
+    # 补码只在 --apply 时写数据库；dry-run 保持只读占位身份语义。
+    if has_flag --apply "$@"; then
+      runtime_env_write
+    else
+      runtime_env
+    fi
     exec bash "$SCRIPT_DIR/ops-labels-backfill.sh" "${LB_ARGS[@]}"
     ;;
   db-repair)
@@ -1123,7 +1188,12 @@ case "$CMD" in
       fi
       DR_ARGS+=(--target "$DR_TARGET")
     fi
-    runtime_env
+    # 修复只在 --apply 时写数据库；dry-run 保持只读占位身份语义。
+    if has_flag --apply "$@"; then
+      runtime_env_write
+    else
+      runtime_env
+    fi
     exec bash "$SCRIPT_DIR/ops-db-repair.sh" "${DR_ARGS[@]}"
     ;;
   maintenance)
@@ -1154,7 +1224,11 @@ case "$CMD" in
         usage_error "未知 maintenance 动作：$MAINTENANCE_ACTION（允许 pause|resume|status）" maintenance
         ;;
     esac
-    runtime_env
+    if [ "$MAINTENANCE_ACTION" = "status" ]; then
+      runtime_env
+    else
+      runtime_env_write
+    fi
     exec bash "$SCRIPT_DIR/maintenance.sh" "$MAINTENANCE_ACTION" "${MAIN_ARGS[@]}"
     ;;
   rollback)
@@ -1182,7 +1256,12 @@ case "$CMD" in
     else
       [ -n "$RELEASE" ] || usage_error "rollback 需要 --release <tag>、--site-only 或 --list" rollback
     fi
-    runtime_env
+    # --dry-run 只读预演；真实回滚在切换任何运行面之前要求生产宿主身份。
+    if has_flag --dry-run "$@"; then
+      runtime_env
+    else
+      runtime_env_write
+    fi
     ROLLBACK_ARGS=()
     [ -n "$RELEASE" ] && ROLLBACK_ARGS+=(--release "$RELEASE")
     [ -n "$SITE_VERSION" ] && ROLLBACK_ARGS+=(--site-version "$SITE_VERSION")
@@ -1194,7 +1273,11 @@ case "$CMD" in
   gc)
     validate_flags gc "--dry-run --bundles --images --keep --days --previous-grace-hours" \
       "--keep --days --previous-grace-hours" "$@"
-    runtime_env
+    if has_flag --dry-run "$@"; then
+      runtime_env
+    else
+      runtime_env_write
+    fi
     exec bash "$SCRIPT_DIR/ops-gc.sh" "$@"
     ;;
   cdn)
@@ -1212,7 +1295,10 @@ case "$CMD" in
         usage_error "未知 CDN 动作：$CDN_ACTION" cdn
         ;;
     esac
-    runtime_env
+    case "$CDN_ACTION" in
+      status|verify|cert-status) runtime_env ;;
+      *) runtime_env_write ;;
+    esac
     # dev 无 CDN 凭据与域名：只读动作由 cdn.sh 输出本地模拟摘要，变更动作返回前置条件；
     # 不在此处按环境拒绝，否则无法在 dev 验证命令面与参数校验。
     if [ "$CDN_ACTION" = "refresh" ] && [ "$OPS_ENV_CDN_ENABLED" = "1" ]; then
@@ -1289,7 +1375,7 @@ case "$CMD" in
     ;;
   agent)
     [ "${1:-}" = "run" ] && [ "$#" -eq 1 ] || usage_error "agent 只支持 run（systemd 内部）" agent
-    runtime_env
+    runtime_env_write
     exec bash "$SCRIPT_DIR/ops-agent.sh" "$@"
     ;;
   _env-check)

@@ -1,34 +1,34 @@
 /**
- * 模型库客户端页面 `/models`：目录 / 工作台、详情、revision 预览、Run 面板、批次与生成入口。
+ * 模型库客户端页面 `/models`：目录 / 工作台、查询编排、URL 状态与生成入口。
  *
- * 职责：编排 URL 状态（页签/作用域/筛选/覆盖层）与模型库 feature 的查询/写命令；系统模型与
- * 家庭模型共用同一页面、组件与端点，`scope` 只过滤目录与徽标。写动作按角色渲染：
- * 普通成员（editor）可管理工作台与家庭模型；viewer 只读且不渲染工作台入口。
+ * 职责：编排 URL 状态（页签/作用域/筛选/覆盖层）与模型库 feature 的读查询；系统模型与
+ * 家庭模型共用同一页面、组件与端点，`scope` 只过滤目录与徽标。写命令、页面级覆盖层与
+ * 确认层分别由 `useModelLibraryCommands`、`ModelLibraryOverlays`、`ModelLibraryConfirmDialogs` 承担。
  *
  * 边界：不复制服务端权限/发布门禁；不展示发布历史、审核记录、revision 列表或回滚入口；
  * 真实任务验收由 test owner 在 e2e 中执行。
  *
- * 依赖方向：`features/model-library`（queries/mutations/组件/视图模型）、`data`、平台导航；
+ * 依赖方向：`features/model-library`（queries/commands/组件/视图模型）、`data`、平台导航；
  * 不直接 import 管理台模块。
  *
  * 关键不变量：
  * - 目录只显示已发布当前版本；工作台只显示可管理模型；
- * - 破坏性动作（发布/确认/删除/提升/取消）先确认再提交，失败保持原状态；
- * - 离线时写入口禁用并说明原因；
- * - 提交后 Run 面板打开 `?tab=workbench&run=`，浏览器刷新/返回可还原。
+ * - 覆盖层 DOM 顺序固定：页面级 Sheet（详情→预览→运行→批次→筛选）→ 表单 Sheet → 确认层；
+ * - 统一生成入口是 `?compose=1`：名称必填、生成要求可留空（名称兜底），一次提交后进入
+ *   `?tab=workbench&run=`；
+ * - 提交后 Run 面板打开 `?tab=workbench&run=`，浏览器刷新/返回可还原；
+ * - 表单 Sheet 渲染在详情/预览/运行/批次之后：同层 portal 浮层按 DOM 顺序绘制，
+ *   从详情打开的目标/元数据表单必须叠在详情之上。
  */
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { PageState } from "../app/states/PageState";
 import { useSession } from "../app/providers/SessionProvider";
-import { useToast } from "../app/providers/ToastProvider";
+import { Banner, Chip } from "../components/layout";
 import { ScreenScaffold } from "../components/layout/ScreenScaffold";
-import { Sheet } from "../components/layout/Sheet";
 import { Toolbar, ToolbarRow } from "../components/layout/Toolbar";
-import { ActionBar, Banner, Chip, Segmented, Stack } from "../components/layout";
+import { SearchField } from "../components/GlassSearch";
 import { Button } from "../components/ui";
-import { Input, SearchField } from "../components/fields";
 import { useOnlineStatus } from "../data/query/use-online-status";
 import { sessionRole } from "../features/session/model";
 import { usePlatformBack } from "../platform/usePlatformNavigate";
@@ -38,24 +38,9 @@ import {
   useModelDetailQuery,
   useRevisionManifestQuery,
   useRunQuery,
+  useRunStages,
   useWorkbenchQuery,
 } from "../features/model-library/queries";
-import {
-  useCancelBatchMutation,
-  useCancelRunMutation,
-  useCheckRunMutation,
-  useContinueRunMutation,
-  useCreateBatchMutation,
-  useCreateModelMutation,
-  useCreateTargetMutation,
-  useDeleteModelMutation,
-  usePreviewConfirmMutation,
-  usePromoteModelMutation,
-  usePublishModelMutation,
-  useReviewRevisionMutation,
-  useStartRunMutation,
-  useUpdateModelMetadataMutation,
-} from "../features/model-library/mutations";
 import {
   clearModelLibraryFilters,
   parseModelLibraryUrlState,
@@ -65,58 +50,30 @@ import {
 import {
   MODEL_STATE_LABELS,
   SCOPE_LABELS,
-  describeModelLibraryError,
   modelLibraryCapabilities,
-  targetSpecOf,
 } from "../features/model-library/view-model";
 import { ModelLibraryTabsView } from "../features/model-library/components/ModelLibraryTabsView";
 import pageStyles from "../features/model-library/components/ModelLibrary.module.css";
-import { ModelDetailPanel } from "../features/model-library/components/ModelDetailPanel";
-import { RevisionPreviewPanel } from "../features/model-library/components/RevisionPreviewPanel";
-import { RunPanel } from "../features/model-library/components/RunPanel";
-import { BatchPanel } from "../features/model-library/components/BatchPanel";
-import {
-  DeleteModelDialog,
-  PreviewConfirmDialog,
-  PromoteModelDialog,
-  PublishRevisionDialog,
-} from "../features/model-library/components/ModelSafetyDialogs";
-import { ConfirmDialog } from "../components/layout/ConfirmDialog";
 import {
   ClientModelFormSheets,
   type ClientTargetFormContext,
 } from "../features/model-library/components/ClientModelFormSheets";
+import {
+  ModelLibraryOverlays,
+  type ModelLibraryFilterDraft,
+} from "../features/model-library/components/ModelLibraryOverlays";
+import {
+  ModelLibraryConfirmDialogs,
+  type PendingConfirm,
+} from "../features/model-library/components/ModelLibraryConfirmDialogs";
+import { useModelLibraryCommands } from "../features/model-library/use-model-library-commands";
 import type { ModelCatalogItem, WorkbenchModelView } from "@guiwei/shared";
-import type { ModelTargetInput, WorkbenchPrimaryAction } from "../features/model-library/view-model";
-
-/** 作用域筛选选项（唯一作用域入口）。 */
-const SCOPE_OPTIONS: readonly { value: "" | "system" | "family"; label: string }[] = [
-  { value: "", label: "全部" },
-  { value: "system", label: "系统" },
-  { value: "family", label: "家庭" },
-];
-
-/** 工作台状态筛选选项。 */
-const STATUS_OPTIONS: readonly { value: "" | "draft" | "published"; label: string }[] = [
-  { value: "", label: "全部" },
-  { value: "draft", label: "尚未发布" },
-  { value: "published", label: "已发布" },
-];
-
-/** 待确认的破坏性动作。 */
-type PendingConfirm =
-  | { kind: "delete"; modelId: string; modelName: string }
-  | { kind: "promote"; modelId: string; modelName: string }
-  | { kind: "publish"; modelId: string; version: number; digest: string; modelName: string }
-  | { kind: "preview-confirm"; modelId: string; version: number; digest: string; modelName: string }
-  | { kind: "cancel-run"; runId: string }
-  | { kind: "cancel-batch"; batchId: string };
+import type { WorkbenchPrimaryAction } from "../features/model-library/view-model";
 
 /** 客户端模型库页面。 */
 export function ModelsScreen() {
   const goBack = usePlatformBack("/family");
   const { session } = useSession();
-  const { show: showToast } = useToast();
   const online = useOnlineStatus();
   const role = sessionRole(session);
   const capabilities = modelLibraryCapabilities(role);
@@ -130,7 +87,7 @@ export function ModelsScreen() {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterDraft, setFilterDraft] = useState({
+  const [filterDraft, setFilterDraft] = useState<ModelLibraryFilterDraft>({
     scope: state.scope,
     status: state.status,
     category: state.category,
@@ -143,28 +100,6 @@ export function ModelsScreen() {
   const manifestQuery = useRevisionManifestQuery(state.modelId, state.revisionDigest);
   const runQuery = useRunQuery(state.runId);
   const batchQuery = useBatchQuery(state.batchId);
-
-  const createModel = useCreateModelMutation();
-  const updateMetadata = useUpdateModelMetadataMutation();
-  const deleteModel = useDeleteModelMutation();
-  const promoteModel = usePromoteModelMutation();
-  const createTarget = useCreateTargetMutation();
-  const startRun = useStartRunMutation();
-  const cancelRun = useCancelRunMutation();
-  const continueRun = useContinueRunMutation();
-  const checkRun = useCheckRunMutation();
-  const reviewRevision = useReviewRevisionMutation();
-  const publishModel = usePublishModelMutation();
-  const previewConfirm = usePreviewConfirmMutation();
-  const createBatch = useCreateBatchMutation();
-  const cancelBatch = useCancelBatchMutation();
-
-  /** 写操作统一守卫：离线时拒绝并说明，不排队。 */
-  const guardWrite = useCallback((): boolean => {
-    if (online) return true;
-    showToast("当前离线，模型库写操作需要联网");
-    return false;
-  }, [online, showToast]);
 
   const apply = useCallback(
     (patch: ModelLibraryUrlPatch, history: "push" | "replace" = "replace") => {
@@ -182,6 +117,23 @@ export function ModelsScreen() {
   const closeRevision = useCallback(() => apply({ revisionDigest: null }, "replace"), [apply]);
   const closeRun = useCallback(() => apply({ runId: null }, "replace"), [apply]);
   const closeBatch = useCallback(() => apply({ batchId: null }, "replace"), [apply]);
+
+  const commands = useModelLibraryCommands({
+    detail: detailQuery.data,
+    itemId: state.item,
+    pendingConfirm,
+    online,
+    apply,
+    setActionError,
+    setPendingConfirm,
+    setCreateOpen,
+    setTargetContext,
+    setMetadataOpen,
+    setBatchFormOpen,
+    setFilterOpen,
+    closeModel,
+    closeRevision,
+  });
 
   const submitSearch = useCallback(() => apply({ q: searchDraft.trim() }), [apply, searchDraft]);
 
@@ -215,115 +167,10 @@ export function ModelsScreen() {
     setFilterOpen(false);
   }, [apply, state]);
 
-  /** 打开目标表单（生成/重试统一入口）。 */
-  const openTargetForm = useCallback(
-    (context: ClientTargetFormContext) => {
-      setActionError(null);
-      setTargetContext(context);
-    },
-    [],
-  );
-
-  /** 提交「创建 target → 启动 run」：任一步失败保留表单错误。 */
-  const submitTarget = async (modelId: string, input: ModelTargetInput) => {
-    setActionError(null);
-    if (!guardWrite()) return;
-    try {
-      const target = await createTarget.mutateAsync({
-        modelId,
-        input: { spec: targetSpecOf({ ...input, mode: input.mode }) },
-      });
-      const started = await startRun.mutateAsync({ modelId, targetId: target.id });
-      setTargetContext(null);
-      showToast("已启动生成；可在运行面板查看阶段与候选");
-      apply({ tab: "workbench", runId: started.runId }, "push");
-    } catch (error) {
-      setActionError(describeModelLibraryError(error));
-    }
-  };
-
-  /** 创建模型后直接进入生成流程。 */
-  const submitCreate = async (input: Parameters<typeof createModel.mutateAsync>[0]) => {
-    setActionError(null);
-    if (!guardWrite()) return;
-    try {
-      const created = await createModel.mutateAsync(input);
-      setCreateOpen(false);
-      showToast(`已创建草稿「${created.name}」`);
-      openModel(created.id);
-      setTargetContext({ modelId: created.id, modelName: created.name, hasRevision: false });
-    } catch (error) {
-      setActionError(describeModelLibraryError(error));
-    }
-  };
-
-  const submitMetadata = async (patch: Parameters<typeof updateMetadata.mutateAsync>[0]["patch"]) => {
-    if (!detailQuery.data) return;
-    setActionError(null);
-    if (!guardWrite()) return;
-    try {
-      await updateMetadata.mutateAsync({ modelId: detailQuery.data.id, version: detailQuery.data.version, patch });
-      setMetadataOpen(false);
-      showToast("公开元数据已保存");
-    } catch (error) {
-      setActionError(describeModelLibraryError(error));
-    }
-  };
-
-  const confirmPending = async () => {
-    const action = pendingConfirm;
-    if (!action) return;
-    if (!guardWrite()) return;
-    setActionError(null);
-    try {
-      if (action.kind === "delete") {
-        const detail = detailQuery.data;
-        if (!detail || detail.id !== action.modelId) return;
-        await deleteModel.mutateAsync({ modelId: action.modelId, version: detail.version });
-        setPendingConfirm(null);
-        closeModel();
-        showToast("模型已删除，目录与工作台不再包含它");
-      } else if (action.kind === "promote") {
-        const detail = detailQuery.data;
-        if (!detail) return;
-        await promoteModel.mutateAsync({ modelId: action.modelId, version: detail.version });
-        setPendingConfirm(null);
-        showToast("模型已提升为系统作用域");
-      } else if (action.kind === "publish") {
-        await publishModel.mutateAsync({
-          modelId: action.modelId,
-          version: action.version,
-          input: { contentDigest: action.digest },
-        });
-        setPendingConfirm(null);
-        showToast("当前版本已发布");
-      } else if (action.kind === "preview-confirm") {
-        await previewConfirm.mutateAsync({
-          modelId: action.modelId,
-          version: action.version,
-          input: { contentDigest: action.digest },
-        });
-        setPendingConfirm(null);
-        closeRevision();
-        showToast("已确认并发布；关联物品已切换到该内容");
-      } else if (action.kind === "cancel-run") {
-        await cancelRun.mutateAsync({ runId: action.runId });
-        setPendingConfirm(null);
-        showToast("已登记取消请求；Run 会在检查点停止");
-      } else {
-        await cancelBatch.mutateAsync({ batchId: action.batchId });
-        setPendingConfirm(null);
-        showToast("批次已取消");
-      }
-    } catch (error) {
-      setActionError(describeModelLibraryError(error));
-    }
-  };
-
   /** 工作台行主操作。 */
   const handleRowAction = (row: WorkbenchModelView, action: WorkbenchPrimaryAction) => {
     if (action.kind === "generate") {
-      openTargetForm({ modelId: row.id, modelName: row.name, hasRevision: row.status === "published" });
+      commands.openTargetForm({ modelId: row.id, modelName: row.name, hasRevision: row.status === "published" });
       return;
     }
     if (action.kind === "view-run" && row.activeRun) {
@@ -339,102 +186,21 @@ export function ModelsScreen() {
 
   const catalogItems: readonly ModelCatalogItem[] =
     catalogQuery.data?.pages.flatMap((page) => page.items) ?? [];
-  const workbenchItems: readonly WorkbenchModelView[] =
-    workbenchQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const workbenchItems: readonly WorkbenchModelView[] = useMemo(
+    () => workbenchQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [workbenchQuery.data],
+  );
+  // 阶段由页面查询后以 map 传给展示组件；工作台行自身不发起查询。
+  const activeRunIds = useMemo(
+    () => workbenchItems.flatMap((row) => (row.activeRun === null ? [] : [row.activeRun.id])),
+    [workbenchItems],
+  );
+  const runStages = useRunStages(activeRunIds);
 
   const detail = detailQuery.data;
   const manifest = manifestQuery.data;
   const run = runQuery.data;
   const batch = batchQuery.data;
-  const actionPending =
-    deleteModel.isPending ||
-    promoteModel.isPending ||
-    publishModel.isPending ||
-    previewConfirm.isPending ||
-    cancelRun.isPending ||
-    cancelBatch.isPending;
-
-  const confirmDialog = (() => {
-    if (!pendingConfirm) return null;
-    const closeConfirm = () => {
-      if (!actionPending) setPendingConfirm(null);
-    };
-    if (pendingConfirm.kind === "delete") {
-      return (
-        <DeleteModelDialog
-          open
-          modelId={pendingConfirm.modelId}
-          modelName={pendingConfirm.modelName}
-          pending={deleteModel.isPending}
-          error={actionError}
-          surface="sheet"
-          onCancel={closeConfirm}
-          onConfirm={() => void confirmPending()}
-        />
-      );
-    }
-    if (pendingConfirm.kind === "promote") {
-      return (
-        <PromoteModelDialog
-          open
-          modelName={pendingConfirm.modelName}
-          pending={promoteModel.isPending}
-          error={actionError}
-          surface="sheet"
-          onCancel={closeConfirm}
-          onConfirm={() => void confirmPending()}
-        />
-      );
-    }
-    if (pendingConfirm.kind === "publish") {
-      return (
-        <PublishRevisionDialog
-          open
-          modelName={pendingConfirm.modelName}
-          contentDigest={pendingConfirm.digest}
-          pending={publishModel.isPending}
-          error={actionError}
-          surface="sheet"
-          onCancel={closeConfirm}
-          onConfirm={() => void confirmPending()}
-        />
-      );
-    }
-    if (pendingConfirm.kind === "preview-confirm") {
-      return (
-        <PreviewConfirmDialog
-          open
-          modelName={pendingConfirm.modelName}
-          contentDigest={pendingConfirm.digest}
-          pending={previewConfirm.isPending}
-          error={actionError}
-          surface="sheet"
-          onCancel={closeConfirm}
-          onConfirm={() => void confirmPending()}
-        />
-      );
-    }
-    return (
-      <ConfirmDialog
-        open
-        title={pendingConfirm.kind === "cancel-run" ? "取消这次生成运行？" : "取消这个批次？"}
-        description={
-          pendingConfirm.kind === "cancel-run"
-            ? "取消请求会登记到运行中，内容链在检查点停止；已产生的候选内容不受影响。终态 Run 不可取消。"
-            : "批次内未启动的 target 会置为取消；运行中的 target 会请求取消其 Run。"
-        }
-        confirmLabel={pendingConfirm.kind === "cancel-run" ? "取消运行" : "取消批次"}
-        tone="danger"
-        surface="sheet"
-        pending={cancelRun.isPending || cancelBatch.isPending}
-        error={actionError}
-        onCancel={closeConfirm}
-        onConfirm={() => void confirmPending()}
-        testId="model-cancel-dialog"
-        portalTarget=".app"
-      />
-    );
-  })();
 
   // 生效筛选（作用域/搜索/状态/分类/标签）逐项可移除；作用域与其他筛选同在筛选面板。
   const activeFilterChips = [
@@ -479,12 +245,10 @@ export function ModelsScreen() {
               value={searchDraft}
               onChange={setSearchDraft}
               onSubmit={submitSearch}
-              label="搜索模型"
+              submitLabel={searchDraft.trim() === state.q ? undefined : "搜索"}
               placeholder="搜索名称或简介"
+              testId="model-search"
             />
-            <Button variant="secondary" size="sm" onClick={submitSearch}>
-              搜索
-            </Button>
           </ToolbarRow>
           {activeFilterChips.length > 0 && (
             <ToolbarRow>
@@ -508,15 +272,8 @@ export function ModelsScreen() {
       }
       actionDock={
         capabilities.canWrite ? (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setActionError(null);
-              setCreateOpen(true);
-            }}
-          >
-            新建模型
+          <Button variant="primary" size="md" onClick={commands.openCompose}>
+            生成模型
           </Button>
         ) : undefined
       }
@@ -554,351 +311,156 @@ export function ModelsScreen() {
           if (capabilities.showWorkbench) void workbenchQuery.refetch();
         }}
         onClearFilters={clearFilters}
-        onCreateModel={() => {
-          setActionError(null);
-          setCreateOpen(true);
+        onCreateModel={commands.openCompose}
+        runStages={runStages}
+      />
+
+      <ModelLibraryOverlays
+        detail={{
+          open: state.modelId !== null && state.revisionDigest === null && state.runId === null,
+          model: detail,
+          failed: detailQuery.isError,
+          error: detailQuery.error,
+          onRetry: () => void detailQuery.refetch(),
+          onClose: closeModel,
+          admin: capabilities.admin,
+          canWrite: capabilities.canWrite,
+          onOpenRevision: openRevision,
+          onGenerate: commands.openTargetForm,
+          onEditMetadata: () => {
+            setActionError(null);
+            setMetadataOpen(true);
+          },
+          onRequestDelete: commands.requestDelete,
+          onRequestPromote: commands.requestPromote,
+          onRequestPreviewConfirm: commands.requestPreviewConfirm,
+          onRequestPublish: commands.requestPublish,
+        }}
+        revision={{
+          open: state.revisionDigest !== null,
+          manifest,
+          loading: manifestQuery.isLoading,
+          failed: manifestQuery.isError,
+          error: manifestQuery.error,
+          onRetry: () => void manifestQuery.refetch(),
+          onClose: closeRevision,
+          detail,
+          manageable: Boolean(detail?.manageable) && capabilities.canWrite,
+          admin: capabilities.admin,
+          pending:
+            commands.pending.review ||
+            commands.pending.publish ||
+            commands.pending.previewConfirm,
+          actionError,
+          onReview: (revisionManifest, action) => {
+            void commands.submitReview(revisionManifest, action);
+          },
+          onRequestPublish: commands.requestRevisionPublish,
+          onRequestPreviewConfirm: commands.requestRevisionPreviewConfirm,
+        }}
+        run={{
+          open: state.runId !== null,
+          run,
+          loading: runQuery.isLoading,
+          failed: runQuery.isError,
+          error: runQuery.error,
+          onRetry: () => void runQuery.refetch(),
+          onClose: closeRun,
+          workbenchSummary: detail?.workbenchSummary,
+          pending:
+            commands.pending.cancelRun ||
+            commands.pending.continueRun ||
+            commands.pending.checkRun,
+          actionError,
+          onCancel: commands.requestCancelRun,
+          onContinue: (current, feedback) => void commands.continueRun(current.id, feedback),
+          onCheck: (current) => void commands.checkRun(current.id),
+          onRetryGenerate: (current) => {
+            closeRun();
+            commands.openTargetForm({
+              modelId: current.modelId,
+              modelName: workbenchItems.find((row) => row.id === current.modelId)?.name ?? "该模型",
+              hasRevision: true,
+            });
+          },
+          onOpenRevision: (digest) => {
+            closeRun();
+            openRevision(digest);
+          },
+        }}
+        batch={{
+          open: state.batchId !== null,
+          batch,
+          loading: batchQuery.isLoading,
+          failed: batchQuery.isError,
+          error: batchQuery.error,
+          onRetry: () => void batchQuery.refetch(),
+          onClose: closeBatch,
+          pending: commands.pending.cancelBatch,
+          actionError,
+          onCancel: commands.requestCancelBatch,
+          onOpenModel: closeBatch,
+        }}
+        filter={{
+          open: filterOpen,
+          onClose: () => setFilterOpen(false),
+          draft: filterDraft,
+          onChange: setFilterDraft,
+          onApply: applyFilters,
+          onClear: clearFilters,
+          showWorkbench: capabilities.showWorkbench,
+          showStatusFilter: state.tab === "workbench" && capabilities.showWorkbench,
+          onNewBatch: commands.openBatchFromFilter,
         }}
       />
 
+      {/*
+        表单 Sheet 必须渲染在详情/预览/运行/批次之后：所有 Sheet 都 portal 到 `.app` 且
+        z-index 相同，DOM 顺序即绘制顺序；详情里的「生成新版本」「编辑公开元数据」会直接
+        打开这里的目标/元数据表单，表单必须叠在详情之上。
+      */}
       <ClientModelFormSheets
+        composeOpen={state.compose && capabilities.canWrite}
+        onCloseCompose={commands.closeCompose}
+        composePending={commands.pending.generation}
+        onComposeSubmit={(input) => void commands.submitGeneration(input)}
+        onDraft={commands.openDraftFromCompose}
         createOpen={createOpen}
         onCloseCreate={() => setCreateOpen(false)}
-        createPending={createModel.isPending}
-        onCreate={(input) => void submitCreate(input)}
+        createPending={commands.pending.create}
+        onCreate={(input) => void commands.submitCreate(input)}
         targetContext={targetContext}
         onCloseTarget={() => setTargetContext(null)}
-        targetPending={createTarget.isPending || startRun.isPending}
+        targetPending={commands.pending.target}
         onTargetSubmit={(input) => {
-          if (targetContext) void submitTarget(targetContext.modelId, input);
+          if (targetContext) void commands.submitTarget(targetContext.modelId, targetContext.modelName, input);
         }}
         batchFormOpen={batchFormOpen}
         onCloseBatchForm={() => setBatchFormOpen(false)}
-        batchPending={createBatch.isPending}
-        onBatchSubmit={(name) => {
-          setActionError(null);
-          void createBatch
-            .mutateAsync({ name })
-            .then(() => {
-              setBatchFormOpen(false);
-              showToast("批次已创建");
-            })
-            .catch((error: unknown) => setActionError(describeModelLibraryError(error)));
-        }}
+        batchPending={commands.pending.batch}
+        onBatchSubmit={(name) => void commands.submitBatch(name)}
         metadataOpen={metadataOpen}
         onCloseMetadata={() => setMetadataOpen(false)}
-        metadataPending={updateMetadata.isPending}
-        onMetadataSubmit={(patch) => void submitMetadata(patch)}
+        metadataPending={commands.pending.metadata}
+        onMetadataSubmit={(patch) => void commands.submitMetadata(patch)}
         detail={detail}
         error={actionError}
       />
 
-      <Sheet
-        open={state.modelId !== null && state.revisionDigest === null && state.runId === null}
-        onClose={closeModel}
-        title="模型详情"
-        detent="large"
-        testId="model-detail-sheet"
-      >
-        {detail === undefined ? (
-          <p className="t-caption" aria-busy="true">
-            正在读取模型详情…
-          </p>
-        ) : detailQuery.isError ? (
-          <PageState state="error" error={detailQuery.error} title="模型详情读取失败" onAction={() => void detailQuery.refetch()} />
-        ) : (
-          <ModelDetailPanel
-            detail={detail}
-            activeProfile={null}
-            admin={capabilities.admin}
-            canWrite={capabilities.canWrite}
-            onOpenRevision={openRevision}
-            onGenerate={() =>
-              openTargetForm({
-                modelId: detail.id,
-                modelName: detail.name,
-                hasRevision: detail.currentRevision !== null,
-              })
-            }
-            onEditMetadata={() => {
-              setActionError(null);
-              setMetadataOpen(true);
-            }}
-            onDelete={() => {
-              setActionError(null);
-              setPendingConfirm({ kind: "delete", modelId: detail.id, modelName: detail.name });
-            }}
-            onPromote={() => {
-              setActionError(null);
-              setPendingConfirm({ kind: "promote", modelId: detail.id, modelName: detail.name });
-            }}
-            onPreviewConfirm={(digest) => {
-              setActionError(null);
-              setPendingConfirm({
-                kind: "preview-confirm",
-                modelId: detail.id,
-                version: detail.version,
-                digest,
-                modelName: detail.name,
-              });
-            }}
-            onPublish={(digest) => {
-              setActionError(null);
-              setPendingConfirm({
-                kind: "publish",
-                modelId: detail.id,
-                version: detail.version,
-                digest,
-                modelName: detail.name,
-              });
-            }}
-            surface="sheet"
-          />
-        )}
-      </Sheet>
-
-      <Sheet
-        open={state.revisionDigest !== null}
-        onClose={closeRevision}
-        title="候选内容预览"
-        subtitle={manifest ? `revision ${manifest.contentDigest.slice(7, 15)}` : undefined}
-        detent="large"
-      >
-        {manifestQuery.isLoading ? (
-          <p className="t-caption" aria-busy="true">
-            正在读取 revision manifest…
-          </p>
-        ) : manifestQuery.isError || !manifest ? (
-          <PageState
-            state="error"
-            error={manifestQuery.error}
-            title="revision 不可用"
-            description="内容不存在、不可见或资产缺失；不渲染占位内容。"
-            onAction={() => void manifestQuery.refetch()}
-          />
-        ) : (
-          <RevisionPreviewPanel
-            manifest={manifest}
-            scope={detail?.scope ?? "family"}
-            manageable={Boolean(detail?.manageable) && capabilities.canWrite}
-            admin={capabilities.admin}
-            activeProfile={null}
-            onReview={(action) => {
-              setActionError(null);
-              void reviewRevision
-                .mutateAsync({
-                  modelId: manifest.modelId,
-                  contentDigest: manifest.contentDigest,
-                  input: {
-                    decision: action.decision,
-                    note: action.note,
-                    expectedReviewStatus: manifest.review?.status ?? "pending",
-                  },
-                })
-                .then(() => showToast(action.decision === "approved" ? "审核已通过" : "已驳回该候选"))
-                .catch((error: unknown) => setActionError(describeModelLibraryError(error)));
-            }}
-            onPublish={() => {
-              if (!detail) return;
-              setActionError(null);
-              setPendingConfirm({
-                kind: "publish",
-                modelId: manifest.modelId,
-                version: detail.version,
-                digest: manifest.contentDigest,
-                modelName: detail.name,
-              });
-            }}
-            onPreviewConfirm={() => {
-              if (!detail) return;
-              setActionError(null);
-              setPendingConfirm({
-                kind: "preview-confirm",
-                modelId: manifest.modelId,
-                version: detail.version,
-                digest: manifest.contentDigest,
-                modelName: detail.name,
-              });
-            }}
-            pending={reviewRevision.isPending || publishModel.isPending || previewConfirm.isPending}
-            actionError={actionError}
-          />
-        )}
-      </Sheet>
-
-      <Sheet
-        open={state.runId !== null}
-        onClose={closeRun}
-        title="运行面板"
-        subtitle={run ? `Run ${run.id.slice(0, 8)}` : undefined}
-        detent="large"
-      >
-        {runQuery.isLoading ? (
-          <p className="t-caption" aria-busy="true">
-            正在读取 Run 状态…
-          </p>
-        ) : runQuery.isError || !run ? (
-          <PageState
-            state="error"
-            error={runQuery.error}
-            title="Run 不可用"
-            description="Run 不存在或不可见；不渲染占位状态。"
-            onAction={() => void runQuery.refetch()}
-          />
-        ) : (
-          <RunPanel
-            run={run}
-            stage={run.stage}
-            waitingReason={run.waitingReason}
-            previewRefs={run.previewRefs}
-            workbenchSummary={detail?.workbenchSummary}
-            pending={cancelRun.isPending || continueRun.isPending || checkRun.isPending}
-            actionError={actionError}
-            onCancel={() => {
-              setActionError(null);
-              setPendingConfirm({ kind: "cancel-run", runId: run.id });
-            }}
-            onContinue={(feedback) => {
-              setActionError(null);
-              void continueRun
-                .mutateAsync({ runId: run.id, feedback })
-                .then(() => showToast("已提交补充要求"))
-                .catch((error: unknown) => setActionError(describeModelLibraryError(error)));
-            }}
-            onCheck={() => {
-              setActionError(null);
-              void checkRun
-                .mutateAsync({ runId: run.id })
-                .then(() => showToast("已重试缺失检查"))
-                .catch((error: unknown) => setActionError(describeModelLibraryError(error)));
-            }}
-            onRetryGenerate={() => {
-              closeRun();
-              openTargetForm({
-                modelId: run.modelId,
-                modelName: workbenchItems.find((row) => row.id === run.modelId)?.name ?? "该模型",
-                hasRevision: true,
-              });
-            }}
-            onOpenRevision={(digest) => {
-              closeRun();
-              openRevision(digest);
-            }}
-          />
-        )}
-      </Sheet>
-
-      <Sheet
-        open={state.batchId !== null}
-        onClose={closeBatch}
-        title="批次详情"
-        subtitle={batch?.name}
-      >
-        {batchQuery.isLoading ? (
-          <p className="t-caption" aria-busy="true">
-            正在读取批次…
-          </p>
-        ) : batchQuery.isError || !batch ? (
-          <PageState
-            state="error"
-            error={batchQuery.error}
-            title="批次不可用"
-            onAction={() => void batchQuery.refetch()}
-          />
-        ) : (
-          <BatchPanel
-            batch={batch}
-            pending={cancelBatch.isPending}
-            actionError={actionError}
-            onCancel={() => {
-              setActionError(null);
-              setPendingConfirm({ kind: "cancel-batch", batchId: batch.id });
-            }}
-            onOpenModel={() => closeBatch()}
-          />
-        )}
-      </Sheet>
-
-      <Sheet
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        title="筛选"
-        subtitle="作用于目录与工作台：作用域、状态、分类与标签，应用后立即生效"
-        detent="medium"
-        testId="model-filter-sheet"
-        footer={
-          <ActionBar
-            primary={{ label: "应用筛选", onClick: applyFilters, testId: "model-filter-apply" }}
-            secondary={{ label: "清除筛选", onClick: clearFilters, testId: "model-filter-reset" }}
-          />
-        }
-      >
-        <Stack gap="group">
-          <Stack gap="field">
-            <span className="t-label">作用域</span>
-            <Segmented
-              options={SCOPE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
-              value={filterDraft.scope}
-              onChange={(scope) =>
-                setFilterDraft((draft) => ({ ...draft, scope: scope as "" | "system" | "family" }))
-              }
-              ariaLabel="作用域筛选"
-              testIdPrefix="model-scope-filter"
-            />
-          </Stack>
-          {state.tab === "workbench" && capabilities.showWorkbench && (
-            <Stack gap="field">
-              <span className="t-label">工作台状态</span>
-              <Segmented
-                options={STATUS_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
-                value={filterDraft.status}
-                onChange={(status) =>
-                  setFilterDraft((draft) => ({ ...draft, status: status as "" | "draft" | "published" }))
-                }
-                ariaLabel="工作台状态筛选"
-                testIdPrefix="model-status-filter"
-              />
-            </Stack>
-          )}
-          <Input
-            label="分类"
-            value={filterDraft.category}
-            onChange={(category) => setFilterDraft((draft) => ({ ...draft, category }))}
-            placeholder="填写分类名；留空表示全部"
-            hint="按分类精确匹配；留空表示全部"
-            maxLength={64}
-            testId="model-filter-category"
-          />
-          <Input
-            label="标签"
-            value={filterDraft.tag}
-            onChange={(tag) => setFilterDraft((draft) => ({ ...draft, tag }))}
-            placeholder="填写标签；留空表示全部"
-            hint="按单个标签精确匹配"
-            maxLength={32}
-            testId="model-filter-tag"
-          />
-          {capabilities.showWorkbench && (
-            <Stack gap="field">
-              <span className="t-label">批次</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setFilterOpen(false);
-                  setActionError(null);
-                  setBatchFormOpen(true);
-                }}
-                testId="model-filter-new-batch"
-              >
-                新建批次
-              </Button>
-              <span className="t-caption">把多个生成目标编组跟踪；批次不进入目录。</span>
-            </Stack>
-          )}
-        </Stack>
-      </Sheet>
-
-      {confirmDialog}
+      <ModelLibraryConfirmDialogs
+        confirm={pendingConfirm}
+        error={actionError}
+        pending={{
+          remove: commands.pending.removeModel,
+          promote: commands.pending.promote,
+          publish: commands.pending.publish,
+          previewConfirm: commands.pending.previewConfirm,
+          cancelRun: commands.pending.cancelRun,
+          cancelBatch: commands.pending.cancelBatch,
+        }}
+        onCancel={commands.closeConfirm}
+        onConfirm={() => void commands.confirmPending()}
+      />
 
     </ScreenScaffold>
   );

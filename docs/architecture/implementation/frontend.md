@@ -882,8 +882,8 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 
 - 状态与健康：`GET /admin/model-library/state`、`/health` → 当前 RuntimeProfile、目录版本、当前发行摘要与只读计数；键 `QK.admin.library.state`、`QK.admin.library.health`。
 - 导出：`POST /admin/model-library/releases/export` 返回发行物与 `manifestDigest`；任一已发布系统模型不满足当前 profile 或资产完整性时整体失败并展示缺口清单，不产生部分发行物。
+- 整包上传：`POST .../releases/import/package` 以 `application/octet-stream` 一次性上传 ZIP；服务端解包校验并暂存全部资产，返回清单与 `manifestDigest`，随后再用返回的清单预演。失败不进入预演，重试幂等。
 - 导入预演：`POST .../releases/import/preview {manifest}` 只读返回新增/更新/移除/冲突、`action` 与 `planDigest`；计划不进入查询缓存，刷新后重新预演。
-- 资产暂存：`PUT /model-assets/:sha256` 在应用前完成内容寻址暂存；缺失或校验不符在预演清单列出。
 - 导入应用：`POST .../releases/import/apply {manifest, planDigest}` + 幂等键；破坏性全量替换，冲突整包失败，no-op 返回 `applied:false`；成功失效模型族与 `QK.admin.library.*`。
 - Profile 预演/切换：`POST .../profile/preflight {targetProfile}` 返回映射、缺口与 `planDigest`；`POST .../profile/cutover {targetProfile, planDigest, revisionMappings}` 单事务切换当前值、当前指针与绑定；计划过期与缺口分别映射冲突与可读缺口清单；成功后失效模型族、物品与场景查询。
 

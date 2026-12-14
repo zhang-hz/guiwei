@@ -247,6 +247,7 @@ export const ROLE_MATRIX_CASES: readonly RoleMatrixCase[] = [
   { module: 'admin', method: 'POST', path: '/admin/jobs/:id/cancel', permission: { category: 'manage', label: '管理' }, requiresIdempotency: true, requiresIfMatch: false },
   { module: 'admin', method: 'POST', path: '/admin/jobs/:id/retry', permission: { category: 'manage', label: '管理', qualifier: '死信重试' }, requiresIdempotency: true, requiresIfMatch: false },
   { module: 'admin', method: 'POST', path: '/admin/model-library/releases/export', permission: { category: 'manage', label: '管理', qualifier: '导出系统模型发行物' }, requiresIdempotency: false, requiresIfMatch: false },
+  { module: 'admin', method: 'POST', path: '/admin/model-library/releases/import/package', permission: { category: 'manage', label: '管理', qualifier: '整包上传发行物并暂存资产' }, requiresIdempotency: false, requiresIfMatch: false },
   { module: 'admin', method: 'POST', path: '/admin/model-library/releases/import/preview', permission: { category: 'manage', label: '管理', qualifier: '导入 dry-run 冲突清单' }, requiresIdempotency: false, requiresIfMatch: false },
   { module: 'admin', method: 'POST', path: '/admin/model-library/releases/import/apply', permission: { category: 'manage', label: '管理', qualifier: '导入应用；双向全量替换' }, requiresIdempotency: true, requiresIfMatch: false },
   { module: 'admin', method: 'POST', path: '/admin/model-library/profile/preflight', permission: { category: 'manage', label: '管理', qualifier: 'RuntimeProfile 切换预检' }, requiresIdempotency: false, requiresIfMatch: false },
@@ -408,7 +409,7 @@ const CONTRACT_HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
 
 /**
  * 统计 OpenAPI 文档中的契约操作（读 + 写）。
- * 用途：复核契约总操作数（如当前 242 = 163 写 + 79 读）与 §7 统计一致；矩阵只覆盖写端点，读端点不计入对齐差异。
+ * 用途：复核契约总操作数（如当前 243 = 164 写 + 79 读）与 §7 统计一致；矩阵只覆盖写端点，读端点不计入对齐差异。
  */
 export function extractOpenApiOperations(
   document: OpenApiDocumentLike,
@@ -446,7 +447,7 @@ function endpointKey(method: string, path: string): string {
 /** OpenAPI 对齐报告：矩阵规模、OpenAPI 操作/写端点规模、匹配数、端点差异、元数据差异与覆盖率。 */
 export interface ReconcileReport {
   readonly matrixTotal: number;
-  /** OpenAPI 契约总操作数（读 + 写），用于核对 §7 端点总量（如当前 242 操作 = 163 写 + 79 读）。 */
+  /** OpenAPI 契约总操作数（读 + 写），用于核对 §7 端点总量（如当前 243 操作 = 164 写 + 79 读）。 */
   readonly openApiTotalOperations: number;
   readonly openApiReadTotal: number;
   readonly openApiWriteTotal: number;

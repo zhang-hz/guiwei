@@ -41,7 +41,7 @@ import {
 
 describe('全量权限矩阵（§7 全部写端点）', () => {
   it('覆盖全部写端点（含账号治理、模型生命周期与分类标签端点）、无重复、权限类别合法', () => {
-    expect(ROLE_MATRIX_CASES.length).toBe(163);
+    expect(ROLE_MATRIX_CASES.length).toBe(164);
 
     const keys = ROLE_MATRIX_CASES.map((entry) => `${entry.method} ${normalizeEndpointPath(entry.path)}`);
     expect(new Set(keys).size).toBe(ROLE_MATRIX_CASES.length);
@@ -55,7 +55,7 @@ describe('全量权限矩阵（§7 全部写端点）', () => {
 
   it('模块、权限标签与头部标记统计符合 ADR-155 修订口径', () => {
     const coverage = summarizeCoverage();
-    expect(coverage.totalCases).toBe(163);
+    expect(coverage.totalCases).toBe(164);
     expect(coverage.byModule.auth).toBe(26);
     expect(coverage.byModule.family).toBe(12);
     expect(coverage.byModule.spaces).toBe(11);
@@ -66,7 +66,7 @@ describe('全量权限矩阵（§7 全部写端点）', () => {
     expect(coverage.byModule.ai).toBe(6);
     expect(coverage.byModule.media).toBe(5);
     expect(coverage.byModule.models).toBe(17);
-    expect(coverage.byModule.admin).toBe(25);
+    expect(coverage.byModule.admin).toBe(26);
     expect(coverage.byModule.labels).toBe(11);
     // 幂等必填覆盖创建/库存/模型生命周期/账号治理等写端点；If-Match 覆盖版本化资源写。
     expect(coverage.idempotencyRequired).toBe(59);
@@ -77,7 +77,7 @@ describe('全量权限矩阵（§7 全部写端点）', () => {
       member: 19,
       self: 12,
       edit: 75,
-      manage: 32,
+      manage: 33,
       owner: 15,
     });
   });
@@ -199,18 +199,18 @@ describe('全量权限矩阵（§7 全部写端点）', () => {
 
   it('真实 OpenAPI 生成物端点与元数据全量一致', () => {
     const report = reconcileWithOpenApi(loadOpenApiDocument());
-    expect(report.matrixTotal).toBe(163);
-    expect(report.openApiTotalOperations).toBe(242);
-    expect(report.openApiWriteTotal).toBe(163);
+    expect(report.matrixTotal).toBe(164);
+    expect(report.openApiTotalOperations).toBe(243);
+    expect(report.openApiWriteTotal).toBe(164);
     expect(report.openApiReadTotal).toBe(79);
-    expect(report.matched).toBe(163);
+    expect(report.matched).toBe(164);
     expect(report.coverageRatio).toBe(1);
     expect(report.missingFromOpenApi).toHaveLength(0);
     expect(report.unregisteredInMatrix).toHaveLength(0);
     expect(report.metadataMismatches).toHaveLength(0);
     expect(report.metadataCoverage).toEqual({
-      total: 163,
-      permissionPresent: 163,
+      total: 164,
+      permissionPresent: 164,
       idempotencyPresent: 59,
       ifMatchPresent: 27,
       idempotencyTrue: 59,

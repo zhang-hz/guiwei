@@ -4,8 +4,8 @@
  * 职责：受控表单渲染与客户端必填校验（命名为空、要求为空、标签数量）；提交由页面调用
  * `mutations` 执行，失败原因回填到表单错误槽。作用域不在表单里切换——由入口表面决定。
  *
- * 边界：不做服务端校验替身（422/409 由页面映射文案）、不上传文件（参考照片上传在生成入口
- * `/import` 的 `ImportModelForm` 中完成）、不处理导航。
+ * 边界：不做服务端校验替身（422/409 由页面映射文案）、不上传文件（参考照片上传在
+ * 生成表单 `ModelGenerationForm` 中完成）、不处理导航。
  *
  * 依赖方向：共享表单原语（Input/Textarea/Button）+ `view-model` 的 target 输入类型；
  * 禁止依赖页面。
@@ -232,9 +232,11 @@ export function ModelTargetForm({
 }: ModelTargetFormProps) {
   const [instruction, setInstruction] = useState("");
   const trimmed = instruction.trim();
+  // 新建模型时生成要求可留空（页面用模型名称兜底）；对已有模型修订时仍必须说明改什么。
+  const canSubmit = hasRevision ? trimmed.length > 0 : true;
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (trimmed.length === 0) return;
+    if (!canSubmit) return;
     onSubmit({
       mode: hasRevision ? "instruction" : "create",
       instruction: trimmed,
@@ -245,7 +247,7 @@ export function ModelTargetForm({
   return (
     <form className={styles.formStack} onSubmit={submit} data-testid="model-target-form">
       <p className={styles.formHint}>
-        为「{modelName}」创建生产 target。生成完成后会登记候选 revision，在预览中审核或确认。
+        为「{modelName}」创建新的生成。生成完成后会登记候选版本，在预览中审核或确认。
       </p>
       <Textarea
         label="生成要求"
@@ -253,22 +255,26 @@ export function ModelTargetForm({
         onChange={setInstruction}
         rows={3}
         maxLength={2000}
-        hint="描述目标形状、用途与材质倾向；≤2000 字符"
+        hint={
+          hasRevision
+            ? "描述要修订的形状、用途与材质倾向；≤2000 字符"
+            : "可选；留空时按模型名称生成"
+        }
         placeholder="例如：带盖藤编收纳篮，圆角，暖色"
       />
       {referenceFileIds && referenceFileIds.length > 0 && (
         <p className={styles.formHint}>已附加 {referenceFileIds.length} 张参考照片。</p>
       )}
       <p className={styles.formHint}>
-        同一模型同时最多一个未终结 target；已有运行未结束时创建入口会被禁用。
+        同一模型同时最多一个进行中的生成；已有运行未结束时创建入口会被禁用。
       </p>
       <FormError error={error} />
       <FormFooter
         pending={pending}
-        submitLabel="创建 target"
+        submitLabel="开始生成"
         onCancel={onCancel}
         onSubmit={() => submit()}
-        disabled={trimmed.length === 0 || pending}
+        disabled={!canSubmit || pending}
       />
     </form>
   );

@@ -96,7 +96,7 @@ pnpm --filter web build
 - 语义化 tag 由 `.github/workflows/release-light.yml`/`release-heavy.yml` 构建：六类资产、`SHA256SUMS`、`build-info.json`；`vX.0.0` 或数据库面变化走 `release-heavy`。
 - 同一批 API/Worker/Renderer 镜像按版本 tag 推送到公共 GHCR：`ghcr.io/zhang-hz/guiwei/api:<tag>`、`.../worker:<tag>`、`.../renderer:<tag>`；只推版本 tag，不推 `latest`。
 - GHCR 是附加分发渠道；生产部署仍以 Release 资产与 `SHA256SUMS` 为准，不从 registry 拉取。
-- 公开仓为 fresh-history 源码快照；`infra/prod/scripts/_env.sh` 的环境身份是示例占位值，自托管前必须替换为本机主机、域名、目录与证书方式。
+- 公开仓为 fresh-history 源码快照；`infra/prod/scripts/_env.sh` 只保存占位默认，真实身份由宿主 `/etc/example/ops-env-values.sh` 提供；示例见 `infra/prod/ops-env-values.sh.example`。不要改 `_env.sh`，控制面安装会覆盖。
 
 ### 密钥与环境变量
 

@@ -629,7 +629,7 @@ system-library-<manifestDigest 前 8 位>.zip
 
 ### 7.4 导入 dry-run
 
-输入是 ZIP 单包：管理台在浏览器用共享解码器校验成员、清单、资产、`SHA256SUMS`、体积与摘要；宿主 CLI 读取 ZIP（或兼容的目录、`.tar.gz`）后同样解码。ZIP 层失败以共享包错误码 `RELEASE_PACKAGE_INVALID` 就地返回，不进入预演、不写数据。
+输入是 ZIP 单包：管理台先在浏览器用共享解码器做本地预检，再把整包一次性上传到 `POST /admin/model-library/releases/import/package`；服务端用同一共享解码器校验成员、清单、资产、`SHA256SUMS`、体积与摘要并暂存全部资产，返回规范化清单。宿主 CLI 读取 ZIP（或兼容的目录、`.tar.gz`）后在进程内解码与暂存。ZIP 层失败以共享包错误码 `RELEASE_PACKAGE_INVALID` 就地返回，不进入预演、不写数据；整包上传失败同样不进入预演。
 
 `POST /admin/model-library/releases/import/preview` 只读，不写任何数据：
 
@@ -647,7 +647,7 @@ system-library-<manifestDigest 前 8 位>.zip
 
 ### 7.5 导入 apply
 
-导入的资产先逐个暂存，全部成功后按预演计划摘要应用；暂存失败不调用 apply。管理台在浏览器完成 ZIP 校验后逐个上传资产，再携带计划摘要应用；宿主 CLI `model-library import apply --artifact <zip|dir|tar.gz|oss://> --plan-digest <d> --yes` 先暂存、再重算预演并比对计划摘要，最后应用。
+资产在整包上传阶段（或 CLI 的 stage 阶段）完成暂存，预演才能通过资产存在性校验；apply 只接受已暂存清单并按预演计划摘要应用，暂存失败绝不调用 apply。管理台上传整包、预演、应用三步分别对应 `import/package`、`import/preview`、`import/apply`；宿主 CLI `model-library import apply --artifact <zip|dir|tar.gz|oss://> --plan-digest <d> --yes` 先暂存、再重算预演并比对计划摘要，最后应用。
 
 `POST /admin/model-library/releases/import/apply`：
 
@@ -923,6 +923,7 @@ model-library:write（全局模型库写锁，advisory）
 | GET | `/admin/model-library/state` | 当前 RuntimeProfile、`catalog_version`、`current_release_digest` 与环境级计数 |
 | GET | `/admin/model-library/health` | 健康视图：已发布模型数、草稿与待审 revision 数、当前 profile 过期的当前 revision 数、缺资产数、悬空绑定数、进行中 run 与导入数 |
 | POST | `/admin/model-library/releases/export` | 返回发行物清单与 `manifestDigest`（响应不是 ZIP 包体）；任一已发布系统模型不满足条件时 409 `MODEL_REVISION_NOT_PUBLISHABLE` 并返回缺口清单 |
+| POST | `/admin/model-library/releases/import/package` | 整包上传：请求体为发行物 ZIP 原始字节（`application/octet-stream`）；服务端用共享 `release-package` 校验成员/清单/资产/`SHA256SUMS` 并暂存全部资产，返回清单、`manifestDigest` 与暂存资产数；失败 422 `MODEL_RELEASE_INVALID`，不写模型或目录 |
 | POST | `/admin/model-library/releases/import/preview` | dry-run：`{manifest}` → 新增/更新/移除/冲突清单、`action`、`planDigest`；0 写 |
 | POST | `/admin/model-library/releases/import/apply` | `{manifest, planDigest}` → 单事务全量替换；no-op 返回 `applied:false` |
 | POST | `/admin/model-library/profile/preflight` | `{targetProfile}` → 映射、缺口、`planDigest`、`canApply`；0 写 |

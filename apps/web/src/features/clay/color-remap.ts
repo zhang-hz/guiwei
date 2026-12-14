@@ -9,6 +9,10 @@
  *
  * 本模块只产出**渲染用 IR 副本**（深拷贝后替换 material.color），不修改入参 IR。
  * 颜色派生直接复用 `@guiwei/clay-kit#shade()`（8bit sRGB 通道插值），不再维护第二套算法。
+ *
+ * 边界：渲染层只接受 `#RRGGBB`；颜色名归一属于调用方（`@guiwei/shared` 的 item-color），
+ * 本模块不内置颜色名表。任何非法颜色（覆盖、IR palette 或材质色）都只忽略/保持原样，
+ * 不得抛错到页面。
  */
 
 import { CLAY_DEEP, CLAY_WHITE, invertShade, shade as kitShade } from "@guiwei/clay-kit";
@@ -21,6 +25,21 @@ export const CLAY_SHADE_WHITE = CLAY_WHITE;
 export const CLAY_SHADE_DEEP = CLAY_DEEP;
 /** 反解步进（仅供诊断显示；实际反解由 clay-kit `invertShade` 完成）。 */
 export const SHADE_AMOUNT_STEP = 0.001;
+
+/** 渲染层唯一接受的实例颜色字面量：`#RRGGBB`（大小写不敏感）。 */
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/iu;
+
+/**
+ * 校验并归一渲染层允许的颜色字面量。
+ *
+ * @param value 调用方传入的颜色（可能是颜色名、CSS 函数或空值）。
+ * @returns 合法时返回小写 `#rrggbb`；否则 null。
+ */
+function legalHex(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return HEX_COLOR_PATTERN.test(text) ? text.toLowerCase() : null;
+}
 
 /** 遍历用最小结构（IR 节点树是纯 JSON）。 */
 interface TraverseNode {
@@ -60,10 +79,17 @@ export function buildColorRemapIndex(remap: readonly ClayColorRemapEntry[] | nul
  * @returns 精确命中时返回 4 位小数 amount；否则 null。
  */
 export function inferShadeAmount(compiledColor: string, primaryColor: string): number | null {
+  if (legalHex(compiledColor) === null || legalHex(primaryColor) === null) return null;
   return invertShade(compiledColor, primaryColor);
 }
 
-/** 计算单个材质颜色在新主色下的颜色（纯函数）。 */
+/**
+ * 计算单个材质颜色在新主色下的颜色（纯函数）。
+ *
+ * @param color 源材质颜色；非 `#RRGGBB` 时原样返回，不参与派生。
+ * @param options remap 索引、新主色（必须为合法 hex）与编译主色。
+ * @returns 小写 `#rrggbb`；无法安全派生时返回原色（小写）或原值。
+ */
 export function mapColor(
   color: string,
   options: {
@@ -72,13 +98,21 @@ export function mapColor(
     readonly compilePrimary: string;
   },
 ): string {
+  // 渲染层对任何非法颜色只忽略、不抛错：IR 内颜色异常时保持原样，由校验层显式报告。
+  if (legalHex(color) === null) return color;
+  const newPrimary = legalHex(options.newPrimary);
+  const compilePrimary = legalHex(options.compilePrimary);
+  if (newPrimary === null || compilePrimary === null) return color.toLowerCase();
   const entry = options.remapIndex.get(color.toLowerCase());
   if (entry !== undefined) {
-    if (entry.kind === "primary") return shade(options.newPrimary, entry.amount ?? 0);
+    if (entry.kind === "primary") {
+      const amount = typeof entry.amount === "number" && Number.isFinite(entry.amount) ? entry.amount : 0;
+      return shade(newPrimary, amount);
+    }
     return color.toLowerCase();
   }
-  const amount = inferShadeAmount(color, options.compilePrimary);
-  return amount === null ? color.toLowerCase() : shade(options.newPrimary, amount);
+  const amount = inferShadeAmount(color, compilePrimary);
+  return amount === null ? color.toLowerCase() : shade(newPrimary, amount);
 }
 
 /** 渲染用 IR 构建结果。 */
@@ -109,6 +143,9 @@ function remapNode(node: TraverseNode, mapColorFor: (color: string) => string, c
 /**
  * 应用 `paletteRemap` 与主色覆盖，返回**渲染用 IR 副本**（不改原 IR）。
  *
+ * 渲染层只接受 `#RRGGBB`：颜色名/CSS 函数等非法覆盖被当作“无覆盖”忽略，返回原 IR
+ * 且 `changed=false`，绝不调用 `shade()` 抛错；色名解析属于调用方职责。
+ *
  * @param ir 原始 IR（不可变）。
  * @param options paletteRemap / primaryColor / compileColor（缺省取 `ir.palette.primary`）。
  */
@@ -120,8 +157,24 @@ export function applyPaletteRemap(
     readonly compileColor?: string | null;
   } = {},
 ): RemappedIr {
-  const primaryColor = (options.primaryColor ?? ir.palette.primary).toLowerCase();
-  const compileColor = (options.compileColor ?? ir.palette.primary).toLowerCase();
+  const palettePrimary = legalHex(ir.palette.primary);
+  const hasPrimaryOverride =
+    typeof options.primaryColor === "string" && options.primaryColor.trim().length > 0;
+  const overridePrimary = legalHex(options.primaryColor);
+  if (hasPrimaryOverride && overridePrimary === null) {
+    // 调用方传入了颜色名等非法值：忽略覆盖，保留模型自带配色。
+    return {
+      ir,
+      changed: false,
+      primaryColor: palettePrimary ?? ir.palette.primary.toLowerCase(),
+    };
+  }
+  const primaryColor = overridePrimary ?? palettePrimary;
+  if (primaryColor === null) {
+    // IR 自身 palette 非法：不抛错，也不改写 IR；由 IR 校验层显式报告。
+    return { ir, changed: false, primaryColor: ir.palette.primary.toLowerCase() };
+  }
+  const compileColor = legalHex(options.compileColor) ?? palettePrimary ?? primaryColor;
   const remapIndex = buildColorRemapIndex(options.paletteRemap);
   if (primaryColor === compileColor && remapIndex.size === 0) {
     return { ir, changed: false, primaryColor };

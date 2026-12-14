@@ -35,6 +35,7 @@ import type {
   ModelReleaseApplyResponse,
   ModelReleaseExportResponse,
   ModelReleaseImportApplyRequest,
+  ModelReleasePackageUploadResponse,
   ModelReleasePlanView,
   ModelRevisionManifest,
   ModelRunView,
@@ -348,6 +349,19 @@ export function useApplyReleaseImportMutation(): UseMutationResult<
     mutationFn: async (input) =>
       (await dataSource.modelLibrary.applyReleaseImport(input, writeOptions())).data,
     onSuccess: () => invalidateReleaseWrite(queryClient),
+  });
+}
+
+/** 发行物整包上传（服务端解包校验并暂存全部资产；返回清单）。 */
+export function useUploadReleasePackageMutation(): UseMutationResult<
+  ModelReleasePackageUploadResponse,
+  AppError,
+  Blob
+> {
+  const dataSource = useDataSource();
+  return useMutation({
+    mutationFn: async (bytes) =>
+      (await dataSource.modelLibrary.uploadReleasePackage(bytes, writeOptions())).data,
   });
 }
 

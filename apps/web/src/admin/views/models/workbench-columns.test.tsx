@@ -15,14 +15,27 @@ import { makeWorkbenchRow } from "../../../features/model-library/test-fixtures"
 afterEach(cleanup);
 
 /** 渲染 hook 并返回列定义。 */
-function columns() {
-  const { result } = renderHook(() => useWorkbenchColumns({ onRowAction: vi.fn() }));
+function columns(options: { runStages?: ReadonlyMap<string, string> } = {}) {
+  const { result } = renderHook(() =>
+    useWorkbenchColumns({ onRowAction: vi.fn(), ...options }),
+  );
   return result.current;
 }
 
+/** 生成目标列的外层文本（Badge 与阶段在同一 span 内，需按整体文本匹配）。 */
+function cellText(text: string) {
+  return screen.getByText(
+    (_, element) => element?.classList.contains("adm-cell__sub") === true && element.textContent === text,
+  );
+}
+
 /** 渲染单列的单元格内容。 */
-function renderCell(columnId: string, row = makeWorkbenchRow()) {
-  const column = columns().find((entry) => entry.id === columnId);
+function renderCell(
+  columnId: string,
+  row = makeWorkbenchRow(),
+  options: { runStages?: ReadonlyMap<string, string> } = {},
+) {
+  const column = columns(options).find((entry) => entry.id === columnId);
   expect(column).toBeTruthy();
   render(<>{column?.render(row)}</>);
 }
@@ -60,6 +73,42 @@ describe("工作台分类列", () => {
 
     expect(screen.getByText("未分类")).toBeTruthy();
     expect(screen.queryByText("收纳")).toBeNull();
+  });
+});
+
+describe("工作台生成列", () => {
+  it("活跃生成在生成目标状态后追加阶段中文名", () => {
+    renderCell(
+      "production",
+      makeWorkbenchRow({
+        activeRun: { id: "run-1", status: "running", cancelRequested: false },
+        latestTarget: {
+          id: "target-1",
+          status: "running",
+          updatedAt: "2026-01-01T00:00:00Z",
+        },
+      }),
+      { runStages: new Map([["run-1", "compiling"]]) },
+    );
+
+    expect(cellText("生成中 · 编译")).toBeTruthy();
+  });
+
+  it("无阶段显示生成中；取消请求优先显示取消中", () => {
+    renderCell("production", makeWorkbenchRow({
+      activeRun: { id: "run-2", status: "running", cancelRequested: false },
+    }));
+    expect(cellText("无生成目标 · 生成中")).toBeTruthy();
+    cleanup();
+
+    renderCell(
+      "production",
+      makeWorkbenchRow({
+        activeRun: { id: "run-3", status: "running", cancelRequested: true },
+      }),
+      { runStages: new Map([["run-3", "rendering"]]) },
+    );
+    expect(cellText("无生成目标 · 取消中")).toBeTruthy();
   });
 });
 

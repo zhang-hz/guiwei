@@ -18,7 +18,9 @@
 
 本地开发/诊断主机为 `dev-host`（`192.0.2.52`）；上表开发环境的 `192.0.2.51` 为可正常使用的上层测试主机。两台开发/测试主机与公网环境严格隔离；开发测试主机的 live 服务不得被无关测试占用或破坏。公网环境是生产级测试环境、数据可重建，但破坏性操作仍须备份与确认。
 
-仓库只保留占位身份：上表的主机、域名、路径与邮箱是占位默认值；真实身份由宿主 `/etc/guiwei/ops-env-values.sh` 提供（可由 `GUIWEI_OPS_ENV_VALUES` 覆盖）。该文件缺失时 `ops` 使用占位默认，只允许本地/测试操作，不得据此部署、回滚、备份或恢复。`ops test` 固定以 `GUIWEI_OPS_ENV_VALUES=/dev/null` 隔离宿主身份，断言仓库占位值。
+仓库只保留占位身份：上表的主机、域名、路径与邮箱是占位默认值；真实身份由宿主 `/etc/example/ops-env-values.sh` 提供（可由 `GUIWEI_OPS_ENV_VALUES` 覆盖）。该文件缺失时 `ops` 使用占位默认，只允许本地/测试操作，不得据此部署、回滚、备份或恢复。`ops test` 固定以 `GUIWEI_OPS_ENV_VALUES=/dev/null` 隔离宿主身份，断言仓库占位值。
+
+开发主机 `jump-host`（51）的 root 已配置免密访问，任意会话可直接执行 `ssh root@jump-host`、`ssh jump-host-root`，或以 `gmw` 登录后 `ssh jump-host 'sudo …'`（NOPASSWD）。专用密钥为 `~/.ssh/id_ed25519_jump-host_root`（无口令），只用于开发环境，不得复制到公网环境或用于生产主机；回收时删除 51 上 `/root/.ssh/authorized_keys` 中 `dsh-agent@dev-host->jump-host-root` 条目与 `/etc/sudoers.d/90-gmw-nopasswd`。
 
 强制约束：
 

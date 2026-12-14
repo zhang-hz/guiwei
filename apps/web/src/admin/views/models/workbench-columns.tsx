@@ -25,6 +25,7 @@ import {
   TARGET_STATUS_LABELS,
   formatModelTime,
   modelStateTone,
+  runStageLabel,
   scopeTone,
   targetStatusTone,
   workbenchPrimaryAction,
@@ -34,6 +35,8 @@ import {
 /** 列定义依赖的行动作。 */
 export interface WorkbenchColumnsOptions {
   readonly onRowAction: (row: WorkbenchModelView, action: WorkbenchPrimaryAction) => void;
+  /** 活跃生成的阶段（页面查询后以 map 传入；列定义不发起查询）。 */
+  readonly runStages?: ReadonlyMap<string, string> | undefined;
 }
 
 /**
@@ -48,6 +51,7 @@ export interface WorkbenchColumnsOptions {
  */
 export function useWorkbenchColumns({
   onRowAction,
+  runStages,
 }: WorkbenchColumnsOptions): DataTableColumn<WorkbenchModelView>[] {
   return useMemo(
     () => [
@@ -114,18 +118,23 @@ export function useWorkbenchColumns({
         sizing: "content",
         maxWidth: 140,
         priority: "low",
-        render: (row) => (
-          <span className="adm-cell__sub">
-            {row.latestTarget ? (
-              <Badge tone={targetStatusTone(row.latestTarget.status)}>
-                {TARGET_STATUS_LABELS[row.latestTarget.status]}
-              </Badge>
-            ) : (
-              "无生成目标"
-            )}
-            {row.activeRun ? " · 运行中" : ""}
-          </span>
-        ),
+        render: (row) => {
+          const stageLabel = row.activeRun ? runStageLabel(runStages?.get(row.activeRun.id)) : null;
+          return (
+            <span className="adm-cell__sub">
+              {row.latestTarget ? (
+                <Badge tone={targetStatusTone(row.latestTarget.status)}>
+                  {TARGET_STATUS_LABELS[row.latestTarget.status]}
+                </Badge>
+              ) : (
+                "无生成目标"
+              )}
+              {row.activeRun
+                ? ` · ${row.activeRun.cancelRequested ? "取消中" : stageLabel ?? "生成中"}`
+                : ""}
+            </span>
+          );
+        },
       },
       {
         id: "updated",
@@ -152,7 +161,7 @@ export function useWorkbenchColumns({
         },
       },
     ],
-    [onRowAction],
+    [onRowAction, runStages],
   );
 }
 
@@ -176,9 +185,9 @@ export function useWorkbenchAdminCommands({
     () => [
       {
         id: "models-create",
-        label: "新建系统模型",
+        label: "生成系统模型",
         group: "操作",
-        hint: "系统作用域草稿",
+        hint: "系统作用域；提交后进入运行面板",
         run: onCreate,
       },
       {

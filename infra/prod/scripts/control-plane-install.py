@@ -12,9 +12,15 @@
 secrets；不操作目标主机之外的路径。
 
 依赖方向：Python 3 标准库与同目录 `_control_plane_common.py`；由 `deploy.sh`、`rollback.sh`
-调用，也用于全新主机的 bundle 首装；不 source `_lib.sh`，不反向依赖宿主脚本。
+调用，也用于主机重建/引导的 bundle 首装；不 source `_lib.sh`，不反向依赖宿主脚本。
+`--unit-prefix` 省略时以受限解析读取宿主 values 文件（不执行、不展开变量），只取
+`OPS_ENV_UNIT_PREFIX` 的最后一个赋值。
 
 关键不变量：
+- `--environment` 默认 production，dev 必须显式传 `--environment dev`；
+- `--unit-prefix` 显式参数优先；省略时从 `GUIWEI_OPS_ENV_VALUES` 或
+  `/etc/example/ops-env-values.sh` 读取 `OPS_ENV_UNIT_PREFIX`：production 读不到即拒绝，
+  dev 读不到回退 `guiwei`；读到非法值一律拒绝，不静默回退；
 - 归档、清单与实际文件三方摘要一致才进入写路径；任何不一致退出 4，不产生半安装；
 - 写路径先备份后替换，单文件用同目录临时文件 + fsync + 原子 rename，不截断运行中的脚本；
 - 幂等：同一 release 二次安装的文件与单元变更为 0；权限/属主只在不符合清单时修正；
@@ -28,9 +34,15 @@ secrets；不操作目标主机之外的路径。
   control-plane-install.py --bundle DIR --release ID --root DIR
       [--backup-dir DIR] [--unit-prefix P] [--unit-dir DIR] [--environment E] [--api-gid G]
       [--json] [--dry-run] [--no-systemctl]
-  control-plane-install.py --restore-dir DIR --root DIR --unit-prefix P [--unit-dir DIR]
+  control-plane-install.py --restore-dir DIR --root DIR [--unit-prefix P] [--unit-dir DIR]
       [--environment E] [--api-gid G] [--json] [--no-systemctl]
   control-plane-install.py --help
+
+环境与单元前缀：
+  --environment 默认 production；dev 必须显式传 --environment dev。
+  --unit-prefix 显式优先；省略时从 GUIWEI_OPS_ENV_VALUES（默认
+  /etc/example/ops-env-values.sh）的 OPS_ENV_UNIT_PREFIX 读取，production 读不到即拒绝，
+  dev 读不到回退 guiwei。
 """
 from __future__ import annotations
 
@@ -38,6 +50,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -72,6 +85,50 @@ from _control_plane_common import (
     validate_manifest,
     write_installed_state,
 )
+
+# 宿主 values 文件默认路径；GUIWEI_OPS_ENV_VALUES 可覆盖。
+DEFAULT_VALUES_FILE = '/etc/example/ops-env-values.sh'
+UNIT_PREFIX_RE = re.compile(r'^[a-z0-9][a-z0-9-]*$')
+UNIT_PREFIX_ASSIGNMENT_RE = re.compile(r'^\s*(?:export\s+)?OPS_ENV_UNIT_PREFIX\s*=\s*(.*)$')
+
+
+def values_file_path() -> str:
+    """返回宿主 values 文件路径；显式环境变量优先，空值回退默认路径。"""
+    return os.environ.get('GUIWEI_OPS_ENV_VALUES') or DEFAULT_VALUES_FILE
+
+
+def read_unit_prefix_from_values(path: str) -> str | None:
+    """从宿主 values 文件安全读取最后一个 `OPS_ENV_UNIT_PREFIX` 赋值。
+
+    用途：`--unit-prefix` 省略时避免一线必须记住宿主单元前缀。读取采用逐行正则 +
+    `shlex.split(..., comments=True)`，只取赋值右侧的单个值：不执行文件、不做变量展开、
+    不允许赋值右侧出现多条命令或多于一个 token。文件不存在或不可读时返回 None。
+
+    参数：`path` 为 values 文件路径（不要求存在）。
+
+    返回：最后一次赋值的字符串（含显式空值），或 None（文件不可读/无该键）。
+
+    失败：匹配行无法安全解析为单个值时抛出 ValueError；由 parse_args 转成 argparse 错误。
+    """
+    try:
+        with open(path, encoding='utf-8') as handle:
+            lines = handle.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    value: str | None = None
+    for line in lines:
+        match = UNIT_PREFIX_ASSIGNMENT_RE.match(line)
+        if not match:
+            continue
+        try:
+            parts = shlex.split(match.group(1), comments=True)
+        except ValueError as exc:
+            raise ValueError(f'values 文件中的 OPS_ENV_UNIT_PREFIX 无法解析：{exc}') from exc
+        if len(parts) != 1:
+            raise ValueError('values 文件中的 OPS_ENV_UNIT_PREFIX 必须是单个值')
+        value = parts[0]
+    return value
+
 
 def collect_unit_changes(
     desired: list[dict],
@@ -629,9 +686,13 @@ def restore(args: argparse.Namespace) -> dict:
     }
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """解析命令行；bundle 安装与备份恢复互斥。"""
+    """解析命令行；bundle 安装与备份恢复互斥。
+
+    `--environment` 默认 production；`--unit-prefix` 省略时从宿主 values 文件的
+    `OPS_ENV_UNIT_PREFIX` 读取，显式参数始终优先。参数错误统一由 argparse 退出 2。
+    """
     parser = argparse.ArgumentParser(
-        description='宿主控制面安装/恢复器（从 release bundle 幂等安装或恢复）',
+        description='宿主控制面安装/恢复器（生产默认；dev 需显式 --environment dev）',
         add_help=True,
     )
     parser.add_argument('--bundle', help='release bundle 目录')
@@ -639,7 +700,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument('--restore-dir', help='安装前备份目录')
     parser.add_argument('--root', required=True, help='目标安装根目录')
     parser.add_argument('--backup-dir', help='安装前备份写入目录（必须在安装根目录内）')
-    parser.add_argument('--unit-prefix', default='guiwei', help='systemd 单元前缀')
+    parser.add_argument(
+        '--unit-prefix',
+        default=None,
+        help='systemd 单元前缀（默认从宿主 values 的 OPS_ENV_UNIT_PREFIX 读取；dev 未配置时回退 guiwei）',
+    )
     parser.add_argument(
         '--unit-dir',
         default='/etc/systemd/system',
@@ -648,8 +713,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         '--environment',
         choices=('dev', 'production'),
-        default=None,
-        help='目标环境；用于渲染单元的 ENV_LABEL（默认按单元前缀推断）',
+        default='production',
+        help='目标环境（默认 production；dev 必须显式 --environment dev）',
     )
     parser.add_argument('--api-gid', default='1000', help='API 容器运行组 id（渲染单元用）')
     parser.add_argument('--json', action='store_true', help='输出机器可读 JSON')
@@ -663,14 +728,30 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error('--bundle 模式必须提供合法 --release')
     if args.restore_dir and (args.release or args.backup_dir or args.dry_run):
         parser.error('--restore-dir 不接受 --release/--backup-dir/--dry-run')
-    if not re.match(r'^[a-z0-9][a-z0-9-]*$', args.unit_prefix):
-        parser.error('--unit-prefix 只允许小写字母/数字/连字符')
+
+    explicit_prefix = args.unit_prefix is not None
+    values_path = values_file_path()
+    if args.unit_prefix is None:
+        try:
+            values_prefix = read_unit_prefix_from_values(values_path)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if values_prefix is None:
+            if args.environment == 'production':
+                parser.error(
+                    '未提供 --unit-prefix，且宿主 values 文件未设置 OPS_ENV_UNIT_PREFIX；'
+                    '请传 --unit-prefix，或在 values 文件设置该项'
+                )
+            args.unit_prefix = 'guiwei'
+        else:
+            args.unit_prefix = values_prefix
+    if not UNIT_PREFIX_RE.match(args.unit_prefix):
+        source = '--unit-prefix' if explicit_prefix else 'values 文件中的 OPS_ENV_UNIT_PREFIX'
+        parser.error(f'{source} 只允许小写字母/数字/连字符')
     if not os.path.isabs(args.unit_dir):
         parser.error('--unit-dir 必须是绝对路径')
     if not re.match(r'^[0-9]+$', args.api_gid):
         parser.error('--api-gid 必须是数字')
-    if args.environment is None:
-        args.environment = 'production' if args.unit_prefix == 'example-prod' else 'dev'
     args.env_label = 'production' if args.environment == 'production' else 'development'
     return args
 

@@ -93,9 +93,9 @@ class ClaySceneBoundary extends Component<
   }
 
   public componentDidCatch(error: Error): void {
-    // 只回调可读原因；堆栈与内部异常文本不进入 UI。
+    // 保留原始异常线索供诊断；堆栈与内部异常文本不进入 UI。
+    console.warn(`[clay] 3D 场景渲染异常：${error.message}`);
     this.props.onError?.(new Error("3D 渲染异常"));
-    void error;
   }
 
   public render(): ReactNode {
@@ -116,7 +116,7 @@ function readableClaySceneReason(error: Error): string {
   if (/超时|timeout/iu.test(error.message)) {
     return "3D 渲染超时（未在限定时间内完成首帧）";
   }
-  return "3D 内容初始化失败，可切回五视图查看";
+  return "3D 内容初始化失败";
 }
 
 function isBrowser(): boolean {
@@ -377,7 +377,14 @@ export function ClayScene(props: ClaySceneProps): ReactNode {
     props.onError?.(new Error(reason));
   }, [props.onError]);
   const handleContextError = useCallback((error: Error) => settleError(error), [settleError]);
-  const handleMountError = useCallback((error: Error) => settleError(error), [settleError]);
+  const handleMountError = useCallback(
+    (error: Error) => {
+      // 归一后的 UI 文案不暴露细节；原始错误保留在控制台，便于定位真实失败原因。
+      console.warn(`[clay] 3D 场景挂载失败：${error.message}`);
+      settleError(error);
+    },
+    [settleError],
+  );
   const effectiveReset = (props.resetSignal ?? 0) + internalReset;
   const wrapperStyle = {
     position: "relative" as const,

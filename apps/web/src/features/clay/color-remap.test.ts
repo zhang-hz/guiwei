@@ -73,6 +73,38 @@ describe("color-remap", () => {
     expect(result.ir).toBe(ir);
   });
 
+  it("颜色名覆盖被忽略：不覆盖、不抛错、primaryColor 回落到 IR 主色", () => {
+    const ir = makeIr();
+    const result = applyPaletteRemap(ir, { primaryColor: "黑色" });
+    expect(result.changed).toBe(false);
+    expect(result.ir).toBe(ir);
+    expect(result.primaryColor).toBe("#c9805c");
+  });
+
+  it("颜色名覆盖时即使有 paletteRemap 也不改写 IR", () => {
+    const ir = makeIr();
+    const remap: ClayColorRemapEntry[] = [
+      { compiledColor: shade("#C9805C", -0.14), kind: "primary", amount: -0.14 },
+    ];
+    const result = applyPaletteRemap(ir, { paletteRemap: remap, primaryColor: "rgb(20,20,20)" });
+    expect(result.changed).toBe(false);
+    expect(result.ir).toBe(ir);
+    expect(result.primaryColor).toBe("#c9805c");
+  });
+
+  it("非法 IR material 颜色不影响其它材质替换", () => {
+    const ir = makeIr();
+    const children = ir.root.children as Array<{ material: { color: string } }>;
+    children[0]!.material.color = "黑色";
+    const remap: ClayColorRemapEntry[] = [
+      { compiledColor: "#f2ecdf", kind: "semantic", key: "paper" },
+    ];
+    const result = applyPaletteRemap(ir, { paletteRemap: remap, primaryColor: "#7D8F72" });
+    const next = result.ir.root.children as ReadonlyArray<{ material: { color: string } }>;
+    expect(next[0]?.material.color).toBe("黑色");
+    expect(next[1]?.material.color).toBe("#f2ecdf");
+  });
+
   it("mapColor 对未收录颜色走反解兜底，找不到时保持原色", () => {
     const index = new Map<ClayColorRemapEntry["compiledColor"], ClayColorRemapEntry>();
     const unmapped = mapColor("#123456", { remapIndex: index, newPrimary: "#7D8F72", compilePrimary: "#C9805C" });

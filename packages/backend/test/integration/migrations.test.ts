@@ -24,7 +24,7 @@ import {
 /**
  * 空库全量迁移验收（L4 迁移层）。
  *
- * 覆盖：0001→0038 在空库顺序执行（embedding 开/关两套）、迁移版本/校验和记录、重复执行幂等、
+ * 覆盖：0001→0041 在空库顺序执行（embedding 开/关两套）、迁移版本/校验和记录、重复执行幂等、
  * 校验和漂移显式失败、并发执行由 advisory lock 串行化、以及迁移状态检查对 `/readyz` 的语义。
  *
  * 隔离：使用 `guiwei_test` 库并在每个用例前重建 `public` schema（见 test/support/test-database.ts）；
@@ -72,6 +72,7 @@ const EXPECTED_VERSIONS_OFF = [
   '0038',
   '0039',
   '0040',
+  '0041',
 ];
 
 /** embedding=on 时应当执行的版本（在 0010 与 0012 之间插入条件迁移 0011）。 */
@@ -120,7 +121,7 @@ async function countForeignKeys(): Promise<number> {
 }
 
 describe('迁移运行器（空库全量迁移）', () => {
-  it('embedding=off：执行 0001→0040 且跳过 0011', async () => {
+  it('embedding=off：执行 0001→0041 且跳过 0011', async () => {
     await freshDatabase();
 
     const result = await applyMigrations(pool, { embeddingEnabled: false });
@@ -166,7 +167,7 @@ describe('迁移运行器（空库全量迁移）', () => {
     );
     expect(legacyColumns.rowCount).toBe(0);
 
-    // 0040：第三方缓存公共字段、源图信息与 scope 部分唯一索引。
+    // 0040：第三方缓存公共字段、源图信息与 scope 部分唯一索引；0041 为纯数据迁移，不改变表/外键数量。
     const thirdPartyColumns = await pool.query(
       `SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'catalog_products'
@@ -183,7 +184,7 @@ describe('迁移运行器（空库全量迁移）', () => {
     const status = await getMigrationStatus(pool, { embeddingEnabled: false });
     expect(status.ok).toBe(true);
     expect(status.issues).toEqual([]);
-    expect(status.currentVersion).toBe(40);
+    expect(status.currentVersion).toBe(41);
     expect(status.pending).toHaveLength(0);
 
     // 全量迁移后：审计口径（外键首列无任何索引）应为 0 个缺口。
@@ -315,15 +316,16 @@ describe('迁移运行器（空库全量迁移）', () => {
     // 0031 删列收尾；0032–0036 依次为系统模型库基础、队列、Release 台账、批次并发 CHECK 与
     // 系统模型稳定键；0037 为模型库 schema 与 family 数据迁移；0038 为物品绑定摘要列与回填；
     // 0039 删除旧目录/发布/发行/审查表与系统库稳定键；0040 增加第三方缓存公共字段、源图信息
-    // 与 third_party_cache 的来源唯一索引（不改变表与外键数量）。
+    // 与 third_party_cache 的来源唯一索引；0041 把历史颜色名归一为规范 hex（纯数据迁移，
+    // 不改变表与外键数量）。
     expect(migrations.slice(-5).map((migration) => migration.version)).toEqual([
-      '0036',
       '0037',
       '0038',
       '0039',
       '0040',
+      '0041',
     ]);
-    expect(migrations.at(-1)?.fileName).toBe('0040_catalog_showapi_cache.sql');
+    expect(migrations.at(-1)?.fileName).toBe('0041_item_color_hex.sql');
   }, 60_000);
 
   it("0030 重定义标签函数：函数体 schema 限定 + SET search_path（dump/restore search_path=''）", async () => {

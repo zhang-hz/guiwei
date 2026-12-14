@@ -65,6 +65,7 @@ const TEMPLATE_FILES = [
   'infra/prod/prod-vps.env.example',
   'infra/prod/backup-oss.env.example',
   'infra/prod/ossutilconfig.example',
+  'infra/prod/ops-env-values.sh.example',
 ];
 
 /** 控制面契约版本：新增/改变控制面安装契约时递增，安装器据此拒绝降级。 */
