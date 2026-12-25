@@ -8,7 +8,8 @@
    - 字号使用 control-text 角色（16/23），永远不大于标题（section-title 起）；
    - inline 宽度由 FormField 的 width="inline" 统一为 --field-inline-w；
    - 带前后缀的控件（价格/单位/色板）用 `.field-affix` 包成一个统一外壳，
-     外壳高度与普通输入一致，内部 input 不再有第二层边框。
+     外壳高度与普通输入一致，内部 input 不再有第二层边框；
+   - 单位入框的数字输入隐藏浏览器原生步进按钮，与非数字控件外观一致。
    页面只负责布局宽度（grid/flex），不得再写控件外观。
    ========================================================================= */
 
@@ -61,6 +62,11 @@
 .model-form__input::placeholder,
 .model-form__textarea::placeholder,
 .form-field__control :where(input, textarea)::placeholder {
+  color: var(--label-3);
+}
+
+/* field-affix 也可直接放在 .form-section / .form-row 等非 FormField 容器内。 */
+.field-affix__input::placeholder {
   color: var(--label-3);
 }
 
@@ -172,21 +178,44 @@ select.adm-input,
     0 0 0 3px var(--accent-soft);
 }
 
+/* 外壳级错误/禁用态：状态由调用方（Input 的单位外壳）显式标记，价格字段不标记时不变。 */
+.field-affix[data-invalid="1"] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.field-affix[data-disabled="1"] {
+  opacity: 0.55;
+}
+
+.field-affix[data-disabled="1"] .field-affix__input:disabled {
+  opacity: 1;
+}
+
 .field-affix__prefix,
 .field-affix__suffix {
   flex: none;
-  color: var(--label-3);
   font: var(--type-caption);
   letter-spacing: var(--tracking-role-caption);
 }
 
+/* 单位是输入值的一部分：后缀用二级文字色，货币前缀保持三级文字色。 */
+.field-affix__prefix {
+  color: var(--label-3);
+}
+
+.field-affix__suffix {
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+/* 外壳负责边框与焦点环；输入自身铺满 --control-h，避免只有行高（约 20px）可点。 */
 .form-field__control .field-affix__input,
 .field-affix__input {
   flex: 1;
   width: auto;
   min-width: 0;
-  min-height: 0;
-  height: auto;
+  min-height: var(--control-h);
+  height: var(--control-h);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -201,6 +230,20 @@ select.adm-input,
 .field-affix__input:focus-visible {
   outline: none;
   box-shadow: none;
+}
+
+/* 单位入框的数字字段可能带原生 number 步进按钮；隐藏它，避免与自定义控件外观不一致。 */
+.field-affix__input[type="number"] {
+  appearance: textfield;
+  -webkit-appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.field-affix__input[type="number"]::-webkit-inner-spin-button,
+.field-affix__input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /* ---- FormField 宽度变体 ----

@@ -79,16 +79,90 @@ describe("管理台物品编辑字段", () => {
 
   it("使用语义分组、整宽名称、等宽短字段与统一前后缀外壳", () => {
     const html = renderFields();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const priceShell = doc
+      .querySelector('[data-testid="admin-item-editor-price"]')
+      ?.closest(".field-affix");
+    const priceInput = doc.querySelector('[data-testid="admin-item-editor-price"]');
+    const priceSuffix = priceShell?.querySelector(".field-affix__suffix");
+    const priceDescribedByIds = (priceInput?.getAttribute("aria-describedby") ?? "").split(/\s+/u);
+    const priceDescribedTexts = priceDescribedByIds.map(
+      (describeId) => doc.getElementById(describeId)?.textContent ?? "",
+    );
+
     expect(html).toContain('class="form-block"');
     expect(html).toContain('class="form-block__title">基本信息');
     expect(html).toContain("名称、价格与识别信息");
     expect(html).toContain('class="adm-form__row adm-form__row--short"');
-    expect(html.match(/class="field-affix"/g)?.length).toBe(1);
-    expect(html).toContain('class="field-affix__input"');
-    expect(html).toContain('class="field-affix__prefix"');
-    expect(html).toContain('class="field-affix__suffix"');
+    expect(priceShell?.querySelector(".field-affix__prefix")?.textContent).toBe("¥");
+    expect(priceShell?.querySelector(".field-affix__prefix")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(priceSuffix?.textContent).toBe("元");
+    expect(priceSuffix?.getAttribute("aria-hidden")).toBeNull();
+    expect(priceSuffix?.id).toBeTruthy();
+    expect(priceDescribedByIds).toContain(priceSuffix?.id);
+    expect(priceDescribedTexts).toContain("元");
+    expect(priceDescribedTexts).toContain("按元填写，最多两位小数");
+    expect(priceShell?.querySelector(".field-affix__input")?.getAttribute("data-testid")).toBe(
+      "admin-item-editor-price",
+    );
     expect(html).toContain('data-testid="admin-item-editor-color"');
     expect(html).toContain('data-testid="admin-item-editor-color-option-');
+  });
+
+  it("尺寸三边 cm 各自在输入框内，标签不带单位且无行尾单位", () => {
+    const html = renderFields();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const labels = Array.from(
+      doc.querySelectorAll(".form-field__label"),
+      (label) => label.textContent,
+    );
+
+    expect(labels).toContain("尺寸");
+    expect(labels).not.toContain("尺寸（cm）");
+
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    const cmTextNodes: Text[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.textContent?.trim() === "cm") cmTextNodes.push(node as Text);
+    }
+    expect(cmTextNodes).toHaveLength(3);
+    for (const node of cmTextNodes) {
+      const suffix = node.parentElement;
+      expect(suffix?.className).toContain("field-affix__suffix");
+      const shell = suffix?.closest(".field-affix");
+      expect(shell).not.toBeNull();
+      expect(shell?.querySelectorAll("input")).toHaveLength(1);
+      expect(shell?.querySelector("input")?.getAttribute("data-testid")).toMatch(
+        /^admin-item-editor-size-[0-2]$/u,
+      );
+    }
+    for (const index of [0, 1, 2]) {
+      const input = doc.querySelector(`[data-testid="admin-item-editor-size-${index}"]`);
+      const shell = input?.closest(".field-affix");
+      expect(shell).not.toBeNull();
+      expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("cm");
+    }
+  });
+
+  it("数量单位由控件在框内显示，标签不带单位且无重复外置单位", () => {
+    const html = renderFields();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const labels = Array.from(
+      doc.querySelectorAll(".form-field__label"),
+      (label) => label.textContent,
+    );
+    const quantity = doc.querySelector('[data-testid="admin-item-editor-quantity"]');
+
+    expect(labels).toContain("数量");
+    expect(labels).not.toContain("数量（件）");
+    const unitNodes = Array.from(doc.querySelectorAll("*")).filter(
+      (element) => element.children.length === 0 && element.textContent === "件",
+    );
+    expect(unitNodes).toHaveLength(1);
+    expect(unitNodes[0]?.className).toContain("field-affix__suffix");
+    expect(quantity?.contains(unitNodes[0] ?? null)).toBe(true);
   });
 
   it("只读/离线时禁用输入并解释原因", () => {

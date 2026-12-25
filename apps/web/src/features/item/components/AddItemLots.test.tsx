@@ -31,12 +31,14 @@ function LotsHarness({
   initialQuantity = 1,
   initialLots,
   initialTrackInventory = true,
+  unit,
   disabled = false,
   onPayload,
 }: {
   initialQuantity?: number;
   initialLots?: AddItemLotDraft[];
   initialTrackInventory?: boolean;
+  unit?: string;
   disabled?: boolean;
   onPayload?: (request: CreateItemRequest) => void;
 }) {
@@ -55,6 +57,7 @@ function LotsHarness({
       <AddItemLots
         lots={draft.lots}
         quantity={draft.quantity}
+        unit={unit}
         fieldErrors={errors}
         trackInventory={draft.trackInventory}
         disabled={disabled}
@@ -89,6 +92,9 @@ describe("新建批次区", () => {
     expect(screen.getByTestId("add-lots-total").textContent).toContain("批次合计 3 / 物品数量 3");
     expect(screen.getByTestId("add-lot-0")).toBeTruthy();
     expect((screen.getByTestId("add-lot-remove-0") as HTMLButtonElement).disabled).toBe(true);
+    const quantity = screen.getByTestId("add-lot-quantity-0");
+    const shell = quantity.closest(".field-affix");
+    expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("件");
 
     fireEvent.click(screen.getByTestId("add-lots-add"));
     expect(screen.getByTestId("add-lot-1")).toBeTruthy();
@@ -106,6 +112,20 @@ describe("新建批次区", () => {
     expect((screen.getByTestId("add-lot-quantity-0") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByTestId("add-lot-expires-at-0") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByTestId("add-lots-add") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("数量单位放在输入框内，testid 保持在真实输入上且单位可被读屏关联", () => {
+    render(<LotsHarness initialQuantity={2} unit="袋" />);
+
+    const input = screen.getByTestId("add-lot-quantity-0") as HTMLInputElement;
+    const shell = input.closest(".field-affix");
+
+    expect(shell).not.toBeNull();
+    expect(input.className).toBe("field-affix__input");
+    expect(shell?.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+    expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("袋");
+    expect(input.getAttribute("aria-describedby")).toBe("add-lot-quantity-0-unit");
+    expect(document.getElementById("add-lot-quantity-0-unit")?.textContent).toBe("袋");
   });
 
   it("批次合计不等于物品数量时内联报错，修正后按契约提交批次与初始库存", () => {
@@ -196,6 +216,7 @@ describe("编辑批次只读区", () => {
   it("展示已有批次与「详情页调整」提示，不提供编辑输入", () => {
     const { container } = render(
       <EditItemLots
+        unit="袋"
         lots={[
           {
             id: "lot-1",
@@ -213,6 +234,7 @@ describe("编辑批次只读区", () => {
 
     expect(screen.getByTestId("add-lots-readonly")).toBeTruthy();
     expect(screen.getByTestId("add-lots-readonly-row-0").textContent).toContain("2026-11-A");
+    expect(screen.getByTestId("add-lots-readonly").textContent).toContain("合计 2 袋");
     expect(screen.getByTestId("add-lots-readonly-hint").textContent).toContain(
       "批次在详情页库存卡调整",
     );

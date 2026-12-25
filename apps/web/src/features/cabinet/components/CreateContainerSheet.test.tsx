@@ -96,6 +96,12 @@ describe("新建收纳盒快捷入口", () => {
     fireEvent.click(screen.getByTestId("create-container-cell-cell-2"));
     expect(screen.queryByTestId("create-container-cell-picker")).toBeNull();
     expect(screen.getByTestId("create-container-picked-cell").textContent).toContain("第 1 层 · 右");
+    const capacityInput = screen.getByTestId("new-container-capacity");
+    expect(
+      capacityInput.closest(".field-affix")?.querySelector(".field-affix__suffix")?.textContent,
+    ).toBe("件位");
+    expect(capacityInput.getAttribute("aria-label")).toBe("收纳盒容量件位");
+    expect(screen.queryByText("容量（件位，可选）")).toBeNull();
 
     fireEvent.change(screen.getByTestId("new-container-name"), {
       target: { value: "药品盒" },

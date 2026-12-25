@@ -331,8 +331,8 @@
 .stat-block__value {
   margin: 0;
   color: var(--label);
-  font: var(--t-title-2);
-  letter-spacing: var(--tracking-title-2);
+  font: var(--type-page-title);
+  letter-spacing: var(--tracking-role-page-title);
   font-variant-numeric: tabular-nums;
 }
 
@@ -517,14 +517,30 @@ button.reminder-row:active {
   letter-spacing: var(--tracking-caption);
 }
 
+/* 提醒空态：与列同宽的紧凑状态卡，左对齐两行（Value 事实 + Caption 说明）。
+   700–899 容器下 `.stock-card` 会切成三列网格，跨列保护由 L2 承担。 */
 .stock-empty {
-  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: var(--sp-4);
   border-radius: 14px;
   background: var(--surface);
+  text-align: left;
+}
+
+.stock-empty__title {
+  color: var(--label);
+  font: var(--type-value);
+  letter-spacing: var(--tracking-role-value);
+}
+
+.stock-empty__caption {
   color: var(--label-3);
-  font: var(--t-caption);
-  letter-spacing: var(--tracking-caption);
-  text-align: center;
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
 }
 
 /* ---- 家庭页：角色徽标、关于卡、页脚 ---- */

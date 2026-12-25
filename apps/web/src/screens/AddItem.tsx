@@ -8,9 +8,9 @@
  * 字段静默合并；直接深链 `/add?barcode=` 复用同一「条码商品」对话框查询一次。
  * 页面不直接 fetch，也不读取原型 store。
  *
- * 约束：位置三选一且容量只展示不裁决；编辑态的取消/返回与导航返回共用离开守卫；
- * 保存失败/校验失败只走字段 inline 错误与底部操作区 notice，不使用阻塞弹窗；
- * 用户编辑过的字段在重新识别时不被覆盖。
+ * 约束：位置三选一且容量只展示不裁决；编辑态与新建态的顶部返回统一走离开守卫（dirty 时先确认）；
+ * 底部操作区只保留唯一保存主操作，不提供取消/阶段回退；保存失败/校验失败只走字段 inline 错误
+ * 与底部操作区 notice，不使用阻塞弹窗；用户编辑过的字段在重新识别时不被覆盖。
  *
  * 布局：根结构是 ScreenScaffold（pushed、navSize=roomy），导航固定、内容只在
  * `[data-scroll-root]` 内滚动；唯一主操作由 actionDock（ActionDock 的 form 变体）承担，
@@ -433,15 +433,6 @@ export function AddItemScreen() {
               onSave={() => {
                 setSaveAttempted(true);
                 save();
-              }}
-              onBack={() => {
-                if (isEdit && editId) {
-                  // 编辑态的取消与导航返回走同一离开守卫：dirty 时先确认再放弃。
-                  leaveGuard.requestLeave();
-                  return;
-                }
-                setFeedback(null);
-                setStage("entry");
               }}
             />
           </div>

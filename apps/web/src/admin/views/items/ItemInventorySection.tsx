@@ -9,6 +9,7 @@
  * - `InventoryPanel` 是移动端 Sheet 交互（底部面板 + 分步表单），桌面 Inspector 需要单屏内联操作，
  *   因此这里用**同源逻辑重排展示**（复用逻辑、不复用页面），不复制业务规则；
  * - 数量只展示服务端值；有批次时盘点必须按批次录入（服务端契约），此处禁用并说明，不伪造批次扣减。
+ * - 盘点后剩余输入框用 `.field-affix` 把库存单位放在框内，单位经 `aria-describedby` 关联。
  */
 import { useState } from "react";
 
@@ -229,16 +230,26 @@ export function ItemInventorySection({ item, canWrite, online }: ItemInventorySe
 
       {adjusting && (
         <div className={`adm-stock__adjust ${styles.stockAdjust}`} data-testid="admin-inspector-adjust">
-          <label className="adm-field">
-            <span className={styles.fieldLabel}>盘点后剩余</span>
-            <input
-              type="number"
-              min={0}
-              value={adjustValue}
-              onChange={(event) => setAdjustValue(event.target.value)}
-              data-testid="admin-inspector-adjust-value"
-            />
-          </label>
+          <div className="adm-field">
+            <label className={styles.fieldLabel} htmlFor="admin-inspector-adjust-value">
+              盘点后剩余
+            </label>
+            <span className="field-affix">
+              <input
+                id="admin-inspector-adjust-value"
+                className="field-affix__input"
+                type="number"
+                min={0}
+                value={adjustValue}
+                onChange={(event) => setAdjustValue(event.target.value)}
+                aria-describedby="admin-inspector-adjust-value-unit"
+                data-testid="admin-inspector-adjust-value"
+              />
+              <span className="field-affix__suffix" id="admin-inspector-adjust-value-unit">
+                {inventory.unit}
+              </span>
+            </span>
+          </div>
           <label className="adm-field">
             <span className={styles.fieldLabel}>盘点原因</span>
             <input

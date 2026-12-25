@@ -40,6 +40,7 @@ import type { ReadResult, WriteResult } from "../../../data/http/types";
 import { createAppQueryClient } from "../../../data/query/query-client";
 import { PlatformProvider } from "../../../platform/PlatformContext";
 import { BatchPrintPanel } from "./BatchPrintPanel";
+import { LabelTemplateEditor } from "./LabelTemplateEditor";
 import { LabelsSheet } from "./LabelsSheet";
 
 const harness = vi.hoisted(() => ({
@@ -720,5 +721,67 @@ describe("批量分批照片：批次索引与完成态（P1-B）", () => {
     fireEvent.click(screen.getByTestId("batch-photos"));
     await waitFor(() => expect(screen.getByTestId("batch-share-photos")).toBeTruthy());
     expect(vi.mocked(dataSource.labelRenders.png)).toHaveBeenCalledTimes(18);
+  });
+});
+
+describe("模板编辑器：单位在输入框内", () => {
+  it("宽/高修正与自定义尺寸单位在框内，标签与范围信息保留", async () => {
+    const template = templateFixture("tpl-edit", "item", {
+      name: "我的物品模板",
+      system: false,
+    });
+    const dataSource = createMemoryDataSource({
+      labelTemplates: {
+        list: vi.fn(async () =>
+          readResult<LabelTemplateListResponse>({ items: [template] }),
+        ),
+        preview: vi.fn(async () => readResult(previewFixture())),
+      },
+    });
+
+    renderInApp(<LabelTemplateEditor templateId={template.id} />, dataSource);
+    await screen.findByTestId("template-editor-form");
+
+    const widthCorrection = screen.getByLabelText("宽度修正千分比") as HTMLInputElement;
+    const heightCorrection = screen.getByLabelText("高度修正千分比") as HTMLInputElement;
+    for (const input of [widthCorrection, heightCorrection]) {
+      expect(input.className).toBe("field-affix__input");
+      const shell = input.closest(".field-affix");
+      const suffix = shell?.querySelector(".field-affix__suffix");
+      expect(suffix?.textContent).toBe("‰");
+      expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(widthCorrection.min).toBe("-100");
+    expect(widthCorrection.max).toBe("100");
+    expect(heightCorrection.min).toBe("-100");
+    expect(heightCorrection.max).toBe("100");
+    expect(screen.getByText("宽修正")).toBeTruthy();
+    expect(screen.getByText("高修正")).toBeTruthy();
+    expect(screen.queryByText("宽修正（‰）")).toBeNull();
+    expect(screen.queryByText("高修正（‰）")).toBeNull();
+    expect(screen.getAllByText("‰")).toHaveLength(2);
+    expect(screen.getByText("打印宽/高（毫米）")).toBeTruthy();
+    expect(screen.getByTestId("template-print-size").textContent).toContain("宽 40、高 30");
+
+    fireEvent.click(screen.getByRole("button", { name: "自定义" }));
+    const width = (await screen.findByLabelText("宽度（毫米）")) as HTMLInputElement;
+    const height = screen.getByLabelText("高度（毫米）") as HTMLInputElement;
+    for (const input of [width, height]) {
+      expect(input.className).toBe("field-affix__input");
+      const shell = input.closest(".field-affix");
+      const suffix = shell?.querySelector(".field-affix__suffix");
+      expect(suffix?.textContent).toBe("毫米");
+      expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(width.value).toBe("40");
+    expect(height.value).toBe("30");
+    expect(width.step).toBe("0.1");
+    expect(screen.getByText("宽", { selector: ".form-label" })).toBeTruthy();
+    expect(screen.getByText("高", { selector: ".form-label" })).toBeTruthy();
+    expect(screen.queryByText("宽（毫米）")).toBeNull();
+    expect(screen.queryByText("高（毫米）")).toBeNull();
+    expect(
+      screen.getByText(/宽 26\.5–48 毫米、高 30–100 毫米；超出会被服务端拒绝。/),
+    ).toBeTruthy();
   });
 });

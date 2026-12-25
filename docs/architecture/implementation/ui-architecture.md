@@ -195,14 +195,14 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 状态（七态） | 失败与边界状态不被遗漏 | loading/ready/empty/error/offline-readonly/permission-denied/conflict；文案与图标唯一来源 | 卡内状态可用局部空态，但语义与文案仍来自同一映射 | [设计系统实现契约](./design-system.md) §7.2、[系统流程](../../design/05-system-flows.md) §2 |
 | 消息与反馈 | 信息进入正确通道、可预期关闭、失败可处理 | 五类消息（事件/提醒/反馈/任务/环境）；成功 2.6–3.6s Toast 不入历史；失败必须有持久通道；常驻表面声明消失方式 | 通知入口常驻内容按需弹出；失败不得只用 Toast | [通知与反馈 Pattern](../../design/patterns/notify-feedback.md)、[UI 文案与术语规范](../../design/ui-vocabulary.md) §6 |
 | 统计与摘要 | 数字回答明确问题、可下钻、0/未知不误导 | 有标题/有来源/有行动；裸统计卡与无主分割线禁止；同事实不在同导航表面主展示两次；0 值与未知值区分 | 概览页/宽屏总览/身份卡摘要行 | [统计与摘要 Pattern](../../design/patterns/stats-summary.md) |
-| 设置行/表单字段 | 设置页每行可预测，依赖关系可见 | 父子设置缩进+禁用解释；label 左控件右；单位后缀；范围/说明在整行下方；错误替换说明并 `aria-describedby` | 家庭设置、账号安全、管理台设置复用同一规则 | [设置行 Pattern](../../design/patterns/settings-row.md)、[UI 布局系统](./ui-layout-system.md) §5 |
+| 设置行/表单字段 | 设置页每行可预测，依赖关系可见 | 父子设置缩进+禁用解释；label 左控件右；可编辑数据框的单位在控件框内（或滑杆读数内），label 不带单位，不设行尾单位列；范围/说明在整行下方；错误替换说明并 `aria-describedby` | 家庭设置、账号安全、管理台设置复用同一规则 | [设置行 Pattern](../../design/patterns/settings-row.md)、[UI 布局系统](./ui-layout-system.md) §5 |
 | 可关闭表面 | 不允许不可消除的常驻干扰 | 消失方式五选一（condition/timed/user/ack/navigate）；关闭状态持久化；关闭≠已处理 | 通知面板/Toast/任务胶囊/公告 | [通知与反馈 Pattern](../../design/patterns/notify-feedback.md) §5 |
 | 内容与零值 | 同一事实一种表达，空/零/未知可区分 | 0 值按语义弱化或给行动；未知显示「—」不显示 0；重复计数与重复入口视为缺陷 | 全部页面 | [统计与摘要 Pattern](../../design/patterns/stats-summary.md)、[系统流程](../../design/05-system-flows.md) §2.1 |
 | 错误与失败 | 用户能理解并采取行动 | 错误经 `describe*` 映射为“发生了什么 + 为什么 + 下一步”；不直出 detail/堆栈/状态码 | 专业面板可展开诊断信息；不得默认展开 | [设计系统实现契约](./design-system.md) §5.2 |
 | 空态与加载 | 不让用户面对空白或整页文字 | 空态=事实+原因+一个行动；加载用同形骨架，不写大标题；已有上一屏时保留 | 首次加载与路由切换不同；用户触发的“加载更多”保留文字 | [UI 布局系统](./ui-layout-system.md)、[交互规格](../../design/04-interaction-spec.md) §3 |
 | 表单与校验 | 输入可完成、错误可定位 | 字段受控；错误与字段关联；禁用说明原因；未保存离开确认；保存失败不关闭 | 领域字段组件复用同规则 | [UI 契约矩阵](./ui-contract-matrix.md)、[系统流程](../../design/05-system-flows.md) |
 | 文案与术语 | 普通用户不需要开发知识 | 普通页面禁止开发术语/状态码/内部字段名；专业面板首现解释；按钮动词与错误句式统一 | 词表作用域 client/admin/professional/internal | [UI 文案与术语规范](../../design/ui-vocabulary.md)、`copy/lexicon.ts` |
-| 数字、单位与时间 | 同一数值在各处一致 | 尺寸 cm、件位、金额分、时间 ISO-8601 UTC 展示按家庭时区；数值 `tabular-nums` | 导出/CSV 等专业面按其契约；不改变存储单位 | [设计系统](../../design/03-design-system.md) §1.5 |
+| 数字、单位与时间 | 同一数值在各处一致 | 尺寸 cm、件位、金额分、时间 ISO-8601 UTC 展示按家庭时区；数值 `tabular-nums`；可编辑数据框的单位只显示在框内，label 不带单位 | 导出/CSV 等专业面按其契约；不改变存储单位 | [设计系统](../../design/03-design-system.md) §1.5 |
 | 响应式与三端 | 同一能力在不同设备可用 | 设备档只由 `platform/device.ts` 判定；壳层用 `@media`，页面/组件用 `@container`；不新增 per-page wide | 管理台固定桌面档；例外域按自身表面适配 | [设计系统实现契约](./design-system.md) §9、[三端平台架构](../platform-architecture.md) |
 | 管理台密度与结构 | 桌面工作台高效且不与客户端串味 | 只通过 `--adm-*` 与 TableRowAction；视图只布局；不复制颜色/字体 token | 管理台壳层与 DataTable 属例外域 | [管理台实现设计](./admin-console.md)、[管理台设计契约](../../design/06-admin-console.md) §3–§4 |
 | 可访问性 | 所有用户可操作 | 命中区 ≥44、焦点可见、语义元素优先、图标按钮有名称、对比度 AA、减少动效安全 | 视觉尺寸可小于命中区，但必须由组件补足 | [UI 布局系统](./ui-layout-system.md) §6.4、[交互规格](../../design/04-interaction-spec.md) §5 |

@@ -3,6 +3,8 @@
  *
  * 职责：
  * - 把当前表单的分组标题排成一行横向可滚动的大纲，滚动时吸在滚动视口顶部；
+ * - 大纲是内容宽度的胶囊：标签可容纳时在表单列内水平居中，仅当标签总宽超出可用宽度时
+ *   才横向滚动并在右缘渐隐提示；
  * - 按滚动位置高亮当前分组（scroll spy），点击分组把该分组滚到吸顶大纲下方；
  * - 吸顶高度写入 `--form-outline-h`（44pt），分组原语的 `scroll-margin-top` 读取它，
  *   因此锚点、错误定位与用户点击都不会把标题藏在吸顶条下面。
@@ -20,6 +22,7 @@
  * - 分项命中区不另开视觉盒：分项撑满 44pt 行高，视觉与可点区域同一（HIG ≥44pt）；
  * - 高亮只由「分组顶边越过大纲底边」决定，滚动过程中最多一个分组处于当前态；
  * - 点击滚动使用平滑行为（reduce motion 时立即跳转），不改变焦点顺序之外的表单状态。
+ * - 渐隐只在标签总宽真实溢出容器时启用，内容完整时不遮住末项与胶囊边缘。
  */
 import { useEffect, useRef, useState } from "react";
 
@@ -47,6 +50,9 @@ export interface FormOutlineProps {
 /** 大纲吸顶高度（px）；与 CSS 的 --form-outline-h 保持一致。 */
 const OUTLINE_HEIGHT = 44;
 
+/** 判定横向溢出的容差（px）：布局取整可能产生 1px 误差，不当作可滚动内容。 */
+const OVERFLOW_EPSILON = 1;
+
 /**
  * 渲染吸顶分组大纲。
  *
@@ -56,6 +62,7 @@ const OUTLINE_HEIGHT = 44;
 export function FormOutline({ items, testId = "form-outline", itemTestId }: FormOutlineProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const [activeId, setActiveId] = useState(items[0]?.id ?? "");
+  const [overflowing, setOverflowing] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
@@ -89,11 +96,39 @@ export function FormOutline({ items, testId = "form-outline", itemTestId }: Form
     };
   }, [items]);
 
+  /*
+   * 右缘渐隐只提示「还能横向滚」，因此必须由实际几何决定：
+   * 大纲宽度随标签内容收缩并居中，内容完整时不应出现遮罩；窗口尺寸、items 替换、
+   * 字体加载与 fit-content 宽度变化都会改变溢出状态。ResizeObserver 监听胶囊自身宽度，
+   * 同时监听窗口尺寸与字体加载，覆盖字体换入后仍无法缩放的环境。
+   */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const update = () => {
+      setOverflowing(root.scrollWidth - root.clientWidth > OVERFLOW_EPSILON);
+    };
+    update();
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(root);
+    window.addEventListener("resize", update);
+    const fonts = typeof document === "undefined" ? null : document.fonts;
+    fonts?.addEventListener?.("loadingdone", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+      fonts?.removeEventListener?.("loadingdone", update);
+    };
+  }, [items]);
+
   // 当前分组滚进大纲可视区：长表单滚到「备注」时，大纲也要把高亮项带到中间，
   // 否则用户看到的始终是最左侧的「照片」。只滚动大纲自身，不影响页面滚动。
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    // 内容完整时没有横向滚动余量；fit-content 胶囊不应因高亮切换产生多余滚动。
+    if (root.scrollWidth - root.clientWidth <= OVERFLOW_EPSILON) return;
     const tab = root.querySelector<HTMLElement>(`[data-outline-id="${activeId}"]`);
     if (!tab) return;
     const left = Math.max(0, tab.offsetLeft - (root.clientWidth - tab.clientWidth) / 2);
@@ -119,7 +154,13 @@ export function FormOutline({ items, testId = "form-outline", itemTestId }: Form
   };
 
   return (
-    <nav ref={rootRef} className={styles.root} aria-label="表单分组" data-testid={testId}>
+    <nav
+      ref={rootRef}
+      className={styles.root}
+      aria-label="表单分组"
+      data-testid={testId}
+      data-overflow={overflowing ? "1" : undefined}
+    >
       {items.map((item, index) => (
         <button
           key={item.id}

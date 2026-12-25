@@ -1,10 +1,14 @@
-﻿/**
+/**
  * 物品编辑字段（管理台共用）。
  *
  * 用于物品编辑对话框与物品 Inspector 右栏：字段清单、校验提示与上限全部来自
  * `features/item/editor-fields`，本组件只负责管理台的渲染与布局。
  * 分类/标签写实体关联（分类与标签目录选择器），单位/购买日期/保修至/到期日进入 PATCH；
  * 库存/批次/位置不进入 PATCH，分别由库存分区与移动操作维护，这里只做只读说明。
+ * 字段标签不携带单位：可编辑输入的单位由控件在框内呈现——尺寸三边 `cm`、
+ * 数量单位经 `QuantityStepper` 透传、价格保持 `¥`/`元`，本组件不追加框后或行尾单位。
+ * 价格 `元` 后缀对读屏可见并由输入框 `aria-describedby` 关联（同时保留提示/错误描述），
+ * `¥` 前缀仅装饰性隐藏。
  */
 import { useId } from "react";
 import type { ItemDTO } from "@guiwei/shared";
@@ -38,7 +42,11 @@ export interface ItemEditorFieldsProps {
   disabledReason?: string | null;
 }
 
-/** 物品编辑表单字段组。 */
+/**
+ * 物品编辑表单字段组。
+ *
+ * 单位在控件内呈现，标签不带单位；禁用/只读语义由各共享控件保持。
+ */
 export function ItemEditorFields({
   draft,
   item,
@@ -50,6 +58,9 @@ export function ItemEditorFields({
   const disabled = Boolean(disabledReason);
   const statusEditable = itemStatusEditable(item);
   const statusOptions = itemEditorStatusOptions(item);
+  const priceId = `${id}-price`;
+  const priceUnitId = `${priceId}-unit`;
+  const priceMessageId = `${priceId}-${fieldErrors.priceYuan ? "error" : "hint"}`;
 
 
   return (
@@ -88,7 +99,7 @@ export function ItemEditorFields({
       <div className="adm-form__row adm-form__row--short">
         <FormField
           label="价格"
-          htmlFor={`${id}-price`}
+          htmlFor={priceId}
           hint="按元填写，最多两位小数"
           error={fieldErrors.priceYuan}
         >
@@ -97,15 +108,18 @@ export function ItemEditorFields({
               ¥
             </span>
             <input
-              id={`${id}-price`}
+              id={priceId}
               className="field-affix__input"
               inputMode="decimal"
               value={draft.priceYuan}
               disabled={disabled}
+              aria-describedby={`${priceMessageId} ${priceUnitId}`}
               onChange={(event) => onChange({ priceYuan: event.target.value })}
               data-testid="admin-item-editor-price"
             />
-            <span className="field-affix__suffix">元</span>
+            <span className="field-affix__suffix" id={priceUnitId}>
+              元
+            </span>
           </div>
         </FormField>
         <FormField
@@ -204,7 +218,7 @@ export function ItemEditorFields({
         />
       </FormField>
 
-      <FormField label="尺寸（cm）" error={fieldErrors.sizeText}>
+      <FormField label="尺寸" error={fieldErrors.sizeText}>
         <DimensionGroup
           value={draft.sizeText}
           disabled={disabled}

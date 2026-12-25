@@ -62,6 +62,23 @@ describe("布局原语结构", () => {
     expect(row?.getAttribute("data-invalid")).toBe("1");
   });
 
+  it("SettingsRow：dependent inline 不再渲染行尾单位列", () => {
+    const { container } = render(
+      <SettingsRow
+        variant="dependent"
+        layout="inline"
+        label="临期窗口"
+        description="0–180 天"
+        control={<input aria-label="临期窗口天数" defaultValue="30" />}
+      />,
+    );
+    const row = container.querySelector(".settings-row");
+    expect(row?.getAttribute("data-layout")).toBe("inline");
+    expect(row?.querySelector(".settings-row__unit")).toBeNull();
+    expect(row?.querySelector(".settings-row__description")?.textContent).toBe("0–180 天");
+    expect(container.querySelector(".settings-row__content input")).toBeTruthy();
+  });
+
   it("FormField：默认 stack 布局承接纵向字段", () => {
     const { container } = render(
       <FormField label="图形" htmlFor="room-icon">

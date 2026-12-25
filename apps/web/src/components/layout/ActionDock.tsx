@@ -11,7 +11,8 @@
  *   坞层绝对定位在安全区上方，dock 不写 env()/position: fixed；
  * - 不判断业务可用性：disabled/原因/notice 文案由页面或领域组合按各自规则传入；
  * - 不提供第二个同权主操作：primary 只有一个；float 的 secondary 只允许图标级，
- *   form 的文字次操作只允许一个（取消/返回/上一步）。
+ *   form 的文字次操作只允许一个，且只用于非取消的次级动作；推入式表单的取消/返回
+ *   由顶部导航承担并走未保存离开确认。
  *
  * 依赖方向：components/layout → components/ui（Button/IconButton/LinkButton）→ lib/icons；
  * 不导入页面或 feature 模块。
@@ -64,7 +65,7 @@ export interface ActionDockSecondary {
   testId?: string;
 }
 
-/** form 文字次操作（取消/返回/上一步）。 */
+/** form 文字次操作（非取消的次级动作；取消/返回由顶部导航承担并走未保存离开确认）。 */
 export interface ActionDockTextSecondary {
   /** 动作文案；必须能独立表达动作。 */
   label: string;

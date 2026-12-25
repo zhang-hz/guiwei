@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { LotDTO } from "@guiwei/shared";
@@ -34,6 +35,7 @@ function renderForm(options: {
   isEdit?: boolean;
   canWrite?: boolean;
   online?: boolean;
+  unit?: string;
 } = {}) {
   const draft = options.draft ?? createAddItemDraft({ name: "咖啡豆", quantity: 2 });
   return renderToStaticMarkup(
@@ -51,6 +53,7 @@ function renderForm(options: {
       canWrite={options.canWrite ?? true}
       online={options.online ?? true}
       editLots={serverLots}
+      unit={options.unit}
       onChange={() => undefined}
       onOpenLocation={() => undefined}
     />
@@ -67,6 +70,19 @@ describe("添加表单的批次区", () => {
     expect(html).toContain('data-testid="add-lots-track-inventory"');
     expect(html).toContain("批次号 / 来源");
     expect(html).toContain("到期日");
+  });
+
+  it("批次数量单位来自物品单位并显示在输入框内", () => {
+    const html = renderForm({ unit: "袋" });
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const input = doc.querySelector('[data-testid="add-lot-quantity-0"]');
+    const shell = input?.closest(".field-affix");
+
+    expect(shell).not.toBeNull();
+    expect(input?.getAttribute("class")).toBe("field-affix__input");
+    expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("袋");
+    expect(input?.getAttribute("aria-describedby")).toBe("add-lot-quantity-0-unit");
+    expect(doc.getElementById("add-lot-quantity-0-unit")?.textContent).toBe("袋");
   });
 
   it("viewer 不渲染批次区", () => {

@@ -118,6 +118,23 @@ describe("商品目录视图", () => {
     expect(await screen.findByTestId("admin-product-dialog")).toBeTruthy();
     const barcode = screen.getByTestId("admin-product-barcode") as HTMLInputElement;
     expect(barcode.readOnly).toBe(false);
+    const suggestedStock = screen.getByTestId("admin-product-suggested-stock") as HTMLInputElement;
+    expect(suggestedStock.className).toBe("field-affix__input");
+    expect(suggestedStock.getAttribute("aria-describedby")).toBe("cat-suggested-stock-unit");
+    const stockShell = suggestedStock.closest(".field-affix");
+    expect(stockShell?.querySelector(".field-affix__suffix")?.textContent).toBe("件");
+    expect(stockShell?.querySelector(".field-affix__suffix")?.id).toBe(
+      "cat-suggested-stock-unit",
+    );
+    const stockField = suggestedStock.closest(".form-field");
+    expect(stockField?.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+    expect(screen.getByText("建议库存（仅提示）")).toBeTruthy();
+    expect(screen.queryByText("建议库存（仅提示）（件）")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("admin-product-packaging-enabled"));
+    const packagingPerOuter = screen.getByTestId("admin-product-packaging-per-outer");
+    expect(packagingPerOuter.closest(".field-affix")).toBeNull();
+    expect(screen.getByText("每外包装含内包装")).toBeTruthy();
   });
 
   it("系统目录只读，Inspector 不出现编辑或删除缓存", async () => {

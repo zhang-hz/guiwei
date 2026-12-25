@@ -46,6 +46,21 @@ describe("Home / Family 页面样式只剩布局", () => {
     }
   });
 
+  it("首页搜索行只保留布局：扫码入口视觉在 L1，空态跨列修复在 L2", () => {
+    const home = stripComments(read("styles/home.css"));
+    expect(home).not.toContain("home-search__scan");
+    expect(home).not.toContain("@media");
+    const navigation = read("styles/navigation.css");
+    expect(navigation).toContain(".search-scan {");
+    expect(read("styles/controls.css")).not.toContain(".icon-circle--pill");
+    const wide = stripComments(read("styles/layout-wide.css"));
+    expect(wide).toContain(".dashboard-bottom .stock-card > .stock-empty");
+    expect(wide).toMatch(
+      /\.dashboard-bottom \.stock-card > \.stock-empty\s*\{\s*grid-column:\s*1 \/ -1;/u,
+    );
+    expect(wide).not.toContain(":has(");
+  });
+
   it("宽屏规则统一进 layout-wide：设备档由媒体查询表达、宽度由容器查询收口", () => {
     // 注释里允许说明「不再用 .family 页面选择器」；这里只看实际选择器/声明。
     const wide = stripComments(read("styles/layout-wide.css"));

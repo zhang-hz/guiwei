@@ -8,7 +8,7 @@
  * 展示：身份块（照片或 3D 主媒体/名称/主状态徽标/数量/分类/单位/收藏）
  * → 位置（路径 + 在 3D 中查看/移动位置次动作）
  * → 状态（生命周期 + 更改入口）
- * → 库存（有库存型物品时：概览/取用/补货/盘点/阈值/批次/库存流水）
+ * → 库存（有库存型物品时：概览/取用/补货/批次/库存流水）
  * → 信息（核心信息/属性/记录，全部字段，可折叠分组）
  * → 编码与标签
  * → 借还
@@ -18,14 +18,17 @@
  * 危险：移入回收站（走 ConfirmFlow；回收站态可恢复）。
  *
  * 展示/设置/操作分区契约见 `docs/design/patterns/display-settings.md`（PAT-ZONE-01）。
+ * 信息展示页面不出现设置/管理入口：库存卡只保留取用/补货两个常规动作，盘点/阈值等设置
+ * 动作不在物品详情提供入口。
  *
  * 能力边界：
  * - 照片图集（设主图/删除/重拍）走照片接口，见 `ItemPhotoGallery`；
  * - 模型展示在主媒体槽（照片/3D 切换）由 `ItemModelMedia` 承担；模型摘要事实在本页管理区
  *   用 `CardSection`/`SettingsRow` 组合，推荐/绑定/更换/颜色/大小/朝向/保存/回退/生成见 `ModelEditSheet`；
- * - 状态切换走物品 PATCH（服务端状态机），库存流水/取用/补货/盘点见 `InventoryPanel`；
+ * - 状态切换走物品 PATCH（服务端状态机），库存流水/取用/补货见 `InventoryPanel`；
  * - 位置卡提供 `?focus=&cell=` 3D 深链，回到柜体时定位并高亮物品；
  * - 编辑弹层遇到 409 时提供「重新加载 / 保留我的修改」两个动作（`ItemEditSheet`）；
+ * - 拆分集合的拆出数量输入框与 Sheet 副标题都使用物品单位（`item.unit`）；
  * - 长按/右键与顶栏「更多」打开上下文菜单（编辑/移动/待归位/收藏/3D/恢复/删除）。
  *
  * 权限：viewer 可查看与收藏，其余写操作禁用并给一句原因（不隐藏入口）。
@@ -677,17 +680,28 @@ export function ItemDetailScreen() {
         }}
       />
 
-      <Sheet open={splitOpen} onClose={() => setSplitOpen(false)} title="拆分集合" subtitle={`共 ${item.quantity} 件`}>
+      <Sheet
+        open={splitOpen}
+        onClose={() => setSplitOpen(false)}
+        title="拆分集合"
+        subtitle={`共 ${item.quantity} ${item.unit}`}
+      >
         <FormField label={`拆出数量（1–${Math.max(1, item.quantity - 1)}）`} htmlFor="item-split-count">
-          <input
-            id="item-split-count"
-            className="form-input"
-            type="number"
-            min={1}
-            max={Math.max(1, item.quantity - 1)}
-            value={splitCount}
-            onChange={(event) => setSplitCount(Number(event.target.value))}
-          />
+          <span className="field-affix">
+            <input
+              id="item-split-count"
+              className="field-affix__input"
+              type="number"
+              min={1}
+              max={Math.max(1, item.quantity - 1)}
+              value={splitCount}
+              onChange={(event) => setSplitCount(Number(event.target.value))}
+              aria-describedby="item-split-count-unit"
+            />
+            <span className="field-affix__suffix" id="item-split-count-unit">
+              {item.unit}
+            </span>
+          </span>
         </FormField>
         <div className="item-sheet-actions">
           <ActionBar

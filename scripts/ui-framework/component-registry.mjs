@@ -157,7 +157,7 @@ export const SHARED_COMPONENT_FAMILIES = Object.freeze([
       Object.freeze({
         file: "components/layout/SettingsRow.tsx",
         exports: Object.freeze(["SettingsRow"]),
-        role: "标签 + 值/控件的设置行唯一实现（含父开关下 dependent 子参数变体）；标签不换行、控件右侧可收缩。",
+        role: "标签 + 值/控件的设置行唯一实现（含父开关下 dependent 子参数行与两列布局）；标签不换行、控件右侧可收缩，不提供行尾单位列，单位由控件自身承载。",
       }),
       Object.freeze({
         file: "components/layout/ReminderRow.tsx",
@@ -335,12 +335,12 @@ export const SHARED_COMPONENT_FAMILIES = Object.freeze([
       Object.freeze({
         file: "components/layout/NumberStepper.tsx",
         exports: Object.freeze(["NumberStepper"]),
-        role: "受控整数控件的唯一入口（− / 数值 / +）。",
+        role: "受控整数控件的唯一入口；支持 `appearance=\"stepper\"`（− / 数值 / +）与 `appearance=\"field\"`（直接输入），`unit` 在控件框内显示并用于 `aria-valuetext`。",
       }),
       Object.freeze({
         file: "components/fields/Input.tsx",
         exports: Object.freeze(["Input"]),
-        role: "受控单行文本输入的唯一公共入口。",
+        role: "受控单行文本输入的唯一公共入口；可选 `unit` 在框内显示。",
       }),
       Object.freeze({
         file: "components/fields/Textarea.tsx",
@@ -375,12 +375,12 @@ export const SHARED_COMPONENT_FAMILIES = Object.freeze([
       Object.freeze({
         file: "components/fields/QuantityStepper.tsx",
         exports: Object.freeze(["QuantityStepper"]),
-        role: "非库存型物品数量的唯一入口；库存型数量只读并引导到库存卡。",
+        role: "非库存型物品数量的唯一入口；数量控件单位在框内显示（经 `NumberStepper`），库存型数量只读并引导到库存卡。",
       }),
       Object.freeze({
         file: "components/fields/DimensionGroup.tsx",
         exports: Object.freeze(["DimensionGroup"]),
-        role: "长/宽/高（cm）三边同填或同空的唯一尺寸组。",
+        role: "长/宽/高（cm）三边同填或同空的唯一尺寸组；三边单位各自在框内。",
       }),
       Object.freeze({
         file: "components/fields/PackagingEditor.tsx",

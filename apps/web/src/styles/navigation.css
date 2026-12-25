@@ -146,6 +146,25 @@
   background: color-mix(in srgb, var(--label) 6%, transparent);
 }
 
+/*
+ * 搜索行的扫码主入口外壳：只承担玻璃胶囊的形状与尺寸，可点元素是内部共享 Button。
+ * 按钮几何与文字角色由共享控件负责，这里不覆写；短标签默认隐藏，
+ * 由 L2 `@container app (minimum width 700px)` 在容器够宽时显示。
+ */
+.search-scan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 50px;
+  height: 50px;
+  border-radius: var(--r-pill);
+}
+
+.search-scan__label {
+  display: none;
+}
+
 /* ---------- 搜索字段 ---------- */
 .search {
   display: flex;

@@ -1,6 +1,7 @@
 /* 层：components（已收层）｜owner：共享原语（DimensionGroup）｜层与所有权矩阵见 styles/layers.css。
  *
- * 组件私有视觉：长/宽/高三个输入与单位标签；输入外观仍来自 styles/fields.css 的 `.form-input`。
+ * 组件私有视觉：长/宽/高三列等宽输入；每个输入的单位在框内，由 styles/fields.css
+ * 的 `.field-affix` 外壳与 `.field-affix__input` 承担控件外观。
  */
 
 
@@ -14,7 +15,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
   gap: var(--sp-2);
 }
@@ -26,12 +27,6 @@
 }
 
 .label {
-  color: var(--label-2);
-  font: var(--t-caption);
-}
-
-.unit {
-  padding-bottom: var(--sp-3);
   color: var(--label-2);
   font: var(--t-caption);
 }

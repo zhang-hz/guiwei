@@ -77,15 +77,19 @@ async function checkHomeModelStudio(page, baseUrl, checker) {
   checker.check('home viewer：模型生成入口不可见', (await page.locator('[data-testid="home-model-studio"]').count()) === 0);
 }
 
-/** 物品详情库存面板（库存/取用/补货/批次/FEFO + viewer 禁用）。 */
+/**
+ * 物品详情库存面板（库存/取用/补货/批次/FEFO + viewer 禁用）。
+ * 物品详情属信息展示页：库存卡只保留取用/补货常规动作，不出现盘点/阈值管理入口。
+ */
 async function checkInventory(page, baseUrl, checker) {
   await gotoApp(page, baseUrl, { path: '/items/item-preview-camping', device: 'iphone' });
   await page.waitForSelector('[data-testid="item-identity"]', { timeout: 20_000 });
   checker.check('inventory：库存面板存在', (await page.locator('[data-testid="inventory-panel"]').count()) === 1);
   checker.check('inventory：概览存在', (await page.locator('[data-testid="inventory-overview"]').count()) === 1);
-  checker.check('inventory：取用/补货/盘点动作存在', (await page.locator('[data-testid="inventory-action-take"]').count()) === 1
-    && (await page.locator('[data-testid="inventory-action-restock"]').count()) === 1
-    && (await page.locator('[data-testid="inventory-action-adjust"]').count()) === 1);
+  checker.check('inventory：取用/补货动作各 1 个', (await page.locator('[data-testid="inventory-action-take"]').count()) === 1
+    && (await page.locator('[data-testid="inventory-action-restock"]').count()) === 1);
+  checker.check('inventory：信息展示页不出现盘点/阈值管理入口', (await page.locator('[data-testid="inventory-action-adjust"]').count()) === 0
+    && (await page.locator('[data-testid="inventory-action-threshold"]').count()) === 0);
   // 通过真实补货表单创建批次；DEV 预览若未实现库存写端口，明确 SKIP 并记录反馈原因。
   await page.locator('[data-testid="inventory-action-restock"]').click();
   await page.waitForSelector('[data-testid="inventory-restock-amount"]', { timeout: 15_000 });

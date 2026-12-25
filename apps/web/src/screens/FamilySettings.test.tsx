@@ -304,8 +304,29 @@ describe("家庭设置保存", () => {
   });
 });
 
+describe("家庭设置容量默认件位", () => {
+  it("七个类型默认步进器把「件位」放在框内，label 只写类型名", async () => {
+    renderSettings();
+    await screen.findByLabelText("家庭名");
+    fireEvent.click(screen.getByTestId("family-capacity-open"));
+    const sheet = await screen.findByTestId("family-capacity-sheet");
+    expect(sheet.textContent).toContain("件位 · 0 表示未设置");
+
+    for (const profile of ["shelf", "drawer", "hanging", "box", "basket", "divider", "stack"]) {
+      const stepper = screen.getByTestId(`family-capacity-${profile}`);
+      expect(stepper.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+      expect(stepper.querySelector(".field-affix__suffix")?.textContent).toBe("件位");
+    }
+    const shelfInput = screen.getByRole("spinbutton", {
+      name: "层板默认件位",
+    }) as HTMLInputElement;
+    expect(shelfInput.value).toBe("0");
+    expect(shelfInput.getAttribute("aria-valuetext")).toBe("0 件位");
+  });
+});
+
 describe("家庭设置提醒组（父子依赖与临期窗口）", () => {
-  it("父开关关闭时子参数禁用并解释，值保留、不隐藏；单位与范围在行内", async () => {
+  it("父开关关闭时子参数禁用并解释，值保留、不隐藏；单位在框内、范围在行下", async () => {
     renderSettings();
     await screen.findByTestId("family-expiring-days-row");
     const row = screen.getByTestId("family-expiring-days-row");
@@ -314,7 +335,11 @@ describe("家庭设置提醒组（父子依赖与临期窗口）", () => {
     // 默认 fixture：临期提醒开启，窗口可编辑；范围说明在整行下方而不是控件列。
     expect(input.disabled).toBe(false);
     expect(row.textContent).toContain("0–180 天");
-    expect(row.textContent).toContain("天");
+    expect(row.querySelector(".settings-row__label")?.textContent).toBe("临期窗口");
+    expect(
+      screen.getByTestId("family-expiring-days").querySelector(".field-affix__suffix")
+        ?.textContent,
+    ).toBe("天");
     expect(input.getAttribute("aria-valuetext")).toBe("30 天");
 
     fireEvent.click(screen.getByRole("switch", { name: "临期提醒" }));
@@ -360,6 +385,9 @@ describe("家庭设置提醒组（父子依赖与临期窗口）", () => {
     );
     const slider = screen.getByRole("slider", { name: "低库存比例" }) as HTMLInputElement;
     expect(slider.disabled).toBe(true);
+    const sliderRoot = screen.getByTestId("family-low-ratio");
+    expect(sliderRoot.querySelector(".slider-field__value")?.textContent).toContain("%");
+    expect(sliderRoot.querySelector(".field-affix__suffix")).toBeNull();
   });
 });
 

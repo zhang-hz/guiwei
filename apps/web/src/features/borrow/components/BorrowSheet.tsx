@@ -7,6 +7,8 @@
  * 边界：
  * - 只做借出；归还由 `BorrowStatusCard` 的归还入口处理；
  * - 数量上限取物品当前可借数量（库存型取剩余量），最终由服务端裁决；
+ * - 数量输入框的单位取物品 `unit`（框内后缀），上限提示同步使用该单位；单位只展示，
+ *   不写入借出请求；
  * - 约定归还日按家庭时区自然日输入，提交时转 UTC；
  * - 离线/只读/已借出会禁用提交并说明原因，不隐藏入口。
  */
@@ -14,6 +16,7 @@ import { useEffect, useId, useState } from "react";
 import type { ItemDTO, Member } from "@guiwei/shared";
 
 import { useFamilyTimezone } from "../../../app/providers/use-family-timezone";
+import { Input } from "../../../components/fields";
 import { Chip, FormField } from "../../../components/layout";
 import { Sheet } from "../../../components/layout/Sheet";
 import { Button } from "../../../components/ui";
@@ -34,16 +37,22 @@ import { useBorrowItemMutation } from "../mutations";
 /** 借出人下拉只依赖成员的最小展示字段。 */
 type MemberOption = Pick<Member, "id" | "displayName" | "isSelf">;
 
+/** 借出登记面板属性；`item.unit` 只用于展示借出数量的计量单位。 */
 export interface BorrowSheetProps {
   open: boolean;
-  item: Pick<ItemDTO, "id" | "name" | "quantity" | "inventory" | "status" | "deletedAt">;
+  item: Pick<ItemDTO, "id" | "name" | "quantity" | "unit" | "inventory" | "status" | "deletedAt">;
   online: boolean;
   canWrite: boolean;
   onClose: () => void;
   onBorrowed: (message: string) => void;
 }
 
-/** 借出登记面板。 */
+/**
+ * 借出登记面板。
+ *
+ * @param props 见 {@link BorrowSheetProps}。
+ * @returns 底部 Sheet；数量输入的单位在框内显示，提交请求仍只携带数字。
+ */
 export function BorrowSheet({ open, item, online, canWrite, onClose, onBorrowed }: BorrowSheetProps) {
   const timezone = useFamilyTimezone();
   const id = useId();
@@ -111,7 +120,7 @@ export function BorrowSheet({ open, item, online, canWrite, onClose, onBorrowed 
       open={open}
       onClose={onClose}
       title="登记借出"
-      subtitle={`${item.name} · 可借 ${max} 件`}
+      subtitle={`${item.name} · 可借 ${max} ${item.unit}`}
       detent="large"
       testId="borrow-sheet"
       footer={
@@ -206,17 +215,18 @@ export function BorrowSheet({ open, item, online, canWrite, onClose, onBorrowed 
         </fieldset>
 
         <div className="borrow-sheet__row">
-          <FormField label="数量" htmlFor={`${id}-quantity`} error={fieldErrors.quantity} hint={`最多 ${max} 件`}>
-            <input
-              id={`${id}-quantity`}
-              className="form-input"
-              inputMode="numeric"
-              value={draft.quantity}
-              disabled={Boolean(blocked)}
-              onChange={(event) => update({ quantity: event.target.value })}
-              data-testid="borrow-quantity"
-            />
-          </FormField>
+          <Input
+            label="数量"
+            id={`${id}-quantity`}
+            inputMode="numeric"
+            value={draft.quantity}
+            disabled={Boolean(blocked)}
+            hint={`最多 ${max} ${item.unit}`}
+            error={fieldErrors.quantity}
+            unit={item.unit}
+            onChange={(quantity) => update({ quantity })}
+            testId="borrow-quantity"
+          />
           <FormField
             label="约定归还日"
             htmlFor={`${id}-due`}

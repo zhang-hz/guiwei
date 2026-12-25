@@ -171,6 +171,7 @@ token 文件内提供同档增强覆盖。
 6. **受控约定**：表单字段一律受控；浮层以非受控为默认、可选受控 `open/onOpenChange`；受控组件内部不得维护第二份状态。
 7. **变体命名**：按语义/密度/尺寸命名（`compact`、`dense`、`large`），禁止按页面/路由/功能命名（`home`、`family`、`manage`）。
 8. **文档**：组件 TSX 文件头写职责、边界、依赖方向与不变量；新增/变更导出 API 必须同步本文组件清单与消费页面。
+9. **单位入框**：可编辑数据框的单位只显示在输入框内部（`.field-affix` 框内后缀），字段 label 不带单位；只读展示、统计、滑杆读数、单位定义/包装比例/规格自由文本不属于数据框，可保留单位。
 
 ### 6.2 状态矩阵（评审逐格确认）
 
@@ -190,11 +191,11 @@ token 文件内提供同档增强覆盖。
 | 组 | 位置 | 组件 | 保留方式 |
 |---|---|---|---|
 | 按钮原语 | `components/ui/`（单一出口 `index.ts`） | Button、IconButton、LinkButton、TableRowAction | API 已收敛；IconButton/TableRowAction 使用组件私有 Module，Button/LinkButton 仍共享 `.btn` 视觉类并沿用调用点迁移路径，不重画 |
-| 布局原语 | `components/layout/`（单一出口 `index.ts`） | ScreenScaffold、PageHeader、ActionBar、ActionDock（含 form 变体）、ActionTile、CardSection、SettingsRow（含 dependent 变体）、FormField、FieldGroup、FormGrid、FormOutline、SelectField、SliderField、ChipsScroller、Toolbar/ToolbarRow、Sheet、ListRow、StatBlock、MediaCard、RoomCard、ReminderRow、SetupGuide、NumberStepper、NotificationBell、FloatingTaskPill | 结构与视觉保留；差异走受控 props/variant；NotificationBell 是通知入口/面板的唯一实现（手机 Sheet / 宽屏 Popover），FloatingTaskPill 是后台任务胶囊的唯一实现 |
+| 布局原语 | `components/layout/`（单一出口 `index.ts`） | ScreenScaffold、PageHeader、ActionBar、ActionDock（含 form 变体）、ActionTile、CardSection、SettingsRow（含 dependent 变体）、FormField、FieldGroup、FormGrid、FormOutline、SelectField、SliderField、ChipsScroller、Toolbar/ToolbarRow、Sheet、ListRow、StatBlock、MediaCard、RoomCard、ReminderRow、SetupGuide、NumberStepper、NotificationBell、FloatingTaskPill | 结构与视觉保留；差异走受控 props/variant；NotificationBell 是通知入口/面板的唯一实现（手机 Sheet / 宽屏 Popover），FloatingTaskPill 是后台任务胶囊的唯一实现；SettingsRow 不渲染行尾单位列 |
 | 单页内容卡 | `features/home/components/` | EntryCard（首页模型库入口） | 仅单页消费的信息卡按特性归属，不占布局出口；视觉仍复用 `styles/content-blocks.css` 的 `.entry-card`，特性目录不写第二套视觉 |
 | 通知与反馈通道 | `components/layout/`、`components/Overlays`、`app/providers/ToastProvider`、`app/shell/FloatingTaskPill` | NotificationBell（入口+面板）、Toast（成功/失败语义，2.6–3.6s）、ToastProvider（统一命令接口）、FloatingTaskPill 壳层适配器 | 通道取舍与生命周期由 Pattern 决定（§7.4）；页面不得自建第二套 Toast 或常驻通知条 |
 | 桌面复合 | `components/desktop/` | DataTable、FilterBar、Dialog、Inspector、CommandPalette、ShortcutHelp、KeyCap、ToastHost、overlay-stack | 管理台与 PC 应用共享；不复制到视图 |
-| 字段复合 | `components/fields/`（统一出口 `index.ts`） | Input、Textarea、SearchField、DateField、Checkbox、Radio、Switch、ColorPicker、DimensionGroup、PackagingEditor、QuantityStepper、SpecRows、StatusField、TagEditor | 受控/受 a11y 契约统一；私有视觉进各自 `<Name>.module.css`，表单输入外观仍唯一来自 `styles/fields.css` |
+| 字段复合 | `components/fields/`（统一出口 `index.ts`） | Input、Textarea、SearchField、DateField、Checkbox、Radio、Switch、ColorPicker、DimensionGroup、PackagingEditor、QuantityStepper、SpecRows、StatusField、TagEditor | 受控/受 a11y 契约统一；私有视觉进各自 `<Name>.module.css`，表单输入外观仍唯一来自 `styles/fields.css`；可编辑数据框的单位由框内 `unit` 槽位承载（DimensionGroup 三边各自 `cm`，QuantityStepper 透传单位） |
 | 表单/反馈/导航杂项 | `components/` | GlassSearch/SearchField、NavBar、Overlays（Toast/Slider）、PullToRefresh、SyncIndicator、StatusBar、IsoCabinet、ItemPreview、Bits（Avatar/EmptyState/IconCircle 等） | 保留；Segmented/Chip/Switch 已迁到 `components/layout|fields`（Overlays/Bits 保留兼容再导出），其余杂项待页面迁移波收敛 |
 | 页面七态 | `app/states/`（PageState/page-state-copy）与 `components/layout/`（StatePanel/Banner/ConfirmDialog） | 七态由 PageState 统一渲染；状态面板与细条视觉在组件私有 Module，文案唯一来源仍是 page-state-copy | 保留；页面不得自拼空/错/载；确认流程走 ConfirmDialog |
 | 管理台壳层 | `admin/app/`、`admin/styles/`、`admin/views/`（16 视图） | AdminConsole、路由模型、键盘、DataTable 组合 | 保留；视图只编排共享组件与 Core 能力 |
@@ -203,7 +204,16 @@ token 文件内提供同档增强覆盖。
 | 内容字典 | `copy/describe.ts` | `describeLoginMethod`/`describeDevice*`/`describeModel*`/`describeJob*`/`describeRevision`/`describeSiteVersion`/`describeUserAgent`/`describeEndpoint` | 行为契约：用户可见原始值映射的唯一出口 |
 | 时间/数字工具 | `lib/datetime.ts`、`lib/format.ts`、`lib/motion.ts` | 时间格式化、数字/单位格式化、JS 动效常量 | 行为契约：共享组件与页面只消费这些出口 |
 
-**表单骨架原语契约**：表单页按「身份块 → `FormOutline`（吸顶分组大纲）→ `FieldGroup`（分组）→ `FieldGroup/FormGrid` + `FormField`（字段/双列）」组织；底部唯一主操作由 `ActionDock` 的 `form` 变体承担（胶囊主操作 + 文字次操作 + 一行 inline 原因 notice），其安全区与 `safe+8` 由 `ScreenScaffold.actionDock`（绝对定位悬浮坞、容器透明）与 `--dock-gap` 提供，坞高由壳层实测写入 `--screen-dock-h` 让滚动内容让位；页面不写 `env()` 与底部固定条。`FieldGroup` 的锚点与 `FormOutline` 的 44pt 吸顶高度通过 `--form-outline-h` 对齐（`scroll-margin-top` 避开大纲）；`FormField` 的错误与提示共用同一槽位，错误不改变字段几何；`DateField` 只接受 `YYYY-MM-DD` 字符串契约并保留原生日期选择器。
+**输入与单位槽位契约**：
+
+- `Input` 的 `unit` 使用 `.field-affix` 外壳与 `.field-affix__suffix`，单位后缀经 `aria-describedby` 关联；`.field-affix` 同时承担边框、焦点环与 `data-invalid`/`data-disabled` 状态，后缀取 `--label-2`，货币等前缀保留 `--label-3`。
+- `NumberStepper` 的 `unit` 是框内可见后缀（`appearance="stepper"` 与 `"field"` 一致），单位同时进入 `aria-valuetext`；`QuantityStepper` 把单位透传给 `NumberStepper`，库存型只读态以「值 单位」文本呈现。
+- `DimensionGroup` 的长/宽/高各自使用 `.field-affix` 并在框内显示 `cm`，支持 1 位小数输入。
+- `SettingsRow` 的 `label` 不带单位；单位属于右侧控件，dependent `inline` 为标签与控件两列，说明占整行。
+- `.field-affix__input[type="number"]` 隐藏浏览器原生步进按钮，使单位入框的数字字段与自定义控件外观一致。
+- 库存操作 Sheet（取用/补货/盘点/阈值）的字段使用共享 `FormField`（默认 stack：标签在上、控件满宽）与 `Stack` 的 `group` 档组织纵向节奏；带单位的数量输入用 `.field-affix` 把单位后缀放进输入框，所有控件左右缘一致；feature 不定义标签列或字段宽度。
+
+**表单骨架原语契约**：表单页按「身份块 → `FormOutline`（吸顶分组大纲）→ `FieldGroup`（分组）→ `FieldGroup/FormGrid` + `FormField`（字段/双列）」组织；底部唯一主操作由 `ActionDock` 的 `form` 变体承担（胶囊主操作 + 一行 inline 原因 notice；`textSecondary` 能力保留给非取消的次级动作），其安全区与 `safe+8` 由 `ScreenScaffold.actionDock`（绝对定位悬浮坞、容器透明）与 `--dock-gap` 提供，坞高由壳层实测写入 `--screen-dock-h` 让滚动内容让位；页面不写 `env()` 与底部固定条。推入式表单的取消/返回由顶部导航返回承担并走未保存离开确认，底部操作区不重复取消；弹层内的取消仍留在弹层页脚。`FormOutline` 是内容宽度的居中胶囊：标签可容纳时在内容列内水平居中，仅当标签总宽超出可用宽度时横向滚动并在右缘渐隐；`FieldGroup` 的锚点与 `FormOutline` 的 44pt 吸顶高度通过 `--form-outline-h` 对齐（`scroll-margin-top` 避开大纲）；`FormField` 的错误与提示共用同一槽位，错误不改变字段几何；`DateField` 只接受 `YYYY-MM-DD` 字符串契约并保留原生日期选择器。
 
 ### 6.4 新组件准入
 
@@ -240,7 +250,7 @@ token 文件内提供同档增强覆盖。
 |---|---|---|---|---|
 | ListPage（列表/网格） | PageHeader + SearchField/Toolbar（筛选/排序/计数）+ 内容区（列表/网格/表格）+ 分页或加载更多 | loading（骨架）/ empty（事实+行动）/ error（原因+重试）/ offline-readonly / permission-denied | 每屏一个 primary；行内动作用 LinkButton 或 TableRowAction | PageHeader、Toolbar、ListRow、PageState、DataTable |
 | DetailPage（详情） | PageHeader（返回+标题+一个动作）+ 身份块 + 分区 CardSection + 关联列表 + 可选底部 ActionBar | loading / error（含资源不存在）/ conflict / permission-denied | 主操作唯一；危险操作走 ConfirmDialog；移动端详情不再塞在列表下方 | PageHeader、CardSection、StatBlock、ActionBar、Sheet |
-| FormPage（创建/编辑） | ScreenScaffold（统一行高导航 + 滚动玻璃）+ 身份块 + FormOutline + 分组 FieldGroup/FormField + 底部 ActionDock（form 变体）+ 未保存离开确认 | pristine / dirty / invalid（字段级）/ submitting / server-error / conflict | 唯一主按钮=保存（胶囊，safe+8）；取消/返回=文字次操作并走离开守卫；禁用保存必须给原因（pristine/offline/readonly/invalid）；错误只做字段 inline + 操作区 notice | ScreenScaffold、FieldGroup、FormGrid、FormField、FormOutline、ActionDock、SelectField、DateField、Toast |
+| FormPage（创建/编辑） | ScreenScaffold（统一行高导航 + 滚动玻璃）+ 身份块 + FormOutline + 分组 FieldGroup/FormField + 底部 ActionDock（form 变体）+ 未保存离开确认 | pristine / dirty / invalid（字段级）/ submitting / server-error / conflict | 唯一主按钮=保存（胶囊，safe+8）；取消/返回=顶部导航返回并走离开守卫，底部不重复取消；禁用保存必须给原因（pristine/offline/readonly/invalid）；错误只做字段 inline + 操作区 notice | ScreenScaffold、FieldGroup、FormGrid、FormField、FormOutline、ActionDock、SelectField、DateField、Toast |
 | SettingsPage（设置） | PageHeader + Segmented 分区 + SettingsRow 分组 + 每区保存/自动保存 | loading / ready / error / no-permission / saving | 每区独立保存；切换分区未保存时确认；危险设置单独确认 | SettingsRow、Segmented、CardSection、PageState |
 | AdminView（管理台列表/详情） | `.adm-console` 壳层 + header（面包屑/计数/动作）+ DataTable/FilterBar + Inspector/Dialog + 批量条/状态栏 | loading / empty / error / selected / bulk-pending | 行内 28px 只用 TableRowAction；危险操作 ConfirmDialog；键盘可达 | DataTable、FilterBar、Inspector、Dialog、CommandPalette |
 
@@ -288,7 +298,7 @@ token 文件内提供同档增强覆盖。
 | PAT-TASK-01 | 同上 §4 | FloatingTaskPill、任务卡 | 进行中给胶囊；完成/失败进通知中心；不渲染常驻成功段落 |
 | PAT-DISMISS-01 | 同上 §5 | Toast、FloatingTaskPill、Banner | 常驻表面必须声明并实现消失方式 |
 | PAT-STATS-01 | `design/patterns/stats-summary.md` | StatBlock、摘要行、CardSection/SectionHeader | 有标题/有来源/可下钻；0 值与未知值有区分 |
-| PAT-SETTING-01 | `design/patterns/settings-row.md` | SettingsRow（含 dependent 变体）、NumberStepper、SliderField | 父子依赖缩进表达；单位与范围位置固定；关闭父开关禁用并解释 |
+| PAT-SETTING-01 | `design/patterns/settings-row.md` | SettingsRow（含 dependent 变体）、Input、NumberStepper、SliderField | 父子依赖缩进表达；单位在控件框内或滑杆读数内、label 不带单位；范围说明在整行下方；关闭父开关禁用并解释 |
 
 新增横向模式按 `docs/design/patterns/README.md` 的准入与生命周期登记；页面评审逐条对照 Pattern ID。
 

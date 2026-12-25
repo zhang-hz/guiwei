@@ -8,7 +8,8 @@
  * 组间用 `Stack gap="group"`，与卡内其他分组的节奏一致；字号与行距只来自原语角色。
  *
  * 约束：
- * - 子行单位只在行尾显示（天/%），不进 label；范围/口径说明落在子行下方整行；
+ * - 单位只出现在控件自身（临期窗口的框内后缀、低库存比例的读数/档位），不进 label；
+ *   范围/口径说明落在子行下方整行；
  * - 父开关关闭时子行禁用并解释「开启后可设置」，值保留、不隐藏；
  * - 临期窗口 0–180 天：默认 30，0 表示不启用临期提醒（与父开关并存时以父开关为准）；
  * - 低库存比例与临期窗口都由受控控件收敛范围，不存在「先输错、保存才报错」的路径；
@@ -110,7 +111,6 @@ export function SettingsReminderFields({
             variant="dependent"
             layout="inline"
             label="临期窗口"
-            unit="天"
             description="0–180 天；0 表示不启用临期提醒。"
             disabled={expiringDisabled}
             disabledReason={

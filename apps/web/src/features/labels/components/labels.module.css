@@ -714,15 +714,11 @@
   font: var(--t-caption);
 }
 
-.inlineInput {
-  width: 84px;
-  min-height: 36px;
-  padding: 0 var(--sp-2);
-  border: 1px solid var(--separator-strong);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--label);
-  font: var(--t-caption);
+/* 行内短修正输入：单位在框内，外壳保持固定宽度以维持标签与控件同行紧凑；
+ * 44pt 命中区由 .field-affix 承担。 */
+.fieldRow .inlineAffix {
+  flex: none;
+  width: 96px;
 }
 
 /* ---------- 批量页 ---------- */

@@ -64,7 +64,8 @@
 }
 
 .templateName {
-  font: var(--t-caption);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
 }
 
 .templateCaption {
@@ -88,13 +89,39 @@
   min-width: 0;
 }
 
-.dimensionValue {
-  width: 54px;
-  text-align: right;
-  font: var(--type-table-header);
-  color: var(--label-2);
-  font-variant-numeric: tabular-nums;
+.dimensionRow {
+  min-width: 0;
+}
+
+.dimensionRow + .dimensionRow {
+  border-top: 1px solid var(--separator);
+}
+
+.dimensionStepper {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  /* 单位已收进 NumberStepper 框内；148px 在两侧 44 + 44 命中区之外仍容纳
+   * 3 位数字与框内 cm，窄屏由左侧滑杆收缩，不挤压单位与触达区。 */
+  width: 148px;
+  min-width: 0;
+}
+
+.dimensionStepper > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.dimensionHint {
+  margin: 0 0 var(--sp-2);
+  color: var(--label-3);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.dimensionHint[data-tone="error"] {
+  color: var(--danger);
 }
 
 /* 尺寸行：滑杆占满剩余宽度，行间用分隔线分组（共享 SettingsRow 的本页差异化）。 */
@@ -104,10 +131,6 @@
 
 .dimensionsCard :global(.settings-row__content) :global(.slider) {
   flex: 1;
-}
-
-.dimensionsCard :global(.settings-row) + :global(.settings-row) {
-  border-top: 1px solid var(--separator);
 }
 
 /* ---------- 提醒条 ---------- */
@@ -138,7 +161,8 @@
   border-radius: 17px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--separator);
-  font: var(--type-table-header);
+  font: var(--type-chip);
+  letter-spacing: var(--tracking-role-chip);
   line-height: 1;
   color: var(--label-2);
 }
@@ -166,18 +190,14 @@
 }
 
 .link {
-  font: var(--type-table-header);
+  font: var(--type-button);
+  letter-spacing: var(--tracking-role-button);
   color: var(--accent);
   background: transparent;
 }
 
 .link svg {
   opacity: 0.8;
-}
-
-/* 分组标题用页面语义字号（共享 form-label 只在本页表单分组内降一级）。 */
-.screen :global(.form-section) > :global(.form-label) {
-  font: var(--t-caption);
 }
 
 /* 页面背景是渐变，关闭装饰性渐隐，避免露出浅色方块。 */

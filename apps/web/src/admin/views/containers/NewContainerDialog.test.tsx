@@ -155,6 +155,16 @@ describe("管理台新建收纳盒对话框", () => {
       target: { value: "cab-1-s0:r0:c0" },
     });
     expect(screen.getByTestId("admin-new-container-name")).toBeTruthy();
+    const capacityInput = screen.getByTestId(
+      "admin-new-container-capacity",
+    ) as HTMLInputElement;
+    const shell = capacityInput.closest(".field-affix");
+    expect(shell).not.toBeNull();
+    expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("件位");
+    // 管理台共用同一框内外壳，容量输入不叠加 adm-input，避免第二层边框/高度。
+    expect(capacityInput.className).toBe("field-affix__input");
+    expect(screen.getByText("容量（可选）")).toBeTruthy();
+    expect(screen.queryByText("容量（件位，可选）")).toBeNull();
     fireEvent.change(screen.getByTestId("admin-new-container-name"), {
       target: { value: "证件盒" },
     });

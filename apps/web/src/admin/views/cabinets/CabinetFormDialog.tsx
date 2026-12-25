@@ -8,10 +8,16 @@
  * - 结构比例/规模/格位规则全部来自共享纯函数，本对话框不重算格位或容量。
  */
 import { useEffect, useState } from "react";
-import type { CabinetDTO, CabinetStructure, Room } from "@guiwei/shared";
+import {
+  CABINET_STRUCTURE_LIMITS,
+  type CabinetDTO,
+  type CabinetStructure,
+  type Room,
+} from "@guiwei/shared";
 
 import { IsoCabinet } from "../../../components/IsoCabinet";
 import { FormField } from "../../../components/layout/FormField";
+import { NumberStepper } from "../../../components/layout";
 import { DesktopDialog } from "../../../components/desktop/Dialog";
 import { CabinetLayoutDesigner } from "../../../features/cabinet/CabinetLayoutDesigner";
 import { CabinetPreview } from "../../../features/cabinet/CabinetPreview";
@@ -21,6 +27,7 @@ import {
   CABINET_MATERIAL_OPTIONS,
   CABINET_TEMPLATE_PRESETS,
   applyCabinetTemplate,
+  cabinetDimensionErrors,
   cabinetDefinitionFromDto,
   cabinetDefinitionStats,
   cabinetPatchRequest,
@@ -115,6 +122,7 @@ export function CabinetFormDialog({
   const apply = useApplyCabinetStructureMutation();
   const busy = create.isPending || patch.isPending || validate.isPending || apply.isPending;
   const stats = cabinetDefinitionStats(definition);
+  const dimensionErrors = cabinetDimensionErrors(definition);
 
   useEffect(() => {
     if (!open) return;
@@ -322,27 +330,41 @@ export function CabinetFormDialog({
           <div className="cab-form__grid cab-form__grid--three">
             {(
               [
-                ["width", "宽（cm）", CABINET_DIMENSION_LIMITS.width],
-                ["height", "高（cm）", CABINET_DIMENSION_LIMITS.height],
-                ["depth", "深（cm）", CABINET_DIMENSION_LIMITS.depth],
+                ["width", "宽", CABINET_DIMENSION_LIMITS.width],
+                ["height", "高", CABINET_DIMENSION_LIMITS.height],
+                ["depth", "深", CABINET_DIMENSION_LIMITS.depth],
               ] as const
-            ).map(([key, label, limits]) => (
-              <FormField key={key} label={label} htmlFor={`cab-${key}`}>
-                <input
-                  id={`cab-${key}`}
-                  type="number"
-                  min={limits.min}
-                  max={limits.max}
-                  step={5}
-                  value={definition[key]}
-                  data-testid={`admin-cabinet-${key}`}
-                  onChange={(event) => {
-                    setStructureTouched(true);
-                    update({ [key]: Number(event.target.value) } as Partial<CabinetDefinitionState>);
-                  }}
-                />
-              </FormField>
-            ))}
+            ).map(([key, label, limits]) => {
+              const error = dimensionErrors[key];
+              const ariaLabel =
+                key === "width" ? "宽度" : key === "height" ? "高度" : "深度";
+              const hint = `范围 ${limits.min}–${limits.max} cm，最多 ${CABINET_STRUCTURE_LIMITS.dimensionDecimals} 位小数`;
+              return (
+                <FormField
+                  key={key}
+                  label={label}
+                  htmlFor={`cab-${key}`}
+                  hint={hint}
+                  error={error ?? null}
+                >
+                  <NumberStepper
+                    id={`cab-${key}`}
+                    value={definition[key]}
+                    min={limits.min}
+                    max={limits.max}
+                    label={ariaLabel}
+                    unit="cm"
+                    describedBy={`cab-${key}-${error ? "error" : "hint"}`}
+                    invalid={Boolean(error)}
+                    testId={`admin-cabinet-${key}`}
+                    onChange={(next) => {
+                      setStructureTouched(true);
+                      update({ [key]: next } as Partial<CabinetDefinitionState>);
+                    }}
+                  />
+                </FormField>
+              );
+            })}
           </div>
 
           <div className="cab-form__grid">
@@ -402,6 +424,8 @@ export function CabinetFormDialog({
             </div>
             <CabinetLayoutDesigner
               sections={definition.sections}
+              widthCm={definition.width}
+              heightCm={definition.height}
               onChange={updateSections}
               variant="desktop"
             />

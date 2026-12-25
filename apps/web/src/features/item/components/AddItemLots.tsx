@@ -10,6 +10,8 @@
  * - 只使用 `LotDTO` 已有字段；契约没有生产日期与来源列，批次号输入兼作来源文字，其他说明写备注；
  * - 权限与离线由调用方决定是否渲染/禁用：viewer 不渲染本区，editor 离线时禁用并说明；
  * - 数量输入保持字符串原值，校验与提交转换在 `add-model` 纯函数层完成。
+ * - 每行数量输入把单位放在 `.field-affix` 框内后缀，单位经 `aria-describedby` 关联；
+ *   单位缺省为「件」，与新建物品默认提交单位一致。
  *
  * 视觉归属：本组件全部视觉在 `components/screens/AddItemLots.module.css`；
  * 不一致态只用 `data-state="mismatch"` 表达，不依赖状态类。
@@ -56,6 +58,7 @@ function RowError({ message, testId }: { message: string | undefined; testId: st
  *
  * @param lots 批次草稿行（至少 1 行；空白默认行表示不登记批次）。
  * @param quantity 物品数量；批次合计必须与它相等。
+ * @param unit 数量单位（框内后缀；默认「件」）。
  * @param fieldErrors `validateAddItemDraft` 产出的字段错误（按行键定位）。
  * @param trackInventory 是否同时创建库存记录（默认开启）。
  * @param disabled 写不可用（离线）；禁用输入并给出说明。
@@ -65,6 +68,7 @@ function RowError({ message, testId }: { message: string | undefined; testId: st
 export function AddItemLots({
   lots,
   quantity,
+  unit = "件",
   fieldErrors,
   trackInventory = true,
   disabled = false,
@@ -73,6 +77,8 @@ export function AddItemLots({
 }: {
   lots: readonly AddItemLotDraft[];
   quantity: number;
+  /** 数量单位（框内后缀；默认「件」）。 */
+  unit?: string;
   fieldErrors: AddItemFieldErrors;
   /** 是否同时创建库存记录（默认开启；关闭后批次只作信息记录）。 */
   trackInventory?: boolean;
@@ -183,24 +189,37 @@ export function AddItemLots({
               <RowError message={batchNoError} testId={`add-lot-error-batch-no-${index}`} />
             </label>
             <div className={styles.grid}>
-              <label className={styles.field}>
-                <span className={styles.label}>数量</span>
-                <input
-                  className={`add-lots__input ${styles.input}`}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={lot.quantity}
-                  disabled={disabled}
-                  aria-invalid={quantityError ? "true" : undefined}
-                  onChange={(event) =>
-                    onChange(updateLotDraft(lots, lot.key, { quantity: event.target.value }))
-                  }
-                  data-testid={`add-lot-quantity-${index}`}
-                />
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={`add-lot-quantity-${index}`}>
+                  数量
+                </label>
+                <span
+                  className="field-affix"
+                  data-disabled={disabled ? "1" : "0"}
+                  data-invalid={quantityError ? "1" : "0"}
+                >
+                  <input
+                    id={`add-lot-quantity-${index}`}
+                    className="field-affix__input"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    value={lot.quantity}
+                    disabled={disabled}
+                    aria-invalid={quantityError ? "true" : undefined}
+                    aria-describedby={`add-lot-quantity-${index}-unit`}
+                    onChange={(event) =>
+                      onChange(updateLotDraft(lots, lot.key, { quantity: event.target.value }))
+                    }
+                    data-testid={`add-lot-quantity-${index}`}
+                  />
+                  <span className="field-affix__suffix" id={`add-lot-quantity-${index}-unit`}>
+                    {unit}
+                  </span>
+                </span>
                 <RowError message={quantityError} testId={`add-lot-error-quantity-${index}`} />
-              </label>
+              </div>
               <label className={styles.field}>
                 <span className={styles.label}>到期日</span>
                 <input

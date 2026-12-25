@@ -10,12 +10,12 @@
  * - 结构与安全区由共享 `ActionDock`（form 变体）+ `ScreenScaffold.actionDock` 承担，
  *   本文件只负责物品表单的状态推导与文案；
  * - 不做校验：`invalidLabels` 与 `saveAttempted` 由页面基于共享校验纯函数传入；
- * - 不导航：取消/保存动作由页面定义（离开守卫也在页面）。
+ * - 不导航：返回/离开由页面顶部导航与离开守卫承担，底部操作区不提供取消入口。
  *
  * 依赖方向：features/item/components → components/layout（ActionDock）；不依赖 screens。
  *
  * 关键不变量：
- * - 操作区只有一个 primary（保存）；取消是 44pt 文字动作，与 primary 同一行；
+ * - 操作区只有一个 primary（保存），不渲染文字次操作；
  * - 禁用时 Button title 保留可读原因；notice 只在真正阻断时出现；
  * - 首次进入不把未填写字段全部标红：校验失败原因在保存尝试后才进入禁用原因。
  */
@@ -27,8 +27,9 @@ export interface AddItemFormFeedback {
   text: string;
 }
 
+/** 表单底部操作区的属性；页面持有状态，组件只负责推导禁用原因与渲染。 */
 export interface AddItemActionDockProps {
-  /** 编辑模式：文案与取消动作不同。 */
+  /** 编辑模式：保存文案与未修改原因不同。 */
   isEdit: boolean;
   /** 保存中：primary 显示 loading 并锁定。 */
   busy: boolean;
@@ -43,8 +44,6 @@ export interface AddItemActionDockProps {
   /** 是否已经点过一次保存（用于避免首次进入就红字满屏，同时保留禁用原因）。 */
   saveAttempted: boolean;
   onSave: () => void;
-  /** 编辑模式取消入口；新建模式不提供阶段回退。 */
-  onBack?: () => void;
 }
 
 /** 由页面状态推导「为什么不能保存」；空串表示可保存。 */
@@ -76,7 +75,7 @@ export function addItemSaveBlockedReason({
  * 渲染表单底部操作区。
  *
  * @param props 见 {@link AddItemActionDockProps}。
- * @returns 操作区（notice + 取消文字动作 + 保存胶囊）。
+ * @returns 操作区（notice + 唯一保存胶囊）。
  */
 export function AddItemActionDock({
   isEdit,
@@ -88,7 +87,6 @@ export function AddItemActionDock({
   invalidLabels,
   saveAttempted,
   onSave,
-  onBack,
 }: AddItemActionDockProps) {
   const blockedReason = addItemSaveBlockedReason({
     busy,
@@ -129,15 +127,6 @@ export function AddItemActionDock({
       noticeTone={noticeTone}
       noticeRole={feedback?.tone === "error" ? "alert" : "status"}
       noticeTestId="add-form-feedback"
-      // 新建物品没有“上一步”阶段可回退；导航返回仍由 ScreenScaffold 的返回承担。
-      textSecondary={isEdit && onBack
-        ? {
-            label: "取消编辑",
-            onClick: onBack,
-            disabled: busy,
-            testId: "add-cancel",
-          }
-        : undefined}
       primary={{
         label: isEdit ? "保存修改" : "保存并归位",
         icon: "check",

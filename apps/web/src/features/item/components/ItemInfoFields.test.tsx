@@ -50,6 +50,60 @@ describe("手动核心信息表单", () => {
     expect(onChange).toHaveBeenLastCalledWith({ barcode: "" });
   });
 
+  it("价格单位留在输入框外壳内且读屏可读，标签不带单位", () => {
+    render(<ItemInfoCoreFields draft={draft()} fieldErrors={{}} onChange={() => undefined} />);
+
+    const priceInput = screen.getByTestId("add-price");
+    const priceShell = priceInput.closest(".field-affix");
+    const priceSuffix = priceShell?.querySelector(".field-affix__suffix");
+    expect(priceShell).not.toBeNull();
+    expect(priceShell?.querySelector(".field-affix__prefix")?.textContent).toBe("¥");
+    expect(priceSuffix?.textContent).toBe("元");
+    expect(priceSuffix?.getAttribute("aria-hidden")).toBeNull();
+    const describedByIds = (priceInput.getAttribute("aria-describedby") ?? "").split(/\s+/u);
+    expect(describedByIds).toContain(priceSuffix?.id);
+    expect(document.getElementById(priceSuffix?.id ?? "")?.textContent).toBe("元");
+    expect(
+      describedByIds.map((id) => document.getElementById(id)?.textContent ?? ""),
+    ).toContain("最多两位小数");
+    expect(priceShell?.querySelector(".field-affix__prefix")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByText("价格", { selector: "label.form-field__label" }).textContent,
+    ).toBe("价格");
+
+    const unitNodes = screen.getAllByText(/^[¥元]$/u);
+    expect(unitNodes).toHaveLength(2);
+    for (const unit of unitNodes) {
+      expect(unit.closest(".field-affix")).toBe(priceShell);
+    }
+  });
+
+  it("同页多个实例的价格输入与单位后缀 id 唯一且各自关联", () => {
+    const { container } = render(
+      <>
+        <ItemInfoCoreFields draft={draft()} fieldErrors={{}} onChange={() => undefined} />
+        <ItemInfoCoreFields draft={draft()} fieldErrors={{}} onChange={() => undefined} />
+      </>,
+    );
+    const inputs = Array.from(
+      container.querySelectorAll<HTMLInputElement>('[data-testid="add-price"]'),
+    );
+    const unitIds = inputs.map(
+      (input) => input.closest(".field-affix")?.querySelector(".field-affix__suffix")?.id,
+    );
+    expect(inputs).toHaveLength(2);
+    expect(new Set(inputs.map((input) => input.id)).size).toBe(2);
+    expect(new Set(unitIds).size).toBe(2);
+    for (const input of inputs) {
+      const unitId = input.closest(".field-affix")?.querySelector(".field-affix__suffix")?.id;
+      expect(unitId).toBeTruthy();
+      expect(unitId ? document.getElementById(unitId)?.textContent : null).toBe("元");
+      expect(input.getAttribute("aria-describedby")?.split(/\s+/u)).toContain(unitId);
+    }
+  });
+
   it("分类已迁到分类/标签目录控件，不再以文字 chip 渲染", () => {
     const { container } = render(
       <ItemInfoCoreFields draft={draft()} fieldErrors={{}} onChange={() => undefined} />,
@@ -69,6 +123,9 @@ describe("手动核心信息表单", () => {
     expect(screen.getByText("厂家最多 80 个字符")).toBeTruthy();
     expect(screen.getByText("价格需为不小于 0 的数字")).toBeTruthy();
     expect((screen.getByTestId("add-manufacturer") as HTMLInputElement).disabled).toBe(false);
+    const priceInput = screen.getByTestId("add-price");
+    const priceError = screen.getByText("价格需为不小于 0 的数字");
+    expect(priceInput.getAttribute("aria-describedby")?.split(/\s+/u)).toContain(priceError.id);
   });
 });
 
@@ -85,6 +142,33 @@ describe("属性表单", () => {
 
     fireEvent.change(screen.getByTestId("add-size-0"), { target: { value: "22" } });
     expect(onChange).toHaveBeenLastCalledWith({ sizeText: ["22", "10", "5"] });
+  });
+
+  it("尺寸标签不带单位，三边 cm 各自在输入框内且无行尾单位", () => {
+    render(<ItemInfoAttributeFields draft={draft()} fieldErrors={{}} onChange={() => undefined} />);
+
+    expect(screen.getByText("尺寸", { selector: "label.form-field__label" }).textContent).toBe(
+      "尺寸",
+    );
+    expect(screen.queryByText("尺寸（cm）")).toBeNull();
+
+    const unitNodes = screen.getAllByText("cm");
+    expect(unitNodes).toHaveLength(3);
+    for (const unit of unitNodes) {
+      expect(unit.className).toContain("field-affix__suffix");
+      const shell = unit.closest(".field-affix");
+      expect(shell).not.toBeNull();
+      expect(shell?.querySelectorAll("input")).toHaveLength(1);
+      expect(shell?.querySelector("input")?.getAttribute("data-testid")).toMatch(
+        /^add-size-[0-2]$/u,
+      );
+    }
+    for (const index of [0, 1, 2]) {
+      const input = screen.getByTestId(`add-size-${index}`);
+      const shell = input.closest(".field-affix");
+      expect(shell).not.toBeNull();
+      expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("cm");
+    }
   });
 
   it("规格可新增、编辑与删除", () => {

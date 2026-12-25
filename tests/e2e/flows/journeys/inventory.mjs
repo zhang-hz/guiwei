@@ -1,19 +1,22 @@
 /**
- * 库存与找物旅程：取用 → 盘点 → 真实流水；关键词找物命中。
+ * 库存与找物旅程：取用 → 真实流水；关键词找物命中。
+ *
+ * 物品详情属信息展示页：库存卡只保留取用/补货两个常规动作，盘点/阈值属于管理入口，
+ * 不在展示页出现；本旅程只沿取用链路验证真实流水，不伪造已移除的盘点入口。
  *
  * 依赖 add-item 旅程创建的可追踪库存物品（trackedItemId）；缺失时该旅程记为 blocked，
  * 报告会给出前置失败原因，而不是伪造数据继续。
  *
- * `inventory-last-unit` 是产品缺陷探针：真实 API 在把剩余量一次扣到 0 时返回 500，
- * 步骤允许该 500 并把缺陷记录到结果 defects；修复后该步骤的 UI 文案断言会失败，提示更新用例。
+ * `inventory-last-unit` 验证一次取用把剩余量扣到 0 的成功路径：取用 Sheet 自动关闭，
+ * 详情页展示已用完与 0 剩余；扣减到 0 的失败会直接让旅程失败，不按已知缺陷放行。
  */
 
 import { css, testId } from '../targets.mjs';
 
 export const inventory = {
   id: 'inventory',
-  title: '库存取用/盘点 → 流水',
-  description: '物品详情库存卡 → 取用 1 件 → 盘点回 2 件 → 库存流水出现 out/adjust 记录',
+  title: '库存取用 → 真实流水',
+  description: '物品详情库存卡只保留取用/补货常规动作 → 取用 1 件 → 库存流水出现 out（取用出库）记录',
   build(ctx) {
     const { trackedItemName } = ctx.state;
     return [
@@ -23,7 +26,14 @@ export const inventory = {
         when: (state) => Boolean(state.trackedItemId),
         note: 'add-item 未创建可追踪库存物品，无法执行库存旅程',
         assert: {
-          visible: [testId('item-detail'), testId('inventory-panel'), testId('inventory-history')],
+          visible: [
+            testId('item-detail'),
+            testId('inventory-panel'),
+            testId('inventory-history'),
+            testId('inventory-action-take'),
+            testId('inventory-action-restock'),
+          ],
+          hidden: [testId('inventory-action-adjust'), testId('inventory-action-threshold')],
           text: [{ target: testId('item-title'), contains: trackedItemName }],
         },
         screenshot: '库存物品详情',
@@ -51,46 +61,19 @@ export const inventory = {
         screenshot: '取用后流水',
       },
       {
-        name: '打开盘点面板',
-        action: { type: 'click', target: testId('inventory-action-adjust') },
-        assert: { visible: [testId('inventory-adjust-note'), testId('inventory-adjust-submit')] },
-      },
-      {
-        name: '逐批盘点数量',
-        action: {
-          type: 'fill',
-          target: css('[data-testid^="inventory-adjust-lot-"], [data-testid="inventory-adjust-remaining"]'),
-          value: '2',
-        },
-      },
-      {
-        name: '填写盘点原因',
-        action: { type: 'fill', target: testId('inventory-adjust-note'), value: 'E2E 盘点：核对剩余数量' },
-      },
-      {
-        name: '提交盘点',
-        action: { type: 'click', target: testId('inventory-adjust-submit') },
-        assert: {
-          count: [{ target: css('[data-testid^="inventory-log-"]'), atLeast: 2 }],
-        },
-        screenshot: '盘点后流水',
-      },
-      {
-        name: '流水区为 ready 且含取用/盘点',
+        name: '流水区为 ready 且含取用记录',
         action: { type: 'noop' },
         assert: {
           visible: [css('[data-testid="inventory-history"][data-state="ready"]')],
-          text: [
-            { target: testId('inventory-history'), contains: '取用' },
-            { target: testId('inventory-history'), contains: '盘点' },
-          ],
+          count: [{ target: css('[data-testid^="inventory-log-"]'), atLeast: 1 }],
+          text: [{ target: testId('inventory-history'), contains: '取用' }],
         },
       },
     ];
   },
 };
 
-/** 取空库存缺陷探针：真实 API 在剩余量减到 0 时 500（items_quantity_check），记录为产品缺陷。 */
+/** 取空库存成功探针：一次取用把剩余量扣到 0，验证面板自动关闭与 0 剩余展示。 */
 export const inventoryLastUnit = {
   id: 'inventory-last-unit',
   title: '库存取空（成功到 0）',

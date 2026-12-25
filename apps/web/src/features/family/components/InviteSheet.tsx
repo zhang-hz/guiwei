@@ -6,6 +6,8 @@
  *
  * 关键不变量：token 明文只存在于本组件的 `createdLink` 状态，不写 localStorage/sessionStorage；
  * 关闭（完成/取消/关闭钮/遮罩/Esc）与父级把 `open` 置 false 时都清空，下次打开不残留上一条链接。
+ * 单位随控件呈现：有效天数的单位是 `SliderField` 的读数/档位，可使用次数的「次」在
+ * `NumberStepper` 框内；标签不追加单位，范围说明留在字段 hint。
  */
 import { useEffect, useState } from "react";
 
@@ -162,6 +164,7 @@ export function InviteSheet({
                 min={INVITE_MAX_USES_MIN}
                 max={INVITE_MAX_USES_MAX}
                 label="可使用次数"
+                unit="次"
                 disabled={createInvitation.isPending}
                 testId="family-invite-max-uses"
                 onChange={(maxUses) => setDraft({ ...draft, maxUses })}

@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NumberStepper } from "./NumberStepper";
@@ -16,12 +19,16 @@ function StepperHost({
   max = 999,
   step,
   disabled = false,
+  appearance,
+  unit,
 }: {
   initial?: number;
   min?: number;
   max?: number;
   step?: number;
   disabled?: boolean;
+  appearance?: "stepper" | "field";
+  unit?: string;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -32,6 +39,8 @@ function StepperHost({
       max={max}
       step={step}
       label="件位"
+      unit={unit}
+      appearance={appearance}
       disabled={disabled}
       testId="stepper"
       onChange={setValue}
@@ -51,6 +60,27 @@ describe("NumberStepper", () => {
     fireEvent.click(screen.getByTestId("stepper-decrement"));
     fireEvent.click(screen.getByTestId("stepper-decrement"));
     expect(input.value).toBe("2");
+  });
+
+  it("单位在默认 stepper 的框内后缀，aria-valuetext 仍含单位", () => {
+    render(<StepperHost initial={5} unit="天" />);
+    const root = screen.getByTestId("stepper");
+    const input = within(root).getByRole("spinbutton") as HTMLInputElement;
+    const suffix = root.querySelector(".field-affix__suffix");
+    expect(suffix?.textContent).toBe("天");
+    expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+    expect(input.getAttribute("aria-valuetext")).toBe("5 天");
+    expect(root.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+    expect(input.parentElement).not.toBe(root);
+  });
+
+  it("无单位时不渲染单位节点且保持原 DOM 结构", () => {
+    render(<StepperHost initial={3} />);
+    const root = screen.getByTestId("stepper");
+    const input = within(root).getByRole("spinbutton");
+    expect(root.querySelector(".field-affix__suffix")).toBeNull();
+    expect(input.parentElement).toBe(root);
+    expect(input.getAttribute("aria-valuetext")).toBeNull();
   });
 
   it("受控且不可越界：到达上下界后按钮禁用，点击不会提交越界值", () => {
@@ -114,6 +144,66 @@ describe("NumberStepper", () => {
     expect((screen.getByRole("spinbutton") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByTestId("stepper-increment") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("stepper-decrement") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("直接输入外观 field 不渲染步进按钮，输入/钳制/blur 回落/单位与默认外观一致", () => {
+    render(<StepperHost initial={5} min={5} max={180} unit="cm" appearance="field" />);
+    expect(screen.queryByTestId("stepper-increment")).toBeNull();
+    expect(screen.queryByTestId("stepper-decrement")).toBeNull();
+    const root = screen.getByTestId("stepper");
+    expect(root.getAttribute("data-appearance")).toBe("field");
+    expect(within(root).getAllByRole("spinbutton")).toHaveLength(1);
+    expect(within(root).queryAllByRole("button")).toHaveLength(0);
+    expect(root.querySelector(".field-affix__suffix")?.textContent).toBe("cm");
+    expect(root.querySelector(".field-affix__suffix")?.getAttribute("aria-hidden")).toBe("true");
+    const input = within(root).getByRole("spinbutton") as HTMLInputElement;
+    expect(input.value).toBe("5");
+    expect(input.type).toBe("text");
+    expect(input.getAttribute("aria-valuemin")).toBe("5");
+    expect(input.getAttribute("aria-valuemax")).toBe("180");
+    expect(input.getAttribute("aria-valuetext")).toBe("5 cm");
+
+    fireEvent.change(input, { target: { value: "999" } });
+    expect(input.value).toBe("180");
+    expect(input.getAttribute("aria-valuetext")).toBe("180 cm");
+
+    fireEvent.change(input, { target: { value: "1" } });
+    expect(input.value).toBe("5");
+
+    fireEvent.change(input, { target: { value: "abc" } });
+    expect(input.value).toBe("");
+    fireEvent.blur(input);
+    expect(input.value).toBe("5");
+  });
+
+  it("直接输入外观 field 禁用时输入框不可用且没有步进按钮", () => {
+    render(<StepperHost initial={4} disabled appearance="field" />);
+    expect((screen.getByRole("spinbutton") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByTestId("stepper-increment")).toBeNull();
+    expect(screen.queryByTestId("stepper-decrement")).toBeNull();
+  });
+});
+
+describe("NumberStepper 视觉契约", () => {
+  it("field 外观数值以整框居中，单位后缀绝对定位且不拦截点击", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "NumberStepper.module.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//gu, "");
+    const fieldRoot = /\.root\[data-appearance="field"\] \{([^}]*)\}/u.exec(css)?.[1] ?? "";
+    const fieldInput =
+      /\.root\[data-appearance="field"\] \.input \{([^}]*)\}/u.exec(css)?.[1] ?? "";
+    const fieldSuffix =
+      /\.root\[data-appearance="field"\] :global\(\.field-affix__suffix\) \{([^}]*)\}/u.exec(
+        css,
+      )?.[1] ?? "";
+
+    expect(css).toMatch(/\.root \.input \{[^}]*text-align: center;/u);
+    expect(fieldRoot).toContain("position: relative");
+    expect(fieldInput).toContain("width: 100%");
+    expect(fieldInput).toContain("text-align: center");
+    expect(fieldInput).not.toContain("text-align: left");
+    expect(fieldSuffix).toContain("position: absolute");
+    expect(fieldSuffix).toContain("right: var(--sp-3)");
+    expect(fieldSuffix).toContain("pointer-events: none");
   });
 });
 

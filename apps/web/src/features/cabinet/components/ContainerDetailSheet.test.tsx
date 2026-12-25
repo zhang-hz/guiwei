@@ -125,10 +125,15 @@ describe("收纳盒详情与容量", () => {
     expect(sheet.textContent).toContain("超出 1 件位");
     // 概览只保留只读摘要与「调整」入口；输入框在容量 Sheet 内。
     fireEvent.click(screen.getByTestId("container-capacity-open"));
-    const capacityInput = within(await screen.findByTestId("container-capacity-input")).getByRole(
-      "spinbutton",
-    );
+    const capacityControl = await screen.findByTestId("container-capacity-input");
+    const capacityInput = within(capacityControl).getByRole("spinbutton");
     expect(capacityInput).toHaveProperty("value", "8");
+    // 单位只出现在输入框内，可见标签不再重复「件位」；读屏仍由 aria-valuetext 获得单位。
+    expect(capacityControl.querySelector(".field-affix__suffix")?.textContent).toBe("件位");
+    expect(capacityInput.getAttribute("aria-valuetext")).toBe("8 件位");
+    const capacitySheet = screen.getByTestId("container-capacity-sheet");
+    expect(within(capacitySheet).queryByText("容量（件位）")).toBeNull();
+    expect(within(capacitySheet).getByText("容量")).toBeTruthy();
   });
 
   it("保存容量覆盖与恢复默认都调用 feature 层命令，0 视为恢复默认", async () => {

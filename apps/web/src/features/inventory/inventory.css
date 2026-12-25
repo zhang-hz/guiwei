@@ -2,8 +2,10 @@
 /**
  * 库存操作区的页面布局（视觉在 `components/screens/InventoryPanel.module.css`）。
  *
- * 职责：库存卡/批次区/流水区/批次行的盒模型、对齐、间距与滚动；颜色/圆角/阴影/字体/
- * 进度条与徽标底色由组件 Module 承担。物品详情的历史流水与扫码带入卡在各自组件 Module。
+ * 职责：库存卡/批次区/流水区/批次行的盒模型、对齐、间距与滚动；颜色/圆角/阴影/字体、
+ * 进度条与徽标底色由组件 Module 承担。库存 Sheet 的表单布局由共享 `FormField` 与
+ * `Stack` 承担，本文件不定义标签列或字段宽度。
+ * 物品详情的历史流水与扫码带入卡在各自组件 Module。
  */
 
 @layer pages {
@@ -42,17 +44,10 @@
 }
 
 .inventory-card__actions {
-  display: flex;
-  gap: 7px;
-}
-
-.inventory-btn {
-  flex: 1;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
 }
 
 .inventory-card__meta {
@@ -61,10 +56,6 @@
 
 .inv-panel {
   margin: 6px 0 8px;
-}
-
-.inv-level {
-  padding: 3px 7px;
 }
 
 .inv-notice {
@@ -142,7 +133,6 @@
 }
 
 .inv-fefo {
-  margin: 6px 0 12px;
   padding: 10px 12px;
 }
 
@@ -161,10 +151,6 @@
 
 .inv-fefo__list strong {
   margin-right: 5px;
-}
-
-.inv-adjust__hint {
-  margin: 4px 0 8px;
 }
 
 .inv-logs {
