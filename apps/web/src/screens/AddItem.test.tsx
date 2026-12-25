@@ -266,14 +266,15 @@ describe("编辑物品页（?edit=:id）", () => {
     expect(html).toContain("500ml");
   });
 
-  it("保存按钮文案为「保存修改」，位置只读并指向详情页", () => {
+  it("保存按钮文案为「保存修改」，位置只读并指向详情页，底部不重复取消", () => {
     const html = renderAdd("/add?edit=item-1", { item });
 
     expect(html).toContain("保存修改");
     expect(html).not.toContain("保存并归位");
     expect(html).toContain('data-testid="add-location-locked"');
     expect(html).toContain("详情页调整");
-    expect(html).toContain("取消编辑");
+    expect(html).not.toContain("取消编辑");
+    expect(html).not.toContain('data-testid="add-cancel"');
   });
 
   it("编辑表单的照片管理写服务端照片", () => {

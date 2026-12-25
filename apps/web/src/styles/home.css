@@ -4,7 +4,8 @@
  *
  * 只负责区块顺序、容器网格与间距节奏；可点信息卡、媒体卡、行动瓦片、统计块、
  * 提醒行与页脚/空态视觉在 L1 `styles/content-blocks.css`，页头视觉在
- * `styles/page-head.css`，宽屏变体在 L2 `styles/layout-wide.css`。
+ * `styles/page-head.css`，搜索行的扫码入口胶囊视觉在 L1 `styles/navigation.css`，
+ * 宽屏变体在 L2 `styles/layout-wide.css`。
  *
  * 间距节奏（HIG）：
  * - 搜索 + 找物入口是同一组，组内 --card-gap；
@@ -22,7 +23,7 @@
 
 /*
  * 搜索行：搜索入口 + 常驻扫码主入口同一行。
- * 扫码入口是 44×44 的独立目标，不能被搜索玻璃吞进同一个可点盒（否则变成两个动作同一命中区）；
+ * 扫码入口是独立的单按钮胶囊，不能被搜索玻璃吞进同一个可点盒（否则变成两个动作同一命中区）；
  * 行内只留一个间距 token，窄屏也不换行。
  */
 .home-search {
@@ -35,37 +36,6 @@
 .home-search .search-launcher {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-/*
- * 扫码入口与搜索同高成组：玻璃圆/胶囊外观由共享 `.icon-circle`（50 圆）与
- * `.icon-circle--pill`（≥700 拉成胶囊）提供，页面只负责尺寸与行内排布。
- */
-.home-search__scan {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  flex: none;
-}
-
-/* 短标签只在宽屏出现（规格 §9.2：≥700 显示「扫标签」）；手机保持纯图标 + 一次性提示。 */
-.home-search__scan-label {
-  display: none;
-}
-
-@media (min-width: 700px) {
-  .home-search__scan {
-    grid-auto-flow: column;
-    width: auto;
-    padding-inline: 12px;
-    gap: 6px;
-  }
-
-  .home-search__scan-label {
-    display: inline;
-    white-space: nowrap;
-  }
 }
 
 /* 首次使用的一次性提示：行内反馈条外观由 L1 `.inline-feedback` 提供，

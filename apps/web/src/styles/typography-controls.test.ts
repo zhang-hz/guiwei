@@ -338,6 +338,34 @@ describe("输入控件统一外观与宽度变体", () => {
     expect(groupedRule(fields, ".form-input")).toContain("inset 0 0 0 1px var(--field-border)");
     expect(ruleBody(fields, ".field-affix")).toContain("inset 0 0 0 1px var(--field-border)");
   });
+
+  it("后缀外壳内的输入与容量字段输入铺满 44pt 命中区，容量字段数值居中", () => {
+    const affixInput = ruleBody(fields, ".field-affix__input");
+    expect(affixInput).toContain("min-height: var(--control-h)");
+    expect(affixInput).toContain("height: var(--control-h)");
+    expect(affixInput).not.toContain("min-height: 0");
+    expect(affixInput).not.toContain("height: auto");
+
+    const capacity = read("components/surfaces/cabinet/CabinetLayoutDesigner.module.css");
+    expect(ruleBody(capacity, ".capacityField")).toContain("height: var(--control-h)");
+    const capacityInput = ruleBody(capacity, ".capacityInput");
+    expect(capacityInput).toContain("min-height: var(--control-h)");
+    expect(capacityInput).toContain("height: var(--control-h)");
+    expect(capacityInput).toContain("text-align: center");
+  });
+
+  it("容量框数值以整框居中，单位与重置按钮位于不占宽度的右侧覆盖层", () => {
+    const capacity = read("components/surfaces/cabinet/CabinetLayoutDesigner.module.css");
+    expect(ruleBody(capacity, ".capacityField")).toContain("position: relative");
+    expect(ruleBody(capacity, ".capacityInput")).toContain("width: 100%");
+    const trailing = ruleBody(capacity, ".capacityTrailing");
+    expect(trailing).toContain("position: absolute");
+    expect(trailing).toContain("right: var(--sp-2)");
+    expect(trailing).toContain("display: flex");
+    expect(trailing).toContain("align-items: center");
+    expect(trailing).toContain("pointer-events: none");
+    expect(ruleBody(capacity, ".capacityTrailing button")).toContain("pointer-events: auto");
+  });
 });
 
 describe("TabBar 底边与安全区同心", () => {
@@ -371,5 +399,66 @@ describe("TabBar 底边与安全区同心", () => {
     const indicatorTop = 844 - 8 - 5;
     expect(tabbarBottomEdge).toBeLessThanOrEqual(indicatorTop);
     expect(indicatorTop - tabbarBottomEdge).toBeGreaterThanOrEqual(16);
+  });
+});
+
+describe("首页相关文本角色收敛", () => {
+  const blocks = read("styles/content-blocks.css");
+  const controls = read("styles/controls.css");
+  const navigation = read("styles/navigation.css");
+  const layoutWide = read("styles/layout-wide.css");
+
+  it("扫标签胶囊由共享 Button 承载可点元素，外壳只保留布局，短标签默认隐藏", () => {
+    const entry = ruleBody(navigation, ".search-scan");
+    expect(entry).toContain("height: 50px");
+    expect(entry).toContain("min-width: 50px");
+    expect(entry).toContain("border-radius: var(--r-pill)");
+    expect(entry).not.toContain("font:");
+    expect(entry).not.toContain("letter-spacing");
+    expect(entry).not.toContain("padding");
+    expect(entry).not.toContain("gap:");
+    expect(ruleBody(navigation, ".search-scan__label")).toContain("display: none");
+    expect(layoutWide).toMatch(/\.search-scan__label\s*\{\s*display:\s*inline;/u);
+    const home = read("screens/Home.tsx");
+    expect(home).toContain('<span className="search-scan glass">');
+    expect(home).toContain('variant="ghost"');
+    expect(home).toContain('icon="scan"');
+    expect(home).toContain('ariaLabel="扫标签找位置"');
+    expect(home).toContain('testId="home-scan-code"');
+  });
+
+  it("区块动作使用 Button 角色并防换行挤压，标题可收缩", () => {
+    const action = ruleBody(controls, ".section-header__action");
+    expect(action).toContain("color: var(--accent)");
+    expect(action).toContain("font: var(--type-button)");
+    expect(action).toContain("letter-spacing: var(--tracking-role-button)");
+    expect(action).toContain("white-space: nowrap");
+    expect(action).toContain("flex: none");
+    expect(ruleBody(controls, ".section-header__title")).toContain("min-width: 0");
+  });
+
+  it("宽屏快捷瓦片继承 Label 而非表头角色；提醒说明使用 Caption 400", () => {
+    expect(ruleBody(layoutWide, ".tile")).not.toContain("--type-table-header");
+    const caption = ruleBody(layoutWide, ".reminder-row__caption");
+    expect(caption).toContain("font: var(--type-caption)");
+    expect(caption).toContain("letter-spacing: var(--tracking-role-caption)");
+    expect(caption).not.toContain("--t-caption-2");
+  });
+
+  it("提醒空态卡使用 Value + Caption 两行角色，总览数值使用 Page title", () => {
+    const empty = ruleBody(blocks, ".stock-empty");
+    expect(empty).toContain("padding: var(--sp-4)");
+    expect(empty).toContain("border-radius: 14px");
+    expect(empty).toContain("text-align: left");
+    const title = ruleBody(blocks, ".stock-empty__title");
+    expect(title).toContain("font: var(--type-value)");
+    expect(title).toContain("letter-spacing: var(--tracking-role-value)");
+    const caption = ruleBody(blocks, ".stock-empty__caption");
+    expect(caption).toContain("font: var(--type-caption)");
+    expect(caption).toContain("letter-spacing: var(--tracking-role-caption)");
+    const value = ruleBody(blocks, ".stat-block__value");
+    expect(value).toContain("font: var(--type-page-title)");
+    expect(value).toContain("letter-spacing: var(--tracking-role-page-title)");
+    expect(ruleBody(blocks, ".stat-block__label")).toContain("font: var(--t-caption)");
   });
 });

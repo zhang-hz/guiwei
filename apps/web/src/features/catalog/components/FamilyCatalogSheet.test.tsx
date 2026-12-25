@@ -98,4 +98,19 @@ describe("扫码目录表单", () => {
     expect(html).toContain("条码已被占用");
     expect(html).toContain('data-testid="family-catalog-cancel"');
   });
+
+  it("建议库存的件作为框内后缀，标签不带单位", () => {
+    const html = renderSheet();
+    expect(html).toContain("<span>建议库存（仅提示）</span>");
+    expect(html).not.toContain("建议库存（仅提示）（件）");
+    const stockField = html.match(
+      /<span class="field-affix"[^>]*><input[^>]*data-testid="family-catalog-suggested-stock"[^>]*><span class="field-affix__suffix" id="family-catalog-suggested-stock-unit">件<\/span><\/span>/,
+    )?.[0] ?? "";
+    expect(stockField).not.toBe("");
+    const stockInput = stockField.match(/<input[^>]*>/)?.[0] ?? "";
+    expect(stockInput).toContain('class="field-affix__input"');
+    expect(stockInput).toContain('aria-label="建议库存（仅提示）"');
+    expect(stockInput).toContain('aria-describedby="family-catalog-suggested-stock-unit"');
+    expect(html.match(/class="field-affix__suffix"/g)).toHaveLength(1);
+  });
 });

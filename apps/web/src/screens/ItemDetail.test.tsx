@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HistoryResponse, LocationTreeResponse } from "@guiwei/shared";
@@ -105,6 +107,50 @@ function renderDetail(options: {
     </MemoryRouter>,
   );
 }
+
+/** 挂载可交互详情页：Sheet 通过 portal 挂载到 `.app`，需先准备宿主节点。 */
+function mountDetail(item: ReturnType<typeof makeItemDTO>) {
+  document.body.innerHTML = '<div class="app"></div>';
+  const history = HistoryResponse.parse({ items: [], nextCursor: null, hasMore: false });
+  const queryClient = createAppQueryClient();
+  queryClient.setQueryData(QK.items.detail(item.id), { item });
+  queryClient.setQueryData(QK.locations.tree({ withContainers: true }), tree);
+  queryClient.setQueryData([...QK.items.history(item.id), "infinite"], {
+    pages: [history],
+    pageParams: [null],
+  });
+  const dataSource = createMemoryDataSource({
+    items: {
+      get: async () => ({ data: { item }, etag: null, notModified: false }),
+      history: async () => ({ data: history, etag: null, notModified: false }),
+    },
+    cabinets: {
+      getLocationTree: async () => ({ data: tree, etag: null, notModified: false }),
+    },
+  });
+  return render(
+    <MemoryRouter initialEntries={[{ pathname: `/items/${item.id}`, state: null }]}>
+      <QueryClientProvider client={queryClient}>
+        <DataSourceProvider dataSource={dataSource}>
+          <SessionProvider>
+            <PlatformProvider kind="iphone">
+              <ToastProvider>
+                <Routes>
+                  <Route path="/items/:itemId" element={<ItemDetailScreen />} />
+                </Routes>
+              </ToastProvider>
+            </PlatformProvider>
+          </SessionProvider>
+        </DataSourceProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = "";
+});
 
 describe("物品详情页", () => {
   it("进入详情的加载态只渲染静默骨架，不出现整页「正在加载」文案", () => {
@@ -367,6 +413,23 @@ describe("物品详情页", () => {
     expect(html).not.toContain('data-testid="item-photo-remove"');
     expect(html).not.toContain('data-testid="item-photo-retake"');
     expect(html).not.toContain('data-testid="item-photo-manage-sheet"');
+  });
+
+  it("拆分集合：数量单位在输入框内，副标题使用物品单位", async () => {
+    mountDetail(makeItemDTO({ quantity: 3, unit: "袋" }));
+
+    fireEvent.click(await screen.findByTestId("item-action-split"));
+
+    const input = await screen.findByRole("spinbutton", { name: /拆出数量/u });
+    const shell = input.closest(".field-affix");
+
+    expect(input.getAttribute("id")).toBe("item-split-count");
+    expect(input.getAttribute("class")).toBe("field-affix__input");
+    expect(shell).not.toBeNull();
+    expect(shell?.querySelector(".field-affix__suffix")?.textContent).toBe("袋");
+    expect(input.getAttribute("aria-describedby")).toBe("item-split-count-unit");
+    expect(document.getElementById("item-split-count-unit")?.textContent).toBe("袋");
+    expect(screen.getByText("共 3 袋")).toBeTruthy();
   });
 });
 

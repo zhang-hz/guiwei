@@ -2,8 +2,9 @@
 /**
  * 库存操作区（概览卡/批次/FEFO 建议/盘点/流水）的组件私有视觉。
  *
- * 职责：库存卡表面与低库存描边、进度条、快捷动作胶囊五态、库存等级徽标、批次行、
- * FEFO 建议块与盘点提示、库存流水行与刷新动作的视觉。
+ * 职责：库存卡表面与低库存描边、进度条、低库存徽标、批次行、FEFO 建议块与盘点提示、
+ * 库存流水行与刷新动作的视觉。库存 Sheet 的字段布局由共享 `FormField` 与 `Stack` 承担，
+ * 本文件不定义其标签列或字段宽度。
  *
  * 边界：不承担库存扣减/补货/盘点逻辑（core/stock 与 features/inventory mutations）；
  * 不定义物品详情历史流水（见 ItemDetail Module）。
@@ -21,7 +22,8 @@
 }
 
 .cardLabel {
-  font: var(--type-table-header);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
   color: var(--label-2);
 }
 
@@ -58,45 +60,9 @@
   background: var(--warning);
 }
 
-:global(.inventory-btn) {
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--label);
-  font: var(--type-table-header);
-  line-height: 1;
-}
-
-.btnTake {
-  background: var(--accent);
-  color: var(--label-on-warm);
-}
-
-.btnIn {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .cardMeta {
   font: var(--t-caption-2);
   color: var(--label-3);
-}
-
-.level {
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--label-2);
-  font: var(--t-tab);
-  line-height: 1;
-}
-
-.level:global(.is-low) {
-  background: color-mix(in oklab, var(--warning) 14%, transparent);
-  color: var(--warning);
-}
-
-.level:global(.is-out) {
-  background: color-mix(in oklab, var(--danger) 12%, transparent);
-  color: var(--danger);
 }
 
 .notice {

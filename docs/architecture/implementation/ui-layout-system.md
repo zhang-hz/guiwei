@@ -343,7 +343,7 @@ chrome 容器内允许放三类表面：
 
 1. **导航表面**：手机 TabBar、iPad 竖屏顶部标签栏（后者属于 `.app-top`，不是底部）。
 2. **全局动作**：首页 FAB。
-3. **页面操作组**：表单保存、批量选择、批量结果——`ActionBar` 的 `pinned` 变体由脚手架安全区之上的浮动坞承载，`inline` 变体是内容最后一块；两者都**不进入 `data-chrome`**，因为它是页面语义而不是壳层语义。浮动坞容器透明、不画固定条带。
+3. **页面操作组**：表单保存、批量选择、批量结果——表单保存由 `ScreenScaffold.actionDock` 的 `ActionDock` form 变体承载，其余由 `ActionBar` 的 `pinned` 变体由脚手架安全区之上的浮动坞承载；`inline` 变体是内容最后一块。它们都**不进入 `data-chrome`**，因为它是页面语义而不是壳层语义。浮动坞容器透明、不画固定条带。
 
 `data-chrome` / `data-chrome-content` 由壳层根据 `resolveShellSurfaces` 的结果计算（`app/shell/shell-surface.ts:30-45`），页面不参与。
 
@@ -1010,26 +1010,35 @@ return (
 </ScreenScaffold>
 ```
 
-**推入页 + 浮动操作组（/add 表单阶段）**
+**推入页 + 表单操作坞（/add 表单阶段）**
 
 ```tsx
 <ScreenScaffold
   kind="pushed"
   title={isEdit ? "编辑物品" : "添加物品"}
   subtitle={isEdit ? "编辑后保存，回到物品详情" : "手动填写，保存后归位"}
-  onBack={back}
+  onBack={leaveGuard.requestLeave}
   state={editLoadFailed ? <PageState state="error" … /> : null}
+  actionDock={
+    <AddItemActionDock
+      isEdit={isEdit}
+      busy={saving}
+      feedback={feedback}
+      online={online}
+      canWrite={canWrite}
+      dirty={dirty}
+      invalidLabels={invalidFieldLabels}
+      saveAttempted={saveAttempted}
+      onSave={save}
+    />
+  }
   testId="add-screen"
 >
   <AddItemForm … />
-  {/* 流末端：必须是最后一个子节点，照片区/冲突条/更多信息都在它之前 */}
-  <ActionBar
-    variant="inline"
-    primary={{ label: isEdit ? "保存修改" : "保存并归位", onClick: save, busy }}
-    secondary={{ label: isEdit ? "取消编辑" : "返回上一步", onClick: back }}
-  />
 </ScreenScaffold>
 ```
+
+`actionDock` 只承载唯一保存主操作与状态说明；取消/返回由 `onBack` 与未保存离开确认承担，底部不重复「取消编辑」或「返回上一步」。弹层（Sheet/Dialog）内的取消仍留在自己的页脚。
 
 **工具栏 + 列表（提醒中心）**
 
@@ -1213,30 +1222,28 @@ return (
 
 ### 5.1 SettingsRow — 标签 + 值/控件
 
-**用于**：家庭设置、物品规格、偏好、账号安全行。替代 `form-row + form-label + form-input` 与 `.list-row` 的混用。
+**用于**：家庭设置、物品规格、偏好、账号安全行。替代 `form-row + form-label + form-input` 与 `.list-row` 的混用。可编辑数据框的单位属于控件自身（框内后缀或滑杆读数），`SettingsRow` 不提供 `unit` 属性，不渲染行尾单位列。
 
 ```tsx
 export interface SettingsRowProps {
   label: string;
   /** regular（默认）或 dependent（父开关下的子参数行）。 */
   variant?: "regular" | "dependent";
+  /** 通用密度档：compact 只收紧行高，不改字号层级。 */
+  density?: "regular" | "compact";
   /** 只读值；与 control 二选一或并用。 */
   value?: ReactNode;
   /**
-   * 右侧控件（Switch、按钮、输入框）；dependent 形态可传
+   * 右侧控件（Switch、按钮、NumberStepper、SliderField 等及其组合）；dependent 形态可传
    * `(describedBy) => ReactNode`，把说明/错误 id 绑到控件的 aria-describedby。
    */
   control?: ReactNode | ((describedBy: string) => ReactNode);
   /** 辅助说明；也用于展示校验错误（配合 invalid）。 */
   description?: string | null;
-  /** 通用密度档：compact 只收紧行高，不改字号层级。 */
-  density?: "regular" | "compact";
   /** 校验失败：说明文字切换为危险色。 */
   invalid?: boolean;
-  /** dependent 布局档：inline（标签左/控件右/单位后缀）或 stack（控件整行）。 */
+  /** dependent 布局档：inline（标签与控件两列）或 stack（控件整行）。 */
   layout?: "inline" | "stack";
-  /** dependent 单位后缀（天/%/次）。 */
-  unit?: string;
   /** dependent 父开关关闭时的解释；提供时说明替换为该句。 */
   disabledReason?: string | null;
   /** dependent 校验错误；替换说明并 role=alert。 */
@@ -1253,7 +1260,7 @@ export interface SettingsRowProps {
   data-variant={variant === "dependent" ? "dependent" : undefined}
   data-layout={variant === "dependent" ? layout : undefined}
   data-density={density}
-  data-invalid={invalid || error ? "1" : "0"}
+  data-invalid={invalid || Boolean(error) ? "1" : "0"}
   data-disabled={variant === "dependent" && disabled ? "1" : "0"}
 >
   <span className="settings-row__label">{label}</span>
@@ -1261,18 +1268,27 @@ export interface SettingsRowProps {
     {value !== undefined && <span className="settings-row__value">{value}</span>}
     {resolvedControl}
   </span>
-  {variant === "dependent" && unit !== undefined && (
-    <span className="settings-row__unit">{unit}</span>
+  {helpText && (
+    <p
+      className="settings-row__description"
+      id={dependent ? helpId : undefined}
+      role={error ? "alert" : undefined}
+      data-tone={dependent ? helpTone : undefined}
+    >
+      {helpText}
+    </p>
   )}
-  {helpText && <p className="settings-row__description">{helpText}</p>}
 </div>
 ```
 
 **规则**（实现以 `components/layout/SettingsRow.tsx` 与 `styles/layout-primitives.css` 为准）：
 
 - 标签永不换行；标签过长时缩短文案，而不是允许折行。
+- 行布局：`.settings-row` 的网格区域为 `"label content"` + 说明跨整行；dependent `inline` 为 `"label content"` / `"description description"` 两列，dependent `stack` 为 `"label"` / `"content"` / `"description"` 单列。
+- 标签不带单位；单位由控件自身承载（`Input`/`NumberStepper` 的框内后缀、`QuantityStepper`/`DimensionGroup` 的框内单位、`SliderField` 的读数单位）。
 - 值默认右对齐；说明/错误是**整行**（`grid-column: 1 / -1`），不落在控件列。
-- 控件宽度固定（Switch 51px、按钮按内容）；输入控件不复用本原语——输入用 `FormField`。
+- `control` 接收 `describedBy` 时，渲染函数必须把说明/错误 id 绑到控件的 `aria-describedby`；父开关关闭时控件禁用、说明替换为禁用原因且值保留。
+- 普通表单字段用 `FormField` + `Input`；`SettingsRow` 承载设置行标签与右侧控件（Switch、按钮、`NumberStepper`、`SliderField` 等）。
 - `compact` 只收紧 `min-height` 与上下内边距，不改变标签/值字号层级。
 
 ### 5.1.1 SettingsRow 的 dependent 变体 — 父开关下的子参数行
@@ -1284,10 +1300,8 @@ export interface SettingsRowDependentProps {
   /** 行形态：dependent。 */
   variant: "dependent";
   label: string;
-  /** inline：标签左/控件右/单位后缀；stack：控件整行（滑杆类）。 */
+  /** inline：标签与控件两列；stack：控件整行（滑杆类）。 */
   layout?: "inline" | "stack";
-  /** 单位后缀（天/%/次）；视觉固定列显示，读屏由控件 aria-valuetext 提供。 */
-  unit?: string;
   /** 正常说明/范围。 */
   description?: string;
   /** 父开关关闭时的解释；提供时说明替换为该句，控件应同时禁用。 */
@@ -1305,7 +1319,8 @@ export interface SettingsRowDependentProps {
 
 - 子行缩进 16 + 左侧 2px 引导线表达父子；不能只用「排在后面」暗示。
 - 父开关关闭：控件禁用、说明替换为「开启…后可设置…」，**值保留**、不隐藏；只读角色的原因由栏目级 `permission-notice` 统一给出。
-- 单位只在行尾显示，不写进 label；控件通过 `aria-valuetext` 提供「30 天」等读屏文本。
+- `inline` 为 `label` / 控件两列，说明占整行；不设行尾单位列。`stack` 为 label 一行、控件整行、说明整行。
+- 单位不写进 label；控件通过框内后缀、`aria-valuetext`（如「30 天」）或 `aria-describedby` 提供单位与读屏文本。
 - 错误替换说明并与控件 `aria-describedby` 关联；控件自身的 clamp 保证范围合法，业务错误才在行下显示。
 - `inline` 布局下步进器不拉伸为整行（宽度按内容、最小 132px）；`stack` 布局下控件占满整行。
 
@@ -1355,7 +1370,7 @@ export interface FormFieldProps {
 
 - 标签与控件是上下两行（或 `inline` 两列），不再出现「标签 + `width:100%` 控件」的 flex 同行结构。
 - 错误与提示只占一行，`overflow-wrap: anywhere`，不撑破卡片。
-- `inline` 布局下 hint/error 位于控件列（`grid-column: 2`），只适合短控件；参数型字段（带范围/单位/依赖说明）改用 `stack` 或 `SettingsRow` 的 dependent 变体（§5.1.1），避免说明夹在两行控件之间。
+- `inline` 布局下 hint/error 位于控件列（`grid-column: 2`），只适合短控件；参数型字段（带范围/依赖说明）改用 `stack` 或 `SettingsRow` 的 dependent 变体（§5.1.1），避免说明夹在两行控件之间。label 不写单位；单位由输入框内的 `unit` 槽位承载。
 - 输入控件继承 `--control-h`（≥44px）与 `--text-control`（16px）；字号不低于 16px，避免 iOS 聚焦缩放；角色与控件数值见[字体角色与控件系统](../../design/typography-and-controls.md)。
 
 ### 5.3 ChipsScroller — 横向选项
@@ -1488,9 +1503,9 @@ export interface CardSectionProps {
 
 **用于**：表单保存、批量结果、认证主操作、Sheet 底部按钮。替代四份 `.add-footer`。
 
-ActionBar 的语义位置是**页面阅读顺序的最后一块**。它有两种承载方式，内容与 DOM 顺序不变：
+表单页的保存操作由 `ActionDock` 的 `form` 变体（`ScreenScaffold.actionDock`）承载；ActionBar 承担其余页面与 Sheet 的流末端操作区。ActionBar 的语义位置是**页面阅读顺序的最后一块**，内容与 DOM 顺序不变：
 
-- `inline`（默认）：作为滚动内容的最后一个子节点，随内容滚动；适用于长表单、含异步区块或可折叠面板的页面（`/add`、`/new-cabinet`、`/import`）。
+- `inline`（默认）：作为滚动内容的最后一个子节点，随内容滚动；适用于内容流内的局部保存条与非页面级操作组。页面级表单保存使用 `ActionDock` 的 form 变体（`ScreenScaffold.actionDock`），不在内容流末尾重复保存区。
 - `pinned`：同一个组件由脚手架安全区之上的透明浮动坞承载（DOM 仍在内容之后、不占网格行），视觉上浮起而非通栏固定条；用于内容短、主操作必须始终可见的页面（认证、安装、批量选择结果）。
 
 ```tsx
@@ -1549,9 +1564,10 @@ export interface ActionBarProps {
 **规则**
 
 - 一页最多一个 ActionBar。`inline` 必须是滚动内容的最后一个子节点；`pinned` 必须由承载壳层提供（脚手架的 `actionBar` 行或 Sheet 的 `.sheet__foot`），不允许页面自己 `position: fixed/sticky`。
+- 页面级底部操作区只提供唯一主操作，不重复取消/返回；表单页的取消/返回由顶部导航返回与未保存离开确认承担，弹层内取消保留在弹层页脚。
 - `inline` 页面不得再为底部写 `padding-bottom` 魔数；底部安全区与固定呼吸由 `.screen__body` 的末端 padding 统一承担（§2.6）。
-- `/add` 使用 `inline`：保存区固定为表单（含照片区、冲突条、更多信息面板）之后的最后一块，异步区块只能在它之前插入。
-- `/new-cabinet` 使用 `inline`，与设计系统 §4.8「含可拖拽编辑器的长表单，保存跟随内容流」一致。
+- `/add` 表单期使用 `AddItemActionDock`（`ActionDock` 的 form 变体）作为 `actionDock`；底部只保存，编辑态取消由顶部返回与离开守卫承担。
+- `/new-cabinet` 的唯一保存主操作同样使用 `ActionDock` 的 form 变体；不重复底部取消，顶部返回在脏表单时确认离开。
 - 认证、安装、批量结果使用 `pinned`，避免短内容下主按钮不在拇指区。
 - 按钮下方不再手写 `env(safe-area-inset-bottom)`；底部安全区由滚动内容末端 padding 与浮动坞偏移统一提供。
 
@@ -1904,8 +1920,8 @@ apps/web/src/perf/PerformanceHud.tsx     （仅 --z-dev）
 |---|---|---|
 | 认证/引导 | `/onboarding`、`/join/:token` | auth 变体、ActionBar |
 | 首页 | `/` | 壳层导航、CardSection、ChipsScroller |
-| 空间/柜体 | `/spaces`、`/cabinets/:id`、`/rooms`、`/new-cabinet` | Tab、immersive 变体、ActionBar inline、FormField |
-| 物品/添加 | `/items/:id`、`/add` | pushed 脚手架、ActionBar inline、FormField、OverlayRoot |
+| 空间/柜体 | `/spaces`、`/cabinets/:id`、`/rooms`、`/new-cabinet` | Tab、immersive 变体、ActionDock（form 变体）、FormField |
+| 物品/添加 | `/items/:id`、`/add` | pushed 脚手架、ActionDock（form 变体）、FormField、OverlayRoot |
 | 找物/扫码 | `/find`、`/scan` | Tab、immersive 变体、Toolbar |
 | 提醒/收件箱/回收站 | `/notifications`、`/inbox`、`/trash` | Toolbar、ListRow、ActionBar |
 | 家庭 | `/family` | SettingsRow、FormField、ChipsScroller、CardSection |

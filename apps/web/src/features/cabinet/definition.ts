@@ -28,6 +28,13 @@ import { generateCells } from "@guiwei/shared/pure";
 
 import { isAppError } from "../../data/http/app-error";
 import type { CabinetDefinitionState, DefinitionSection } from "./definition-types";
+import {
+  CABINET_ROW_MIN_RATIO,
+  CABINET_SECTION_MIN_RATIO,
+  clampDimensionCm,
+  isDimensionPrecisionValid,
+  normalizeRatios,
+} from "./layout-sizing";
 
 export type {
   CabinetDefinitionMaterial,
@@ -208,22 +215,27 @@ export const CABINET_DIMENSION_LIMITS = {
   depth: CABINET_STRUCTURE_LIMITS.depthCm,
 } as const;
 
-/** 把尺寸裁到契约范围内，保留 1 位小数（滑杆/输入框的共同收敛点）。 */
-function clampDimension(value: number, min: number, max: number): number {
-  return Math.round(Math.min(max, Math.max(min, value)) * 10) / 10;
-}
-
-/** 分区/行/格位裁剪；保持前端编辑器不产生契约之外的规模。 */
+/**
+ * 分区/行/格位规整：只做比例归一与格位/容量裁剪，不截断分区或层。
+ *
+ * 编辑器不产生越过共享规模的结构；若外部状态仍越过上限，保留元素交给共享
+ * `validateStructure` 报告规模错误，避免保存时静默丢层。
+ */
 function normalizeSections(sections: readonly DefinitionSection[]): DefinitionSection[] {
-  const safeSections = sections.slice(0, CABINET_STRUCTURE_LIMITS.sections.max);
-  const widthTotal =
-    safeSections.reduce((sum, section) => sum + Math.max(0.05, section.widthRatio), 0) || 1;
+  const safeSections = [...sections];
+  const widthRatios = normalizeRatios(
+    safeSections.map((section) => section.widthRatio),
+    CABINET_SECTION_MIN_RATIO,
+  );
   return safeSections.map((section, sectionIndex) => {
-    const rows = section.rows.slice(0, CABINET_STRUCTURE_LIMITS.rowsPerSection.max);
-    const heightTotal = rows.reduce((sum, row) => sum + Math.max(0.05, row.heightRatio), 0) || 1;
+    const rows = section.rows;
+    const heightRatios = normalizeRatios(
+      rows.map((row) => row.heightRatio),
+      CABINET_ROW_MIN_RATIO,
+    );
     return {
       id: section.id || `s${sectionIndex}`,
-      widthRatio: Math.max(0.05, section.widthRatio) / widthTotal,
+      widthRatio: widthRatios[sectionIndex]!,
       rows: rows.map((row, rowIndex) => ({
         ...row,
         id: row.id || `r${rowIndex}`,
@@ -242,7 +254,7 @@ function normalizeSections(sections: readonly DefinitionSection[]): DefinitionSe
                 CABINET_STRUCTURE_LIMITS.rowCapacityPoints.max,
                 Math.max(CABINET_STRUCTURE_LIMITS.rowCapacityPoints.min, Math.round(row.capacity)),
               ),
-        heightRatio: Math.max(0.05, row.heightRatio) / heightTotal,
+        heightRatio: heightRatios[rowIndex]!,
       })),
     };
   });
@@ -256,20 +268,17 @@ export function cabinetStructureCandidate(state: CabinetDefinitionState): unknow
     generatorVersion: state.generatorVersion,
     template: state.templateId,
     dimsCm: {
-      w: clampDimension(
+      w: clampDimensionCm(
         state.width,
-        CABINET_DIMENSION_LIMITS.width.min,
-        CABINET_DIMENSION_LIMITS.width.max,
+        CABINET_DIMENSION_LIMITS.width,
       ),
-      h: clampDimension(
+      h: clampDimensionCm(
         state.height,
-        CABINET_DIMENSION_LIMITS.height.min,
-        CABINET_DIMENSION_LIMITS.height.max,
+        CABINET_DIMENSION_LIMITS.height,
       ),
-      d: clampDimension(
+      d: clampDimensionCm(
         state.depth,
-        CABINET_DIMENSION_LIMITS.depth.min,
-        CABINET_DIMENSION_LIMITS.depth.max,
+        CABINET_DIMENSION_LIMITS.depth,
       ),
     },
     sections: sections.map((section) => ({
@@ -332,7 +341,45 @@ export function cabinetDefinitionStats(state: CabinetDefinitionState): {
   };
 }
 
-/** 表单校验：名称/房间 + 共享结构校验；返回空数组表示可提交。 */
+/** 整体尺寸字段名；用于逐字段错误与页面提示。 */
+export type CabinetDimensionKey = "width" | "height" | "depth";
+
+/** 整体尺寸的逐字段错误；没有错误的字段缺省。 */
+export type CabinetDimensionErrors = Partial<Record<CabinetDimensionKey, string>>;
+
+const DIMENSION_KEYS: readonly CabinetDimensionKey[] = ["width", "height", "depth"];
+const DIMENSION_LABELS: Record<CabinetDimensionKey, string> = {
+  width: "宽度",
+  height: "高度",
+  depth: "深度",
+};
+
+/**
+ * 校验表单中的原始整体尺寸（cm），不经过候选结构的静默钳制。
+ *
+ * @param state 包含宽/高/深的表单状态；高度与宽度范围来自共享结构契约。
+ * @returns 逐字段中文错误；越界、非有限或超过契约小数位时给出原因。
+ */
+export function cabinetDimensionErrors(
+  state: Pick<CabinetDefinitionState, "width" | "height" | "depth">,
+): CabinetDimensionErrors {
+  const errors: CabinetDimensionErrors = {};
+  for (const key of DIMENSION_KEYS) {
+    const label = DIMENSION_LABELS[key];
+    const limit = CABINET_DIMENSION_LIMITS[key];
+    const value = state[key];
+    if (!Number.isFinite(value)) {
+      errors[key] = `${label}需填写有效数字`;
+    } else if (value < limit.min || value > limit.max) {
+      errors[key] = `${label}需在 ${limit.min}–${limit.max} cm 之间`;
+    } else if (!isDimensionPrecisionValid(value, CABINET_STRUCTURE_LIMITS.dimensionDecimals)) {
+      errors[key] = `${label}最多保留 ${CABINET_STRUCTURE_LIMITS.dimensionDecimals} 位小数`;
+    }
+  }
+  return errors;
+}
+
+/** 表单校验：名称/房间 + 原始整体尺寸 + 共享结构校验；返回空数组表示可提交。 */
 export function validateCabinetDefinition(state: CabinetDefinitionState): string[] {
   const errors: string[] = [];
   const name = state.name.trim();
@@ -340,15 +387,18 @@ export function validateCabinetDefinition(state: CabinetDefinitionState): string
   else if ([...name].length > 40) errors.push("柜子名称最多 40 个字符");
   if (!state.roomId) errors.push("请选择柜子所在的房间");
 
+  const dimensionErrors = cabinetDimensionErrors(state);
+  for (const key of DIMENSION_KEYS) {
+    const message = dimensionErrors[key];
+    if (message) errors.push(message);
+  }
+
   const candidate = cabinetStructureCandidate(state);
   const validation = validateStructure(candidate);
   if (!validation.ok) {
     for (const issue of validation.errors.slice(0, 4)) {
       errors.push(issue.path ? `${issue.path}：${issue.message}` : issue.message);
     }
-  }
-  if (validation.ok && state.sections.length > CABINET_STRUCTURE_LIMITS.sections.max) {
-    errors.push(`分区最多 ${CABINET_STRUCTURE_LIMITS.sections.max} 列`);
   }
   return errors;
 }

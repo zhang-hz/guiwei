@@ -144,4 +144,27 @@ describe("柜子视图", () => {
     expect(await screen.findByTestId("admin-cabinet-dialog")).toBeTruthy();
     expect(screen.getByTestId("admin-cabinet-name")).toBeTruthy();
   });
+
+  it("柜子尺寸的 cm 位于步进器框内，标签不带单位", async () => {
+    renderView([cabinet()], [room("room-bed", "次卧")]);
+    fireEvent.click(await screen.findByTestId("admin-cabinet-create"));
+    await screen.findByTestId("admin-cabinet-dialog");
+
+    const labels = { width: "宽", height: "高", depth: "深" } as const;
+    for (const key of ["width", "height", "depth"] as const) {
+      const root = screen.getByTestId(`admin-cabinet-${key}`);
+      const suffix = root.querySelector(".field-affix__suffix");
+      expect(suffix?.textContent).toBe("cm");
+      expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+      expect(root.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+      // 单位只在控件框内：控件容器除 NumberStepper 根节点外没有外置节点。
+      expect(root.parentElement?.children).toHaveLength(1);
+      expect(root.parentElement?.firstElementChild).toBe(root);
+      const field = root.closest(".form-field");
+      const label = field?.querySelector(".form-field__label");
+      expect(label?.textContent).toBe(labels[key]);
+      expect(label?.textContent).not.toContain("cm");
+      expect(field?.querySelector(".form-field__hint")?.textContent).toContain("范围");
+    }
+  });
 });

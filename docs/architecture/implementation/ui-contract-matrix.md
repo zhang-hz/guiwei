@@ -92,14 +92,12 @@
 | 页面/元素 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |-----------|----|----|----------|--------|------|-------------|------|
 | 问候/日期/头像 | `GET /home/summary`（成员与时间信息） | — | — | `QK.home.summary` | 成员 | loading 骨架/error | 不硬编码日期与姓名 |
-| 搜索入口 | — | — | — | — | 成员 | 纯客户端导航 | 跳 `/find` |
-| 「问一句就带你去」入口 | — | — | — | — | 成员 | 纯客户端导航 | 跳 `/find`（可带示例 query） |
+| 搜索/扫码入口 | — | — | — | — | 成员 | 纯客户端导航 | 搜索按钮提示「搜东西，也可以问一句：」，跳 `/find`；扫码入口（共享 Button，容器 ≥700 显示「扫标签」短标签）跳 `/scan/code` |
 | 最近归位卡片 | `GET /home/summary.recentItems` | — | — | `QK.home.summary` | 成员 | 空态「还没有归位的物品」 | 卡片含缩略图/名称/位置 |
 | 房间卡（名称/物品数） | `GET /home/summary`(counts) 或 `GET /rooms` | — | — | `QK.home.summary` | 成员 | 空家庭→引导建房间 | 点击进入对应房间的空间视图 |
-| 快捷入口（添加/扫码/新建柜子/安装） | — | — | — | — | 编辑（安装为成员） | 纯客户端导航 | 无「欢迎页」调试入口 |
-| 补货/临期提醒 | `GET /home/summary.reminders` | — | — | `QK.home.summary` | 成员 | 空态「库存充足」 | `reminders` 为通知摘要（≤5）；点击跳提醒中心或物品；入口只保留真实目标（提醒中心/物品详情） |
+| 快捷入口（拍照添加/扫商品条码/新建柜子/模型生成） | — | — | — | — | 编辑 | 纯客户端导航 | 无「欢迎页」调试入口 |
+| 补货/临期提醒 | `GET /home/summary.reminders` | — | — | `QK.home.summary` | 成员 | 空态两行「库存充足 / 没有需要处理的提醒」 | `reminders` 为通知摘要（≤5）；点击跳提醒中心或物品；区块头动作固定「提醒中心」且不带未读数；入口只保留真实目标（提醒中心/物品详情） |
 | 通知/提醒未读徽标 | `GET /home/summary.notifications.unreadCount`（提醒以 notification 行物化，单一计数覆盖提醒+通知） | — | — | `QK.home.summary` | 成员 | 0 隐藏 | 徽标只用该字段；禁止用 `reminders` 数组（≤5）推算全量；不另加 `remindersUnreadCount` |
-| AI 用量摘要 | `GET /home/summary.ai`（enabled/memberAvailable/usedThisMonth/quota） | — | — | `QK.home.summary` | 成员 | AI 关闭时隐藏额度条 | 家庭页用量详情另见 §3 |
 | 待归位统计 | `GET /home/summary.counts.inboxItems`、`inboxContainers` | — | — | `QK.home.summary` | 成员 | 0 不显示徽标 | 跳 `/inbox` |
 | 总览统计（房间/柜子/物品） | `GET /home/summary.counts` | — | — | `QK.home.summary` | 成员 | error 内联重试 | 不本地全量统计 |
 
@@ -275,7 +273,7 @@
 | 页面/元素 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |-----------|----|----|----------|--------|------|-------------|------|
 | 模板选择/名称/房间/尺寸/门/材质 | `GET /rooms`（房间选项） | — | — | `QK.rooms` | 编辑 | 表单校验内联 | 结构编辑器复用共享布局函数 |
-| 结构可视化编辑（分区/层/抽屉/挂衣/格位/层容量） | — | — | — | — | 编辑 | 纯客户端草稿 | 结构 schema：分区 1–4、行 1–12、slots 1–4、行 `capacity` 可选；归一化走共享纯函数 |
+| 结构可视化编辑（分区/层/抽屉/挂衣/格位/层容量） | — | — | — | — | 编辑 | 纯客户端草稿 | 结构 schema：分区 1–4、行 1–12、slots 1–4、行 `capacity` 可选；分区宽/层高直接输入与拖拽/键盘共用共享最小比例（整数 cm，单位在框内）；归一化与尺寸约束走共享纯函数 |
 | 2D 立面预览 | — | — | — | — | 编辑 | 纯客户端 | 与 3D 同一结构 JSON（含 `generatorVersion`） |
 | 校验并保存 | 已有柜子时 `GET /cabinets/:id` | `POST /cabinets` / `PATCH /cabinets/:id` | — | 失效 cabinets、home、admin.stats、locations.tree | 编辑 | submitting→conflict；字段错误内联 | 幂等键/If-Match |
 | 编辑结构（预检） | — | `POST /cabinets/:id/structure/validate` | — | — | 编辑 | loading→ok/422；warnings 列表（CAPACITY_CHANGE/STACK_STABILITY/READABILITY） | 展示 impact/warnings/previewCells；容量警告仅提示 |
@@ -388,6 +386,7 @@
 | Sheet/对话框 | — | — | — | — | — | focus trap、Esc、焦点返回 | 纯客户端 |
 | 通知徽标 | `QK.home.summary` | — | — | `QK.home.summary` | 成员 | 0 隐藏 | 不本地推算 |
 | 提示条（warnings[]） | 写/读响应 `warnings[]` | — | — | — | — | 内联提示，不阻断 | 按 `warning-scope` 归通道：标签/柜体/模型警告在对应功能区行内展示；仅 `CATALOG_DEGRADED`/`AI_DEGRADED` 可进全局轻提示；未知码不展示 |
+| 共享输入（`Input`/`NumberStepper`/`QuantityStepper`/`DimensionGroup`） | — | — | — | — | — | 纯客户端 | 可编辑数据框的单位只显示在框内（`.field-affix` 后缀或控件读数）；字段 label 不带单位，框后/行尾不重复；`Input` 后缀经 `aria-describedby` 关联，`NumberStepper` 单位经 `aria-valuetext` 播报；只读展示、统计、滑杆读数、单位定义/包装比例/规格自由文本可保留单位 |
 | 格式化（cm/时间/件位/等宽数字） | — | — | — | — | — | 纯客户端 | 共享格式化函数消费设计系统数据展示规则；件位最多 1 位小数，整数不显示小数（03 §1.5/§4.7） |
 
 ## 20. 页面态覆盖清单
@@ -509,4 +508,3 @@
 - 设计组件与数据展示：[03-design-system.md](../../design/03-design-system.md)
 - 需求与质量属性：[requirements-analysis.md](../requirements-analysis.md)
 - 后端需求与验收：[backend/requirements.md](../backend/requirements.md)
-

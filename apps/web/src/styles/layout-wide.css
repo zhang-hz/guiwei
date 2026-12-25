@@ -80,6 +80,11 @@
     scroll-padding-inline: 0;
   }
 
+  /* 容器 ≥700 才在图标后补可见短标签；窄屏保持纯图标胶囊。 */
+  .search-scan__label {
+    display: inline;
+  }
+
   .room-card {
     height: 170px;
   }
@@ -238,7 +243,6 @@
       gap: 9px;
       padding: 10px 11px;
       border-radius: 16px;
-      font: var(--type-table-header);
       text-align: left;
     }
 
@@ -279,7 +283,8 @@
     }
 
     .reminder-row__caption {
-      font: var(--t-caption-2);
+      font: var(--type-caption);
+      letter-spacing: var(--tracking-role-caption);
       color: var(--label-3);
     }
 
@@ -322,6 +327,11 @@
       .dashboard-bottom .stock-card {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      /* 空态卡必须跨满整行，不能只占三列网格的一列。 */
+      .dashboard-bottom .stock-card > .stock-empty {
+        grid-column: 1 / -1;
       }
     }
 

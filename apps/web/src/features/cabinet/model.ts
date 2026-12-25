@@ -1,3 +1,21 @@
+/**
+ * 柜体结构编辑器的纯数据模型（分区/层配置、比例归一化、模板默认值与旧表单模型）。
+ *
+ * 职责：定义 `CabinetSectionConfig`/`CabinetRowConfig` 与模板默认值，归一化分区宽度和层高，
+ * 支持增删分区/层与拖拽边界调整；比例算法与最小比例常量来自同目录的 `layout-sizing`。
+ *
+ * 边界：不依赖 React、设备或网络；不读写服务端，不执行保存。`definition.ts` 负责当前
+ * `/new-cabinet` 的请求与共享契约校验，本文件的旧表单模型仅为兼容保留既有导出。
+ *
+ * 依赖方向：数据层模型类型（`data/model`）与 `layout-sizing` 纯函数；禁止被 `layout-sizing`
+ * 反向做运行时导入（`layout-sizing` 只可类型引用本文件）。
+ *
+ * 关键不变量：`normalizeRows` 后同一分区的 `heightRatio` 之和为 1，`normalizeSections` 后
+ * `widthRatio` 之和为 1；拖拽、键盘微调与数值输入共用 `CABINET_SECTION_MIN_RATIO` /
+ * `CABINET_ROW_MIN_RATIO` 下限，既有分区/层 id 在调整与增删中保持不变。
+ */
+import { CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
+
 import type {
   Cabinet,
   CabinetStructure,
@@ -6,6 +24,13 @@ import type {
 } from "../../data/model";
 import { generateCells } from "../../data/model";
 import type { IconName } from "../../lib/icons";
+
+import {
+  CABINET_ROW_MIN_RATIO,
+  CABINET_SECTION_MIN_RATIO,
+  normalizeRatios,
+  slotsForNewShelfRow,
+} from "./layout-sizing";
 
 export type CabinetTemplateId = "wardrobe" | "drawer" | "cabinet" | "shelf" | "shoe";
 
@@ -113,19 +138,25 @@ export function rowsForTemplate(template: CabinetTemplate): CabinetRowConfig[] {
 
 export function normalizeRows(rows: CabinetRowConfig[]): CabinetRowConfig[] {
   const safe = rows.length > 0 ? rows : [{ kind: "shelf" as const, slots: 2, heightRatio: 1 }];
-  const total = safe.reduce((sum, row) => sum + Math.max(0.05, row.heightRatio), 0);
-  return safe.map((row) => ({
+  const ratios = normalizeRatios(
+    safe.map((row) => row.heightRatio),
+    CABINET_ROW_MIN_RATIO,
+  );
+  return safe.map((row, index) => ({
     ...row,
-    heightRatio: Math.max(0.05, row.heightRatio) / total,
+    heightRatio: ratios[index] ?? row.heightRatio,
   }));
 }
 
 export function normalizeSections(sections: CabinetSectionConfig[]): CabinetSectionConfig[] {
   const safe = sections.length > 0 ? sections : [{ id: sectionId(), widthRatio: 1, rows: rowsForTemplate(CABINET_TEMPLATES[0]) }];
-  const totalWidth = safe.reduce((sum, section) => sum + Math.max(0.05, section.widthRatio), 0);
-  return safe.map((section) => ({
+  const ratios = normalizeRatios(
+    safe.map((section) => section.widthRatio),
+    CABINET_SECTION_MIN_RATIO,
+  );
+  return safe.map((section, index) => ({
     ...section,
-    widthRatio: Math.max(0.05, section.widthRatio) / totalWidth,
+    widthRatio: ratios[index] ?? section.widthRatio,
     rows: normalizeRows(section.rows),
   }));
 }
@@ -267,11 +298,16 @@ export function addShelfToSection(
   section: CabinetSectionConfig,
   afterIndex: number,
 ): CabinetSectionConfig {
-  const source = section.rows[Math.min(afterIndex, section.rows.length - 1)];
+  if (section.rows.length >= CABINET_STRUCTURE_LIMITS.rowsPerSection.max) return section;
+  const sourceIndex = Math.min(
+    Math.max(0, Math.trunc(afterIndex)),
+    Math.max(0, section.rows.length - 1),
+  );
+  const source = section.rows[sourceIndex];
   const next = [...section.rows];
-  next.splice(afterIndex + 1, 0, {
+  next.splice(sourceIndex + 1, 0, {
     kind: source?.kind ?? "shelf",
-    slots: source?.kind === "shelf" ? source.slots : 2,
+    slots: slotsForNewShelfRow(source),
     heightRatio: 1,
   });
   return { ...section, rows: normalizeRows(next) };
@@ -282,7 +318,7 @@ export function removeShelfFromSection(
   section: CabinetSectionConfig,
   index: number,
 ): CabinetSectionConfig {
-  if (section.rows.length <= 1) return section;
+  if (section.rows.length <= CABINET_STRUCTURE_LIMITS.rowsPerSection.min) return section;
   return {
     ...section,
     rows: normalizeRows(section.rows.filter((_, rowIndex) => rowIndex !== index)),
@@ -299,7 +335,10 @@ export function resizeRowBoundary(
   const upper = section.rows[index];
   const lower = section.rows[index + 1];
   const total = upper.heightRatio + lower.heightRatio;
-  const nextUpper = Math.min(total - 0.08, Math.max(0.08, upper.heightRatio + delta));
+  const nextUpper = Math.min(
+    total - CABINET_ROW_MIN_RATIO,
+    Math.max(CABINET_ROW_MIN_RATIO, upper.heightRatio + delta),
+  );
   const rows = section.rows.map((row, rowIndex) =>
     rowIndex === index
       ? { ...row, heightRatio: nextUpper }
@@ -320,7 +359,10 @@ export function resizeSectionBoundary(
   const left = sections[index];
   const right = sections[index + 1];
   const total = left.widthRatio + right.widthRatio;
-  const nextLeft = Math.min(total - 0.1, Math.max(0.1, left.widthRatio + delta));
+  const nextLeft = Math.min(
+    total - CABINET_SECTION_MIN_RATIO,
+    Math.max(CABINET_SECTION_MIN_RATIO, left.widthRatio + delta),
+  );
   return sections.map((section, sectionIndex) =>
     sectionIndex === index
       ? { ...section, widthRatio: nextLeft }

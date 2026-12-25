@@ -5,7 +5,7 @@
  *
  * dependent 形态：把「父开关 → 子数值参数」的依赖关系表达为结构而不是顺序：
  * - 子行缩进并带左侧引导线，读者能看出它属于上一个开关；
- * - `layout="inline"`：标签左、控件右、单位后缀固定列（步进类参数）；
+ * - `layout="inline"`：标签左、控件右（步进类参数）；
  * - `layout="stack"`：标签一行、控件整行（滑杆类参数，读数由控件自身在右上提供）；
  * - 说明/范围落在整行下方；父开关关闭时控件禁用且说明替换为禁用原因，值不丢；
  * - 校验错误替换说明并通过 `aria-describedby` 关联到控件，`role=alert` 播报。
@@ -13,7 +13,7 @@
  * 边界：
  * - 不持有开关状态、不做校验、不写保存；父级通过 `disabled`/`disabledReason`/`error` 注入；
  * - 不渲染父开关（父行仍是 regular 形态），避免把「父子」压成一种行；
- * - 单位只在行尾显示，不写进 label；读屏单位由控件 `aria-valuetext` 提供。
+ * - 不显示行尾单位；单位属于控件自身（框内后缀/读数），不写进 label。
  *
  * 依赖方向：components/layout → React + L1 `styles/layout-primitives.css` 的 `.settings-row` 体系；
  * 不导入页面/feature，也不新增组件私有 Module（dependent 变体的视觉仍属共享行体系）。
@@ -41,7 +41,7 @@ export interface SettingsRowProps {
   label: string;
   /**
    * 行形态：regular（默认）或 dependent（父开关下子参数行）。
-   * dependent 形态额外读取 layout/unit/disabled/disabledReason/error。
+   * dependent 形态额外读取 layout/disabled/disabledReason/error。
    */
   variant?: SettingsRowVariant;
   /**
@@ -60,10 +60,8 @@ export interface SettingsRowProps {
   description?: string | null;
   /** 校验失败：说明文字切换为危险色。 */
   invalid?: boolean;
-  /** dependent 布局档：inline（标签左/控件右/单位后缀）或 stack（控件整行）。 */
+  /** dependent 布局档：inline（标签左/控件右）或 stack（控件整行）。 */
   layout?: SettingsRowLayout;
-  /** dependent 单位后缀（天/%/次）；视觉上固定列显示，读屏由控件 `aria-valuetext` 提供。 */
-  unit?: string;
   /** dependent 父开关关闭时的解释；提供时说明替换为该句，控件应同时禁用。 */
   disabledReason?: string | null;
   /** dependent 校验错误；替换说明并 `role=alert`。 */
@@ -77,7 +75,7 @@ export interface SettingsRowProps {
  * 渲染设置行（regular 或 dependent 子参数行）。
  *
  * @param props 见 {@link SettingsRowProps}。
- * @returns 设置行容器；dependent 形态输出缩进子行（标签/控件/单位/说明）。
+ * @returns 设置行容器；dependent 形态输出缩进子行（标签/控件/说明）。
  */
 export function SettingsRow({
   label,
@@ -88,7 +86,6 @@ export function SettingsRow({
   invalid = false,
   density = "regular",
   layout = "inline",
-  unit,
   disabledReason,
   error,
   disabled = false,
@@ -117,7 +114,6 @@ export function SettingsRow({
         {value !== undefined && <span className="settings-row__value">{value}</span>}
         {resolvedControl}
       </span>
-      {dependent && unit !== undefined && <span className="settings-row__unit">{unit}</span>}
       {helpText !== undefined && helpText !== null && (
         <p
           className="settings-row__description"

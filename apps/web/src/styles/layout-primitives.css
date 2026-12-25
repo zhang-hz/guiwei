@@ -80,8 +80,8 @@
 }
 
 /* ---- SettingsRow dependent 变体：父开关下的子参数行 ----
- * 缩进 + 引导线表达父子关系；inline 是 label/control/unit 三列，stack 是整行控件。
- * 说明/错误占整行；禁用时控件与单位降透明度，但原因文本仍保持可读。
+ * 缩进 + 引导线表达父子关系；inline 是 label/control 两列，stack 是整行控件。
+ * 说明/错误占整行；禁用时控件降透明度，但原因文本仍保持可读。
  * 该变体仍属于共享行体系，视觉只消费 token，不新增组件私有 Module。 */
 .settings-row[data-variant="dependent"] {
   position: relative;
@@ -101,10 +101,10 @@
 }
 
 .settings-row[data-variant="dependent"][data-layout="inline"] {
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-columns: max-content minmax(0, 1fr);
   grid-template-areas:
-    "label content unit"
-    "description description description";
+    "label content"
+    "description description";
   align-items: center;
   column-gap: var(--sp-3);
 }
@@ -131,14 +131,6 @@
   min-width: 132px;
 }
 
-.settings-row__unit {
-  grid-area: unit;
-  color: var(--label-2);
-  font: var(--type-value);
-  letter-spacing: var(--tracking-role-value);
-  white-space: nowrap;
-}
-
 .settings-row[data-variant="dependent"] .settings-row__description[data-tone="disabled"] {
   color: var(--label-2);
 }
@@ -147,8 +139,7 @@
   color: var(--danger);
 }
 
-.settings-row[data-variant="dependent"][data-disabled="1"] .settings-row__content,
-.settings-row[data-variant="dependent"][data-disabled="1"] .settings-row__unit {
+.settings-row[data-variant="dependent"][data-disabled="1"] .settings-row__content {
   opacity: 0.55;
 }
 

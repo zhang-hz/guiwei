@@ -6,7 +6,9 @@
  * - 第二行只列出**非 0** 的类型默认件位（如「层板 2 · 抽屉 3」）；全部为 0 时
  *   不铺数字块，只给一句「未设置类型默认件位，新建柜体时手动填写」；
  * - 「调整各类型默认件位」是卡内行级动作，打开原有 Sheet；Sheet 内用
- *   `SheetSection` + `Stack` 的共享节奏承载七个步进器。
+ *   `SheetSection` + `Stack` 的共享节奏承载七个步进器；
+ * - 默认件位的单位「件位」只在 `NumberStepper` 框内（随 `aria-valuetext` 播报）；
+ *   标签只写类型名，`SheetSection` 的 aside 只解释「0 表示未设置」。
  *
  * 边界：不持有独立草稿——Sheet 内修改直接写回栏目草稿（保存仍由栏目底部保存条提交）；
  * 不解释业务容量计算（柜体/格位容量由空间模块负责）；不承担容量统计展示。
@@ -123,6 +125,7 @@ export function SettingsCapacityFields({
                       min={CAPACITY_MIN}
                       max={CAPACITY_MAX}
                       label={`${profile.label}默认件位`}
+                      unit="件位"
                       disabled={!canManage}
                       invalid={Boolean(error)}
                       testId={`family-capacity-${profile.value}`}

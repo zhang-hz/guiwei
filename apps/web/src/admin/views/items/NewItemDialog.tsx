@@ -5,6 +5,7 @@
  * 边界：
  * - 位置固定提交待归位；创建后提示用表格的「移动到…」归位，不在这里选位置；
  * - 照片/扫码/模型/批次仍在客户端完成（管理台只做桌面表单能覆盖的字段）；
+ * - 数量输入框把当前单位放在 `.field-affix` 框内后缀，并随上方单位输入实时更新；
  * - 离线时禁用提交并说明；服务端错误统一用 `describeAdminError` 转文案。
  */
 import { useEffect, useState } from "react";
@@ -165,15 +166,22 @@ export function NewItemDialog({ open, online, onClose, onCreated }: NewItemDialo
             htmlFor="adm-new-item-quantity"
             hint={`${ITEM_CREATE_LIMITS.quantityMin}–${ITEM_CREATE_LIMITS.quantityMax} 的整数`}
           >
-            <input
-              id="adm-new-item-quantity"
-              type="number"
-              min={ITEM_CREATE_LIMITS.quantityMin}
-              max={ITEM_CREATE_LIMITS.quantityMax}
-              value={draft.quantity}
-              onChange={(event) => update({ quantity: event.target.value })}
-              data-testid="admin-item-create-quantity"
-            />
+            <span className="field-affix">
+              <input
+                id="adm-new-item-quantity"
+                className="field-affix__input"
+                type="number"
+                min={ITEM_CREATE_LIMITS.quantityMin}
+                max={ITEM_CREATE_LIMITS.quantityMax}
+                value={draft.quantity}
+                onChange={(event) => update({ quantity: event.target.value })}
+                aria-describedby="adm-new-item-quantity-unit"
+                data-testid="admin-item-create-quantity"
+              />
+              <span className="field-affix__suffix" id="adm-new-item-quantity-unit">
+                {draft.unit}
+              </span>
+            </span>
           </FormField>
 
           <FormField label="品牌" htmlFor="adm-new-item-brand" hint="可选">

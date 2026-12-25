@@ -81,6 +81,26 @@ describe("新建收纳盒", () => {
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
+  it("容量单位收进输入框，标签不带单位，并保留空值/范围/可访问名称", () => {
+    render(<Harness />);
+    const capacityInput = screen.getByTestId("new-container-capacity") as HTMLInputElement;
+    const shell = capacityInput.closest(".field-affix");
+    const suffix = shell?.querySelector(".field-affix__suffix");
+
+    expect(shell).not.toBeNull();
+    expect(suffix?.textContent).toBe("件位");
+    expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+    expect(capacityInput.className).toBe("field-affix__input");
+    expect(capacityInput.getAttribute("type")).toBe("number");
+    expect(capacityInput.min).toBe("0");
+    expect(capacityInput.max).toBe("999");
+    expect(capacityInput.value).toBe("");
+    expect(capacityInput.placeholder).toBe("留空按类型默认容量");
+    expect(capacityInput.getAttribute("aria-label")).toBe("收纳盒容量件位");
+    expect(screen.getByText("容量（可选）")).toBeTruthy();
+    expect(screen.queryByText("容量（件位，可选）")).toBeNull();
+  });
+
   it("留空容量与叠放层可调；创建命令仍只调用一次", () => {
     const onCreate = vi.fn(async () => null);
     render(<Harness onCreate={onCreate} />);

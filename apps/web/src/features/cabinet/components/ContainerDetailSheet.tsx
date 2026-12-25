@@ -8,6 +8,7 @@
  * 1. 页头：名称 +「收纳盒 · 已打开/已合上」；
  * 2. 概览：容量只读（占用/总量 + 类型默认或已配置）、位置纯文本行、叠放层行；
  *    容量配置收进独立的容量 Sheet，详情页不再内联输入框与保存按钮；
+ *    容量输入的单位是输入框内后缀，FormField 标签不带单位；概览与类型默认等只读文本保留单位；
  * 3. 小盒（有嵌套时）与盒内物品：各自独立区块，标题右侧给数量；
  * 4. 标签与编码：码行（复制）+「打印/分享标签」文字动作；
  * 5. 管理：每行一个动作的列表行，不再用一排同形按钮；
@@ -517,7 +518,7 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
             <SheetSection title="件位容量" aside="0–999">
               <Stack gap="group">
                 <FormField
-                  label="容量（件位）"
+                  label="容量"
                   htmlFor="container-capacity-field"
                   hint="输入 0 或点「恢复默认」都会回到类型默认容量。"
                 >

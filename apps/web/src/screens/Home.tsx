@@ -27,7 +27,7 @@ import {
   SetupGuide,
   StatBlock,
 } from "../components/layout";
-import { Button, IconButton } from "../components/ui";
+import { Button } from "../components/ui";
 import { EntryCard } from "../features/home/components/EntryCard";
 import { Icon } from "../lib/icons";
 import { matchPageRoute } from "../app/router/route-table";
@@ -238,29 +238,25 @@ export function HomeScreen() {
             <div className="home-search">
               <SearchLauncher hint="搜东西，也可以问一句：" />
               {/*
-                标签扫码主入口：与搜索同一行常驻（手机 1 次点击直达相机）。
+                标签扫码主入口：与搜索同一行常驻。可点元素是共享 Button，可见文字在按钮内；
+                外层 `.search-scan` 只承担玻璃胶囊视觉与尺寸，容器 ≥700 才显示短标签。
                 找物页搜索行保留第二位置，二者同文案同目标；商品条码录入是另一能力，
                 文案必须带对象名，避免与「扫标签找位置」混为一谈。
               */}
-              <span className="home-search__scan icon-circle icon-circle--pill glass">
-                <IconButton
-                  label="扫标签找位置"
-                  icon="scan"
-                  tone="ghost"
+              <span className="search-scan glass">
+                <Button
+                  variant="ghost"
                   size="md"
+                  icon="scan"
+                  ariaLabel="扫标签找位置"
+                  testId="home-scan-code"
                   onClick={() => {
                     dismissScanHint();
                     navigate("/scan/code");
                   }}
-                  testId="home-scan-code"
-                />
-                {/* 宽屏（≥700）在图标后补短标签，提升可发现性；读屏名称仍由 aria-label 提供。 */}
-                <span
-                  className="home-search__scan-label t-caption t-secondary"
-                  aria-hidden="true"
                 >
-                  扫标签
-                </span>
+                  <span className="search-scan__label">扫标签</span>
+                </Button>
               </span>
             </div>
             {showScanHint && (
@@ -382,11 +378,16 @@ export function HomeScreen() {
               <section className="dash-block dash-block--stock">
                 <SectionHeader
                   title="提醒"
-                  action={unread > 0 ? `提醒中心 · ${unread}` : "提醒中心"}
+                  action="提醒中心"
                   onAction={() => navigate("/notifications")}
                 />
                 <div className="stock-card">
-                  {data.reminders.length === 0 && <div className="stock-empty">库存充足，没有需要处理的提醒</div>}
+                  {data.reminders.length === 0 && (
+                    <div className="stock-empty" data-testid="home-reminder-empty">
+                      <span className="stock-empty__title">库存充足</span>
+                      <span className="stock-empty__caption">没有需要处理的提醒</span>
+                    </div>
+                  )}
                   {data.reminders.slice(0, 3).map((reminder) => (
                     <ReminderRow
                       key={reminder.id}

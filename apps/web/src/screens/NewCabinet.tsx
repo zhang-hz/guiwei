@@ -33,6 +33,7 @@ import {
   FieldGroup,
   FormField,
   FormOutline,
+  NumberStepper,
   ScreenScaffold,
   SettingsRow,
   Stack,
@@ -52,6 +53,7 @@ import {
   CABINET_MATERIAL_OPTIONS,
   CABINET_TEMPLATE_PRESETS,
   applyCabinetTemplate,
+  cabinetDimensionErrors,
   cabinetDefinitionFromDto,
   cabinetDefinitionStats,
   cabinetDetailPath,
@@ -75,6 +77,12 @@ import styles from "../components/surfaces/cabinet/NewCabinet.module.css";
 import "../features/cabinet/definition.css";
 
 type Feedback = { tone: "error" | "notice"; text: string };
+
+/** 尺寸滑杆步进（cm）；精确微调由共享 NumberStepper 的 1 cm 步进承担。 */
+const DIMENSION_SLIDER_STEP = 5;
+
+/** 尺寸步进器步进（cm）。 */
+const DIMENSION_STEPPER_STEP = 1;
 
 /** 结构保存成功后的迁移摘要（Sheet 打开时持有，关闭即离开编辑页）。 */
 type MigrationSheet = {
@@ -205,6 +213,10 @@ export function NewCabinetScreen() {
   });
 
   const errors = useMemo(() => validateCabinetDefinition(effectiveForm), [effectiveForm]);
+  const dimensionErrors = useMemo(
+    () => cabinetDimensionErrors(effectiveForm),
+    [effectiveForm],
+  );
   const stats = useMemo(() => cabinetDefinitionStats(effectiveForm), [effectiveForm]);
   const selectedRoom = roomItems.find((room) => room.id === effectiveRoomId);
   const roomMissing = Boolean(effectiveRoomId) && roomItems.length > 0 && !selectedRoom;
@@ -356,7 +368,6 @@ export function NewCabinetScreen() {
                   : undefined
           }
           noticeTone={errors.length > 0 || !online || !canWrite ? "blocked" : "muted"}
-          textSecondary={{ label: "取消", onClick: requestBack, testId: "new-cabinet-cancel" }}
           primary={{
             label: editingId ? "保存柜子定义" : "创建并打开 3D",
             onClick: () => void save(),
@@ -477,45 +488,71 @@ export function NewCabinetScreen() {
                   { key: "height", label: "高", value: form.height, limit: CABINET_DIMENSION_LIMITS.height },
                   { key: "depth", label: "深", value: form.depth, limit: CABINET_DIMENSION_LIMITS.depth },
                 ] as const
-              ).map((entry) => (
-                <SettingsRow
-                  key={entry.key}
-                  density="compact"
-                  label={entry.label}
-                  control={
-                    <span className={styles.dimensionControl}>
-                      <input
-                        className="slider"
-                        data-testid={`new-cabinet-${entry.key}`}
-                        type="range"
-                        min={entry.limit.min}
-                        max={entry.limit.max}
-                        step={5}
-                        value={entry.value}
-                        aria-label={`${entry.label}度（厘米）`}
-                        style={sliderStyle(
-                          dimensionPercent(entry.value, entry.limit.min, entry.limit.max),
-                        )}
-                        onChange={(event) => update({ [entry.key]: Number(event.target.value) })}
-                      />
-                      <span className={styles.dimensionValue}>{entry.value} cm</span>
-                    </span>
-                  }
-                />
-              ))}
+              ).map((entry) => {
+                const error = dimensionErrors[entry.key];
+                const hintId = `new-cabinet-${entry.key}-hint`;
+                return (
+                  <div key={entry.key} className={styles.dimensionRow}>
+                    <SettingsRow
+                      density="compact"
+                      label={entry.label}
+                      control={
+                        <span className={styles.dimensionControl}>
+                          <input
+                            className="slider"
+                            data-testid={`new-cabinet-${entry.key}`}
+                            type="range"
+                            min={entry.limit.min}
+                            max={entry.limit.max}
+                            step={DIMENSION_SLIDER_STEP}
+                            value={entry.value}
+                            aria-label={`${entry.label}度（厘米）`}
+                            aria-describedby={hintId}
+                            style={sliderStyle(
+                              dimensionPercent(entry.value, entry.limit.min, entry.limit.max),
+                            )}
+                            onChange={(event) =>
+                              update({ [entry.key]: Number(event.target.value) })
+                            }
+                          />
+                          <span className={styles.dimensionStepper}>
+                            <NumberStepper
+                              value={entry.value}
+                              min={entry.limit.min}
+                              max={entry.limit.max}
+                              step={DIMENSION_STEPPER_STEP}
+                              label={`${entry.label}度`}
+                              unit="cm"
+                              describedBy={hintId}
+                              invalid={Boolean(error)}
+                              testId={`new-cabinet-${entry.key}-input`}
+                              onChange={(next) => update({ [entry.key]: next })}
+                            />
+                          </span>
+                        </span>
+                      }
+                    />
+                    <p
+                      id={hintId}
+                      className={styles.dimensionHint}
+                      data-tone={error ? "error" : undefined}
+                      role={error ? "alert" : undefined}
+                    >
+                      {error ??
+                        `范围 ${entry.limit.min}–${entry.limit.max} cm；滑杆按 ${DIMENSION_SLIDER_STEP} cm 调整，步进按 ${DIMENSION_STEPPER_STEP} cm 微调。`}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
             </FieldGroup>
 
             <FieldGroup id="new-cabinet-structure" title="结构" testId="new-cabinet-structure">
               <CabinetLayoutDesigner
                 sections={form.sections}
-                onChange={(next) => {
-                  if (next.length > 4) {
-                    setFeedback({ tone: "notice", text: "分区最多 4 列，先删除一列再添加。" });
-                    return;
-                  }
-                  update({ sections: next });
-                }}
+                widthCm={form.width}
+                heightCm={form.height}
+                onChange={(next) => update({ sections: next })}
               />
             </FieldGroup>
 

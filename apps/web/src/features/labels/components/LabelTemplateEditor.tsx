@@ -9,6 +9,8 @@
  *
  * 边界：不在端内复制校验规则（服务端 422 聚合为准；本地只做按钮禁用与就地提示）；
  * 不做版本/草稿/分配/导入导出/自由画布。
+ * 单位位置：可编辑数值框的单位在框内（校准修正用千分比后缀、自定义尺寸用毫米后缀），
+ * 标签不带单位；只读打印宽高、预览尺寸与打印指南保留单位文本。
  */
 import { useEffect, useMemo, useState } from "react";
 import type { LabelTemplateSpec } from "@guiwei/shared";
@@ -367,40 +369,50 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
           </span>
         </div>
         <div className={styles.fieldRow}>
-          <span className={styles.fieldRowLabel}>宽修正（‰）</span>
-          <input
-            className={styles.inlineInput}
-            type="number"
-            min={-100}
-            max={100}
-            value={spec.media.print.widthCorrectionPermille}
-            onChange={(event) =>
-              update((current) =>
-                updatePrintCalibration(current, {
-                  widthCorrectionPermille: Number(event.target.value),
-                }),
-              )
-            }
-            aria-label="宽度修正千分比"
-          />
+          <span className={styles.fieldRowLabel}>宽修正</span>
+          <span className={`field-affix ${styles.inlineAffix}`}>
+            <input
+              className="field-affix__input"
+              type="number"
+              min={-100}
+              max={100}
+              value={spec.media.print.widthCorrectionPermille}
+              onChange={(event) =>
+                update((current) =>
+                  updatePrintCalibration(current, {
+                    widthCorrectionPermille: Number(event.target.value),
+                  }),
+                )
+              }
+              aria-label="宽度修正千分比"
+            />
+            <span className="field-affix__suffix" aria-hidden="true">
+              ‰
+            </span>
+          </span>
         </div>
         <div className={styles.fieldRow}>
-          <span className={styles.fieldRowLabel}>高修正（‰）</span>
-          <input
-            className={styles.inlineInput}
-            type="number"
-            min={-100}
-            max={100}
-            value={spec.media.print.heightCorrectionPermille}
-            onChange={(event) =>
-              update((current) =>
-                updatePrintCalibration(current, {
-                  heightCorrectionPermille: Number(event.target.value),
-                }),
-              )
-            }
-            aria-label="高度修正千分比"
-          />
+          <span className={styles.fieldRowLabel}>高修正</span>
+          <span className={`field-affix ${styles.inlineAffix}`}>
+            <input
+              className="field-affix__input"
+              type="number"
+              min={-100}
+              max={100}
+              value={spec.media.print.heightCorrectionPermille}
+              onChange={(event) =>
+                update((current) =>
+                  updatePrintCalibration(current, {
+                    heightCorrectionPermille: Number(event.target.value),
+                  }),
+                )
+              }
+              aria-label="高度修正千分比"
+            />
+            <span className="field-affix__suffix" aria-hidden="true">
+              ‰
+            </span>
+          </span>
         </div>
         <p className={styles.formHint}>
           在汉码 App 里输入宽 {formatMm(guideSize.widthMm)}、高 {formatMm(guideSize.heightMm)}
@@ -697,24 +709,36 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         description={
           <div className={styles.sheetSection}>
             <label className="form-row">
-              <span className="form-label">宽（毫米）</span>
-              <input
-                className="form-input"
-                type="number"
-                step="0.1"
-                value={widthMmDraft}
-                onChange={(event) => setWidthMmDraft(event.target.value)}
-              />
+              <span className="form-label">宽</span>
+              <span className="field-affix">
+                <input
+                  className="field-affix__input"
+                  type="number"
+                  step="0.1"
+                  value={widthMmDraft}
+                  onChange={(event) => setWidthMmDraft(event.target.value)}
+                  aria-label="宽度（毫米）"
+                />
+                <span className="field-affix__suffix" aria-hidden="true">
+                  毫米
+                </span>
+              </span>
             </label>
             <label className="form-row">
-              <span className="form-label">高（毫米）</span>
-              <input
-                className="form-input"
-                type="number"
-                step="0.1"
-                value={heightMmDraft}
-                onChange={(event) => setHeightMmDraft(event.target.value)}
-              />
+              <span className="form-label">高</span>
+              <span className="field-affix">
+                <input
+                  className="field-affix__input"
+                  type="number"
+                  step="0.1"
+                  value={heightMmDraft}
+                  onChange={(event) => setHeightMmDraft(event.target.value)}
+                  aria-label="高度（毫米）"
+                />
+                <span className="field-affix__suffix" aria-hidden="true">
+                  毫米
+                </span>
+              </span>
             </label>
             <p className={styles.formHint}>宽 26.5–48 毫米、高 30–100 毫米；超出会被服务端拒绝。</p>
           </div>

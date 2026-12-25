@@ -4,12 +4,14 @@
  * 复用 `features/catalog/catalog-form.ts` 的草稿、校验与请求组装：
  * 目录只保存建议字段（名称/品牌/分类/规格/包装/建议库存/建议位置），不写库存、不落位。
  * 编辑按钮只在家庭作用域可用状态出现；系统目录与第三方缓存不渲染编辑入口。
+ * 单位位置：建议库存的「件」在输入框内（共享 Input 的 unit）；包装比例是纯比例，不加单位。
  */
 import { useEffect, useState } from "react";
 import type { CatalogProduct } from "@guiwei/shared";
 import { Button } from "../../../components/ui/Button";
 
 import { DesktopDialog } from "../../../components/desktop/Dialog";
+import { Input } from "../../../components/fields/Input";
 import { FormField } from "../../../components/layout/FormField";
 import {
   describeFamilyCatalogError,
@@ -276,15 +278,15 @@ export function ProductDialog({ open, product, onClose, onSaved }: ProductDialog
         </section>
 
         <div className="cat-form__grid">
-          <FormField label="建议库存（仅提示）" htmlFor="cat-suggested-stock">
-            <input
-              id="cat-suggested-stock"
-              inputMode="numeric"
-              value={draft.suggestedStock}
-              data-testid="admin-product-suggested-stock"
-              onChange={(event) => update({ suggestedStock: event.target.value })}
-            />
-          </FormField>
+          <Input
+            label="建议库存（仅提示）"
+            id="cat-suggested-stock"
+            value={draft.suggestedStock}
+            inputMode="numeric"
+            unit="件"
+            testId="admin-product-suggested-stock"
+            onChange={(value) => update({ suggestedStock: value })}
+          />
           <FormField label="建议位置（仅提示）" htmlFor="cat-suggested-place">
             <input
               id="cat-suggested-place"

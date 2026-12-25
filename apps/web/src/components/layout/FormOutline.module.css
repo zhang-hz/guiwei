@@ -1,6 +1,6 @@
 /* 层：components（已收层）｜owner：共享表单原语（FormOutline）｜层与所有权矩阵见 styles/layers.css。
  *
- * 长表单吸顶大纲：玻璃胶囊行 + 横向滚动 + 当前分组高亮。
+ * 长表单吸顶大纲：内容宽度的居中胶囊 + 溢出时横向滚动与右缘渐隐 + 当前分组高亮。
  * 内高固定 44（--form-outline-h），FieldGroup 的 scroll-margin-top 依赖它；
  * 额外 1px 外边框不挤压内部命中区（border-box 下总高 +2）。
  */
@@ -15,13 +15,16 @@
   display: flex;
   align-items: center;
   gap: var(--sp-1);
+  /* fit-content + auto inline margin：标签可容纳时收缩为内容宽度胶囊并水平居中；
+   * max-width 在窄屏把胶囊限制在内容列内，超出的标签由下方横向滚动承载。 */
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   min-width: 0;
   /* 外边框占 2px，内部仍保留 44pt 命中行，不被 border-box 压缩。 */
   height: calc(var(--form-outline-h) + 2px);
-  /* 右侧最后一项允许被滚到中间；渐隐提示「还能横向滚」。 */
-  padding: 0 var(--sp-4) 0 var(--sp-1);
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-5)), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-5)), transparent);
+  /* 对称内边距，保证首末项在胶囊内完整可见。 */
+  padding: 0 var(--sp-4);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -32,6 +35,12 @@
   background: var(--surface);
   /* 外边框之外再给一层轻阴影，明确把吸顶条与下方表单卡片分层。 */
   box-shadow: var(--shadow-md);
+}
+
+/* 仅真实横向溢出时提示「还能横向滚」；内容完整时不遮住标签或胶囊边缘。 */
+.root[data-overflow="1"] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-5)), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--sp-5)), transparent);
 }
 
 .root::-webkit-scrollbar {

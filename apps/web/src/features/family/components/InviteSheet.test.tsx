@@ -91,6 +91,24 @@ describe("邀请家人 Sheet 控件", () => {
     );
   });
 
+  it("次数单位在步进器框内，有效天数仍是滑杆读数", async () => {
+    renderInvite();
+    await screen.findByTestId("family-invite-sheet");
+
+    const maxUsesRoot = screen.getByTestId("family-invite-max-uses");
+    expect(maxUsesRoot.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+    expect(maxUsesRoot.querySelector(".field-affix__suffix")?.textContent).toBe("次");
+    expect(
+      screen.getByRole("spinbutton", { name: "可使用次数" }).getAttribute("aria-valuetext"),
+    ).toBe("1 次");
+    expect(screen.getByText("可使用次数", { selector: "label" }).textContent).toBe("可使用次数");
+
+    const ttlRoot = screen.getByTestId("family-invite-ttl");
+    expect(ttlRoot.querySelector(".field-affix__suffix")).toBeNull();
+    expect(ttlRoot.querySelector(".slider-field__value")?.textContent).toBe("7 天");
+    expect(screen.getByText("有效天数", { selector: "label" }).textContent).toBe("有效天数");
+  });
+
   it("滑杆选天数、步进器选次数：都在契约范围内提交", async () => {
     const { createInvitation } = renderInvite();
     await screen.findByTestId("family-invite-sheet");

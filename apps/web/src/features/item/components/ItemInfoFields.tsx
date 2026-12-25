@@ -1,16 +1,20 @@
-﻿/**
+/**
  * 添加/编辑物品的核心信息与属性输入区（共享表单骨架）。
  *
  * 职责：
  * - 核心信息：品牌/厂家双列、型号整行；价格（¥ 前缀 + 元后缀内联在控件外壳内）、
  *   条码（数字键盘、8/12/13/14 位提示）；
- * - 属性：颜色（命名色板 + 当前值槽位 + 自定义/无颜色）、尺寸、规格、包装；
+ * - 属性：颜色（命名色板 + 当前值槽位 + 自定义/无颜色）、尺寸（三边 cm 在各自输入框内）、
+ *   规格、包装；
  * - 只上报草稿变更，不直接发请求；校验与 payload 映射在 `add-model` / `item-info`。
  *
  * 边界：
  * - 字段间距/分组节奏由共享 FieldGroup/FormGrid 提供，本组件不写页面级 margin；
  * - 价格输入保持字符串（元），提交时才转分；不限制小数输入中的半成品状态；
  * - 尺寸三边通过 `sizeText` 草稿保存，避免用户输入一半时被回填逻辑清空；
+ * - 字段标签不携带单位；可编辑输入的单位只在输入框内部呈现（价格 `¥`/`元`、尺寸 `cm`），
+ *   不渲染框后或行尾单位；价格 `元` 后缀对读屏可见并由输入框 `aria-describedby` 关联，
+ *   `¥` 前缀仅装饰性隐藏；只读展示与提示文案中的单位不受此限；
  * - 物品数据模型不携带形状字段：本组件不渲染形状输入，保存请求也不写任何形状扩展键；
  * - 规格行可留空；填写一半或超长由字段错误提示，保存入口统一拦截。
  */
@@ -33,7 +37,7 @@ import { DimensionGroup } from "../../../components/fields/DimensionGroup";
 import { SpecRows } from "../../../components/fields/SpecRows";
 import { PackagingEditor } from "../../../components/fields/PackagingEditor";
 import { packagingDraftFromItem, parsePackagingDraft } from "../packaging";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 export interface ItemInfoFieldsProps {
   draft: AddItemDraft;
@@ -48,6 +52,10 @@ export interface ItemInfoFieldsProps {
  * @returns 两个 FieldGroup；两个分组都允许留空。
  */
 export function ItemInfoCoreFields({ draft, fieldErrors, onChange }: ItemInfoFieldsProps) {
+  const reactId = useId();
+  const priceId = `${reactId}-price`;
+  const priceUnitId = `${priceId}-unit`;
+  const priceMessageId = `${priceId}-${fieldErrors.purchasePriceCents ? "error" : "hint"}`;
   const updateInfo = (patch: Partial<ItemInfoDraft>) => {
     onChange({ info: { ...draft.info, ...patch } });
   };
@@ -99,7 +107,7 @@ export function ItemInfoCoreFields({ draft, fieldErrors, onChange }: ItemInfoFie
         <FormGrid>
           <FormField
             label="价格"
-            htmlFor="add-price"
+            htmlFor={priceId}
             hint="最多两位小数"
             error={fieldErrors.purchasePriceCents}
           >
@@ -108,16 +116,17 @@ export function ItemInfoCoreFields({ draft, fieldErrors, onChange }: ItemInfoFie
                 ¥
               </span>
               <input
-                id="add-price"
+                id={priceId}
                 className="field-affix__input"
                 inputMode="decimal"
                 value={draft.info.priceYuan}
                 placeholder="0.00"
                 aria-invalid={fieldErrors.purchasePriceCents ? true : undefined}
+                aria-describedby={`${priceMessageId} ${priceUnitId}`}
                 onChange={(event) => updateInfo({ priceYuan: event.target.value })}
                 data-testid="add-price"
               />
-              <span className="field-affix__suffix" aria-hidden="true">
+              <span className="field-affix__suffix" id={priceUnitId}>
                 元
               </span>
             </span>
@@ -149,6 +158,7 @@ export function ItemInfoCoreFields({ draft, fieldErrors, onChange }: ItemInfoFie
 /**
  * 属性分组：颜色、尺寸、规格与包装。
  *
+ * 尺寸由 `DimensionGroup` 在长/宽/高三个输入框内各自显示 `cm`，分组标签只写「尺寸」；
  * 颜色是契约里的单值字符串（≤20 字符，可空）；命名色板只负责可读展示，
  * 已有的非预设值/复合颜色描述原样保留在当前值槽位，不静默改写。
  */
@@ -181,7 +191,7 @@ export function ItemInfoAttributeFields({ draft, fieldErrors, onChange }: ItemIn
       </FieldGroup>
 
       <FieldGroup id="item-info-dimensions" title="尺寸" testId="item-info-dimensions">
-        <FormField label="尺寸（cm）">
+        <FormField label="尺寸">
           <DimensionGroup
             value={sizeText}
             testIdPrefix="add-size"

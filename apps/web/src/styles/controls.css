@@ -284,6 +284,7 @@
 }
 
 .section-header__title {
+  min-width: 0;
   font: var(--type-section-title);
   letter-spacing: var(--tracking-role-section-title);
 }
@@ -293,9 +294,11 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex: none;
+  white-space: nowrap;
   color: var(--accent);
-  font: var(--type-field-label);
-  letter-spacing: var(--tracking-role-field-label);
+  font: var(--type-button);
+  letter-spacing: var(--tracking-role-button);
 }
 
 
@@ -332,11 +335,6 @@
   border-radius: 50%;
   flex: none;
   color: var(--label);
-}
-
-/* 胶囊档：宽度由内容撑开时把圆拉成胶囊（搜索行的扫码入口在宽屏补短标签）。 */
-.icon-circle--pill {
-  border-radius: var(--r-pill);
 }
 
 .icon-circle--plain {

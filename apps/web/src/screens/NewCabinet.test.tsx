@@ -1,4 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -14,6 +20,12 @@ import { PlatformProvider } from "../platform/PlatformContext";
 import { NewCabinetScreen } from "./NewCabinet";
 import { describeCabinetWriteError } from "../features/cabinet/definition";
 import { AppError } from "../data/http/app-error";
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
 
 const rooms = RoomListResponse.parse({
   items: [
@@ -62,6 +74,30 @@ function renderNewCabinet(path = "/new-cabinet") {
   };
 }
 
+/** 以测试查询缓存 + 内存 DataSource 挂载真实页面（用于交互断言）。 */
+function mountNewCabinet(path = "/new-cabinet") {
+  const queryClient = createAppQueryClient();
+  queryClient.setQueryData(QK.rooms, rooms);
+  const dataSource = createMemoryDataSource({
+    rooms: {
+      list: async () => ({ data: rooms, etag: null, notModified: false as const }),
+    },
+  });
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <QueryClientProvider client={queryClient}>
+        <DataSourceProvider dataSource={dataSource}>
+          <PlatformProvider kind="iphone">
+            <SessionProvider>
+              <NewCabinetScreen />
+            </SessionProvider>
+          </PlatformProvider>
+        </DataSourceProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
 describe("新建柜子页", () => {
   it("加载态不渲染半可用表单", () => {
     const { html } = renderNewCabinet();
@@ -93,6 +129,12 @@ describe("新建柜子页", () => {
     expect(html).toContain("个格位");
     expect(html).toContain("new-cabinet-save");
     expect(html).toContain("创建并打开 3D");
+    expect(html).toContain('data-testid="new-cabinet-width"');
+    expect(html).toContain('data-testid="new-cabinet-width-input"');
+    expect(html).toContain('data-testid="new-cabinet-width-input-increment"');
+    expect(html).toContain("范围 30–300 cm");
+    expect(html).toContain("new-cabinet-width-hint");
+    expect(html).not.toContain("new-cabinet-cancel");
     // 组间 24 由页面分组栈承担（FieldGroup 自身不写页面 margin）：结构契约固定为 5 组一层栈。
     expect(html).toContain('class="new-cabinet-groups"');
     expect((html.match(/data-field-group=/gu) ?? []).length).toBe(5);
@@ -179,6 +221,100 @@ describe("新建柜子页", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("新建柜子页尺寸输入与保存操作", () => {
+  it("尺寸步进器与滑杆同步，越界输入即时钳制到共享范围", () => {
+    mountNewCabinet();
+    const widthStepper = screen.getByTestId("new-cabinet-width-input");
+    const widthInput = within(widthStepper).getByRole("spinbutton") as HTMLInputElement;
+    const widthSlider = screen.getByTestId("new-cabinet-width") as HTMLInputElement;
+    expect(widthInput.value).toBe("180");
+    expect(widthSlider.value).toBe("180");
+
+    fireEvent.change(widthInput, { target: { value: "999" } });
+    expect(
+      (within(screen.getByTestId("new-cabinet-width-input")).getByRole(
+        "spinbutton",
+      ) as HTMLInputElement).value,
+    ).toBe("300");
+    expect(
+      (within(screen.getByTestId("new-cabinet-width-input")).getByRole(
+        "spinbutton",
+      ) as HTMLInputElement).getAttribute("aria-valuetext"),
+    ).toBe("300 cm");
+    expect((screen.getByTestId("new-cabinet-width") as HTMLInputElement).value).toBe("300");
+
+    fireEvent.change(
+      within(screen.getByTestId("new-cabinet-width-input")).getByRole("spinbutton"),
+      { target: { value: "1" } },
+    );
+    expect(
+      (within(screen.getByTestId("new-cabinet-width-input")).getByRole(
+        "spinbutton",
+      ) as HTMLInputElement).value,
+    ).toBe("30");
+    expect((screen.getByTestId("new-cabinet-width") as HTMLInputElement).value).toBe("30");
+  });
+
+  it("滑杆修改同步回步进器，底部取消按钮不再存在", () => {
+    mountNewCabinet();
+    expect(screen.queryByTestId("new-cabinet-cancel")).toBeNull();
+    fireEvent.change(screen.getByTestId("new-cabinet-width"), {
+      target: { value: "120" },
+    });
+    const widthInput = within(screen.getByTestId("new-cabinet-width-input")).getByRole(
+      "spinbutton",
+    ) as HTMLInputElement;
+    expect(widthInput.value).toBe("120");
+    const save = screen.getByTestId("new-cabinet-save") as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    expect(save.textContent).toContain("创建并打开 3D");
+  });
+
+  it("尺寸单位位于步进器框内，标签不带单位且无外置 cm", () => {
+    mountNewCabinet();
+    const dimensions = [
+      ["width", "宽"],
+      ["height", "高"],
+      ["depth", "深"],
+    ] as const;
+    for (const [key, label] of dimensions) {
+      const root = screen.getByTestId(`new-cabinet-${key}-input`);
+      const suffix = root.querySelector(".field-affix__suffix");
+      expect(suffix?.textContent).toBe("cm");
+      expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+      expect(root.querySelectorAll(".field-affix__suffix")).toHaveLength(1);
+      // 单位不再作为步进器的兄弟节点外置在包装层里。
+      const wrapper = root.parentElement;
+      expect(wrapper?.children).toHaveLength(1);
+      expect(wrapper?.firstElementChild).toBe(root);
+      expect(wrapper?.textContent).toBe("cm");
+      const row = root.closest(".settings-row");
+      const rowLabel = row?.querySelector(".settings-row__label");
+      expect(rowLabel?.textContent).toBe(label);
+      expect(rowLabel?.textContent).not.toContain("cm");
+    }
+  });
+});
+
+describe("尺寸单位与窄屏布局静态契约", () => {
+  const css = readFileSync(
+    resolve(import.meta.dirname, "../components/surfaces/cabinet/NewCabinet.module.css"),
+    "utf8",
+  );
+
+  it("不再存在框外单位样式，320/390 视口由滑杆吸收宽度", () => {
+    expect(css).not.toMatch(/\.dimensionUnit\b/u);
+    const stepperRule = css.match(/\.dimensionStepper\s*\{[^}]*\}/u)?.[0] ?? "";
+    expect(stepperRule).toContain("width: 148px");
+    expect(stepperRule).toContain("flex: none");
+    const width = Number(stepperRule.match(/width:\s*(\d+)px/u)?.[1]);
+    // 两枚 44pt 触达区之外，中列仍容纳 3 位数字与框内 cm，不因窄屏压缩单位或命中区。
+    expect(width - 2 * 44).toBeGreaterThanOrEqual(48);
+    expect(css).toMatch(/\.dimensionControl\s*\{[^}]*display:\s*flex[^}]*min-width:\s*0/u);
+    expect(css).toMatch(/:global\(\.slider\)\s*\{\s*flex:\s*1;/u);
   });
 });
 

@@ -133,6 +133,10 @@ describe("/add 批次提交链路", () => {
     renderAdd({ entry: "/add?stage=form", create });
 
     fireEvent.change(screen.getByTestId("add-name"), { target: { value: "咖啡豆" } });
+    const quantityInput = screen.getByTestId("add-lot-quantity-0");
+    const quantityShell = quantityInput.closest(".field-affix");
+    expect(quantityShell?.querySelector(".field-affix__suffix")?.textContent).toBe("件");
+    expect(quantityInput.getAttribute("aria-describedby")).toBe("add-lot-quantity-0-unit");
     fireEvent.change(screen.getByTestId("add-lot-batch-no-0"), {
       target: { value: "2026-11-A" },
     });
@@ -225,6 +229,7 @@ describe("/add 批次提交链路", () => {
     await screen.findByTestId("add-lots-readonly");
 
     expect(screen.getByTestId("add-lots-readonly-row-0").textContent).toContain("2026-11-A");
+    expect(screen.getByTestId("add-lots-readonly").textContent).toContain("合计 2 件");
     expect(screen.getByTestId("add-lots-readonly-hint").textContent).toContain(
       "批次在详情页库存卡调整",
     );

@@ -116,6 +116,9 @@ describe("首页通知入口", () => {
     expect(html).not.toContain('data-testid="home-alerts"');
     expect(html).toContain('data-testid="notification-bell-trigger"');
     expect(html).toContain("通知，2 条未读");
+    // 未读只在页头铃铛与通知面板展示，首页内容流动作不带计数。
+    expect(html).not.toContain("提醒中心 · 2");
+    expect(html).toContain("提醒中心");
     // 待归位仍是内容流里的任务入口，只出现一次。
     expect(html).toContain("home-inbox");
     expect(html).toContain("待归位");
@@ -123,11 +126,35 @@ describe("首页通知入口", () => {
 });
 
 describe("首页找物入口", () => {
-  it("搜索行常驻「扫标签找位置」主入口（1 次点击进入扫码页）", () => {
+  it("搜索行常驻「扫标签找位置」主入口：共享 Button 胶囊包含图标与可见文字", () => {
     const html = renderHome(contentSummary());
-    expect(html).toContain('data-testid="home-scan-code"');
-    expect(html).toContain('aria-label="扫标签找位置"');
     expect(html).toContain("home-search");
+    expect(html).not.toContain("home-search__scan");
+    expect(html).toMatch(
+      /<span[^>]*class="[^"]*search-scan[^"]*"[^>]*>\s*<button[^>]*data-testid="home-scan-code"/u,
+    );
+    expect(html.match(/data-testid="home-scan-code"/gu) ?? []).toHaveLength(1);
+    const scanButton =
+      html.match(/<button[^>]*data-testid="home-scan-code"[^>]*>[\s\S]*?<\/button>/u)?.[0] ?? "";
+    expect(scanButton).not.toBe("");
+    expect(scanButton).toContain('aria-label="扫标签找位置"');
+    expect(scanButton).toContain('class="btn btn--ghost"');
+    // 可点元素只有共享 Button 一个：按钮内部不再嵌套第二个按钮。
+    expect(scanButton.match(/<button\b/gu) ?? []).toHaveLength(1);
+    const label =
+      scanButton.match(/<span[^>]*class="[^"]*search-scan__label[^"]*"[^>]*>扫标签<\/span>/u)?.[0] ??
+      "";
+    expect(label).not.toBe("");
+    expect(label).not.toContain("aria-hidden");
+  });
+});
+
+describe("首页提醒区块", () => {
+  it("无提醒时展示两行空态（库存充足 + 没有需要处理的提醒）", () => {
+    const html = renderHome(contentSummary());
+    expect(html).toContain('data-testid="home-reminder-empty"');
+    expect(html).toContain('<span class="stock-empty__title">库存充足</span>');
+    expect(html).toContain('<span class="stock-empty__caption">没有需要处理的提醒</span>');
   });
 });
 

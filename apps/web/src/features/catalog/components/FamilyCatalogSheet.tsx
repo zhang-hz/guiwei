@@ -8,6 +8,7 @@
  *
  * 边界：表单只编辑契约基础字段（名称/品牌/分类/条码/规格/包装/建议库存/建议位置）；
  * 系统目录与第三方缓存条目只读，本表单只创建家庭副本，不修改来源条目。
+ * 单位位置：建议库存的「件」只作为框内后缀，标签保留「仅提示」且不重复单位。
  */
 import { useEffect, useState } from "react";
 import type { CatalogProduct } from "@guiwei/shared";
@@ -298,14 +299,24 @@ export function FamilyCatalogSheetView({
       <div className={catalogStyles.row}>
         <label className={catalogStyles.field}>
           <span>建议库存（仅提示）</span>
-          <input
-            className="form-input"
-            inputMode="numeric"
-            value={draft.suggestedStock}
-            disabled={writeReason !== null || busy}
-            onChange={(event) => update({ suggestedStock: event.target.value })}
-            data-testid="family-catalog-suggested-stock"
-          />
+          <span
+            className="field-affix"
+            data-disabled={writeReason !== null || busy ? "1" : "0"}
+          >
+            <input
+              className="field-affix__input"
+              inputMode="numeric"
+              value={draft.suggestedStock}
+              disabled={writeReason !== null || busy}
+              aria-label="建议库存（仅提示）"
+              aria-describedby="family-catalog-suggested-stock-unit"
+              onChange={(event) => update({ suggestedStock: event.target.value })}
+              data-testid="family-catalog-suggested-stock"
+            />
+            <span className="field-affix__suffix" id="family-catalog-suggested-stock-unit">
+              件
+            </span>
+          </span>
         </label>
         <label className={catalogStyles.field}>
           <span>建议位置（仅提示）</span>

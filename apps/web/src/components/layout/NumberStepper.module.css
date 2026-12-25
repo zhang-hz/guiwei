@@ -1,7 +1,10 @@
 /* 层：components（已收层）｜owner：复合控件（NumberStepper）｜层与所有权矩阵见 styles/layers.css。
  *
  * 组件私有视觉：− / 值 / + 三段受控数值控件；按钮与输入框命中区都是 44pt，
- * 数字与表单输入共用 `--t-control`。整组一个焦点态，输入框本身不画焦点环。
+ * 数字与表单输入共用 `--t-control`。整组一个焦点态，输入框本身不画焦点环；
+ * 带单位时输入与后缀共用中间列，不把单位挤到三列之外。
+ * 默认 stepper 的数值在中间输入区居中；`field` 让输入占满整框，数值相对整个字段框
+ * 居中，单位后缀绝对定位在框内右侧，不参与宽度分配。
  */
 
 
@@ -63,6 +66,20 @@
   box-shadow: none;
 }
 
+/* 带单位时输入与后缀共用中间列：保持三列网格，不把单位挤成第四列。 */
+.value {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  height: var(--control-h);
+}
+
+.value .input {
+  flex: 1;
+  width: auto;
+}
+
 .root:focus-within {
   box-shadow:
     inset 0 0 0 1px var(--accent),
@@ -81,4 +98,58 @@
 .root[data-invalid="1"] {
   box-shadow: inset 0 0 0 1px var(--danger);
 }
+
+/*
+ * 直接输入外观：隐藏 −/+，只保留数字框；外壳延续表单字段的高度、描边与焦点环。
+ * `field` 用于表单字段（44pt）；输入占满整框，数值以整框中心居中，单位后缀绝对定位
+ * 在框内右侧、不参与布局宽度且不拦截点击。
+ */
+.root[data-appearance="field"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  transition: box-shadow var(--dur-fast) ease;
+}
+
+.root[data-appearance="field"] {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-3);
+  border-radius: var(--control-radius);
+}
+
+.root[data-appearance="field"]:hover:not(:focus-within):not([data-disabled="1"]) {
+  box-shadow: inset 0 0 0 1px var(--field-border-hover);
+}
+
+.root[data-appearance="field"]:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-soft);
+}
+
+.root[data-appearance="field"] .input {
+  flex: 1;
+  width: 100%;
+  height: var(--control-h);
+  padding: 0;
+  text-align: center;
+  font: var(--type-control-text);
+  letter-spacing: var(--tracking-role-control-text);
+}
+
+/* 单位脱离输入流，避免其宽度把数值中心拉偏；仍在框内右侧且不拦截点击。 */
+.root[data-appearance="field"] :global(.field-affix__suffix) {
+  position: absolute;
+  top: 50%;
+  right: var(--sp-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 }

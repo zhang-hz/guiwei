@@ -3,16 +3,19 @@ import {
   CabinetDTO,
   CabinetResponse,
   type CabinetWriteRequest,
+  validateStructure,
 } from "@guiwei/shared";
 
 import { AppError } from "../../data/http/app-error";
 import { createMemoryDataSource } from "../../data/datasource/memory-datasource";
 import {
   applyCabinetTemplate,
+  cabinetDimensionErrors,
   cabinetDefinitionFromDto,
   cabinetDefinitionStats,
   cabinetDetailPath,
   cabinetPatchRequest,
+  cabinetStructureCandidate,
   cabinetStructureFromDefinition,
   cabinetTemplatePreset,
   cabinetWriteRequest,
@@ -58,6 +61,61 @@ describe("柜子定义（共享结构）", () => {
     const errors = validateCabinetDefinition(state);
     expect(errors).toContain("请填写柜子名称");
     expect(errors).toContain("请选择柜子所在的房间");
+  });
+
+  it("原始尺寸越界或超过 1 位小数时由定义校验直接报错，不被候选结构静默钳制", () => {
+    const base = createCabinetDefinition("room-1");
+    expect(cabinetDimensionErrors({ ...base, width: 400 })).toEqual({
+      width: "宽度需在 30–300 cm 之间",
+    });
+    expect(validateCabinetDefinition({ ...base, width: 400 }).join(" ")).toContain(
+      "宽度需在 30–300 cm 之间",
+    );
+    expect(validateCabinetDefinition({ ...base, height: 20 }).join(" ")).toContain(
+      "高度需在 30–300 cm 之间",
+    );
+    expect(validateCabinetDefinition({ ...base, depth: 5 }).join(" ")).toContain(
+      "深度需在 15–100 cm 之间",
+    );
+    expect(validateCabinetDefinition({ ...base, width: 180.55 }).join(" ")).toContain(
+      "宽度最多保留 1 位小数",
+    );
+    expect(cabinetDimensionErrors({ width: 30, height: 300, depth: 15 })).toEqual({});
+    expect(cabinetDimensionErrors({ width: 300, height: 30, depth: 100 })).toEqual({});
+  });
+
+  it("超过分区/每分区层数上限不被静默截断，保留超限元素交由共享校验报错", () => {
+    const base = createCabinetDefinition("room-1");
+    const thirteenRows = Array.from({ length: 13 }, (_, index) => ({
+      id: `r${index}`,
+      kind: "shelf" as const,
+      slots: 1,
+      heightRatio: 1 / 13,
+    }));
+    const rowState = {
+      ...base,
+      sections: [{ id: "s1", widthRatio: 1, rows: thirteenRows }],
+    };
+    const rowCandidate = cabinetStructureCandidate(rowState) as {
+      sections: { rows: unknown[] }[];
+    };
+    expect(rowCandidate.sections[0]!.rows).toHaveLength(13);
+    expect(validateStructure(rowCandidate).ok).toBe(false);
+    expect(cabinetStructureFromDefinition(rowState)).toBeNull();
+
+    const fiveSections = {
+      ...base,
+      sections: Array.from({ length: 5 }, (_, index) => ({
+        id: `s${index}`,
+        widthRatio: 0.2,
+        rows: base.sections[0]!.rows.map((row) => ({ ...row })),
+      })),
+    };
+    const sectionCandidate = cabinetStructureCandidate(fiveSections) as {
+      sections: unknown[];
+    };
+    expect(sectionCandidate.sections).toHaveLength(5);
+    expect(validateStructure(sectionCandidate).ok).toBe(false);
   });
 
   it("结构超过总行数上限时不可保存（共享 validateStructure 报错）", () => {

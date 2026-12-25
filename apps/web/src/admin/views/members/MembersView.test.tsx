@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * 管理台成员视图组件测试：人员表（账号列/状态/最近登录）、搜索、添加用户/改用户名/改密码三个
- * 轻量对话框、错误内联与 owner-only 可见性。
+ * 轻量对话框、邀请对话框的字段单位与范围、错误内联与 owner-only 可见性。
  *
  * 数据层用内存 DataSource 覆盖 `admin.*` 与 `family.*`，断言页面只消费 DataSource 契约；
  * 不触网、不启动浏览器。
@@ -536,5 +536,42 @@ describe("邀请记录生命周期", () => {
     // 终态行提供「重新创建」而不是再次撤销。
     expect(screen.queryByTestId("admin-invitation-revoke-invite-revoked")).toBeNull();
     expect(screen.getByTestId("admin-invitation-recreate-invite-revoked")).toBeTruthy();
+  });
+});
+
+describe("邀请对话框字段单位", () => {
+  it("有效期/使用次数的单位在框内，范围留在提示，label 不带单位", async () => {
+    renderView();
+    await screen.findByTestId("admin-member-invite");
+    fireEvent.click(screen.getByTestId("admin-member-invite"));
+    expect(await screen.findByTestId("admin-invite-dialog")).toBeTruthy();
+
+    const days = screen.getByRole("spinbutton", { name: "有效期" }) as HTMLInputElement;
+    expect(days.getAttribute("type")).toBe("number");
+    expect(days.getAttribute("min")).toBe("1");
+    expect(days.getAttribute("max")).toBe("30");
+    expect(days.getAttribute("aria-describedby")).toBe(
+      "admin-invite-days-hint admin-invite-days-unit",
+    );
+    expect(document.querySelector('label[for="admin-invite-days"]')?.textContent).toBe("有效期");
+    expect(days.closest(".field-affix")?.querySelector(".field-affix__suffix")?.textContent).toBe(
+      "天",
+    );
+    expect(document.getElementById("admin-invite-days-hint")?.textContent).toBe("1–30 天");
+
+    const uses = screen.getByRole("spinbutton", { name: "使用次数" }) as HTMLInputElement;
+    expect(uses.getAttribute("type")).toBe("number");
+    expect(uses.getAttribute("min")).toBe("1");
+    expect(uses.getAttribute("max")).toBe("20");
+    expect(uses.getAttribute("aria-describedby")).toBe(
+      "admin-invite-uses-hint admin-invite-uses-unit",
+    );
+    expect(document.querySelector('label[for="admin-invite-uses"]')?.textContent).toBe(
+      "使用次数",
+    );
+    expect(uses.closest(".field-affix")?.querySelector(".field-affix__suffix")?.textContent).toBe(
+      "次",
+    );
+    expect(document.getElementById("admin-invite-uses-hint")?.textContent).toBe("1–20 次");
   });
 });

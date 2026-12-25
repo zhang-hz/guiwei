@@ -162,13 +162,13 @@ node tests/e2e/run.mjs --server preview --check smoke,routes,p4d-pages,bundle --
 | `smoke`（默认，轻量） | dev：产品壳层 `.app[data-device]`、`main.app-main`、PRIMARY_NAV 4 项、首页内容、客户端路由、无脚本错误、截图；preview（无后端）：`/`→`/onboarding?next=…`、standalone、认证页入口、无导航假入口、API 探测 404 来源校验 | —（新增基座冒烟） |
 | `routes`（轻量） | dev：19 共享屏幕（18 需登录 + 登录页）+ 1 公开邀请 + 管理台 `/admin`（设备壳外、14 导航项、深链）+ 未知路径 404 + `/m /pad /pc` 入口重定向/设备档 + `/manage → /admin` 兼容跳转；preview：受保护路由全部被会话引导、公开邀请页可达、入口重定向保留 | —（新增路由覆盖） |
 | `p4d-pages`（轻量） | P4d-2 页面：63a 物品详情（内容/低库存/历史/viewer 只读/409/软删恢复/未知 id 空态）；63b `/add`（入口四动作/手动兜底/上传失败重试/AI 草稿成功页四动作/AI 降级 notice）；63c 柜体场景（3D/draw call/格位/容器/容量只展示/待归位）；preview 验证守卫重定向 + standalone | —（P4d-2） |
-| `p0-fixes`（轻量） | P0 修复后 E2E：新建柜子真实创建→UUID 路由+scene ready；`/import` 模型生成工作室；首页模型生成入口 owner/viewer；库存面板/viewer 禁用；`/find` AI/关键词降级；扫码相机降级；preview `sw.js` 注册（管理台导入/权限由 `admin-console` 覆盖） | —（P0 fix） |
+| `p0-fixes`（轻量） | P0 修复后 E2E：新建柜子真实创建→UUID 路由+scene ready；`/import` 模型生成工作室；首页模型生成入口 owner/viewer；库存面板（信息展示页仅取用/补货，无盘点/阈值入口）/viewer 禁用；`/find` AI/关键词降级；扫码相机降级；preview `sw.js` 注册（管理台导入/权限由 `admin-console` 覆盖） | —（P0 fix） |
 | `family-pages`（轻量） | `/family` 四块（家庭卡/统计/成员卡/设置入口卡）、邀请入口唯一、成员 Sheet 角色即时保存、邀请一次性链接与撤销、`/family/settings` 五选项卡 `?tab=` 深链/独立保存条/未保存圆点/离开确认、只读角色每栏原因 | —（家庭页） |
 | `account-security`（轻量） | `/account` 账号安全唯一位置：改密成功/401、Passkey 撤销与最后因子恢复码、登出其他设备保留当前、恢复码轮换 10 组、账号就绪提示；`/family/settings?tab=security` 我的账号入口/转移所有权/退出家庭 owner 阻断；家庭页不承载账号安全 | —（页面拆分） |
 | `admin-console`（轻量） | 管理台独立入口 `/admin`：壳层/14 视图/标题面包屑/深链、⌘K 命令面板、G 序列与 J/K/Space/Enter/Esc、搜索→结果、筛选/排序、Inspector、批量逐行结果、编辑对话框保存反馈、导入 CSV 预检→预览→应用、导出任务、任务取消、成员用户管理（添加/改名/改密）与邀请折叠、模型工作室三页签、密度切换、<1024 桌面提示、viewer 权限拒绝 | —（管理台独立入口） |
 | `admin-ops-center`（轻量） | 运维中心值班台 M0–M6：运行结论、数据恢复/站点与发布、主机与计划、最近活动、默认折叠 CLI 交接、数据脚注；备份低风险操作确认→结果条→成功/失败重放；`?ops=warn|stale|local|empty` 降级态；详情 Inspector 深链；首屏无原始表格/无导出 | —（运维中心） |
 | `real-api`（轻量，opt-in） | 真实 API 浏览器 smoke：HTTP 登录/会话 → 首页真实聚合 → 空间/房间/封面；需 `GUIWEI_E2E_REAL_API=1` + 登录夹具 env，未配置显式 SKIP | —（真实 API 联调） |
-| `flows`（独立入口，真实链路） | 分步旅程（点击/输入/截图/断言）：登录首页、房间/柜子、手动与拍照/条码添加入口、库存取用/盘点、找物、待归位、回收站恢复/彻底删除、通知已读、家庭邀请、管理台页签、登出；单浏览器串行；截图与报告见 `docs/progress/e2e-real-flows-report.md` | —（`tests/e2e/flows/**`） |
+| `flows`（独立入口，真实链路） | 分步旅程（点击/输入/截图/断言）：登录首页、房间/柜子、手动与拍照/条码添加入口、库存取用与真实流水、找物、待归位、回收站恢复/彻底删除、通知已读、家庭邀请、管理台页签、登出；单浏览器串行；截图与报告见 `docs/progress/e2e-real-flows-report.md` | —（`tests/e2e/flows/**`） |
 | `p4d3-find-scan`（轻量） | P4d-3 批次 B：`/find`（搜索/结果/深链/空态）、`/scan`（条码命中/未命中/不可用/手动输码）、`/add?barcode=` 目录预填；preview 守卫重定向 | —（P4d-3 B） |
 | `notify-pages`（轻量） | P4d-3 批次 A：提醒中心（筛选/已读/全部已读/提醒开关）、待归位（移动 Sheet）、回收站（保留说明/恢复/彻底删除确认）；preview 守卫重定向 + standalone | —（P4d-3 A） |
 | `visual` | iPhone 首页、iPad 竖屏无横向溢出、管理台 `/admin` 总览/物品/导入导出截图 | `apps/web/scripts/visual-check.mjs` |

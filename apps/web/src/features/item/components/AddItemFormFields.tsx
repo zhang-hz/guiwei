@@ -122,7 +122,7 @@ export interface ItemQuantityBatchFieldsProps {
   online?: boolean;
   /** 编辑模式的已有批次（只读展示，不随 PATCH 提交）。 */
   editLots?: readonly LotDTO[];
-  /** 批次数量单位（编辑模式展示；新建固定以「件」提交）。 */
+  /** 批次数量单位（新建逐批数量框内后缀与编辑只读合计展示）。 */
   unit?: string;
 }
 
@@ -170,6 +170,7 @@ export function ItemQuantityBatchFields({
             <AddItemLots
               lots={draft.lots}
               quantity={draft.quantity}
+              unit={unit}
               fieldErrors={fieldErrors}
               trackInventory={draft.trackInventory}
               disabled={!online}

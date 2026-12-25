@@ -9,12 +9,21 @@
  * - 有批次时盘点必须按批次录入，服务端要求 `lotCounts` 合计等于 `remaining`；
  * - viewer 与离线时按钮禁用并解释；409 文案区分「库存不足」与「版本冲突」；
  * - 专用库存/批次查询失败时回退物品详情里的服务端快照（DEV 预览与网络抖动不白屏）。
+ * - 取用/补货/盘点/阈值输入框使用 `.field-affix` 把单位后缀放在框内，单位通过
+ *   `aria-describedby` 关联到控件；标签只描述字段，不重复单位；
+ * - 信息展示页面不出现设置/管理入口：卡片只保留取用/补货两个常规动作，走共享 `Button`（sm）；
+ *   盘点/阈值 Sheet 与 mutation 保留但不在展示页提供入口；低库存卡只展示「该补货了」可行动
+ *   徽标，不重复通用存量档位；四个 Sheet 表单字段由共享 `FormField`（标签在上、控件满宽）
+ *   包裹，纵向节奏由共享 `Stack` 承担。
  */
 import { useMemo, useState } from "react";
 import type { ItemDTO, LotDTO } from "@guiwei/shared";
 
 import { Icon } from "../../../lib/icons";
 import { Sheet } from "../../../components/layout/Sheet";
+import { FormField } from "../../../components/layout/FormField";
+import { Stack } from "../../../components/layout/Stack";
+import { Button } from "../../../components/ui";
 import { useInventoryQuery, useFefoSuggestionQuery, useLotsQuery } from "../queries";
 import { StockLogList } from "./StockLogList";
 import { LotManageSheet } from "./LotManageSheet";
@@ -35,8 +44,6 @@ import {
   lotStatusLabel,
   lotTitle,
   remainingError,
-  stockLevel,
-  stockLevelLabel,
   stockPercent,
   stockSuccessText,
   thresholdDraftError,
@@ -290,12 +297,11 @@ export function InventoryPanel({ item, canWrite, online }: InventoryPanelProps) 
 
   return (
     <section className="inv-panel" data-testid="inventory-panel" data-low={inventory.low ? "1" : "0"}>
-      <div className={`${styles.cardRoot} inventory-card is-low`} data-testid="inventory-overview">
+      <div className={`${styles.cardRoot} inventory-card${inventory.low ? " is-low" : ""}`} data-testid="inventory-overview">
         <div className="inventory-card__head">
           <span className={`${styles.cardLabel} inventory-card__label`}>
             库存
             {inventory.low && <span className={`${styles.cardWarn} inventory-card__warn`}>该补货了</span>}
-            <span className={`${styles.level} inv-level is-${stockLevel(inventory)}`}>{stockLevelLabel(inventory)}</span>
           </span>
           <span className={styles.cardValue}>
             {inventory.remaining}
@@ -311,49 +317,31 @@ export function InventoryPanel({ item, canWrite, online }: InventoryPanelProps) 
           低于 {inventory.effectiveThreshold} {unit} 时提醒 · {thresholdSourceText(inventory)}
         </div>
         <div className="inventory-card__actions">
-          <button
-            className={`inventory-btn ${styles.btnTake}`}
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
+            icon="minus"
             disabled={!canOperate}
             onClick={() => openSheet("take")}
-            data-testid="inventory-action-take"
+            testId="inventory-action-take"
           >
-            <Icon name="minus" size={13} strokeWidth={2.4} />
             取用
-          </button>
-          <button
-            className={`inventory-btn ${styles.btnIn}`}
-            type="button"
+          </Button>
+          <Button
+            variant="tint"
+            size="sm"
+            icon="plus"
             disabled={!canOperate}
             onClick={() => openSheet("restock")}
-            data-testid="inventory-action-restock"
+            testId="inventory-action-restock"
           >
-            <Icon name="plus" size={13} strokeWidth={2.4} />
             补货
-          </button>
-          <button
-            className="inventory-btn"
-            type="button"
-            disabled={!canOperate}
-            onClick={() => openSheet("adjust")}
-            data-testid="inventory-action-adjust"
-          >
-            盘点
-          </button>
-          <button
-            className="inventory-btn"
-            type="button"
-            disabled={!canOperate}
-            onClick={() => openSheet("threshold")}
-            data-testid="inventory-action-threshold"
-          >
-            阈值
-          </button>
+          </Button>
         </div>
         {!online && (
           <p className={`${styles.notice} inv-notice`} data-testid="inventory-offline-notice">
             <Icon name="globe" size={13} strokeWidth={2} />
-            当前离线：显示的数量可能不是最新，取用/补货/盘点/阈值需要联网。
+            当前离线：显示的数量可能不是最新，取用/补货需要联网。
           </p>
         )}
         {!canWrite && (
@@ -398,171 +386,207 @@ export function InventoryPanel({ item, canWrite, online }: InventoryPanelProps) 
       <StockLogList itemId={item.id} unit={unit} />
 
       <Sheet open={sheet === "take"} onClose={() => setSheet(null)} title="取用库存" subtitle={`剩余 ${inventory.remaining} ${unit}`}>
-        <label className="form-row">
-          <span className="form-label">取用数量</span>
-          <input
-            className="form-input"
-            type="number"
-            min={1}
-            max={inventory.remaining}
-            value={takeAmount}
-            onChange={(event) => setTakeAmount(event.target.value)}
-            data-testid="inventory-take-amount"
-          />
-        </label>
-        <label className="form-row">
-          <span className="form-label">备注（可选）</span>
-          <input
-            className="form-input"
-            value={takeNote}
-            maxLength={500}
-            onChange={(event) => setTakeNote(event.target.value)}
-          />
-        </label>
-        {lots.length > 0 && (
-          <div className={`${styles.fefoRoot} inv-fefo`} data-testid="inventory-fefo">
-            <div className={styles.fefoTitle}>FEFO 建议（先到期先出）</div>
-            {fefo.isPending && <p className={`${styles.fefoHint} inv-fefo__hint`}>正在计算批次分配…</p>}
-            {fefo.isError && (
-              <p className={`${styles.fefoHint} inv-fefo__hint`}>建议暂不可用；提交后仍会按先到期先出分配。</p>
-            )}
-            {fefo.data && fefoLines(fefo.data, unit).length === 0 && (
-              <p className={`${styles.fefoHint} inv-fefo__hint`}>现有批次不足以覆盖本次取用，无法提交。</p>
-            )}
-            {fefo.data && fefoLines(fefo.data, unit).length > 0 && (
-              <ul className={`${styles.fefoList} inv-fefo__list`}>
-                {fefoLines(fefo.data, unit).map((line) => (
-                  <li key={line.lotId}>
-                    <strong>{line.title}</strong>
-                    <span>{line.text}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-        <button
-          className="btn btn--primary btn--block"
-          type="button"
-          disabled={!canOperate || takeStock.isPending}
-          onClick={submitTake}
-          data-testid="inventory-take-submit"
-        >
-          {takeStock.isPending ? "提交中…" : "确认取用"}
-        </button>
+        <Stack gap="group">
+          <FormField label="取用数量" htmlFor="inventory-take-amount">
+            <span className="field-affix">
+              <input
+                id="inventory-take-amount"
+                className="field-affix__input"
+                type="number"
+                min={1}
+                max={inventory.remaining}
+                value={takeAmount}
+                onChange={(event) => setTakeAmount(event.target.value)}
+                aria-describedby="inventory-take-amount-unit"
+                data-testid="inventory-take-amount"
+              />
+              <span className="field-affix__suffix" id="inventory-take-amount-unit">
+                {unit}
+              </span>
+            </span>
+          </FormField>
+          <FormField label="备注（可选）" htmlFor="inventory-take-note">
+            <input
+              id="inventory-take-note"
+              className="form-input"
+              value={takeNote}
+              maxLength={500}
+              onChange={(event) => setTakeNote(event.target.value)}
+            />
+          </FormField>
+          {lots.length > 0 && (
+            <div className={`${styles.fefoRoot} inv-fefo`} data-testid="inventory-fefo">
+              <div className={styles.fefoTitle}>FEFO 建议（先到期先出）</div>
+              {fefo.isPending && <p className={`${styles.fefoHint} inv-fefo__hint`}>正在计算批次分配…</p>}
+              {fefo.isError && (
+                <p className={`${styles.fefoHint} inv-fefo__hint`}>建议暂不可用；提交后仍会按先到期先出分配。</p>
+              )}
+              {fefo.data && fefoLines(fefo.data, unit).length === 0 && (
+                <p className={`${styles.fefoHint} inv-fefo__hint`}>现有批次不足以覆盖本次取用，无法提交。</p>
+              )}
+              {fefo.data && fefoLines(fefo.data, unit).length > 0 && (
+                <ul className={`${styles.fefoList} inv-fefo__list`}>
+                  {fefoLines(fefo.data, unit).map((line) => (
+                    <li key={line.lotId}>
+                      <strong>{line.title}</strong>
+                      <span>{line.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          <button
+            className="btn btn--primary btn--block"
+            type="button"
+            disabled={!canOperate || takeStock.isPending}
+            onClick={submitTake}
+            data-testid="inventory-take-submit"
+          >
+            {takeStock.isPending ? "提交中…" : "确认取用"}
+          </button>
+        </Stack>
       </Sheet>
 
       <Sheet open={sheet === "restock"} onClose={() => setSheet(null)} title="补货" subtitle={`现有 ${inventory.remaining} ${unit}`}>
-        <label className="form-row">
-          <span className="form-label">补货数量</span>
-          <input
-            className="form-input"
-            type="number"
-            min={1}
-            value={restockAmount}
-            onChange={(event) => setRestockAmount(event.target.value)}
-            data-testid="inventory-restock-amount"
-          />
-        </label>
-        <label className="form-row">
-          <span className="form-label">批次号（可选）</span>
-          <input
-            className="form-input"
-            value={restockBatchNo}
-            maxLength={80}
-            onChange={(event) => setRestockBatchNo(event.target.value)}
-            placeholder="例如 2026-11-A"
-          />
-        </label>
-        <label className="form-row">
-          <span className="form-label">到期日（可选）</span>
-          <input
-            className="form-input"
-            type="date"
-            value={restockExpiresAt}
-            onChange={(event) => setRestockExpiresAt(event.target.value)}
-          />
-        </label>
-        <label className="form-row">
-          <span className="form-label">备注（可选）</span>
-          <input
-            className="form-input"
-            value={restockNote}
-            maxLength={500}
-            onChange={(event) => setRestockNote(event.target.value)}
-          />
-        </label>
-        <button
-          className="btn btn--primary btn--block"
-          type="button"
-          disabled={!canOperate || restockStock.isPending}
-          onClick={submitRestock}
-          data-testid="inventory-restock-submit"
-        >
-          {restockStock.isPending ? "提交中…" : "确认补货"}
-        </button>
+        <Stack gap="group">
+          <FormField label="补货数量" htmlFor="inventory-restock-amount">
+            <span className="field-affix">
+              <input
+                id="inventory-restock-amount"
+                className="field-affix__input"
+                type="number"
+                min={1}
+                value={restockAmount}
+                onChange={(event) => setRestockAmount(event.target.value)}
+                aria-describedby="inventory-restock-amount-unit"
+                data-testid="inventory-restock-amount"
+              />
+              <span className="field-affix__suffix" id="inventory-restock-amount-unit">
+                {unit}
+              </span>
+            </span>
+          </FormField>
+          <FormField label="批次号（可选）" htmlFor="inventory-restock-batch-no">
+            <input
+              id="inventory-restock-batch-no"
+              className="form-input"
+              value={restockBatchNo}
+              maxLength={80}
+              onChange={(event) => setRestockBatchNo(event.target.value)}
+              placeholder="例如 2026-11-A"
+            />
+          </FormField>
+          <FormField label="到期日（可选）" htmlFor="inventory-restock-expires-at">
+            <input
+              id="inventory-restock-expires-at"
+              className="form-input"
+              type="date"
+              value={restockExpiresAt}
+              onChange={(event) => setRestockExpiresAt(event.target.value)}
+            />
+          </FormField>
+          <FormField label="备注（可选）" htmlFor="inventory-restock-note">
+            <input
+              id="inventory-restock-note"
+              className="form-input"
+              value={restockNote}
+              maxLength={500}
+              onChange={(event) => setRestockNote(event.target.value)}
+            />
+          </FormField>
+          <button
+            className="btn btn--primary btn--block"
+            type="button"
+            disabled={!canOperate || restockStock.isPending}
+            onClick={submitRestock}
+            data-testid="inventory-restock-submit"
+          >
+            {restockStock.isPending ? "提交中…" : "确认补货"}
+          </button>
+        </Stack>
       </Sheet>
 
       <Sheet open={sheet === "adjust"} onClose={() => setSheet(null)} title="盘点" subtitle={`账面剩余 ${inventory.remaining} ${unit}`}>
-        {lots.length > 0 ? (
-          <div className="inv-adjust" data-testid="inventory-adjust-lots">
-            <p className={`${styles.adjustHint} inv-adjust__hint`}>有批次时必须逐批盘点；填 0 表示该批次用完并删除。</p>
-            {lots.map((lot) => (
-              <label className="form-row" key={lot.id}>
-                <span className="form-label">
-                  {lotTitle(lot)} · {lotExpiryText(lot)}
-                </span>
+        <Stack gap="group">
+          {lots.length > 0 ? (
+            // 保留批次盘点区域的既有测试锚点；字段与提示的纵向节奏由共享 Stack 承担。
+            <Stack gap="group" data-testid="inventory-adjust-lots">
+              <p className={`${styles.adjustHint} inv-adjust__hint`}>有批次时必须逐批盘点；填 0 表示该批次用完并删除。</p>
+              {lots.map((lot) => (
+                <FormField
+                  key={lot.id}
+                  label={`${lotTitle(lot)} · ${lotExpiryText(lot)}`}
+                  htmlFor={`inventory-adjust-lot-${lot.id}`}
+                >
+                  <span className="field-affix">
+                    <input
+                      id={`inventory-adjust-lot-${lot.id}`}
+                      className="field-affix__input"
+                      type="number"
+                      min={0}
+                      value={adjustDrafts[lot.id] ?? String(lot.quantity)}
+                      onChange={(event) =>
+                        setAdjustDrafts((current) => ({ ...current, [lot.id]: event.target.value }))
+                      }
+                      aria-describedby={`inventory-adjust-lot-${lot.id}-unit`}
+                      data-testid={`inventory-adjust-lot-${lot.id}`}
+                      data-lot-id={lot.id}
+                    />
+                    <span
+                      className="field-affix__suffix"
+                      id={`inventory-adjust-lot-${lot.id}-unit`}
+                    >
+                      {unit}
+                    </span>
+                  </span>
+                </FormField>
+              ))}
+              <p className={`${styles.adjustHint} inv-adjust__hint`}>
+                批次合计 {lotDraft.remaining} {unit}
+                {lotDraft.error ? ` · ${lotDraft.error}` : ""}
+              </p>
+            </Stack>
+          ) : (
+            <FormField label="盘点后剩余" htmlFor="inventory-adjust-remaining">
+              <span className="field-affix">
                 <input
-                  className="form-input"
+                  id="inventory-adjust-remaining"
+                  className="field-affix__input"
                   type="number"
                   min={0}
-                  value={adjustDrafts[lot.id] ?? String(lot.quantity)}
-                  onChange={(event) =>
-                    setAdjustDrafts((current) => ({ ...current, [lot.id]: event.target.value }))
-                  }
-                  data-testid={`inventory-adjust-lot-${lot.id}`}
-              data-lot-id={lot.id}
+                  value={adjustRemaining}
+                  onChange={(event) => setAdjustRemaining(event.target.value)}
+                  aria-describedby="inventory-adjust-remaining-unit"
+                  data-testid="inventory-adjust-remaining"
                 />
-              </label>
-            ))}
-            <p className={`${styles.adjustHint} inv-adjust__hint`}>
-              批次合计 {lotDraft.remaining} {unit}
-              {lotDraft.error ? ` · ${lotDraft.error}` : ""}
-            </p>
-          </div>
-        ) : (
-          <label className="form-row">
-            <span className="form-label">盘点后剩余</span>
+                <span className="field-affix__suffix" id="inventory-adjust-remaining-unit">
+                  {unit}
+                </span>
+              </span>
+            </FormField>
+          )}
+          <FormField label="盘点原因（必填）" htmlFor="inventory-adjust-note">
             <input
+              id="inventory-adjust-note"
               className="form-input"
-              type="number"
-              min={0}
-              value={adjustRemaining}
-              onChange={(event) => setAdjustRemaining(event.target.value)}
-              data-testid="inventory-adjust-remaining"
+              value={adjustNote}
+              maxLength={500}
+              onChange={(event) => setAdjustNote(event.target.value)}
+              placeholder="例如 月末盘点 / 包装破损"
+              data-testid="inventory-adjust-note"
             />
-          </label>
-        )}
-        <label className="form-row">
-          <span className="form-label">盘点原因（必填）</span>
-          <input
-            className="form-input"
-            value={adjustNote}
-            maxLength={500}
-            onChange={(event) => setAdjustNote(event.target.value)}
-            placeholder="例如 月末盘点 / 包装破损"
-            data-testid="inventory-adjust-note"
-          />
-        </label>
-        <button
-          className="btn btn--primary btn--block"
-          type="button"
-          disabled={!canOperate || adjustStock.isPending}
-          onClick={submitAdjust}
-          data-testid="inventory-adjust-submit"
-        >
-          {adjustStock.isPending ? "提交中…" : "确认盘点"}
-        </button>
+          </FormField>
+          <button
+            className="btn btn--primary btn--block"
+            type="button"
+            disabled={!canOperate || adjustStock.isPending}
+            onClick={submitAdjust}
+            data-testid="inventory-adjust-submit"
+          >
+            {adjustStock.isPending ? "提交中…" : "确认盘点"}
+          </button>
+        </Stack>
       </Sheet>
 
       <LotManageSheet
@@ -576,27 +600,35 @@ export function InventoryPanel({ item, canWrite, online }: InventoryPanelProps) 
       />
 
       <Sheet open={sheet === "threshold"} onClose={() => setSheet(null)} title="低库存阈值" subtitle={`当前生效 ${inventory.effectiveThreshold} ${unit}`}>
-        <label className="form-row">
-          <span className="form-label">物品自定义阈值（留空使用家庭默认值）</span>
-          <input
-            className="form-input"
-            type="number"
-            min={0}
-            value={thresholdDraft}
-            onChange={(event) => setThresholdDraft(event.target.value)}
-            placeholder={String(inventory.effectiveThreshold)}
-            data-testid="inventory-threshold-input"
-          />
-        </label>
-        <button
-          className="btn btn--primary btn--block"
-          type="button"
-          disabled={!canOperate || threshold.isPending}
-          onClick={submitThreshold}
-          data-testid="inventory-threshold-submit"
-        >
-          {threshold.isPending ? "保存中…" : "保存阈值"}
-        </button>
+        <Stack gap="group">
+          <FormField label="物品自定义阈值（留空使用家庭默认值）" htmlFor="inventory-threshold-input">
+            <span className="field-affix">
+              <input
+                id="inventory-threshold-input"
+                className="field-affix__input"
+                type="number"
+                min={0}
+                value={thresholdDraft}
+                onChange={(event) => setThresholdDraft(event.target.value)}
+                placeholder={String(inventory.effectiveThreshold)}
+                aria-describedby="inventory-threshold-input-unit"
+                data-testid="inventory-threshold-input"
+              />
+              <span className="field-affix__suffix" id="inventory-threshold-input-unit">
+                {unit}
+              </span>
+            </span>
+          </FormField>
+          <button
+            className="btn btn--primary btn--block"
+            type="button"
+            disabled={!canOperate || threshold.isPending}
+            onClick={submitThreshold}
+            data-testid="inventory-threshold-submit"
+          >
+            {threshold.isPending ? "保存中…" : "保存阈值"}
+          </button>
+        </Stack>
       </Sheet>
     </section>
   );

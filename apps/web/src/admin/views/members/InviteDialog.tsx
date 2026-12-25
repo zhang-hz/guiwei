@@ -3,6 +3,8 @@
  *
  * 契约：`POST /family/invitations` 角色只允许 editor/viewer，ttl 1–30 天、次数 1–20；
  * token 明文只在创建响应返回一次，客户端不持久化，因此关闭对话框后不能再次查看。
+ * 表单单位随控件呈现：有效期「天」与使用次数「次」是 `.field-affix` 框内只读后缀，
+ * 通过 `aria-describedby` 连同范围提示一起关联；标签只写字段名。
  *
  * 复用：
  * - 参数校验只用 `features/family/model.validateInvitationDraft`（不复制范围常量）；
@@ -80,6 +82,10 @@ export default function InviteDialog({
     () => inviteDraftError({ role, ttlDays, maxUses }),
     [role, ttlDays, maxUses],
   );
+  const ttlError = validError?.includes("有效期") ? validError : undefined;
+  const usesError = validError?.includes("使用次数") ? validError : undefined;
+  const ttlDescribedBy = `admin-invite-days-${ttlError ? "error" : "hint"} admin-invite-days-unit`;
+  const usesDescribedBy = `admin-invite-uses-${usesError ? "error" : "hint"} admin-invite-uses-unit`;
   const link = created ? inviteLinkForToken(created.token) : "";
 
   const submit = useCallback(() => {
@@ -202,42 +208,54 @@ export default function InviteDialog({
 
           <div className="adm-members__form-row">
             <FormField
-              label={`有效期（${INVITE_TTL_MIN}–${INVITE_TTL_MAX} 天）`}
+              label="有效期"
               htmlFor="admin-invite-days"
-              error={validError?.includes("有效期") ? validError : undefined}
+              hint={`${INVITE_TTL_MIN}–${INVITE_TTL_MAX} 天`}
+              error={ttlError}
             >
-              <input
-                id="admin-invite-days"
-                className="adm-input"
-                type="number"
-                min={INVITE_TTL_MIN}
-                max={INVITE_TTL_MAX}
-                value={ttlDays}
-                onChange={(event) => {
-                  setTtlDays(Number(event.target.value));
-                  setError(null);
-                }}
-                data-testid="admin-invite-days"
-              />
+              <span className="field-affix" data-invalid={ttlError ? "1" : "0"}>
+                <input
+                  id="admin-invite-days"
+                  className="field-affix__input"
+                  type="number"
+                  min={INVITE_TTL_MIN}
+                  max={INVITE_TTL_MAX}
+                  value={ttlDays}
+                  aria-invalid={ttlError ? true : undefined}
+                  aria-describedby={ttlDescribedBy}
+                  onChange={(event) => {
+                    setTtlDays(Number(event.target.value));
+                    setError(null);
+                  }}
+                  data-testid="admin-invite-days"
+                />
+                <span className="field-affix__suffix" id="admin-invite-days-unit">天</span>
+              </span>
             </FormField>
             <FormField
-              label={`使用次数（${INVITE_MAX_USES_MIN}–${INVITE_MAX_USES_MAX}）`}
+              label="使用次数"
               htmlFor="admin-invite-uses"
-              error={validError?.includes("使用次数") ? validError : undefined}
+              hint={`${INVITE_MAX_USES_MIN}–${INVITE_MAX_USES_MAX} 次`}
+              error={usesError}
             >
-              <input
-                id="admin-invite-uses"
-                className="adm-input"
-                type="number"
-                min={INVITE_MAX_USES_MIN}
-                max={INVITE_MAX_USES_MAX}
-                value={maxUses}
-                onChange={(event) => {
-                  setMaxUses(Number(event.target.value));
-                  setError(null);
-                }}
-                data-testid="admin-invite-uses"
-              />
+              <span className="field-affix" data-invalid={usesError ? "1" : "0"}>
+                <input
+                  id="admin-invite-uses"
+                  className="field-affix__input"
+                  type="number"
+                  min={INVITE_MAX_USES_MIN}
+                  max={INVITE_MAX_USES_MAX}
+                  value={maxUses}
+                  aria-invalid={usesError ? true : undefined}
+                  aria-describedby={usesDescribedBy}
+                  onChange={(event) => {
+                    setMaxUses(Number(event.target.value));
+                    setError(null);
+                  }}
+                  data-testid="admin-invite-uses"
+                />
+                <span className="field-affix__suffix" id="admin-invite-uses-unit">次</span>
+              </span>
             </FormField>
           </div>
 
