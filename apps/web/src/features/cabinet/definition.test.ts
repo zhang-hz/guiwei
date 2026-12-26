@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CABINET_STRUCTURE_ID_PATTERN,
   CabinetDTO,
   CabinetResponse,
   type CabinetWriteRequest,
@@ -26,6 +27,7 @@ import {
   resolveDefinitionPageState,
   validateCabinetDefinition,
 } from "./definition";
+import { addShelfToSection } from "./model";
 import { createCabinetCommand } from "./mutations";
 
 describe("柜子定义（共享结构）", () => {
@@ -251,6 +253,98 @@ describe("柜子定义（共享结构）", () => {
     const form = cabinetDefinitionFromDto(dto);
     expect(form.sections[0]?.rows[0]?.capacity).toBe(8);
     expect(isCabinetStructureDirty(form, dto)).toBe(false);
+  });
+});
+
+describe("柜子行 id 稳定性", () => {
+  it("首个分区首层连续加两块隔板后可保存，原首末行 id 保留且行 id 唯一", () => {
+    const base = createCabinetDefinition("room-1");
+    const first = base.sections[0]!;
+    const firstRowId = first.rows[0]!.id;
+    const lastRowId = first.rows[first.rows.length - 1]!.id;
+
+    const withShelves = addShelfToSection(addShelfToSection(first, 0), 0);
+    const state = {
+      ...base,
+      sections: [withShelves, ...base.sections.slice(1)],
+    };
+
+    expect(withShelves.rows).toHaveLength(4);
+    expect(
+      withShelves.rows.every(
+        (row) => row.id !== undefined && CABINET_STRUCTURE_ID_PATTERN.test(row.id),
+      ),
+    ).toBe(true);
+    expect(validateCabinetDefinition(state)).toEqual([]);
+
+    const structure = cabinetStructureFromDefinition(state);
+    expect(structure).not.toBeNull();
+    const rows = structure!.sections[0]!.rows;
+    const rowIds = rows.map((row) => row.id);
+    expect(rowIds).toHaveLength(4);
+    expect(new Set(rowIds).size).toBe(rowIds.length);
+    expect(rowIds[0]).toBe(firstRowId);
+    expect(rowIds[rowIds.length - 1]).toBe(lastRowId);
+    expect(rowIds.every((id) => CABINET_STRUCTURE_ID_PATTERN.test(id))).toBe(true);
+  });
+
+  it("缺失行 id 的索引兜底会撞显式 id 时，规整分配未占用的确定性候选", () => {
+    const base = createCabinetDefinition("room-1");
+    const source = base.sections[0]!;
+    const state = {
+      ...base,
+      sections: [
+        {
+          id: source.id,
+          widthRatio: 1,
+          rows: [
+            { id: "r0", kind: "shelf" as const, slots: 2, heightRatio: 0.5 },
+            { kind: "shelf" as const, slots: 2, heightRatio: 0.25 },
+            { id: "r1", kind: "shelf" as const, slots: 2, heightRatio: 0.25 },
+          ],
+        },
+      ],
+    };
+    const candidate = cabinetStructureCandidate(state) as {
+      sections: { rows: { id: string }[] }[];
+    };
+    const ids = candidate.sections[0]!.rows.map((row) => row.id);
+    expect(ids[0]).toBe("r0");
+    expect(ids[2]).toBe("r1");
+    expect(ids[1]).not.toBe("r0");
+    expect(ids[1]).not.toBe("r1");
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => CABINET_STRUCTURE_ID_PATTERN.test(id))).toBe(true);
+    expect(validateCabinetDefinition(state)).toEqual([]);
+
+    const repeated = cabinetStructureCandidate(state) as {
+      sections: { rows: { id: string }[] }[];
+    };
+    expect(repeated.sections[0]!.rows.map((row) => row.id)).toEqual(ids);
+  });
+
+  it("显式行 id 重复不被规整掩盖，仍由共享结构校验报错", () => {
+    const base = createCabinetDefinition("room-1");
+    const source = base.sections[0]!;
+    const state = {
+      ...base,
+      sections: [
+        {
+          id: source.id,
+          widthRatio: 1,
+          rows: [
+            { id: "r0", kind: "shelf" as const, slots: 2, heightRatio: 0.5 },
+            { id: "r0", kind: "shelf" as const, slots: 2, heightRatio: 0.5 },
+          ],
+        },
+      ],
+    };
+    const candidate = cabinetStructureCandidate(state) as {
+      sections: { rows: { id: string }[] }[];
+    };
+    expect(candidate.sections[0]!.rows.map((row) => row.id)).toEqual(["r0", "r0"]);
+    expect(cabinetStructureFromDefinition(state)).toBeNull();
+    expect(validateCabinetDefinition(state).join(" ")).toContain("行 id「r0」重复");
   });
 });
 

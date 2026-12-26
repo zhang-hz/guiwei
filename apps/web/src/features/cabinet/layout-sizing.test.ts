@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
+import { CABINET_STRUCTURE_ID_PATTERN, CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
 
 import {
   CABINET_ROW_MIN_RATIO,
@@ -373,6 +373,9 @@ describe("结构增删与规模约束", () => {
     expect(addedShelf.rows).toHaveLength(2);
     expect(addedShelf.rows[0]!.id).toBe("r1");
     expect(addedShelf.rows[1]).toMatchObject({ kind: "shelf", slots: 3 });
+    expect(addedShelf.rows[1]!.id).toBeDefined();
+    expect(CABINET_STRUCTURE_ID_PATTERN.test(addedShelf.rows[1]!.id!)).toBe(true);
+    expect(addedShelf.rows[1]!.id).not.toBe("r1");
 
     const drawerSection = section("s1", [
       { id: "d1", kind: "drawer", slots: 2, heightRatio: 1 },
@@ -389,6 +392,28 @@ describe("结构增删与规模约束", () => {
       slots: 1,
     });
     expect(slotsForNewShelfRow(undefined)).toBe(2);
+  });
+
+  it("连续在首层新增层时新行 id 唯一，原有行 id 保持不变", () => {
+    const source = section("s1", [
+      row({ id: "r0", heightRatio: 0.5 }),
+      row({ id: "r1", heightRatio: 0.5 }),
+    ]);
+    const once = addShelfToSection(source, 0);
+    const twice = addShelfToSection(once, 0);
+
+    expect(twice.rows).toHaveLength(4);
+    const ids = twice.rows.map((entry) => entry.id);
+    expect(ids[0]).toBe("r0");
+    expect(ids[3]).toBe("r1");
+    expect(ids.every((id) => id !== undefined && CABINET_STRUCTURE_ID_PATTERN.test(id))).toBe(
+      true,
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids[1]).not.toBe("r0");
+    expect(ids[1]).not.toBe("r1");
+    expect(ids[2]).not.toBe("r0");
+    expect(ids[2]).not.toBe("r1");
   });
 
   it("分区满 12 层时不再新增层，删除层保留其余 id", () => {

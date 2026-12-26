@@ -12,9 +12,10 @@
  *
  * 关键不变量：`normalizeRows` 后同一分区的 `heightRatio` 之和为 1，`normalizeSections` 后
  * `widthRatio` 之和为 1；拖拽、键盘微调与数值输入共用 `CABINET_SECTION_MIN_RATIO` /
- * `CABINET_ROW_MIN_RATIO` 下限，既有分区/层 id 在调整与增删中保持不变。
+ * `CABINET_ROW_MIN_RATIO` 下限，既有分区/层 id 在调整与增删中保持不变；新增层由
+ * `nextRowId` 分配不与既有行冲突的稳定 id。
  */
-import { CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
+import { CABINET_STRUCTURE_ID_PATTERN, CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
 
 import type {
   Cabinet,
@@ -83,7 +84,8 @@ export interface CabinetRowConfig {
   /**
    * 既有行 id（编辑时保留，保证结构 apply 前后 cellKey 不漂移）。
    *
-   * 新建层板没有 id，由结构生成器按索引补齐；可视化编辑器通过 `{...row}` 透传该字段，
+   * 新增层由 `addShelfToSection` 生成唯一 id；只有外部状态带入的历史缺失行，才由
+   * `definition.ts` 的结构规整按未占用候选补齐。可视化编辑器通过 `{...row}` 透传该字段，
    * 因此拖拽调整不会把既有行 id 丢掉。
    */
   id?: string;
@@ -120,6 +122,30 @@ let sectionSeed = 0;
 function sectionId(): string {
   sectionSeed += 1;
   return `sec-${Date.now().toString(36)}-${sectionSeed}`;
+}
+
+let rowSequence = 0;
+
+/**
+ * 生成新增层使用的行 id。
+ *
+ * 采用「`r-` 前缀 + 时间戳后缀 + 进程内递增序列」，与分区 id 生成器保持同一风格；组合长度
+ * 不超过共享契约的 16 字符上限，且不复用行索引，因此不会与 `r0`/`r1` 等既有 id 相撞。
+ * 生成结果一旦写入即保持稳定，后续插入/排序不会重新编号。
+ *
+ * @param usedIds 当前分区已占用的行 id；只读，不修改传入集合。候选冲突时继续递增序列。
+ * @returns 符合 `CABINET_STRUCTURE_ID_PATTERN` 且不在 `usedIds` 中的行 id。
+ */
+export function nextRowId(usedIds: Iterable<string> = []): string {
+  const used = new Set(usedIds);
+  let id: string;
+  do {
+    rowSequence += 1;
+    const stamp = Date.now().toString(36).slice(-6);
+    const sequence = rowSequence.toString(36).slice(-7);
+    id = `r-${stamp}-${sequence}`;
+  } while (used.has(id) || !CABINET_STRUCTURE_ID_PATTERN.test(id));
+  return id;
 }
 
 export function rowsForTemplate(template: CabinetTemplate): CabinetRowConfig[] {
@@ -305,7 +331,9 @@ export function addShelfToSection(
   );
   const source = section.rows[sourceIndex];
   const next = [...section.rows];
+  const usedRowIds = section.rows.flatMap((row) => (row.id ? [row.id] : []));
   next.splice(sourceIndex + 1, 0, {
+    id: nextRowId(usedRowIds),
     kind: source?.kind ?? "shelf",
     slots: slotsForNewShelfRow(source),
     heightRatio: 1,
