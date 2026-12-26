@@ -125,6 +125,12 @@
   justify-content: flex-start;
 }
 
+/* stack 是标签一行、控件整行：子控件必须占满内容区，否则滑杆与读数会缩在左侧。 */
+.settings-row[data-variant="dependent"][data-layout="stack"] .settings-row__content > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* 步进器默认 width:100%（表单整行字段）；inline 子参数行里它应与标签同排、靠右固定宽度。 */
 .settings-row[data-variant="dependent"][data-layout="inline"] .settings-row__content > * {
   width: auto;

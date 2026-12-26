@@ -20,6 +20,8 @@
  * - 出现 secrets/自托管/生产 SSH 或发布 workflow 申请多余写权限都是违规；
  * - 发布通道判定（light/heavy）与门禁集合不得被弱化：light 不得运行 release/db/render/e2e profile，
  *   heavy 必须运行 release profile；两者都必须草稿校验后发布并按保留策略清理；
+ * - 发布元数据与日志不得公开站点资源基址：Release 正文与 step summary 不输出该值，
+ *   detect 与发布 job 在引用该基址前遮蔽其值；
  * - 违规集合为空才退出 0；检查器自身的失败（YAML 解析）同样按违规输出。
  */
 
@@ -88,6 +90,9 @@ const DATABASE_SURFACE_DIRS = Object.freeze([
 /** db-pr 的 PR 触发路径；目录下的任意文件变更都应触发 db profile。 */
 const DATABASE_SURFACE_PATHS = Object.freeze(DATABASE_SURFACE_DIRS.map((dir) => `${dir}/**`));
 
+/** 公开输出目标：Release 正文与 Actions step summary。 */
+const PUBLIC_METADATA_MARKERS = Object.freeze(['GITHUB_STEP_SUMMARY', 'release-notes.md']);
+
 /** 判断对象是否为普通记录。 */
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -132,6 +137,53 @@ function allRunScripts(document) {
   return allSteps(document)
     .map((step) => step.run)
     .filter((run) => typeof run === 'string');
+}
+
+/** 返回 job 的步骤列表。 */
+function jobSteps(job) {
+  return isRecord(job) && Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
+}
+
+/** run 脚本是否引用站点资源基址（含规范化变体的来源变量）。 */
+function referencesAssetBase(run) {
+  return run.includes('OPS_ASSET_BASE_URL') || run.includes('PRODUCTION_CDN_BASE_URL');
+}
+
+/** run 脚本是否用 Actions workflow command 遮蔽站点资源基址。 */
+function masksAssetBase(run) {
+  return /::add-mask::[^\n]*OPS_ASSET_BASE_URL/u.test(run);
+}
+
+/** 行是否把输出重定向到 Release 正文或 step summary。 */
+function redirectsToPublicMetadata(line) {
+  if (!PUBLIC_METADATA_MARKERS.some((marker) => line.includes(marker))) return false;
+  return /(?:>>?|\btee\b)/u.test(line);
+}
+
+/**
+ * 找出把站点资源基址写入 Release 正文或 step summary 的脚本片段。
+ *
+ * 只识别重定向/tee 输出与 `{ ... } > file` 分组块；校验命令里读取该变量用于比较不属于公开输出。
+ */
+function findPublicMetadataLeaks(script) {
+  const lines = script.split(/\r?\n/u);
+  const leaks = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (redirectsToPublicMetadata(line) && referencesAssetBase(line)) leaks.push(line.trim());
+    if (line.trim() !== '{') continue;
+    let end = index + 1;
+    while (end < lines.length && !lines[end].trim().startsWith('}')) end += 1;
+    if (end >= lines.length) continue;
+    if (
+      redirectsToPublicMetadata(lines[end]) &&
+      lines.slice(index, end + 1).some((entry) => referencesAssetBase(entry))
+    ) {
+      leaks.push(lines[end].trim());
+    }
+    index = end;
+  }
+  return leaks;
 }
 
 /** 检查 `bash -n` 语法。 */
@@ -308,6 +360,53 @@ function validateReleaseEnv(env, add, { requireBuildSource }) {
   }
 }
 
+/** 断言 Release 正文与摘要不输出 CDN 基址，且相关 job 在使用前遮蔽该值。 */
+function validateReleasePrivacy(document, add) {
+  const publishJob = findJobByRun(document, 'gh release create');
+  const detectJob =
+    isRecord(document.jobs) && isRecord(document.jobs.detect)
+      ? document.jobs.detect
+      : findJobByRun(document, 'mode=heavy');
+  for (const target of [
+    { label: 'detect job', job: detectJob },
+    { label: '发布 job', job: publishJob },
+  ]) {
+    if (!isRecord(target.job)) {
+      add('release-privacy', `未找到${target.label}，无法校验站点资源基址遮蔽`);
+      continue;
+    }
+    const steps = jobSteps(target.job);
+    const firstMask = steps.findIndex(
+      (step) => typeof step.run === 'string' && masksAssetBase(step.run),
+    );
+    if (firstMask < 0) {
+      add('release-privacy', `${target.label} 必须用 ::add-mask:: 遮蔽 OPS_ASSET_BASE_URL`);
+      continue;
+    }
+    const firstReference = steps.findIndex(
+      (step, index) =>
+        index !== firstMask &&
+        typeof step.run === 'string' &&
+        !masksAssetBase(step.run) &&
+        referencesAssetBase(step.run),
+    );
+    if (firstReference >= 0 && firstMask > firstReference) {
+      add('release-privacy', `${target.label} 必须在引用站点资源基址前遮蔽其值`);
+    }
+  }
+  for (const [jobName, job] of Object.entries(document.jobs ?? {})) {
+    if (!isRecord(job)) continue;
+    for (const step of jobSteps(job)) {
+      if (typeof step.run !== 'string') continue;
+      if (findPublicMetadataLeaks(step.run).length === 0) continue;
+      add(
+        'release-privacy',
+        `${jobName} 的步骤 ${String(step.name ?? '未命名')} 不得把站点资源基址写入 Release 正文或 step summary`,
+      );
+    }
+  }
+}
+
 /** 校验 release-light 契约。 */
 function validateLightRelease({ document, runText, env, add }) {
   requireSemverTagTrigger(document, add, 'release-light-trigger');
@@ -315,6 +414,7 @@ function validateLightRelease({ document, runText, env, add }) {
   validateReleaseChannelGate(document, add);
   validateChannelDetection(runText, add);
   validateReleaseEnv(env, add, { requireBuildSource: false });
+  validateReleasePrivacy(document, add);
   validateReleasePublishFlow(runText, add, env);
   validateReleaseRegistry(runText, add);
   validateDiskBudget(runText, add);
@@ -338,6 +438,7 @@ function validateHeavyRelease({ document, runText, env, add }) {
   validateReleaseChannelGate(document, add);
   validateChannelDetection(runText, add);
   validateReleaseEnv(env, add, { requireBuildSource: true });
+  validateReleasePrivacy(document, add);
   validateReleasePublishFlow(runText, add, env);
   validateReleaseRegistry(runText, add);
   validateDiskBudget(runText, add);
@@ -529,6 +630,7 @@ export function collectViolations(root = REPO_ROOT) {
     'release-tag',
     'release-cdn',
     'release-source',
+    'release-privacy',
     'release-publish',
     'release-retention',
     'release-permissions',

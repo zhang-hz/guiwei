@@ -17,6 +17,9 @@
 - seed 归档可选：存在时校验 `seed/minimal-seed.sql` 与清单的摘要/计数/release 绑定；
   `ops deploy --fresh-db` 要求 `seed.present=true`，普通前向部署忽略该段；
 - `build-info.json` 与 `release.json` 的 release-id、tag、commit、构建来源、资产摘要必须互相一致；
+- 新 bundle 的站点资源基址从已通过 `build-info.site.indexSha256` 校验的 `index.html` 推导：
+  取绝对 `/assets/` 引用的 URL 前缀并归一化尾斜杠；多个不同基址 fail-closed，同源相对引用
+  或无绝对引用为 None；旧 bundle 的 build-info 顶层/site 段 `assetBaseUrl` 继续兼容校验；
 - 可选 `fetch.json` 记录分发来源（`github-release`/`mirror`）；存在时校验 tag/commit、来源与
   传输方式对应、资产与元数据摘要绑定，缺失时按本地暂存 bundle 兼容；
 - dirty=true 的 bundle 拒绝部署；迁移版本必须连续、清单摘要与 build-info 一致；
@@ -33,6 +36,7 @@ import os
 import re
 import sys
 import tarfile
+from urllib.parse import urlsplit, urlunsplit
 
 EXIT_OK = 0
 EXIT_FAIL = 1
@@ -44,6 +48,7 @@ SHA_RE = re.compile(r'^[0-9a-f]{64}$')
 COMMIT_RE = re.compile(r'^[0-9a-f]{40}$')
 MIGRATION_NAME_RE = re.compile(r'^(\d{4})_[A-Za-z0-9._-]+\.sql$')
 SUMS_LINE_RE = re.compile(r'^([0-9a-f]{64})  ([^\s].*)$')
+ASSET_REFERENCE_RE = re.compile(r"https?://[^\s\"'<>`]+", re.IGNORECASE)
 
 EXPECTED_KINDS = ('app-images', 'renderer-image', 'site', 'migrations')
 CONTROL_PLANE_KIND = 'control-plane'
@@ -319,6 +324,7 @@ def safe_member(name: str) -> str:
 def inspect_site_tar(path: str) -> dict:
     files = 0
     entry_hashes: dict[str, str] = {}
+    index_payload: bytes | None = None
     wanted = {'index.html', 'sw.js', 'manifest.webmanifest'}
     with tarfile.open(path, 'r:gz') as tar:
         for member in tar:
@@ -332,11 +338,48 @@ def inspect_site_tar(path: str) -> dict:
                 handle = tar.extractfile(member)
                 if handle is None:
                     raise ValueError(f'站点归档无法读取：{name}')
-                entry_hashes[name] = sha256_bytes(handle.read())
+                payload = handle.read()
+                entry_hashes[name] = sha256_bytes(payload)
+                if name == 'index.html':
+                    index_payload = payload
     missing = wanted - set(entry_hashes)
     if missing:
         raise ValueError(f'站点归档缺少入口文件：{", ".join(sorted(missing))}')
-    return {'fileCount': files, 'entryHashes': entry_hashes}
+    if index_payload is None:
+        raise ValueError('站点归档缺少入口文件：index.html')
+    return {'fileCount': files, 'entryHashes': entry_hashes, 'indexHtml': index_payload}
+
+
+def derive_site_asset_base(index_html: bytes) -> str | None:
+    """从已校验的站点入口提取站点资源基址。
+
+    绝对 http(s) 资源引用包含 `/assets/` 路径时，基址取该路径之前的 URL 前缀并归一化为
+    尾斜杠；同源相对引用不产生基址。入口出现多个不同基址时抛出 ValueError，由调用方
+    按退出码 4 拒绝部署（fail-closed）。
+    """
+    try:
+        text = index_html.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        raise ValueError(f'站点入口不是合法 UTF-8：{exc}') from exc
+    bases: set[str] = set()
+    for match in ASSET_REFERENCE_RE.finditer(text):
+        reference = match.group(0).rstrip('),;')
+        parsed = urlsplit(reference)
+        scheme = parsed.scheme.lower()
+        if scheme not in ('http', 'https') or not parsed.netloc:
+            continue
+        if parsed.username or parsed.password:
+            raise ValueError('站点入口的资源引用包含账号信息')
+        marker_index = parsed.path.find('/assets/')
+        if marker_index < 0:
+            continue
+        base = urlunsplit((scheme, parsed.netloc, parsed.path[: marker_index + 1], '', ''))
+        bases.add(base)
+        if len(bases) > 1:
+            raise ValueError('站点入口包含多个不同的资源基址')
+    if not bases:
+        return None
+    return bases.pop()
 
 
 def inspect_migrations_tar(path: str) -> dict:
@@ -641,23 +684,29 @@ def validate(bundle: str, release_id: str) -> dict:
     migrations = build_info.get('migrations')
     if not isinstance(site, dict) or not isinstance(migrations, dict):
         raise ValueError('build-info 缺少 site/migrations 段')
-    # 站点资源基址是构建事实：部署把它写回清单，不在主机侧猜测或空置。
-    asset_base = build_info.get('assetBaseUrl')
+    # 公开 build-info 不记录站点资源基址：新 bundle 从已校验入口推导；旧 bundle 的
+    # 顶层/site 段 assetBaseUrl 继续按原有类型、格式与一致性规则读取。
+    legacy_asset_base = build_info.get('assetBaseUrl')
     site_asset_base = site.get('assetBaseUrl')
-    for value in (asset_base, site_asset_base):
+    for value in (legacy_asset_base, site_asset_base):
         if value is not None and not isinstance(value, str):
             raise ValueError('build-info 的 assetBaseUrl 类型非法')
-    if asset_base and site_asset_base and asset_base != site_asset_base:
+    if legacy_asset_base and site_asset_base and legacy_asset_base != site_asset_base:
         raise ValueError('build-info 顶层与 site 段的 assetBaseUrl 不一致')
-    asset_base = asset_base or site_asset_base or None
-    if asset_base is not None and not re.match(r'^(?:https?://[^\s]+|/)[^\s]*$', asset_base):
-        raise ValueError(f'assetBaseUrl 不是 http(s) URL 或以 / 开头的绝对路径：{asset_base}')
+    legacy_asset_base = legacy_asset_base or site_asset_base or None
+    if legacy_asset_base is not None and not re.match(r'^(?:https?://[^\s]+|/)[^\s]*$', legacy_asset_base):
+        raise ValueError(f'assetBaseUrl 不是 http(s) URL 或以 / 开头的绝对路径：{legacy_asset_base}')
     site_info = inspect_site_tar(os.path.join(bundle, site.get('file', '')))
     if site_info['fileCount'] != site.get('fileCount'):
         raise ValueError(f"站点文件数不一致：归档 {site_info['fileCount']}，build-info {site.get('fileCount')}")
     for key, name in (('indexSha256', 'index.html'), ('swSha256', 'sw.js'), ('manifestSha256', 'manifest.webmanifest')):
         if site_info['entryHashes'].get(name) != site.get(key):
             raise ValueError(f'站点入口摘要不一致：{name}')
+    asset_base = (
+        legacy_asset_base
+        if legacy_asset_base is not None
+        else derive_site_asset_base(site_info['indexHtml'])
+    )
 
     control_plane_info = {'present': False, 'name': control_plane_name}
     if with_control_plane:

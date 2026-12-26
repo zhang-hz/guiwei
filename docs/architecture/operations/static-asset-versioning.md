@@ -22,7 +22,7 @@
   releases.json                 # 版本清单与保留元数据（current/previous 字段）
 ```
 
-`releases.json` 记录当前版本、上一版本、版本条目（tag、commit、站点摘要、入口文件、文件数、安装时间、构建期 CDN 基址）与保留信息；它由 `ops` 原子更新，不包含密钥或用户数据。站点归档自带入口、资源清单与构建元数据；安装前核对归档摘要、入口文件存在与资源摘要一致。版本条目的文件数与字节按站点归档统计，不含为兼容旧 hash 资源而硬链接的历史文件。顶层 `cdnBase` 始终描述 `current` 版本：安装阶段只写版本条目、不改顶层；切换后顶层跟随目标版本的构建期基址，缺少该字段的旧条目保持原值而不猜测。`cdnBase` 是站点资源基址（构建期 `VITE_ASSET_BASE_URL` 的产物），不是 API 运行配置 `CDN_BASE_URL`；后者只决定媒体/模型资产能力 URL，不写入站点清单。
+`releases.json` 记录当前版本、上一版本、版本条目（tag、commit、站点摘要、入口文件、文件数、安装时间、站点资源基址）与保留信息；它由 `ops` 原子更新，不包含密钥或用户数据。站点归档自带入口、资源清单与构建元数据；安装前核对归档摘要、入口文件存在与资源摘要一致。版本条目的文件数与字节按站点归档统计，不含为兼容旧 hash 资源而硬链接的历史文件。顶层 `cdnBase` 始终描述 `current` 版本：安装阶段只写版本条目、不改顶层；切换后顶层跟随目标版本的站点资源基址，缺少该字段的旧条目保持原值而不猜测。站点资源基址由部署预检从已通过入口摘要校验的站点入口推导：取绝对 `/assets/` 资源引用的 URL 前缀并归一化尾斜杠，入口包含多个不同基址时拒绝部署；旧 bundle 读取 build-info 顶层或 site 段的 `assetBaseUrl`。该基址不写入公开的 `build-info.json`/`release.json`，也不进入 Release 正文或 Actions step summary，Actions 日志中遮蔽其值；站点入口保留该基址的绝对资源引用来加载资源。`cdnBase` 是站点资源基址（构建期 `VITE_ASSET_BASE_URL` 的产物），不是 API 运行配置 `CDN_BASE_URL`；后者只决定媒体/模型资产能力 URL，不写入站点清单。
 
 ```json
 {
@@ -72,9 +72,9 @@ ops deploy 下载站点 tar → 解包到 staging → 校验归档摘要与入�
 
 - `ops gc` 在 dry-run 与引用检查后删除站点保留策略之外的旧版本目录，并更新 `releases.json`；`current`/`previous` 永远受保护，失效 `previous-*` 链接与中断 staging 一并清理。站点版本目录体积小且静态资源按内容寻址硬链接共享，保留 `keep=5`/`days=14` 即可；更早版本不构成回滚点。清理结果写入 `ops/gc.json` 与审计摘要（`ops/audit/audit.jsonl`）。
 - `ops gc --bundles --images` 清理保留窗口外的 release bundle 目录与 release 镜像 tag：保护 `current`、最近 `keep` 个 release（默认 1）、`current` 发布后 24 小时宽限期内的 `previous`、宽限期内新产生的产物、未成功部署且未满 7 天的失败/实验产物，以及运行中/Created 容器引用的镜像；清单缺失或无 `current` 时拒绝清理（fail-closed）。部署成功后自动执行一次，每日 04:15 timer 兜底。
-- CDN 由受支持的 `ops cdn` 管理：`status`/`verify` 检查域名、回源与资源一致性，`set-origin`/`set-cache` 幂等更新回源与缓存规则，`cert-issue`/`cert-deploy`/`cert-renew` 维护证书，`refresh <url...>` 刷新站点 `/assets/**` 与公开能力 URL。CDN 分发面包括站点 `/assets/**` 与公开媒体/模型资产能力 URL `/api/v1/cdn/**`；后者由 API 按 `CDN_BASE_URL` 生成，不进入站点版本目录，也不随 `current` 切换。站点切换后执行 `ops cdn verify`：用浏览器风格 `Accept-Encoding` 对入口首个 `/assets/**` 连续发起 3 次 GET，首次允许 MISS，后续必须 `X-Cache` HIT 且 `Age` 增长；响应必须为 200（拒绝 206/`Content-Range`）并带正的 `X-Swift-CacheTime`，解压后 SHA-256 与源站一致；同时校验入口 HTML 保持 `no-cache`。br 编码与 `Vary` 由同一响应头断言，不使用 HEAD/identity 代替浏览器请求。CDN 基址由构建写入站点清单，不在主机侧就地改写；缓存刷新不通过删改文件绕过版本切换。缓存规则按路径优先级生效：阿里云 `path_based_ttl_set` 的权重 1–99 数值越大优先级越高，具体路径（如 `/assets/`）必须高于兜底 `/`，更长路径必须高于其前缀；`/assets/` 权重 99，`/api/v1/cdn/` 权重 98，两者均为一年 immutable。`set-cache` 从唯一规则表派生写入载荷并在写入前后回读对账，`verify` 输出权重摘要并在规则漂移时失败；本地模拟还校验 `/api/v1/cdn/` 规则存在，生产 verify 以入口首个 `/assets/**` 摘要为主。删除物品、家庭或模型并解除全部引用后源站 404；已缓存的能力 URL 可能继续命中至 TTL，`ops cdn refresh` 按 `/assets/` 或 `/api/v1/cdn/` URL 提交失效，传播完成前边缘仍可能返回旧副本。
+- CDN 由受支持的 `ops cdn` 管理：`status`/`verify` 检查域名、回源与资源一致性，`set-origin`/`set-cache` 幂等更新回源与缓存规则，`cert-issue`/`cert-deploy`/`cert-renew` 维护证书，`refresh <url...>` 刷新站点 `/assets/**` 与公开能力 URL。CDN 分发面包括站点 `/assets/**` 与公开媒体/模型资产能力 URL `/api/v1/cdn/**`；后者由 API 按 `CDN_BASE_URL` 生成，不进入站点版本目录，也不随 `current` 切换。站点切换后执行 `ops cdn verify`：用浏览器风格 `Accept-Encoding` 对入口首个 `/assets/**` 连续发起 3 次 GET，首次允许 MISS，后续必须 `X-Cache` HIT 且 `Age` 增长；响应必须为 200（拒绝 206/`Content-Range`）并带正的 `X-Swift-CacheTime`，解压后 SHA-256 与源站一致；同时校验入口 HTML 保持 `no-cache`。br 编码与 `Vary` 由同一响应头断言，不使用 HEAD/identity 代替浏览器请求。站点资源基址由部署预检从已校验入口推导后写入站点清单，不在主机侧改写站点入口或猜测基址；缓存刷新不通过删改文件绕过版本切换。缓存规则按路径优先级生效：阿里云 `path_based_ttl_set` 的权重 1–99 数值越大优先级越高，具体路径（如 `/assets/`）必须高于兜底 `/`，更长路径必须高于其前缀；`/assets/` 权重 99，`/api/v1/cdn/` 权重 98，两者均为一年 immutable。`set-cache` 从唯一规则表派生写入载荷并在写入前后回读对账，`verify` 输出权重摘要并在规则漂移时失败；本地模拟还校验 `/api/v1/cdn/` 规则存在，生产 verify 以入口首个 `/assets/**` 摘要为主。删除物品、家庭或模型并解除全部引用后源站 404；已缓存的能力 URL 可能继续命中至 TTL，`ops cdn refresh` 按 `/assets/` 或 `/api/v1/cdn/` URL 提交失效，传播完成前边缘仍可能返回旧副本。
 - 构建为 `/assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求宿主 Caddy 的 `/assets/*` 文件服务以 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退。源站必须把无 Range 请求作为 200 完整对象返回：`/assets/*` 不得删除或改写 `Range`，也不得在命中 `.br` 且请求无 Range 时返回 206。CDN 需保留 `Vary: Accept-Encoding` 或按编码变体缓存，并把 br 能力传到边缘；CDN 侧压缩与回源策略由 `ops cdn` 管理，入口压缩规则由服务器 ops 维护，不得写死到单一发布流程。
-- 入口资源引用口径：站点入口中的资源可以是构建期 CDN 基址的绝对 URL，也可以是站内 `/assets/...` 相对路径。`ops cdn verify` 与 `set-origin` 回源自检共用同一解析规则：绝对 URL 只校验协议/主机并提取路径，不再拼接 CDN 域名；相对路径按 CDN 基址拼接；只接受 `/assets/**`，空值、协议相对 URL、跨主机或跨协议绝对 URL、query/fragment、显式端口与路径穿越一律拒绝（fail-closed），诊断包含原始引用。
+- 入口资源引用口径：站点入口中的资源可以是构建期 CDN 基址的绝对 URL，也可以是站内 `/assets/...` 相对路径。`ops cdn verify` 与 `set-origin` 回源自检共用同一解析规则：绝对 URL 只校验协议/主机并提取路径，不再拼接 CDN 域名；相对路径按清单 `cdnBase` 拼接；只接受 `/assets/**`，空值、协议相对 URL、跨主机或跨协议绝对 URL、query/fragment、显式端口与路径穿越一律拒绝（fail-closed），诊断包含原始引用。
 - `ops doctor` 检查 `current`/`previous` 指向有效目录、清单与目录内容一致、无悬空符号链接。
 
 ## 4. 契约与失败语义
@@ -135,7 +135,7 @@ CDN 同时分发站点 `/assets/**` 与公开能力 URL `/api/v1/cdn/**`；两�
 | `/` | 0 | 1 | 兜底 |
 
 - 权重 1–99 数值越大优先级越高；`/api/v1/cdn/` 低于 `/assets/`、高于兜底 `/`，具体路径高于其前缀与 `/`。`ops cdn set-cache` 从唯一规则表生成载荷并回读对账；`ops cdn verify` 在生产校验入口 `/assets/**` 摘要与规则权重，在本地模拟中校验 `/api/v1/cdn/` 规则存在。
-- `CDN_BASE_URL` 是 API 运行配置：非空时为 http(s) 绝对 origin（无 path/query/fragment/凭据，尾部斜杠归一化），`FileAccessService.fileUrl` 与 `modelAssetUrl` 生成 `https://<cdn>/api/v1/cdn/...` 绝对 URL；空值保持同源私有路由，Worker/CLI 不注入该基址、保持同源路径。它与构建期站点资源基址 `VITE_ASSET_BASE_URL`（写入 `releases.json` 的 `cdnBase`）互不推导。
+- `CDN_BASE_URL` 是 API 运行配置：非空时为 http(s) 绝对 origin（无 path/query/fragment/凭据，尾部斜杠归一化），`FileAccessService.fileUrl` 与 `modelAssetUrl` 生成 `https://<cdn>/api/v1/cdn/...` 绝对 URL；空值保持同源私有路由，Worker/CLI 不注入该基址、保持同源路径。它与站点资源基址 `VITE_ASSET_BASE_URL`（部署预检从站点入口推导后写入 `releases.json` 的 `cdnBase`）互不推导。
 - 删除物品、家庭或模型并解除全部引用后源站 404；CDN 边缘已缓存副本可能继续命中至 TTL。`ops cdn refresh` 接受 CDN 域名下 `/assets/` 或 `/api/v1/cdn/` 的 https 完整 URL 提交失效；刷新传播完成前边缘仍可能返回旧副本。该窗口是公开能力 URL 的明确失效边界。
 - 公开能力 URL 不改变 CDN 回源与证书：回源仍为主站 HTTPS:443，回源 Host/SNI 不新增域名，证书仍只覆盖 CDN 域名；`ops cdn set-origin`/`cert-*` 的既有契约不变。
 - 公开能力 URL 的响应头与私有路由边界见[媒体与模型](../backend/media-and-models.md) §6 与[认证与安全](../backend/auth-and-security.md) §9.3.2。
@@ -162,7 +162,7 @@ CDN 同时分发站点 `/assets/**` 与公开能力 URL `/api/v1/cdn/**`；两�
 | `assets[]` | 资源路径、字节数、SHA-256、内容类型 |
 | `manifest` | `manifest.webmanifest` 与 PWA 清单摘要 |
 | `serviceWorker` | Service Worker 路径与版本（如有） |
-| `basePath` / CDN 基址 | 站点部署路径与站点资源基址 `cdnBase`（构建期 `VITE_ASSET_BASE_URL`）；不含 API 运行配置 `CDN_BASE_URL` |
+| `basePath` / CDN 基址 | 站点部署路径与站点资源基址 `cdnBase`（构建期 `VITE_ASSET_BASE_URL` 的资源引用，部署侧从已校验入口推导）；不含 API 运行配置 `CDN_BASE_URL` |
 | `checksum` | 清单自身摘要，写入部署审计 |
 | `previous` | 上一版本指针，用于回滚与旧资源保留 |
 

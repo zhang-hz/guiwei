@@ -3,7 +3,8 @@
 # 边界：不部署、不连接 VPS、不持有生产 SSH/数据库/OSS/应用 secrets；不移动或复用已发布 tag；不引入第三方发布 Action。
 # 依赖方向：只调用 `infra/prod/scripts/ops.sh test --profile release`；bundle 由 release 适配器内的 `ops ci` 构建，workflow 只校验与上传。
 # 关键不变量：发布通道判定为 heavy 才执行；tag 必须指向 master 历史且格式为 vMAJOR.MINOR.PATCH；
-#              站点产物必须显式使用生产 CDN 基址；资产先进入草稿 Release，校验通过后才发布；失败不产生可部署 Release。
+#              站点产物必须显式使用生产 CDN 基址，该基址不进入公开元数据、Release 正文或 step summary，
+#              Actions 日志遮蔽其值；资产先进入草稿 Release，校验通过后才发布；失败不产生可部署 Release。
 name: release-heavy
 
 on:
@@ -43,6 +44,15 @@ jobs:
       mode: ${{ steps.channel.outputs.mode }}
       reason: ${{ steps.channel.outputs.reason }}
     steps:
+      - name: 遮蔽站点资源基址
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${OPS_ASSET_BASE_URL:-}" ]; then
+            echo "::add-mask::$OPS_ASSET_BASE_URL"
+            echo "::add-mask::${OPS_ASSET_BASE_URL%/}/"
+          fi
+
       - name: 检出完整历史与 tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,7 +104,6 @@ jobs:
             echo
             echo "- tag: \`$TAG\`"
             echo "- commit: \`$GITHUB_SHA\`"
-            echo "- CDN base: \`$OPS_ASSET_BASE_URL\`"
             echo "- mode: \`$mode\`"
             echo "- reason: $reason"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -113,6 +122,15 @@ jobs:
     env:
       CHANNEL_REASON: ${{ needs.detect.outputs.reason }}
     steps:
+      - name: 遮蔽站点资源基址
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${OPS_ASSET_BASE_URL:-}" ]; then
+            echo "::add-mask::$OPS_ASSET_BASE_URL"
+            echo "::add-mask::${OPS_ASSET_BASE_URL%/}/"
+          fi
+
       - name: 检出完整历史与 tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,12 +197,13 @@ jobs:
           test -s "$BUNDLE/release.json"
           test "$(wc -l < "$BUNDLE/SHA256SUMS")" -eq 6
           (cd "$BUNDLE" && sha256sum -c SHA256SUMS)
-          jq -e --arg tag "$TAG" --arg commit "$GITHUB_SHA" --arg base "$OPS_ASSET_BASE_URL" '
+          jq -e --arg tag "$TAG" --arg commit "$GITHUB_SHA" '
             .releaseId == $tag and
             .tag == $tag and
             .commit == $commit and
             .dirty == false and
-            .assetBaseUrl == $base and
+            .assetBaseUrl == null and
+            .site.assetBaseUrl == null and
             (.artifacts | length) == 6 and
             ([.artifacts[].name] | sort) == (["app", "renderer", "site", "migrations", "control-plane", "seed"] | map(. + "-" + $tag + ".tar.gz") | sort) and
             .migrations.latestVersion >= "0022" and
@@ -195,6 +214,10 @@ jobs:
             (.controlPlane.capabilities | index("bundle-data-repair") != null)
           ' "$BUNDLE/build-info.json"
           jq -e '.verification.status == "passed"' "$BUNDLE/release.json"
+          if [ -n "$OPS_ASSET_BASE_URL" ] && grep -qF "$OPS_ASSET_BASE_URL" "$BUNDLE/build-info.json" "$BUNDLE/release.json"; then
+            echo "公开元数据包含站点资源基址，拒绝发布" >&2
+            exit 1
+          fi
 
           SITE_DIR=$(mktemp -d)
           tar -xzf "$BUNDLE/site-$TAG.tar.gz" -C "$SITE_DIR"
@@ -213,12 +236,15 @@ jobs:
             echo "- commit: \`$GITHUB_SHA\`"
             echo "- 通道判定: \`heavy\`（$CHANNEL_REASON）"
             echo "- builtAt: \`$(jq -r .builtAt "$BUNDLE/build-info.json")\`"
-            echo "- CDN base: \`$OPS_ASSET_BASE_URL\`"
             echo
             echo "| 资产 | SHA-256 | 字节 |"
             echo "|---|---|---|"
             jq -r '.artifacts[] | "| `\(.name)` | `\(.sha256)` | \(.sizeBytes) |"' "$BUNDLE/build-info.json"
           } > "$RUNNER_TEMP/release-notes.md"
+          if [ -n "$OPS_ASSET_BASE_URL" ] && grep -qF "$OPS_ASSET_BASE_URL" "$RUNNER_TEMP/release-notes.md"; then
+            echo "Release 正文包含站点资源基址，拒绝发布" >&2
+            exit 1
+          fi
 
       - name: 登录 GHCR
         shell: bash

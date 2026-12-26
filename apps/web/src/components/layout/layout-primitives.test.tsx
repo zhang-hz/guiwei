@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -12,7 +16,20 @@ import { ReminderRow } from "./ReminderRow";
 import { SettingsRow } from "./SettingsRow";
 import { Toolbar, ToolbarRow } from "./Toolbar";
 
+const PRIMITIVES_CSS = readFileSync(
+  resolve(import.meta.dirname, "../../styles/layout-primitives.css"),
+  "utf8",
+);
+
 afterEach(cleanup);
+
+/** 读取原始样式表的单条规则声明块（去掉注释；共享布局规则没有嵌套）。 */
+function ruleBody(css: string, selector: string): string {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//gu, "");
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const match = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "u").exec(stripped);
+  return match?.[1] ?? "";
+}
 
 describe("布局原语结构", () => {
   it("SettingsRow：标签不换行，值与控件在右侧", () => {
@@ -77,6 +94,37 @@ describe("布局原语结构", () => {
     expect(row?.querySelector(".settings-row__unit")).toBeNull();
     expect(row?.querySelector(".settings-row__description")?.textContent).toBe("0–180 天");
     expect(container.querySelector(".settings-row__content input")).toBeTruthy();
+  });
+
+  it("SettingsRow：dependent stack 子控件占满整行，inline 保持行内最小宽度", () => {
+    const { container } = render(
+      <SettingsRow
+        variant="dependent"
+        layout="stack"
+        label="低库存比例"
+        description="余量低于总量的该比例时标记为低库存。"
+        control={<input aria-label="低库存比例" />}
+      />,
+    );
+    const row = container.querySelector(".settings-row");
+    expect(row?.getAttribute("data-variant")).toBe("dependent");
+    expect(row?.getAttribute("data-layout")).toBe("stack");
+    expect(container.querySelector(".settings-row__content input")).toBeTruthy();
+
+    // stack 是标签一行、控件整行：内容区子控件必须可伸缩并占满整行。
+    const stackFill = ruleBody(
+      PRIMITIVES_CSS,
+      '.settings-row[data-variant="dependent"][data-layout="stack"] .settings-row__content > *',
+    );
+    expect(stackFill).toMatch(/flex\s*:\s*1\s+1\s+auto/u);
+    expect(stackFill).toMatch(/min-width\s*:\s*0/u);
+
+    // inline 子参数行是标签同排的短控件，保持行内最小宽度语义。
+    const inlineWidth = ruleBody(
+      PRIMITIVES_CSS,
+      '.settings-row[data-variant="dependent"][data-layout="inline"] .settings-row__content > *',
+    );
+    expect(inlineWidth).toMatch(/min-width\s*:\s*132px/u);
   });
 
   it("FormField：默认 stack 布局承接纵向字段", () => {

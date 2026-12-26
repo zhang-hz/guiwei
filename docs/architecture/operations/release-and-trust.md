@@ -22,8 +22,8 @@
 | 迁移包 | 有序迁移脚本与版本元数据 | 前向兼容数据库迁移 |
 | 控制面归档 | 宿主 `ops` 脚本、systemd 单元、compose 文件、非密钥 env 模板、SQL 与安装清单；不含入口 Caddy 配置或证书 | 安装/回滚宿主控制面 |
 | `SHA256SUMS` | 上述全部可部署资产的 SHA-256 | 下载完整性校验 |
-| `build-info.json` | release-id/tag、commit、构建来源、工作树状态、构建时间、Node/pnpm/Docker、镜像、控制面与文件摘要 | 来源与工具链核对 |
-| `release.json` | bundle 清单、manifest 摘要与独立校验结果 | 部署侧读取与审计 |
+| `build-info.json` | release-id/tag、commit、构建来源、工作树状态、构建时间、Node/pnpm/Docker、镜像、控制面与文件摘要；不含站点资源基址 | 来源与工具链核对 |
+| `release.json` | bundle 清单、manifest 摘要与独立校验结果；不含站点资源基址 | 部署侧读取与审计 |
 | `fetch.json`（可选） | 下载/分发来源（GitHub Release 或镜像）、来源尝试与降级事实、资产摘要与元数据摘要 | 部署侧标注分发来源；缺失时按本地暂存处理 |
 | 公共镜像（GHCR） | 与 Release 同一批 API/Worker/Renderer 镜像，按 `<tag>` 推送 | 供外部构建与自托管引用；不参与部署校验 |
 
@@ -32,6 +32,7 @@
 - GitHub Release 的 tag 必须是 `vX.Y.Z` 形式的语义化版本，且指向 master 历史中的提交；tag 创建前要求工作树干净、提交已在 master。
 - 本地构建兜底使用描述性 release-id：`local-<HEAD 短提交>`，脏树构建追加 `-dirty` 并记录 `dirty=true`；脏树产物不得作为正式发布来源。
 - `build-info.json` 的 commit 与 tag/release-id 必须与实际构建事实一致；`SHA256SUMS` 必须覆盖全部可部署资产；控制面归档与 minimal seed 包在受支持的新 bundle 中必须存在，既有四/五资产 bundle 只作为兼容输入并在部署证据中标记降级；`--fresh-db` 拒绝缺席 seed 包的 bundle。
+- **站点资源基址不是公开构建元数据**：`build-info.json` 与 `release.json` 不记录该字段，Release 正文与 Actions step summary 不展示其值；站点入口仍以绝对 URL 引用资源，部署预检从已通过入口摘要校验的站点入口推导 `site.assetBaseUrl`，入口包含多个不同基址时拒绝部署。旧 bundle 的 `build-info` 顶层或 `site` 段 `assetBaseUrl` 继续按原有类型、格式与一致性规则读取。
 - **来源字段分工**：`build-info.source` 只表示构建来源，取 `github-release`（GitHub Actions 在 tag 上构建）或 `local-fallback`（`ops ci` 本地兜底）；`fetch.json.source` 只表示分发来源，取 `github-release`（从 GitHub Release 下载）或 `mirror`（从配置镜像下载）。镜像不会写入 `build-info.json`：构建元数据不可变，且下载路径不改变构建事实。部署历史 `source` 取分发来源（`github-release`/`mirror`/`local-fallback`），`buildSource` 保留构建来源。
 - Release 保留最近 5 个；GitHub Release 保留策略与公网主机保留窗口相互独立，公网清理不删除远端 Release，回滚点清理见[部署设计](./deployment-design.md)与[站点版本](./static-asset-versioning.md)。
 - 公网主机的 release bundle 与 release 镜像按保留窗口清理：`current` 永远保护；`previous` 在当前版本发布后 24 小时宽限期内保留；`keep` 可配置（默认 1，即只保留 current）。清理入口是 `ops gc --bundles --images`，部署成功后自动执行、每日 timer 兜底；站点版本目录另按站点保留策略清理。更多历史需要从 GitHub Release（或配置镜像）重新下载并重新校验，本地包来源则从保留 bundle 或重新构建同一 release-id 获取。
@@ -109,7 +110,8 @@ ops deploy --release vX.Y.Z [--fetch [--mirror URL]]
   → 读取已校验暂存目录（缺失时提示先 fetch；未加 --fetch 绝不联网）
   → 再次执行 deploy-preflight（含 fetch.json 校验）
   → 校验 SHA256SUMS：完整性 + 每个文件摘要
-  → 校验 build-info：commit/tag 一致、dirty=false、来源合法
+  → 校验 build-info：commit/tag 一致、dirty=false、来源合法、公开元数据不含站点资源基址
+  → 校验站点入口摘要，并从已校验入口推导站点资源基址（旧 bundle 读取 build-info 字段）
   → 确认上一 release 可用于自动回滚
   → 部署前 OSS 备份 → 迁移 → 单槽替换 → 健康检查 → 冒烟
 ```
@@ -123,6 +125,8 @@ ops deploy --release vX.Y.Z [--fetch [--mirror URL]]
 ## 5. 公开产物的敏感信息边界
 
 公开可下载的产物不得包含：生产密钥、token、证书私钥、数据库密码、连接串；真实用户数据、媒体、备份与审计内容；内部恢复凭据与仅公网可用的内部端点；开发环境的 CA、测试账号或测试数据库内容。迁移包只包含 schema 变更与执行元数据，不包含生产 seed、测试账号或密钥初始化值。站点 tar 不包含 `.env`、开发配置或未使用的测试资产。控制面归档只包含仓库内已定义的脚本、systemd 单元、compose、非密钥模板与 SQL，不包含 secrets、`deploy.env`、入口 Caddy 配置、入口证书、测试、构建产物或开发机路径。
+
+站点资源基址（生产 CDN 基址）不作为公开构建元数据输出：`build-info.json`/`release.json` 不含该字段，Release 正文与 Actions step summary 不展示，Actions 日志遮蔽其值；站点入口 `index.html` 为加载资源保留该基址的绝对引用，部署侧从已校验入口推导部署清单的 `cdnBase`。旧 bundle 的 build-info 顶层或 site 段 `assetBaseUrl` 继续兼容读取。
 
 ## 6. 回退语义
 
@@ -149,6 +153,7 @@ ops deploy --release vX.Y.Z [--fetch [--mirror URL]]
 | GitHub 不可用 | 走构建兜底并标注来源；不把兜底产物补登为 Release |
 | 发布产物被保留策略清理 | 公网保留 current 与宽限期内的 previous；更早历史从 Release 重新获取并校验，或接受当前版本 |
 | 控制面归档缺失或清单/摘要不符 | 拒绝安装控制面；新 bundle 不进入部署；旧 bundle 显式降级并在部署证据中记录 |
+| 新 bundle 的站点入口包含多个不同资源基址 | 拒绝部署；不猜测或选择其一 |
 
 ## 8. 边界与扩展
 

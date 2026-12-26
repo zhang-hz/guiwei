@@ -36,7 +36,9 @@
 
 下载与暂存由 `ops release fetch <tag>` 完成：GitHub Release 或镜像（优先级：显式 `--mirror` > `GUIWEI_RELEASE_MIRROR` > `RELEASE_MIRROR` > 默认 GitHub；顺序可配为 GitHub 优先或镜像优先）下载六资产与三份校验文件，复算摘要并执行同一 `deploy-preflight.py` 后原子移动到 `releases/<tag>/`，同时写 `fetch.json`。任一来源失败或校验不通过即丢弃该来源暂存并尝试下一来源；全部失败零残留。`ops deploy --release <release-id> --fetch` 只是显式触发该步骤；未加 `--fetch` 时本地暂存缺失会提示先执行 fetch，部署命令本身不静默联网。
 
-应用运行配置来自目标主机 `secrets/prod-api.env`（0600 root:root）：可选键 `CDN_BASE_URL` 指定媒体/模型资产公开分发的 CDN 基址（http(s) 绝对 origin，无 path/query/fragment/凭据，尾部斜杠归一化），空值保持同源私有路径；该键由 API 启动校验并在组合根注册路由前注入，不由部署写路径改写。站点资源基址仍由构建期 `VITE_ASSET_BASE_URL`（宿主 `GUIWEI_CDN_BASE` 或 Release 变量 `PRODUCTION_CDN_BASE_URL`）写入站点清单。两者可指向同一 CDN 域名，但语义独立：`CDN_BASE_URL` 不改变站点入口与 `/assets/**` 的基址，站点清单 `cdnBase` 也不推导能力 URL。
+应用运行配置来自目标主机 `secrets/prod-api.env`（0600 root:root）：可选键 `CDN_BASE_URL` 指定媒体/模型资产公开分发的 CDN 基址（http(s) 绝对 origin，无 path/query/fragment/凭据，尾部斜杠归一化），空值保持同源私有路径；该键由 API 启动校验并在组合根注册路由前注入，不由部署写路径改写。站点资源基址由构建期 `VITE_ASSET_BASE_URL`（宿主 `GUIWEI_CDN_BASE` 或 Release 变量 `PRODUCTION_CDN_BASE_URL`）写入站点入口的资源引用，部署预检从已校验入口推导后登记站点清单的 `cdnBase`。两者可指向同一 CDN 域名，但语义独立：`CDN_BASE_URL` 不改变站点入口与 `/assets/**` 的基址，站点清单 `cdnBase` 也不推导能力 URL。
+
+站点资源基址不作为公开构建元数据输出：`build-info.json` 与 `release.json` 不记录该字段，Release 正文与 Actions step summary 不展示，Actions 日志中的值由 `::add-mask::` 遮蔽；站点入口保留绝对资源引用以加载 CDN 资源。部署预检从已通过 `build-info.site.indexSha256` 校验的站点入口提取绝对 `/assets/` 引用的 URL 前缀（尾斜杠归一化），输出 `site.assetBaseUrl` 供 `deploy.sh`/`publish-site.sh` 写入 `releases.json` 的 `cdnBase`；入口包含多个不同基址时拒绝部署（fail-closed），同源相对引用或无绝对基址时为 null。旧 bundle 的 `build-info` 顶层或 `site` 段 `assetBaseUrl` 继续按原有类型、格式与一致性规则读取。
 
 ### 2.2 部署步骤
 
@@ -59,7 +61,7 @@
 | 部署前备份 | 生产：数据库与媒体全量 OSS 备份、远端校验通过，并按 OSS 种类核对 `backup.json` 记录与远端对象；未启用 OSS 的环境：隔离本地归档并自校验目录可读 | 中止部署；不进入迁移；未知备份种类拒绝 |
 | 控制面安装 | 复核归档清单、`revision`/能力与摘要；目标 revision 低于已安装记录时拒绝部署（不降级）；目标 revision 高于已安装记录时允许能力缩减并记录 warning，同一 revision 能力缩减仍拒绝；安装前确认 systemd 单元引用的 API 组 gid 可在宿主解析（缺失时按固定组名创建或明确失败，不依赖手工加组）；与已安装文件逐文件比较，只备份并替换变更文件；按 bootstrap 同组占位符渲染单元并写入 `/etc/systemd/system`；校正权限/属主；安装成功后原子写 `ops/control-plane-state.json`；安装后复算并 `daemon-reload`，控制代理脚本或控制单元变化时重启该单元；同一 release 二次部署零文件与零单元变更 | 安装失败：从安装前备份恢复旧控制面、单元与版本记录；运行面未替换时只做控制面恢复，不重启容器 |
 | postgres 配置同步 | 控制面安装后读取新的 compose 目标，与运行容器比较镜像、用户、cap_drop/cap_add、pids、只读根、security_opt、privileged 与 init；配置漂移时按 `compose up -d --no-deps --force-recreate postgres` 在维护窗口重建一次并等待 `pg_isready` 健康，保留数据卷；配置一致时不重启数据库 | 重建失败或重建后仍漂移：中止部署；数据库保持旧容器与数据卷，不进入迁移，人工核对 |
-| 站点版本安装 | 站点目录只来自环境配置；旧布局 `current` 先经内部原语纳入 `releases/`（硬链接，保留原目录）；新版本解包、核对入口与资源摘要并登记清单，`current` 暂不切换；同版本目录已存在时按待安装归档逐文件核对，全部一致才复用，否则拒绝覆盖（不可变版本冲突）；构建期 `assetBaseUrl` 写入版本记录，安装阶段不改顶层 `cdnBase` | 删除新目录；旧站点继续服务；不可变版本冲突时拒绝覆盖 |
+| 站点版本安装 | 站点目录只来自环境配置；旧布局 `current` 先经内部原语纳入 `releases/`（硬链接，保留原目录）；新版本解包、核对入口与资源摘要并登记清单，`current` 暂不切换；同版本目录已存在时按待安装归档逐文件核对，全部一致才复用，否则拒绝覆盖（不可变版本冲突）；版本记录的资源基址由部署预检从已校验入口推导（旧 bundle 读取 build-info 的 `assetBaseUrl`），安装阶段不改顶层 `cdnBase` | 删除新目录；旧站点继续服务；不可变版本冲突时拒绝覆盖 |
 | 迁移 | 按版本顺序从 bundle 迁移包执行前向兼容迁移，写 `schema_migrations`（版本/名称/校验和/耗时）并持有迁移 advisory lock | 中止；已成功版本保留；旧版本继续运行；不自动向下迁移 |
 | 切换窗口补码 | 迁移/回滚窗口产生的**无绑定历史**实体由 `ops labels-backfill` 在维护态按批（≤5000/批）补码（计数器续号、每批单事务、幂等、审计 `codes.issue`）；不自动补码、不在非维护态写标签域 | 补码失败该批回滚并保持维护态；有绑定历史的 retired/转移源实体不自动补码；禁止用逐实体 `POST /codes` 代替批量窗口补码 |
 | 回滚前向兼容 | `ops rollback` 与自动回滚门禁从「目标镜像迁移版本 = 库当前版本」改为「目标 ≤ 库且区间迁移均已声明前向兼容」：addition/非破坏性迁移（当前 0028/0029/0030）允许回滚应用/站点、schema 不回退，记录 `db-compat.json` 与审计；目标较新或含未声明破坏性迁移时拒绝回滚（exit 4）。`ops deploy` 预检预测并 WARN 待执行迁移是否消耗旧 release 回滚能力，写入部署历史 `database.rollbackCapability` | 不执行 DB 下行；回滚目标应用依赖旧 schema 的差异由声明清单与门禁保证；forward-only 场景按前向修复处理 |
@@ -81,7 +83,7 @@
 |---|---|
 | 环境 | 主机、域名、Compose 项目、数据卷与 secrets 路径均属于公网环境 |
 | 变更锁 | 无进行中的部署/回滚/恢复/备份；残留锁已按失败恢复流程处置 |
-| 发布产物 | tag 存在、`SHA256SUMS` 与 `build-info.json` 校验通过、tag 与 commit 一致 |
+| 发布产物 | tag 存在、`SHA256SUMS` 与 `build-info.json` 校验通过、tag 与 commit 一致、公开元数据不含站点资源基址 |
 | 回滚点 | 上一 release 的镜像、站点版本与部署记录可用 |
 | 资源 | 磁盘水位低于 88%（df 口径）；可用空间 ≥ max(2×bundle + 4 GiB, 12% 文件系统容量)；inode 与内存满足镜像加载、站点解包与容器重建 |
 | 数据库 | 可连接、迁移版本可解析、迁移包与当前 schema 兼容 |
