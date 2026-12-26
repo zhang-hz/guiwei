@@ -9,10 +9,11 @@
  *   页面不复制一份容量或格位规则；格位数量由共享纯函数 `generateCells` 计算，仅用于展示。
  * - 容量没有写入语义：这里不计算件位占用，也不因容量阻止保存（ADR-131）。
  * - 新建与编辑共用同一份结构生成逻辑；编辑保留既有分区/行 id，避免结构 apply 把格位 key
- *   全部换掉导致物品迁移。
+ *   全部换掉导致物品迁移；显式 id 重复不由规整修复，继续交给共享结构校验报错。
  * - 不读取 store/mock；模板常量表达柜体领域默认值，不冒充服务端数据。
  */
 import {
+  CABINET_STRUCTURE_ID_PATTERN,
   CABINET_STRUCTURE_LIMITS,
   CABINET_STRUCTURE_SCHEMA,
   type CabinetDTO,
@@ -27,7 +28,11 @@ import {
 import { generateCells } from "@guiwei/shared/pure";
 
 import { isAppError } from "../../data/http/app-error";
-import type { CabinetDefinitionState, DefinitionSection } from "./definition-types";
+import type {
+  CabinetDefinitionState,
+  DefinitionRow,
+  DefinitionSection,
+} from "./definition-types";
 import {
   CABINET_ROW_MIN_RATIO,
   CABINET_SECTION_MIN_RATIO,
@@ -215,8 +220,37 @@ export const CABINET_DIMENSION_LIMITS = {
   depth: CABINET_STRUCTURE_LIMITS.depthCm,
 } as const;
 
+/** 共享 id 模式允许的最大字符数。 */
+const ROW_ID_MAX_LENGTH = 16;
+
 /**
- * 分区/行/格位规整：只做比例归一与格位/容量裁剪，不截断分区或层。
+ * 为分区中缺少 id 的行补齐稳定 id。
+ *
+ * 先收集该分区全部显式 id，再让缺失行从 `r${rowIndex}` 起递增后缀，取第一个未被占用且符合
+ * 共享 id 模式的候选。显式 id（即使彼此重复）原样保留，重复仍交由共享 `validateStructure`
+ * 报错，不静默改名掩盖；同一输入始终得到同一结果。
+ *
+ * @param rows 分区内按顺序排列的层配置。
+ * @returns 与 `rows` 等长的行 id 列表；显式 id 保持不变。
+ */
+function fillMissingRowIds(rows: readonly DefinitionRow[]): string[] {
+  const used = new Set(rows.flatMap((row) => (row.id ? [row.id] : [])));
+  return rows.map((row, rowIndex) => {
+    if (row.id) return row.id;
+    let attempt = 0;
+    let id: string;
+    do {
+      const suffix = attempt === 0 ? "" : `-${attempt}`;
+      id = `r${rowIndex}${suffix}`.slice(-ROW_ID_MAX_LENGTH);
+      attempt += 1;
+    } while (used.has(id) || !CABINET_STRUCTURE_ID_PATTERN.test(id));
+    used.add(id);
+    return id;
+  });
+}
+
+/**
+ * 分区/行/格位规整：只做比例归一、缺失行 id 补齐与格位/容量裁剪，不截断分区或层。
  *
  * 编辑器不产生越过共享规模的结构；若外部状态仍越过上限，保留元素交给共享
  * `validateStructure` 报告规模错误，避免保存时静默丢层。
@@ -233,12 +267,13 @@ function normalizeSections(sections: readonly DefinitionSection[]): DefinitionSe
       rows.map((row) => row.heightRatio),
       CABINET_ROW_MIN_RATIO,
     );
+    const rowIds = fillMissingRowIds(rows);
     return {
       id: section.id || `s${sectionIndex}`,
       widthRatio: widthRatios[sectionIndex]!,
       rows: rows.map((row, rowIndex) => ({
         ...row,
-        id: row.id || `r${rowIndex}`,
+        id: rowIds[rowIndex]!,
         kind: row.kind,
         slots:
           row.kind === "hanging"
