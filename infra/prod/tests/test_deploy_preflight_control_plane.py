@@ -1,8 +1,9 @@
 """release bundle 预检的控制面与 seed 兼容测试（标准库，临时目录）。
 
 职责：构造四/五/六资产 bundle（控制面与 minimal seed 可选），验证 `deploy-preflight.py`
-接受旧 bundle、输出 `controlPlane.present`/`seed.present` 与 `artifactCount`，并在控制面清单、
-seed 清单/摘要不一致时以退出码 4 拒绝；不接触真实环境、不读取 secrets、不写主机路径。
+接受旧 bundle、从已校验站点入口推导新 bundle 的站点资源基址、输出
+`controlPlane.present`/`seed.present` 与 `artifactCount`，并在控制面清单、seed 清单/摘要
+不一致时以退出码 4 拒绝；不接触真实环境、不读取 secrets、不写主机路径。
 
 运行方式：由 `python3 -m unittest discover -s infra/prod/tests` 统一执行。
 """
@@ -161,8 +162,14 @@ def build_bundle(
     asset_base: str | None = None,
     site_asset_base: str | None = None,
     legacy_caddy: bool = False,
+    index_html: bytes | None = None,
+    include_asset_base: bool = True,
 ) -> Path:
-    """构造最小完整 bundle；可注入控制面清单/摘要不一致与站点资源基址。"""
+    """构造最小完整 bundle；可注入控制面清单/摘要不一致、站点入口与站点资源基址。
+
+    默认保留旧 bundle 的 build-info 顶层与 site 段 `assetBaseUrl` 字段；显式
+    `include_asset_base=False` 构造不记录公开基址的新 bundle。
+    """
     bundle = base / "bundle"
     bundle.mkdir(parents=True)
     artifacts = []
@@ -176,7 +183,7 @@ def build_bundle(
     add_artifact("app-images", f"app-{RELEASE}.tar.gz", b"app")
     add_artifact("renderer-image", f"renderer-{RELEASE}.tar.gz", b"renderer")
 
-    index = b"<html>index</html>"
+    index = index_html if index_html is not None else b"<html>index</html>"
     sw = b"self.addEventListener('fetch',()=>{});"
     manifest_web = b'{"name":"guiwei"}'
     site_name = f"site-{RELEASE}.tar.gz"
@@ -264,7 +271,6 @@ def build_bundle(
         "pnpm": "12.5.1",
         "docker": "test",
         "artifacts": artifacts,
-        "assetBaseUrl": asset_base,
         "site": {
             "file": site_name,
             "fileCount": 4,
@@ -273,7 +279,6 @@ def build_bundle(
             "indexSha256": sha256(index),
             "swSha256": sha256(sw),
             "manifestSha256": sha256(manifest_web),
-            "assetBaseUrl": site_asset_base if site_asset_base is not None else asset_base,
         },
         "migrations": {
             "file": migrations_name,
@@ -283,6 +288,11 @@ def build_bundle(
             "aggregateSha256": migration_manifest["aggregateSha256"],
         },
     }
+    if include_asset_base:
+        build_info["assetBaseUrl"] = asset_base
+        build_info["site"]["assetBaseUrl"] = (
+            site_asset_base if site_asset_base is not None else asset_base
+        )
     if control_info is not None:
         build_info["controlPlane"] = control_info
     if seed_info is not None:
@@ -379,6 +389,44 @@ class DeployPreflightControlPlaneTest(unittest.TestCase):
         result = self.run_preflight(bundle)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIsNone(json.loads(result.stdout)["site"]["assetBaseUrl"])
+
+    def test_new_bundle_derives_site_asset_base_from_verified_index(self) -> None:
+        bundle = build_bundle(
+            self.temp,
+            with_control_plane=False,
+            include_asset_base=False,
+            index_html=b'<html><script src="https://cdn.example/assets/a.js"></script></html>',
+        )
+        result = self.run_preflight(bundle)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            "https://cdn.example/", json.loads(result.stdout)["site"]["assetBaseUrl"]
+        )
+
+    def test_new_bundle_without_absolute_asset_url_is_null(self) -> None:
+        bundle = build_bundle(
+            self.temp,
+            with_control_plane=False,
+            include_asset_base=False,
+            index_html=b'<html><script src="/assets/a.js"></script></html>',
+        )
+        result = self.run_preflight(bundle)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIsNone(json.loads(result.stdout)["site"]["assetBaseUrl"])
+
+    def test_new_bundle_with_multiple_site_asset_bases_is_rejected(self) -> None:
+        bundle = build_bundle(
+            self.temp,
+            with_control_plane=False,
+            include_asset_base=False,
+            index_html=(
+                b'<html><script src="https://cdn.example/assets/a.js"></script>'
+                b'<link rel="stylesheet" href="https://static.example/assets/b.css"></html>'
+            ),
+        )
+        result = self.run_preflight(bundle)
+        self.assertEqual(4, result.returncode, result.stdout)
+        self.assertIn("多个不同的资源基址", result.stderr)
 
     def test_inconsistent_site_asset_base_is_rejected(self) -> None:
         bundle = build_bundle(

@@ -1,9 +1,11 @@
 /**
- * 保存按钮布局的静态门禁。
+ * 添加页布局的静态门禁：保存按钮留在内容流，表单列轨不被宽内容撑开。
  *
  * `tests/e2e/checks/performance-gate.mjs` 在隔离浏览器里断言 `.action-bar` 的 computed
  * position 为 `static` 且位于可视化结构编辑器下方。本测试直接读源码守住同一条规则，
  * 让「改回固定底栏」在没有浏览器时也能被单元测试发现（浏览器门禁仍是最终裁决）。
+ * 表单列轨约束同样落在页面顶层：`.add-body--form` 必须显式声明
+ * `grid-template-columns: minmax(0, 1fr)`，不能靠给 FormOutline 加 contain 或固定宽度兜底。
  *
  * 样式归属：添加页的页面级规则在 `features/item/add-page.css`，相机阶段私有视觉在
  * `components/screens/AddCameraStage.module.css`；旧的 `styles/add.css`、
@@ -91,5 +93,26 @@ describe("保存按钮使用内容流布局", () => {
     expect(shell).toContain('.screen[data-scaffold] .screen__dock');
     expect(shell).toContain('.screen[data-scaffold][data-dock="1"] .screen__body');
     expect(shell).toContain("--screen-dock-h");
+  });
+});
+
+describe("添加页表单的列轨约束", () => {
+  it("表单显式约束单列列轨，防止宽内容撑开整页", () => {
+    // 未显式声明列轨的 grid 会生成隐式 auto 列：宽子项（如分组大纲的标签串）
+    // 将其撑宽后，子项的 max-width: 100% 相对扩宽的列解析，整页横向溢出。
+    // 该约束必须落在页面顶层表单布局，不得改为给 FormOutline 加 contain 或固定宽度。
+    const formBlock = ruleBlock(readSource(ADD_PAGE), ".add-body--form");
+    expect(formBlock).toMatch(/grid-template-columns\s*:\s*minmax\(\s*0\s*,\s*1fr\s*\)/u);
+
+    // FormOutline 的宽度语义是内容宽度胶囊，宽内容由自身横向滚动承载。
+    const outlineCss = readSource("components/layout/FormOutline.module.css").replace(
+      /\/\*[\s\S]*?\*\//gu,
+      "",
+    );
+    const outlineRoot = ruleBlock(outlineCss, ".root");
+    expect(outlineRoot).toContain("width: fit-content");
+    expect(outlineRoot).toContain("max-width: 100%");
+    expect(outlineRoot).not.toMatch(/\b(?:contain|container-type)\s*:/u);
+    expect(outlineRoot).not.toMatch(/(?:^|[;\s])width\s*:\s*\d/u);
   });
 });

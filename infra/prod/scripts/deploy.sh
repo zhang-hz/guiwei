@@ -52,7 +52,9 @@
 #   与清单条目不产生重复，容器不因同镜像而重复重建；postgres 仅在运行配置与 compose 目标
 #   不一致时重建一次（保留数据卷），配置一致时不重启数据库；
 # - 同 release 的部署只要归档或入口摘要不一致即拒绝（不可变版本），不覆盖旧目录；
-# - 站点清单的资源基址来自 bundle `build-info.assetBaseUrl`，不在主机侧改写；
+# - 站点清单的资源基址由部署预检提供：新 bundle 从已校验的站点入口提取绝对 `/assets/` 引用
+#   前缀，旧 bundle 继续读取 build-info 顶层/site 段的 `assetBaseUrl`；不在主机侧改写站点入口
+#   或猜测基址；
 # - 磁盘水位（df 口径 used/(used+avail)）：≥88% 阻断部署（先 `ops gc --bundles --images`
 #   或扩容）；85–88% 严重告警；75–85% 告警；所需可用空间为
 #   max(2×bundle + 4 GiB, 12% × 文件系统容量)，不足即预检失败；

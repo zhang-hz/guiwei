@@ -3,9 +3,9 @@
  *
  * 职责：运行 `scripts/ci/workflows-check.mjs` 的可执行检查，断言五份 workflow 的 YAML 解析、
  * 触发/权限/并发/超时、Action 40 位 commit 固定、run 块 shell 语法、发布通道契约（light/heavy、
- * db-pr 路径触发、Release 草稿校验与保留策略、磁盘预算）与 warm 缓存收窄；同时证明 tag/分支
- * 保护与仓库变量配置有权威文档，并用合成文档证明检查器能识别未固定 Action、secrets、自托管
- * Runner、写权限外溢与发布通道弱化。
+ * db-pr 路径触发、Release 草稿校验与保留策略、磁盘预算、站点资源基址隐私与遮蔽）与 warm
+ * 缓存收窄；同时证明 tag/分支保护与仓库变量配置有权威文档，并用合成文档证明检查器能识别
+ * 未固定 Action、secrets、自托管 Runner、写权限外溢、基址输出与发布通道弱化。
  *
  * 边界：不连接 GitHub、不运行 Actions、不验证 Runner 缓存命中；真实运行记录仍需推送后取得。
  *
@@ -80,6 +80,7 @@ describe('真实 workflows 静态检查', () => {
         'release-tag',
         'release-cdn',
         'release-source',
+        'release-privacy',
         'release-publish',
         'release-retention',
         'release-permissions',
@@ -174,6 +175,77 @@ describe('真实 workflows 静态检查', () => {
     });
     expect(rules(violations)).toContain('release-source');
     expect(rules(violations)).toContain('release-registry');
+  });
+
+  it('识别 Release 正文与 step summary 中的站点资源基址输出', () => {
+    const document = {
+      ...baseWorkflow(),
+      on: { push: { tags: ['v*.*.*'] } },
+      jobs: {
+        detect: {
+          'runs-on': 'ubuntu-latest',
+          'timeout-minutes': 5,
+          outputs: { mode: '${{ steps.channel.outputs.mode }}' },
+          steps: [
+            { run: 'echo "::add-mask::$OPS_ASSET_BASE_URL"' },
+            {
+              id: 'channel',
+              run: '{\n  echo "$OPS_ASSET_BASE_URL"\n} >> "$GITHUB_STEP_SUMMARY"',
+            },
+          ],
+        },
+        light: {
+          'runs-on': 'ubuntu-latest',
+          'timeout-minutes': 75,
+          needs: 'detect',
+          if: "needs.detect.outputs.mode == 'light'",
+          permissions: { contents: 'write' },
+          steps: [
+            { run: 'echo "::add-mask::$OPS_ASSET_BASE_URL"' },
+            {
+              run: '{\n  echo "$OPS_ASSET_BASE_URL"\n} > "$RUNNER_TEMP/release-notes.md"',
+            },
+            { run: 'gh release create "$TAG" --draft --notes-file "$RUNNER_TEMP/release-notes.md"' },
+          ],
+        },
+      },
+    };
+    const violations = validateWorkflowDocument({
+      file: '.github/workflows/release-light.yml',
+      document,
+    });
+    expect(rules(violations)).toContain('release-privacy');
+  });
+
+  it('识别发布 job 在引用站点资源基址前缺失遮蔽', () => {
+    const document = {
+      ...baseWorkflow(),
+      on: { push: { tags: ['v*.*.*'] } },
+      jobs: {
+        detect: {
+          'runs-on': 'ubuntu-latest',
+          'timeout-minutes': 5,
+          steps: [{ run: 'echo mode=light' }],
+        },
+        light: {
+          'runs-on': 'ubuntu-latest',
+          'timeout-minutes': 75,
+          needs: 'detect',
+          if: "needs.detect.outputs.mode == 'light'",
+          permissions: { contents: 'write' },
+          steps: [
+            { run: 'ops ci --asset-base-url "$OPS_ASSET_BASE_URL"' },
+            { run: 'echo "::add-mask::$OPS_ASSET_BASE_URL"' },
+            { run: 'gh release create "$TAG" --draft' },
+          ],
+        },
+      },
+    };
+    const violations = validateWorkflowDocument({
+      file: '.github/workflows/release-light.yml',
+      document,
+    });
+    expect(rules(violations)).toContain('release-privacy');
   });
 
   it('db-pr 只读且只响应迁移面 PR', () => {

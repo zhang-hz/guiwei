@@ -105,17 +105,17 @@ PR / push master
   → light：ops test --profile ci → ops test --profile docs
            → ops ci --release-id <tag> --asset-base-url <CDN> --source github-release
   → heavy：ops test --profile release（含 db/render/e2e/docs/供应链扫描与 ops ci 构建）
-  → 校验 bundle：六资产齐全、SHA256SUMS 复算、build-info 的 tag/commit/CDN/dirty、release.json 通过
+  → 校验 bundle：六资产齐全、SHA256SUMS 复算、build-info 的 tag/commit/dirty、公开元数据不含站点基址、release.json 通过
   → 创建草稿 Release → 上传全部资产 → 比对远端资产清单/大小/校验文件 → 发布 Release
   → 清理超出保留数量的 Release → 输出发布摘要
 ```
 
 - tag 发布时以 tag 作为 release-id，使 bundle 的 release-id/tag 与触发 tag 一致；workflow 只读取并上传该 bundle，不重复构建。light 通道通过 `--release-id`、`--asset-base-url`、`--source github-release` 显式传参；heavy 通道通过 `OPS_RELEASE_ID`、`OPS_ASSET_BASE_URL`、`OPS_BUILD_SOURCE` 环境变量透传给 release 适配器内的 `ops ci`。
 - 构建来源如实写入 `build-info.source`：GitHub Actions 为 `github-release`；本地执行 `release` profile 或直接 `ops ci` 时为 `local-fallback`。伪装环境写 `github-release` 会被构建入口拒绝。
-- 发布站点构建必须显式传生产 CDN 基址（与 `ops ci --asset-base-url` 同口径）。workflow 从仓库变量 `vars.PRODUCTION_CDN_BASE_URL` 注入，并设置 `OPS_REQUIRE_ASSET_BASE_URL=1` 使缺失或非 `https://` 基址在测试与构建之前失败；发布验收核对入口资源引用主机为 CDN 域名。
+- 发布站点构建必须显式传生产 CDN 基址（与 `ops ci --asset-base-url` 同口径）。workflow 从仓库变量 `vars.PRODUCTION_CDN_BASE_URL` 注入，并设置 `OPS_REQUIRE_ASSET_BASE_URL=1` 使缺失或非 `https://` 基址在测试与构建之前失败；发布验收核对入口资源引用主机为 CDN 域名。该基址只作为构建输入与验收依据，不写入 `build-info.json`/`release.json`，Release 正文与 Actions step summary 不展示；detect 与发布 job 在引用它之前以 `::add-mask::` 遮蔽原值及尾斜杠规范化形式，避免出现在公开 Actions 日志。发布验收同时断言 build-info 顶层与 site 段不含 `assetBaseUrl` 字段，并拒绝公开元数据或 Release 正文出现该基址。
 - 上传是原子的：先创建草稿 Release，再上传全部资产，随后比对远端资产名称、字节数与 `SHA256SUMS` 内容，全部通过后才把草稿发布为正式 Release。任一产物缺失或校验不完整时删除草稿，不产生可部署 Release。
 - Release 保留最近 5 个；超出后从最旧开始删除，删除操作只作用于已发布 Release，不改动 tag。保留清理失败不阻断已成功发布，但写入工作流日志并在下次发布重试。
-- 发布完成后输出机器可读摘要（tag、commit、资产名与 SHA-256），供部署侧在 `ops deploy` 前核对；构建日志与测试报告作为 Actions 记录保留，不作为部署输入。
+- 发布完成后输出机器可读摘要（tag、commit、资产名与 SHA-256），不包含站点资源基址，供部署侧在 `ops deploy` 前核对；构建日志与测试报告作为 Actions 记录保留，不作为部署输入。
 - 发布 workflow 不自动重试检查；失败即停。已发布 tag 与 Release 资产不覆盖、不移动。
 
 #### tag 与上传约定
@@ -200,7 +200,7 @@ GitHub Release 链未启用时，生产部署使用本地包：构建在开发�
 | 通道判定 | light/heavy 判定与 tag 历史一致；数据库面变化进入 heavy |
 | 测试 | light：`ci`+`docs` 全绿；heavy：`release` profile 全绿，无跳过与告警降级 |
 | 产物 | 六个资产、`SHA256SUMS`、`build-info.json`、`release.json` 齐全；来源字段分工正确 |
-| 摘要 | 每个资产与 `SHA256SUMS` 一致，`build-info` 的 tag/commit/CDN/dirty 一致 |
+| 摘要 | 每个资产与 `SHA256SUMS` 一致，`build-info` 的 tag/commit/dirty 一致，公开元数据不含站点资源基址 |
 | 上传 | 草稿资产清单、大小与校验文件复核通过后发布；保留策略生效 |
 | 证据 | Actions 记录、资产摘要与发布摘要可复制 |
 
@@ -236,7 +236,7 @@ GitHub Release 链未启用时，生产部署使用本地包：构建在开发�
 | tag Ruleset（`refs/tags/v*`） | 限制创建为维护者；禁止更新、删除与强制推送 | tag 不可变；发布修复只能新 tag |
 | 工作流文件保护 | `.github/workflows/**` 的修改必须经 PR 与评审 | 防止发布流程被单人绕过 |
 | Actions 权限 | 默认只读；发布 job 在 workflow 内申请 `contents: write` | 零生产凭据；最小权限 |
-| 仓库变量 | `vars.PRODUCTION_CDN_BASE_URL` 为生产 CDN 的 `https://` 基址（变量而非 secret） | 站点产物使用生产 CDN 源；缺失时发布在构建前失败 |
+| 仓库变量 | `vars.PRODUCTION_CDN_BASE_URL` 为生产 CDN 的 `https://` 基址（变量而非 secret） | 站点产物使用生产 CDN 源；缺失时发布在构建前失败；该值只作构建输入，Actions 日志遮蔽且不进入 Release 正文、step summary 与公开构建元数据 |
 | secrets | 不配置生产 SSH/数据库/OSS/应用凭据；发布不使用 secrets | 公开仓库零凭据边界 |
 | Release 保留 | 最近 5 个；tag 永久保留 | 部署回滚点与仓库体积的边界 |
 

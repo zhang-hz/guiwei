@@ -14,6 +14,7 @@
  * 关键不变量：
  * - 构建上下文必须是 `prepareBuildContext()` 产出的裁剪目录，避免把本机依赖带入镜像；
  * - 迁移文件按文件名排序且版本唯一；站点入口/PWA 文件必须存在；产物为空即失败；
+ * - 站点构建使用显式基址注入 `VITE_ASSET_BASE_URL`，站点包元数据不记录该基址；
  * - 镜像只使用仓库 Dockerfile 与固定基础镜像，构建后以 `docker save` 落盘，不 push；
  * - 每个构建/打包/保存步骤都有显式超时（受 bundle 总预算约束），不会无界挂起；
  * - 镜像源由 `NPM_REGISTRY`/`APT_MIRROR`/`PLAYWRIGHT_DOWNLOAD_HOST` 环境变量透传为 build-arg；
@@ -193,7 +194,8 @@ export async function buildMigrationsPackage({
  * @param {string} options.logsDir 日志目录。
  * @param {Array<Object>} options.steps 步骤耗时记录。
  * @param {string} options.releaseId release-id。
- * @param {string|null} options.assetBaseUrl 站点资源基址。
+ * @param {string|null} options.assetBaseUrl 站点资源基址；只注入站点构建的
+ *   `VITE_ASSET_BASE_URL`，不写入公开的构建元数据。
  * @param {number} options.deadlineAtMs bundle 总预算截止时间戳。
  * @returns {Promise<{fileName: string, outputPath: string, metadata: Object}>} 站点包元数据。
  * @throws {CiError} 站点构建失败、产物缺失或打包失败时抛出。
@@ -238,7 +240,6 @@ export async function buildSitePackage({
     assetFileCount: stats.assetFiles,
     bytes: stats.bytes,
     assetBytes: stats.assetBytes,
-    assetBaseUrl,
   };
 
   const fileName = `site-${releaseId}.tar.gz`;

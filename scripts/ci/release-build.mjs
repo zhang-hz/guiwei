@@ -614,6 +614,8 @@ async function runBuild(options) {
     }
 
     const gitAfterBuild = readGitFacts();
+    // build-info 是公开元数据：站点资源基址只作为构建输入，不写入该文件；
+    // 部署侧从已校验的站点入口推导资源基址。
     const buildInfo = {
       schemaVersion: 1,
       releaseId,
@@ -627,7 +629,6 @@ async function runBuild(options) {
       pnpm: toolchain.pnpm,
       docker: toolchain.docker,
       platform: `${osPlatform()}-${process.arch}`,
-      assetBaseUrl,
       baseImage: {
         reference: BASE_IMAGE_REFERENCE,
         localImageId: localBaseImageId,

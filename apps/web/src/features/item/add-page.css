@@ -26,6 +26,9 @@
 /* 表单阶段：身份块 / 大纲 / 分组栈三段之间的固定节奏。 */
 .add-screen[data-scaffold] .add-body--form {
   display: grid;
+  /* 单列表单必须约束列轨，防宽内容把整页撑开：隐式 auto 列会被子项撑宽，
+   * 届时子项的 max-width: 100% 相对扩宽的列解析，整页随之横向溢出。 */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-4);
   padding-top: var(--sp-4);
   padding-bottom: var(--sp-3);
