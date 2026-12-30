@@ -2,10 +2,10 @@
  * 标签实体列表与汇总（`GET /codes`、`GET /codes/summary`）。
  *
  * 职责：实体口径（items ∪ containers，含无码/软删）的筛选、游标分页、summary 分桶与码口径计数；
- * 单次读取家庭标签状态快照后在内存中派生展示状态，保证列表行与 summary 同口径（AC22）。
+ * 单次读取家庭标签状态快照后在内存中派生展示状态，保证列表行与 summary 同口径。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（展示状态优先级）、
- * §6.9（列表 = items ∪ containers 按 created_at,id 归并）、§7.2 #3/#18、§7.3（CodesSummaryView）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（实体展示状态与汇总口径）、
+ * §7.19（实体口径列表与 CodesSummaryView）。
  *
  * 边界：只读；不写记录/码；名称关键词与码串关键词都由本模块统一匹配（码串匹配用码表内存投影）。
  *
@@ -193,7 +193,7 @@ export async function summarizeLabelEntitiesView(
   const familyName = await context.family.name(familyId);
   const derived = rows.map((row) => deriveRow(state, row, familyName, true));
   // 码口径是家庭级码行计数（SQL GROUP BY state 真值）：实体 scope 只影响实体分桶，不改码口径，
-  // 避免「换新码/硬删后历史 retired 码」被漏计（AC22）。
+  // 避免「换新码/硬删后历史 retired 码」被漏计。
   const codeCounts = await countFamilyCodes(context.executor, familyId);
   return summarizeLabelEntities(
     derived.map((row) => ({

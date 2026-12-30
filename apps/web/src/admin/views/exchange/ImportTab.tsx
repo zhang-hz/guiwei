@@ -12,6 +12,8 @@
  * - 服务端以实际字节/MIME/行数裁决；客户端预检只提前拒绝明显问题；
  * - 上传取消会调用 abort 端点；失败保留已创建会话信息，重试从头开始（不复用旧会话内容）；
  * - 预览有字段错误时禁止应用；回滚只回滚导入后未修改的物品（服务端报告跳过行）。
+ *
+ * 失败行原因区块由 `./ImportFailedRows` 渲染。
  */
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { AdminImportUploadResponse, ImportPreviewResponse } from "@guiwei/shared";
@@ -52,6 +54,7 @@ import {
   type LocalCsvFile,
 } from "./model";
 import styles from "../../../components/screens/AdminExchange.module.css";
+import { ImportFailedRows } from "./ImportFailedRows";
 
 /** 行内反馈。 */
 interface ImportFeedback {
@@ -758,18 +761,7 @@ export default function ExchangeImportTab() {
               ))}
             </ul>
 
-            {applySummary.failedRows.length > 0 && (
-              <div className={`adm-exchange__failed ${styles.failed}`} role="alert">
-                <span className="state-banner__title">失败行原因</span>
-                <ul className={`adm-exchange__issues ${styles.issues}`}>
-                  {applySummary.failedRows.map((row) => (
-                    <li key={row.index}>
-                      第 {row.index + 1} 行（{row.itemId}）：{row.message ?? row.code ?? "服务端未返回原因"}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <ImportFailedRows failedRows={applySummary.failedRows} />
 
             <div className="adm-exchange__actions">
               <button

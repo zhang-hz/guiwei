@@ -5,8 +5,7 @@
  * （CodeView/CodeDetailView/LabelPrintView/LabelTemplateView 等），集中处理日期 ISO 化、
  * `canReprint/disabledReason` 派生与系统模板标记，避免各服务重复拼装。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.3（关键 DTO）、
- * §10.7（历史重打门禁）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码 DTO 语义）。
  *
  * 边界：纯映射，不查库、不判断家庭归属；输入必须是已按家庭过滤的行。
  *

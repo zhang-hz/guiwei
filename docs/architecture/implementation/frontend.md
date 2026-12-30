@@ -91,7 +91,7 @@ apps/web/src/
 | `data` | `packages/shared`、`core` | 依赖 `screens/features/components`、持有 UI 状态 |
 | `three` | `packages/shared`、`clay-render`、场景 DTO | 触网、写查询缓存、复制容量/布局规则 |
 
-**架构不变量**：页面与 PC 管理台只编排 Core/DataSource，不复制业务规则（FR-1204、NFR-406）；三端导航只来自 `PRIMARY_NAV` 一处（[platform-architecture](../platform-architecture.md)）；派生布局与容量计算只来自共享纯函数，3D、列表、容量条、位置选择器使用同一输出（ADR-131、NFR-402）。
+**架构不变量**：页面与 PC 管理台只编排 Core/DataSource，不复制业务规则（FR-1204、NFR-406）；三端导航只来自 `PRIMARY_NAV` 一处（[platform-architecture](../platform-architecture.md)）；派生布局与容量计算只来自共享纯函数，3D、列表、容量展示、位置选择器使用同一输出（ADR-131、NFR-402）。
 
 ### 3.3 功能模块边界
 
@@ -926,6 +926,9 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 - 单 Canvas 全场景；离开页面释放几何/材质/上下文；静止时按需渲染（NFR-105）。
 - 画质：默认原生 DPR 2x、MSAA、实时阴影；质量档位显式且用户可见，不静默降低（AGENTS.md §6）。
 - 格位/物品选中、开盒、抽屉等为 UI 状态；容量展示来自场景 `capacity` 字段，不本地重算后拦截。
+- 3D 指针命中：仅在 pointer 事件发生时用相机射线调用纯函数 `pickScene`，优先级为可见物品（直接物品、打开容器内物品、打开/焦点抽屉内物品）→ 收纳盒 → 格位 → 空白。格位取射线与柜体前表面 `z = layout.D / 2` 的交点；物品的 OBB 使用 `ItemMesh` 从当前渲染几何（兜底占位 IR、绑定模型加载中/回退、绑定模型就绪）量出的局部包围盒乘 `placement.scale`，再叠加副本错位与朝向、抽屉抽开前移；收纳盒按 `node.base` / `node.dims` 构造盒体，并按所在抽屉的同一偏移前移，与抽屉内物品保持一致。关闭的收纳盒与抽屉内物品先按可见性过滤；柜门、顶/底/侧/背板与抽屉面板按距离参与遮挡近似。不做逐帧 raycast，也不使用屏幕 / 世界二维半径估算。
+- 命中结果同时驱动悬停 / 按下高亮：物品与收纳盒绘制细轮廓，格位复用格位框，触屏按下保留短暂反馈；空白点击清空选中，柜门、结构板等不可交互表面吞掉事件并保持选中。
+- 渲染位置与命中位置共用副本偏移（`buildScene.ts` 的 `itemCopyOffset` / `itemCopyRotationY`）、抽屉前移（`layout.ts` 的 `drawerOpenOffsetZ`、`buildScene.ts` 的 `drawerOffsetZForCell`）与抽屉开合判断（`isDrawerOpen`）；物品命中尺寸只来自渲染侧 `ItemMesh` 量出的 `ItemRenderBounds`（`itemRenderBounds.ts` 按渲染根节点局部坐标计算，经 `ScenePickLayer` 注入拾取层），物品与抽屉内收纳盒的渲染、高亮、拾取不各自维护尺寸或偏移。层板、隔板与容器盒壁不参与遮挡近似。
 
 ### 12.4 找物数据路径与 3D 定位
 

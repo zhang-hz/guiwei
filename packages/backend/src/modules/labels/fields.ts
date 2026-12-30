@@ -5,8 +5,8 @@
  * `LabelFieldsSnapshot`（含逐槽位实际显示列数），供渲染/预览、「内容有更新」判定与
  * `label_prints` 历史快照共用；同时产出不阻断警告（截断/隐藏/字号/隐私）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（buildLabelFields 唯一函数）、
- * §8.2（版式/字号/容量/文本规则）、§8.7（警告分级）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码）、
+ * `docs/design/pages/label-template-editor.md`（默认字段与校验）。
  *
  * 边界：只做文本折算与显示宽度；不画像素、不做字体覆盖（缺字由渲染实现预检）、
  * 不计算垂直坐标与自然高（版式由渲染实现的布局函数负责）。坐标/容量常量只用于截断判定。
@@ -29,8 +29,8 @@ export const COLUMN_UNIT_PT = DOTS_PER_PT / 2;
 /** 省略号在显示宽度中的列数（GB2312 全角省略号）。 */
 const ELLIPSIS_COLUMNS = 2;
 
-/** 标准版式右列几何：QR 左（16..196）→ 右列 x=204，宽 = W−220。 */
-const STANDARD_RIGHT_COLUMN_OFFSET = 220;
+/** 标准版式右列几何：QR 盒（12..147）→ 右列 x=155，宽 = W−171。 */
+const STANDARD_RIGHT_COLUMN_OFFSET = 171;
 
 /** minimal 名称区横向安全边（左右各 16 dots）。 */
 const MINIMAL_HORIZONTAL_MARGIN = 32;
@@ -38,8 +38,8 @@ const MINIMAL_HORIZONTAL_MARGIN = 32;
 /** 短码槽宽 = W−32（底部通栏，左右各 16 dots）。 */
 const SHORT_CODE_HORIZONTAL_MARGIN = 32;
 
-/** 短码字号（pt）：standard 固定 7pt、minimal 固定 6pt（§8.2；不入 spec）。 */
-export const SHORT_CODE_SIZE_PT = Object.freeze({ standard: 7, minimal: 6 } as const);
+/** 短码字号（pt）：standard/minimal 统一 5.5（可读阈值下限；不入 spec）。 */
+export const SHORT_CODE_SIZE_PT = Object.freeze({ standard: 5.5, minimal: 5.5 } as const);
 
 /** 展示状态槽位标识。 */
 export type LabelFieldSlot = 'name' | 'location' | 'meta' | 'footer' | 'shortCode';
@@ -50,7 +50,7 @@ export interface LabelFieldValues {
   readonly name: string;
   /** 位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）。 */
   readonly location: string | null;
-  /** meta 文本（container=件数；item=家庭名；未启用为 null）。 */
+  /** meta 文本（container=颜色名；item=家庭名；未启用或 container 颜色缺失/未知为 null）。 */
   readonly meta: string | null;
   /** footer 静态文本（未启用或空为 null）。 */
   readonly footer: string | null;
@@ -116,10 +116,17 @@ export interface LabelSlotGeometry {
  * @param spec 规范化模板 spec。
  * @param slot 槽位。
  * @returns 可用宽（dots）与逐行显示列容量。
- * @remarks 标准版式右列宽 = W−220（QR 占 204 起），minimal 名称宽 = W−32，短码通栏 = W−32。
+ * @remarks 标准版式名称/meta 用右列宽 W−171，位置/页脚/短码用通栏宽 W−32；
+ * minimal 名称宽 = W−32；所有槽位左/右文本安全边均为 16 dots。
  */
 export function slotGeometry(spec: LabelTemplateSpec, slot: LabelFieldSlot): LabelSlotGeometry {
-  const widthDots = slot === 'shortCode' ? spec.size.widthDots - SHORT_CODE_HORIZONTAL_MARGIN : slot === 'name' && spec.layout === 'minimal' ? spec.size.widthDots - MINIMAL_HORIZONTAL_MARGIN : spec.size.widthDots - STANDARD_RIGHT_COLUMN_OFFSET;
+  const fullWidth = spec.size.widthDots - SHORT_CODE_HORIZONTAL_MARGIN;
+  const widthDots =
+    slot === 'shortCode' || slot === 'location' || slot === 'footer'
+      ? fullWidth
+      : spec.layout === 'minimal'
+        ? spec.size.widthDots - MINIMAL_HORIZONTAL_MARGIN
+        : spec.size.widthDots - STANDARD_RIGHT_COLUMN_OFFSET;
   const sizePt = slotSizePt(spec, slot);
   const columnsPerLine = Math.max(0, Math.floor(widthDots / (COLUMN_UNIT_PT * sizePt)));
   return { widthDots, columnsPerLine };
@@ -130,7 +137,7 @@ export function slotGeometry(spec: LabelTemplateSpec, slot: LabelFieldSlot): Lab
  *
  * @param spec 模板 spec。
  * @param slot 槽位。
- * @returns 字号；短码按版式固定（standard 7 / minimal 6）。
+ * @returns 字号；短码按版式固定（standard / minimal 统一 5.5）。
  */
 export function slotSizePt(spec: LabelTemplateSpec, slot: LabelFieldSlot): number {
   switch (slot) {
@@ -184,7 +191,7 @@ function slotEnabled(spec: LabelTemplateSpec, slot: LabelFieldSlot): boolean {
  *
  * @param text 原文。
  * @param columnsPerLine 单行容量（显示列）。
- * @param maxLines 最大行数（1–3）。
+ * @param maxLines 最大行数（1–4）。
  * @returns 截断后的文本与是否截断；截断时把省略号计入最后一行的可用列。
  * @remarks 仅截断不折行：返回值保持单行文本，折行由渲染实现按同一 `columnsPerLine` 处理；
  * 截断保证「按列折行后不会超过 maxLines」。
@@ -236,7 +243,8 @@ export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValu
 
   const fit = (slot: Exclude<LabelFieldSlot, 'shortCode'>, raw: string | null): string | null => {
     if (raw === null || raw.length === 0) {
-      if (slot !== 'name' && slotEnabled(spec, slot)) {
+      const containerColorMissing = slot === 'meta' && spec.kind === 'container';
+      if (slot !== 'name' && slotEnabled(spec, slot) && !containerColorMissing) {
         warnings.push({
           code: 'LABEL_TEXT_HIDDEN',
           field: slot,

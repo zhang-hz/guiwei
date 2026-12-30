@@ -4,7 +4,7 @@
 function computeBatchRenderKey(input: LabelBatchKeyInput): string;
 ```
 
-计算批量 PDF renderKey（公式与设计 §7.3 一致）。
+计算批量 PDF renderKey。
 
 ## Parameters
 

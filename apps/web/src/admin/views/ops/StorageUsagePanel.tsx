@@ -10,6 +10,7 @@ import { useMemo } from "react";
 
 import { Icon } from "../../../lib/icons";
 import { PageState } from "../../../app/states/PageState";
+import { Banner } from "../../../components/layout/Banner";
 import { Button } from "../../../components/ui";
 import styles from "../../../components/screens/AdminOps.module.css";
 import {
@@ -27,7 +28,6 @@ import {
   storageAlerts,
   storageMetrics,
   storageQuotaRatio,
-  toneBadgeClass,
 } from "./model";
 import { adminToast } from "../../app/admin-runtime";
 import { copyOpsText } from "./ops-clipboard";
@@ -242,18 +242,13 @@ export default function StorageUsagePanel() {
       {alerts.length > 0 && (
         <section className="adm-storage__alerts" aria-label="存储告警" data-testid="admin-storage-alerts">
           {alerts.map((alert) => (
-            <div
+            <Banner
               key={alert.id}
-              className="state-banner"
               role={alert.tone === "danger" ? "alert" : "status"}
-              data-tone={alert.tone}
-            >
-              <Icon name={alert.tone === "danger" ? "shield" : "bell"} size={14} strokeWidth={2} />
-              <span className={toneBadgeClass(alert.tone)}>
-                {alert.tone === "danger" ? "危险" : "提醒"}
-              </span>
-              <span className="state-banner__caption">{alert.text}</span>
-            </div>
+              icon={alert.tone === "danger" ? "shield" : "bell"}
+              title={alert.tone === "danger" ? "危险" : "提醒"}
+              caption={alert.text}
+            />
           ))}
         </section>
       )}

@@ -152,12 +152,6 @@
   gap: 6px;
 }
 
-.adm-members__notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
 .adm-members__invite-meta {
   display: flex;
   flex-wrap: wrap;

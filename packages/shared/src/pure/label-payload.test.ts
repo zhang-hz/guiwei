@@ -1,17 +1,21 @@
 /**
- * 二维码载荷测试（AC1/AC2）。
+ * 二维码载荷测试。
  *
  * 覆盖：38/49 字节、origin 严格相等、路径/query/fragment/userinfo 拒绝、超长与不可打印拒绝、
  * 非本站域名与本站其它路径拒绝、码串校验位透传、QR 几何常量。
- * 权威：v2.1 §4.3/§4.4/§8.4。
+ * 权威：`docs/design/patterns/code-labels.md` §2.2（本地预检）；
+ * `docs/architecture/backend/database-invariants.md` I7（码格式）。
  */
 import { describe, expect, it } from 'vitest';
 
 import {
   QR_BOX_DOTS,
   QR_BOX_MM,
+  QR_DOTS_PER_MODULE,
   QR_ERROR_CORRECTION,
+  QR_MODULE_COUNT,
   QR_PAYLOAD_MAX_BYTES,
+  QR_QUIET_ZONE_MODULES,
   QR_TOTAL_MODULES,
   QR_VERSION,
   formatCodeQrPayload,
@@ -110,12 +114,15 @@ describe('origin 规范化', () => {
   });
 });
 
-describe('QR 几何常量（固定 v5/M）', () => {
-  it('37+静区=45 模块 → 180 dots = 22.5mm', () => {
-    expect(QR_VERSION).toBe(5);
+describe('QR 几何常量（固定 v6/M）', () => {
+  it('41+每边 2 模块静区=45 模块 × 3 dots → 135 dots = 16.875mm', () => {
+    expect(QR_VERSION).toBe(6);
     expect(QR_ERROR_CORRECTION).toBe('M');
+    expect(QR_MODULE_COUNT).toBe(41);
+    expect(QR_QUIET_ZONE_MODULES).toBe(2);
     expect(QR_TOTAL_MODULES).toBe(45);
-    expect(QR_BOX_DOTS).toBe(180);
-    expect(QR_BOX_MM).toBe(22.5);
+    expect(QR_DOTS_PER_MODULE).toBe(3);
+    expect(QR_BOX_DOTS).toBe(135);
+    expect(QR_BOX_MM).toBe(16.875);
   });
 });

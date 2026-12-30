@@ -4,7 +4,7 @@
  *
  * 职责：在开发/构建机（非 `.51`、非生产）从当前 HEAD 构建与 GitHub Release 同口径的
  * release bundle：
- * 1. 预检 Git 状态、固定工具链（Node 24.16.0 / pnpm 12.5.1）、Docker 与构建机身份；
+ * 1. 预检 Git 状态、固定工具链（Node 24.16.0 / pnpm 12.31.0）、Docker 与构建机身份；
  * 2. 串行构建工作区、站点、迁移包、minimal seed 包、API/Worker 镜像与 renderer 镜像（不推送 registry）；
  * 3. 写入 `SHA256SUMS`、`build-info.json`、`release.json`，独立复算摘要并校验 commit/release-id 绑定；
  * 4. 原子发布到 `.artifacts/releases/<release-id>/`，日志保留在 bundle 的 `logs/`。

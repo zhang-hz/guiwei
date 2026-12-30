@@ -4,8 +4,8 @@
  * 职责：一次性读取单家庭全部码、绑定、打印摘要与最近导出快照，供实体列表、summary、详情与
  * 记录列表在同一请求内派生展示状态、内容更新与打印摘要；避免逐实体 N+1 查询。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（派生状态）、
- * §6.9（单家庭万级规模：列表按索引取数后内存归并）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域状态与记录）、
+ * §7.19（列表与汇总口径）。
  *
  * 边界：只读、单家庭；不做过滤/分页（服务层负责）；不缓存跨请求（单家庭万级读取可接受）。
  *
@@ -141,7 +141,7 @@ export function displayCodeOf(
   const code = state.codes.get(binding.code_id);
   if (code === undefined) return null;
   // 转移后原实体的绑定是 closed(transferred)，码仍在别处 active：该实体应显示「无码」，
-  // 仅当最近码本身已 retired 时才展示「已停用」历史码（设计 §5.6）。
+  // 仅当最近码本身已 retired 时才展示「已停用」历史码。
   if (open === undefined && code.state !== 'retired') return null;
   return code;
 }

@@ -4,9 +4,8 @@
  * 职责：实现 18 端点中的码生命周期与实体口径列表/汇总；发码/转移/退役在 labels 单模块事务内完成，
  * 创建路径（物品/收纳盒/家庭）通过 `LabelsTxPort` 在**调用方事务**内复用同一发码内核。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.2（唯一发码出口）、
- * §5.3（转移：单动作、无 409 死路）、§5.4（退役幂等）、§5.7（锁序）、§7.2（端点）、
- * §7.4（resolve 流水线）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码端点）、
+ * `docs/architecture/implementation/backend.md` §4.9（labels 服务）、§6.1（事务与锁序）。
  *
  * 边界：不写 `items/containers/cabinets/rooms`（只读端口）；不实现渲染（print/template 服务与本模块
  * 共用渲染端口）；不写记录（`POST /label-prints` 专属）。
@@ -474,7 +473,7 @@ export class CodeService {
       if (sourceBinding === null) throw codeInconsistent();
 
       // 幂等：目标实体已绑定本码 → 200 当前状态，不写、不审计。该分支同时覆盖「重复提交」与
-      // 「目标=当前绑定实体」：二者在服务端状态上不可区分，契约取幂等优先（AC5 的自转移拒绝在
+      // 「目标=当前绑定实体」：二者在服务端状态上不可区分，契约取幂等优先（自转移在
       // UI 侧通过不提供当前实体为候选实现），避免网络重试被 4xx 拒绝。
       if (sourceBinding.entity_type === input.entityType && sourceBinding.entity_id === input.entityId) {
         const target = await this.entities.get(scope.familyId, input.entityType, input.entityId);
@@ -503,7 +502,7 @@ export class CodeService {
         };
       }
 
-      // ① 目标实体行 FOR KEY SHARE（锁序 §5.7）。
+      // ① 目标实体行 FOR KEY SHARE（锁序见 `docs/architecture/implementation/backend.md` §6.1）。
       const target = await this.entities.lock(tx, scope.familyId, input.entityType, input.entityId);
       if (target === null || target.deletedAt !== null) {
         throw labelTargetNotFound('目标实体不存在或已删除');

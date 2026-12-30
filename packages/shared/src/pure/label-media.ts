@@ -5,7 +5,8 @@
  * 供服务端模板校验（`spec-policy`）、渲染器 spec 校验（`render/validate`）与前端打印指引/编辑器
  * 共用，避免同一 spec 在三端得到不同数值。
  *
- * 权威：设计 §8.1（介质档案与校准口径）、§10.3（首张测量协议）、§12（打印指引）、AC24。
+ * 权威：`docs/architecture/implementation/data-and-api.md` §4.9（介质档案与校准口径）、
+ * `docs/design/pages/label-template-editor.md`（介质与校准）；`docs/design/pages/label-sheet.md`（打印指引）。
  *
  * 边界：只做确定性数值换算；范围拦截与 422 聚合由 `spec-policy` 负责；不读写存储、不读时钟。
  *

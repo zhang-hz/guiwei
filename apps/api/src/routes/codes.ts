@@ -23,8 +23,8 @@ import type { LabelsMeta, LabelsScope } from '@guiwei/backend';
  * 边界：不实现渲染/模板/记录（见 `labels.ts`）；resolve 的扫码 120/分与手输 20/分按分支在
  * handler 内独立限流（同一 operation 不能按请求体分支声明）；无 Idempotency-Key。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.1（限流/错误/分页）、
- * §7.2 #1–#6，§7.4（resolve 流水线）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码端点）、
+ * §6.7（限流与配额）。
  */
 
 /** 家庭作用域 → 标签域作用域（成员标签保证存在）。 */

@@ -12,7 +12,7 @@
 # 复用下载缓存；cache mount 不写入镜像层，运行镜像内容与未启用缓存时一致。
 
 ARG NODE_IMAGE=node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0
-ARG PNPM_VERSION=12.5.1
+ARG PNPM_VERSION=12.31.0
 # 本地/.51 默认国内镜像；GitHub Actions 由 release 构建入口透传国际源与官方 CDN（见 infra/docker/README.md）。
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 ARG APT_MIRROR=mirrors.aliyun.com

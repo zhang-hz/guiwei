@@ -4,8 +4,7 @@
  * 职责：为标签中心列表、resolve 结果页与码视图提供「实体 + 位置 + 所属家庭」的只读投影，
  * 以及发码前对实体行的锁定（`FOR KEY SHARE`，防并发硬删产生悬空绑定）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.7（锁序：目标实体 FOR KEY SHARE）、
- * §5.10（模块方向：labels 只读其它域且经对方导出的只读端口/查询）、§7.3（LabelEntityView/CodeResolve*）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（标签与码）。
  *
  * 边界：**labels 模块自身不写其它域 SQL**；实现方分别位于 items（物品+柜体/房间/格位读取）、
  * spaces（收纳盒+格位读取）与 authFamily（家庭名称/时区）。端口只读（`lock` 仅行锁，不修改实体）。
@@ -13,7 +12,8 @@
  * 关键不变量：
  * - 所有方法必须按 `familyId` 过滤，跨家庭返回 null / 空数组（不泄露存在性）；
  * - 软删实体仍返回（`deletedAt` 非空），由调用方决定 `target_deleted` 语义；
- * - 位置短路径统一「房间 · 柜体 · 格位/收纳盒」，无位置返回 null。
+ * - 位置短路径统一「房间 · 柜体 · 可读位置」：物品在盒内取盒名，物品/容器在格位取共享
+ *   `formatCellLabel` 生成的格位文案；无有效放置（待归位）返回 null，不输出 raw cellKey。
  */
 import type { SqlExecutor } from '../../db/query.js';
 import type { LabelEntityType } from '@guiwei/shared';
@@ -42,6 +42,12 @@ export interface LabelEntityRow {
   readonly cabinetName: string | null;
   /** 格位键（物品在盒内时为 null）。 */
   readonly cellKey: string | null;
+  /**
+   * 可读格位标签（由 label-reader 按真实 cabinet.structure 的分区数、行格数与行类型生成）。
+   * 物品在盒内时为该盒锚定的格位标签（仅用于判断放置是否有效），直接位于格位时为所在格位标签；
+   * 无有效放置（待归位）为 null。展示路径不输出 raw cellKey。
+   */
+  readonly cellLabel: string | null;
   /** 物品所在收纳盒 id（仅物品；不在盒内为 null）。 */
   readonly containerId: string | null;
   /** 物品所在收纳盒名称。 */
@@ -58,7 +64,7 @@ export interface LabelEntityRow {
   readonly quantity?: number | null;
   /** 物品计量单位（仅物品 resolve 用）。 */
   readonly unit?: string | null;
-  /** 收纳盒颜色（仅收纳盒 resolve 用）。 */
+  /** 收纳盒颜色 hex（标签颜色行与 resolve 用；未知/空时标签隐藏颜色）。 */
   readonly color?: string | null;
 }
 
@@ -203,14 +209,20 @@ function compareEntityRows(left: LabelEntityRow, right: LabelEntityRow): number 
  * 生成位置短路径文本。
  *
  * @param row 实体投影。
- * @returns 「房间 · 柜体 · 格位/收纳盒」；无任何位置片段返回 null。
- * @remarks 物品在盒内时用盒名替代格位键；收纳盒自身用所在格位键。
+ * @returns 「房间 · 柜体 · 可读位置」；没有有效放置（待归位）返回 null。
+ * @remarks 物品在盒内时以盒名作为位置片段，物品/容器直接位于格位时使用 `cellLabel`；
+ * 盒内物品仍要求其收纳盒锚定在格位上，否则按待归位处理。任何分支都不拼接 raw cellKey。
  */
 export function locationShortOf(row: LabelEntityRow): string | null {
+  if (row.cellLabel === null || row.cellLabel.length === 0) return null;
+  const containerName =
+    row.entityType === 'item' && row.containerName !== null && row.containerName.length > 0
+      ? row.containerName
+      : null;
+  const place = containerName ?? row.cellLabel;
   const parts: string[] = [];
   if (row.roomName !== null && row.roomName.length > 0) parts.push(row.roomName);
   if (row.cabinetName !== null && row.cabinetName.length > 0) parts.push(row.cabinetName);
-  if (row.cellKey !== null && row.cellKey.length > 0) parts.push(row.cellKey);
-  if (row.containerName !== null && row.containerName.length > 0) parts.push(row.containerName);
-  return parts.length === 0 ? null : parts.join(' · ');
+  parts.push(place);
+  return parts.join(' · ');
 }

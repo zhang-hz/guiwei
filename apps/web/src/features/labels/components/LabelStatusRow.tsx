@@ -23,7 +23,7 @@ import { useEntityLabelQuery } from "../../codes/queries";
 import { useIssueCodeMutation } from "../../codes/mutations";
 import { useCreateLabelPrintMutation } from "../mutations";
 import { LabelsSheet } from "./LabelsSheet";
-import styles from "./labels.module.css";
+import styles from "./labels-rows.module.css";
 
 export interface LabelStatusRowProps {
   entityType: LabelEntityType;

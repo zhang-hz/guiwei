@@ -17,7 +17,8 @@
  * 8. 分批：`guiwei.backfill_batch_limit` 限制单批候选数，remaining_candidates 递减到 0，幂等复跑 0。
  *
  * 权威：设计 §6.4（执行面）、§6.5（补码 SOP）、§5.8（审计）、AC4/AC17；
- * 修复依据：`docs/progress/label-feature-implementation-arch-red-team.md` P0-1。
+ * 补码修复契约：`docs/architecture/implementation/data-and-api.md` §4.9（序列续号、
+ * 批量与 fail-closed）、`docs/architecture/backend/database-invariants.md` I7（07c 覆盖口径）。
  */
 
 import { execFile } from 'node:child_process';

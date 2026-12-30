@@ -13,10 +13,6 @@ import type { SceneContainer } from "../scene/adapter";
 import type { CabinetScreenState } from "../useCabinetScreenState";
 import { ContainerDetailSheet } from "./ContainerDetailSheet";
 
-vi.mock("../../../components/ItemPreview", () => ({
-  ItemThumb: () => <span data-testid="item-thumb" />,
-}));
-
 beforeEach(() => {
   document.body.innerHTML = '<div class="app"></div>';
 });
@@ -74,7 +70,14 @@ function Harness({
   onOpenLayout?: ReturnType<typeof vi.fn>;
   onOpenEditor?: ReturnType<typeof vi.fn>;
   showToast?: ReturnType<typeof vi.fn>;
-  items?: { id: string; name: string; quantity: number; category: string; unit: string }[];
+  items?: {
+    id: string;
+    name: string;
+    quantity: number;
+    category: string;
+    unit: string;
+    thumbUrl?: string | null;
+  }[];
   childrenList?: SceneContainer[];
   onClose?: (next: string | null) => void;
 }) {
@@ -123,6 +126,12 @@ describe("收纳盒详情与容量", () => {
     const sheet = screen.getByTestId("container-detail-sheet");
     expect(sheet.textContent).toContain("9 / 8 件位");
     expect(sheet.textContent).toContain("超出 1 件位");
+    // 概览使用共享列表分组承载只读信息，不再绘制私有容量条或内联宽度。
+    const overview = screen.getByTestId("container-overview");
+    expect(overview.querySelector(".list-group")).not.toBeNull();
+    expect(overview.querySelector('[style*="width"]')).toBeNull();
+    expect(screen.getByTestId("container-path-row").querySelector(".u-wrap")).not.toBeNull();
+    expect(screen.getByTestId("container-items-empty").getAttribute("data-state")).toBe("empty");
     // 概览只保留只读摘要与「调整」入口；输入框在容量 Sheet 内。
     fireEvent.click(screen.getByTestId("container-capacity-open"));
     const capacityControl = await screen.findByTestId("container-capacity-input");
@@ -241,6 +250,46 @@ describe("收纳盒详情与容量", () => {
     expect(onToggle).toHaveBeenCalledWith("box-child");
     fireEvent.click(screen.getByText("护照"));
     expect(onNavigate).toHaveBeenCalledWith("/items/item-1");
+  });
+
+  it("盒内物品行懒加载服务端主图，无主图时回退共享列表行图标", () => {
+    render(
+      <Harness
+        items={[
+          {
+            id: "item-photo",
+            name: "护照",
+            quantity: 1,
+            category: "证件",
+            unit: "件",
+            thumbUrl: "https://media.example.invalid/passport.jpg",
+          },
+          {
+            id: "item-no-photo",
+            name: "充电器",
+            quantity: 2,
+            category: "数码",
+            unit: "件",
+            thumbUrl: null,
+          },
+        ]}
+      />,
+    );
+    const photoRow = screen.getByTestId("container-item-item-photo").closest(".list-row");
+    const photo = photoRow?.querySelector("img");
+    expect(photo).not.toBeNull();
+    expect(photo?.getAttribute("src")).toBe("https://media.example.invalid/passport.jpg");
+    expect(photo?.getAttribute("loading")).toBe("lazy");
+    expect(photo?.getAttribute("decoding")).toBe("async");
+    expect(photo?.getAttribute("alt")).toBe("");
+    expect(photo?.classList.contains("item-list-row__thumb")).toBe(true);
+
+    const fallbackRow = screen.getByTestId("container-item-item-no-photo").closest(".list-row");
+    expect(fallbackRow?.querySelector("img")).toBeNull();
+    const fallback = fallbackRow?.querySelector(".item-list-row__thumb--fallback");
+    expect(fallback).not.toBeNull();
+    expect(fallback?.getAttribute("aria-hidden")).toBe("true");
+    expect(fallback?.querySelector("svg")).not.toBeNull();
   });
 
   it("Escape 关闭收纳盒 Sheet", async () => {

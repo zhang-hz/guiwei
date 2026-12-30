@@ -5,8 +5,7 @@
  * GB2312 字体、多预设布局、2× 原生重绘、LRU 缓存）由渲染侧实现并注入；labels 模块只负责
  * 解析模板、生成字段快照、计算 renderKey、写记录与拼装响应头。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §8.5（输出变体与响应头）、
- * §8.6（渲染实现/确定性/renderKey 输入）、§8.8（预览契约）；`label-render-spike.md`（技术验证）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码）。
  *
  * 边界：本波只定义类型与端口，不实现像素绘制、字体子集、PDF 封装与缓存；
  * 渲染实现不得写数据库/记录（渲染与预览是纯读），不得自行改写字段快照。
@@ -88,7 +87,7 @@ export class LabelRenderError extends Error {
  * 不得依赖请求上下文（位置无关），不得写 DB。
  */
 export interface LabelRendererPort {
-  /** 渲染器版本（如 `label-renderer/1`）；参与 renderKey，行为变化必须升版。 */
+  /** 渲染器版本（如 `label-renderer/3`）；参与 renderKey，行为变化必须升版。 */
   readonly version: string;
 
   /** 字体资产 SHA-256（十六进制）；参与 renderKey，字体资产变化必须同步。 */

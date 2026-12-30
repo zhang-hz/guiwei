@@ -35,7 +35,7 @@ tests/                  跨包测试、契约/E2E/安全/性能/无障碍测试�
 
 ## 运行与验证
 
-环境要求：Linux（bash）、Node.js 24+、pnpm 12+；所有命令在仓库根目录执行。仓库固定 Node 24.16.0（`.nvmrc`）与 pnpm 12.5.1（`packageManager`）；执行前先 `source ~/.nvm/nvm.sh && nvm use`，不要用宿主机默认版本冒充固定版本。
+环境要求：Linux（bash）、Node.js 24+、pnpm 12+；所有命令在仓库根目录执行。仓库固定 Node 24.16.0（`.nvmrc`）与 pnpm 12.31.0（`packageManager`）；执行前先 `source ~/.nvm/nvm.sh && nvm use`，不要用宿主机默认版本冒充固定版本。
 
 ```bash
 # 工作区依赖（一次安装，覆盖 apps/* 与 packages/*）

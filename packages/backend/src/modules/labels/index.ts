@@ -4,8 +4,8 @@
  * 职责：导出 labels 模块对 API 层与其它后端模块的公共契约：三个服务、创建路径接入端口、
  * 实体/家庭只读端口接口、渲染端口、纯函数（字段快照/状态/renderKey/spec 校验）与领域错误。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5（生命周期/状态机/不变量）、
- * §6（数据模型）、§7（API 契约）；`docs/architecture/implementation/backend.md`。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（端点）；
+ * `docs/architecture/implementation/backend.md` §3.2、§4.9（模块所有权与服务）。
  *
  * 依赖方向：labels 不导入 items/spaces/authFamily 的实现；实体与家庭数据经调用方实现的只读端口注入，
  * items/spaces/authFamily 只依赖本入口导出的 `LabelsTxPort` 类型。渲染实现（canvas/字体/PDF）位于

@@ -76,7 +76,7 @@
 
 ### I7 标签域（`07a_code_format.sql` … `07g_prints.sql`）
 
-标签域不变量内部编号 L1–L11（定义与验收见 `docs/progress/code-feature-design-final-v2.1.md` §5.1）；一个字母后缀文件守护一条：
+标签域不变量内部编号 L1–L11；一个字母后缀文件守护一条：
 
 | 文件 | 守护 | 检查内容 |
 |---|---|---|

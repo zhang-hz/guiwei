@@ -1,0 +1,130 @@
+/* 层：components｜owner：标签域组件私有视觉 · 模板编辑器布局与表单行。
+ *
+ * 所有权：编辑器三栏/两栏/单列布局（媒体查询与容器查询）、表单分组、字段行与校准输入列宽；
+ * 模板列表行复用 labels-center，Sheet 分组复用 labels-sheets，行内反馈复用 labels-feedback，
+ * 紧凑 select 位于 labels-controls。不负责共享控件外观与其它页面。
+ * 依赖方向：被 LabelTemplateEditor 消费；只读共享 tokens，不依赖其它标签 CSS Module。
+ */
+@layer components {
+
+/* ---------- 模板编辑器 ---------- */
+
+.editorLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+}
+
+@media (min-width: 720px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr);
+  }
+}
+}
+
+@media (min-width: 1100px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(200px, 1fr) minmax(300px, 2fr) minmax(280px, 2fr);
+  }
+}
+}
+
+@container app (min-width: 720px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr);
+  }
+}
+}
+
+@container app (min-width: 1100px) {
+@layer components {
+  .editorLayout {
+    grid-template-columns: minmax(200px, 1fr) minmax(300px, 2fr) minmax(280px, 2fr);
+  }
+}
+}
+@layer components {
+
+.editorPreviewCol,
+.editorFormCol,
+.editorListCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.editorListCol {
+  order: 3;
+}
+
+.editorPreviewCol {
+  order: 1;
+}
+
+.editorFormCol {
+  order: 2;
+}
+}
+@media (max-width: 719px) {
+@layer components {
+  .editorListCol {
+    display: none;
+  }
+}
+}
+@layer components {
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.formGroupTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-section-title);
+}
+
+.formHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.fieldRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--touch-target);
+}
+
+.fieldRowLabel {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.fieldRowControls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* 行内短修正列：校准字段复用共享 NumberStepper 的 field 外观，单位在框内；
+ * 这里只保留与同行标签紧凑的固定列宽，不覆盖控件视觉与 44pt 命中区。 */
+.fieldRow .inlineAffix {
+  flex: none;
+  width: 96px;
+}
+}

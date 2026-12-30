@@ -1,7 +1,7 @@
 /**
  * ScanDeepLink：`/s/:code` 公开壳（系统相机扫码落地，不是应用内识别入口）。
  *
- * 规则（设计 §4.5）：
+ * 规则（`docs/design/pages/code-scan-result.md`）：
  * - 未登录：只显示「用归位 App 扫码 / 登录后查看」与登录按钮，不请求任何家庭数据；
  * - 已登录有家庭：`replace` 到 `/scan/code?code=`（结果页）；
  * - 已登录无家庭：引导创建/加入；
@@ -14,7 +14,7 @@ import { ScreenScaffold } from "../components/layout/ScreenScaffold";
 import { useSession } from "../app/providers/SessionProvider";
 import { usePlatformNavigate } from "../platform/usePlatformNavigate";
 import { Icon } from "../lib/icons";
-import styles from "../features/labels/components/labels.module.css";
+import styles from "../features/labels/components/labels-scan.module.css";
 import { Button } from "../components/ui";
 
 /** 渲染公开壳。 */

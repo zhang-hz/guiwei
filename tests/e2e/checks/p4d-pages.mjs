@@ -163,14 +163,20 @@ async function startCameraUpload(page) {
 async function pickCellLocation(page) {
   // 表单底部保存按钮为固定 footer，会遮挡位置行：用 DOM click 触发等价交互。
   await page.locator('[data-testid="add-location"]').evaluate((element) => element.click());
-  await page.waitForSelector('.picker-list .list-row', { timeout: 15_000 });
-  await page.locator('.picker-list .list-row').filter({ hasNotText: '暂不归位' }).filter({ hasNotText: '返回' }).first().click();
-  await page.waitForTimeout(250);
-  await page.locator('.picker-list .list-row').filter({ hasNotText: '返回房间' }).first().click();
-  await page.waitForTimeout(250);
-  await page.locator('.picker-list .list-row').filter({ hasNotText: '返回柜子' }).first().click();
-  await page.waitForTimeout(250);
-  await page.getByRole('button', { name: /直接放在格位里/u }).click();
+  await page.waitForSelector('[data-testid="add-location-picker"]', { timeout: 15_000 });
+  await page.locator('[data-testid^="add-location-room-"]').first().click();
+  await page.locator('[data-testid^="add-location-cabinet-"]').first().click();
+  await page.locator('[data-testid^="add-location-cell-"]').first().click();
+  await page.waitForSelector('[data-testid="add-location-direct-cell"]', { timeout: 15_000 });
+  await page.locator('[data-testid="add-location-direct-cell"]').click();
+  await page.locator('[data-testid="add-location-confirm"]:not([disabled])').waitFor({
+    timeout: 15_000,
+  });
+  await page.locator('[data-testid="add-location-confirm"]').click();
+  await page.waitForSelector('[data-testid="sheet-dialog"]', {
+    state: "detached",
+    timeout: 15_000,
+  });
 }
 
 /** dev：63a 物品详情 + 63b/63c 待补页面占位断言。 */

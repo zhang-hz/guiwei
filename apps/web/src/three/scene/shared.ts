@@ -6,7 +6,7 @@
  * 避免每个文件重复维护一长串 import 并减少 tree-shaking 噪音。
  * 新增场景依赖时只改这里，保持副作用显式可审计。
  */
-export { Suspense, useEffect, useMemo, useRef, useState } from "react";
+export { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 export { Canvas, useFrame, useThree } from "@react-three/fiber";
 export { ContactShadows, Environment, Lightformer, OrbitControls, RoundedBox } from "@react-three/drei";
 export * as THREE from "three";

@@ -31,7 +31,7 @@ const preview: LabelPreviewResponse = {
   warnings: [],
   widthDots: 320,
   heightDots: 240,
-  qrBoxDots: 180,
+  qrBoxDots: 135,
   previewKey: "preview-key",
 };
 

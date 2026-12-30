@@ -98,7 +98,7 @@ export default {
   ],
   prerequisites: [
     'release profile 的前序适配器已执行并写入当次 report.json',
-    '本机是开发/构建机：Docker 可用、Node 24.16.0 与 pnpm 12.5.1 可解析',
+    '本机是开发/构建机：Docker 可用、Node 24.16.0 与 pnpm 12.31.0 可解析',
     '依赖审计需要访问 npm registry；离线环境以 precondition（退出码 4）失败，不伪造通过',
     '镜像漏洞扫描需要本机存在 trivy/grype；缺失时构建后扫描记录 imageScan=unavailable 缺口',
   ],

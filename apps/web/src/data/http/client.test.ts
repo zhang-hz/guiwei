@@ -215,7 +215,7 @@ describe("HttpClient.read", () => {
       warnings: [{ code: "LABEL_TEXT_TRUNCATED", field: "name", message: "名称会被截断" }],
       widthDots: 320,
       heightDots: 240,
-      qrBoxDots: 180,
+      qrBoxDots: 135,
       previewKey: "preview-key",
     };
     const { fetchImpl } = recordingFetch(async () => jsonResponse(payload));

@@ -225,7 +225,7 @@ describe("新建柜子页", () => {
 });
 
 describe("新建柜子页尺寸输入与保存操作", () => {
-  it("尺寸步进器与滑杆同步，越界输入即时钳制到共享范围", () => {
+  it("尺寸步进器与滑杆同步，越界草稿失焦后钳制到共享范围", () => {
     mountNewCabinet();
     const widthStepper = screen.getByTestId("new-cabinet-width-input");
     const widthInput = within(widthStepper).getByRole("spinbutton") as HTMLInputElement;
@@ -234,11 +234,9 @@ describe("新建柜子页尺寸输入与保存操作", () => {
     expect(widthSlider.value).toBe("180");
 
     fireEvent.change(widthInput, { target: { value: "999" } });
-    expect(
-      (within(screen.getByTestId("new-cabinet-width-input")).getByRole(
-        "spinbutton",
-      ) as HTMLInputElement).value,
-    ).toBe("300");
+    expect(widthInput.value).toBe("999");
+    fireEvent.blur(widthInput);
+    expect(widthInput.value).toBe("300");
     expect(
       (within(screen.getByTestId("new-cabinet-width-input")).getByRole(
         "spinbutton",
@@ -246,15 +244,14 @@ describe("新建柜子页尺寸输入与保存操作", () => {
     ).toBe("300 cm");
     expect((screen.getByTestId("new-cabinet-width") as HTMLInputElement).value).toBe("300");
 
+    fireEvent.focus(widthInput);
     fireEvent.change(
-      within(screen.getByTestId("new-cabinet-width-input")).getByRole("spinbutton"),
+      widthInput,
       { target: { value: "1" } },
     );
-    expect(
-      (within(screen.getByTestId("new-cabinet-width-input")).getByRole(
-        "spinbutton",
-      ) as HTMLInputElement).value,
-    ).toBe("30");
+    expect(widthInput.value).toBe("1");
+    fireEvent.blur(widthInput);
+    expect(widthInput.value).toBe("30");
     expect((screen.getByTestId("new-cabinet-width") as HTMLInputElement).value).toBe("30");
   });
 

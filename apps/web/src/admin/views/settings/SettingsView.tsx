@@ -248,10 +248,12 @@ export default function SettingsView() {
               });
             }}
           />
-          <p className={`adm-settings__hint ${styles.hint} state-banner`} role="note">
-            <Icon name="globe" size={14} strokeWidth={2} />
-            {APPEARANCE_SHARED_NOTE}
-          </p>
+          <Banner
+            role="note"
+            icon="globe"
+            title="家庭共享"
+            caption={APPEARANCE_SHARED_NOTE}
+          />
           {!online && (
             <p className={`adm-settings__hint ${styles.hint}`} data-testid="admin-settings-appearance-offline">
               当前离线：外观修改会失败，请联网后重试；本机密度切换不受影响。

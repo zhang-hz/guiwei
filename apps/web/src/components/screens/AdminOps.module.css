@@ -4,7 +4,7 @@
  * 职责：任务与审计表格单元文本、错误摘要截断、进度条轨道/填充与色调、存储指标卡
  * 文字、运维面板说明/脚注/等宽文本与表格次要单元的全部视觉声明。
  * 边界：不写视图级网格/列宽/间距/尺寸（在 `admin/styles/views/ops.css`）；不复刻
- * 共享 `.card`/`.badge`/`.btn`/`.state-banner`/`.adm-progress` 几何；不覆盖 L1 控件。
+ * 共享 `.card`/`.badge`/`.btn`/`.adm-progress` 几何；不覆盖 L1 控件。
  * 依赖方向：components 层 Module 只消费 token；被 `admin/views/ops/**` 直接组合。
  * 级联位于 `@layer components` 层。
  */

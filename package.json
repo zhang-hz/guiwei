@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "description": "归位 GUIWEI — 家庭收纳与找物应用（PWA + 后端）",
-  "packageManager": "pnpm@12.5.1",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24.0.0"
   },

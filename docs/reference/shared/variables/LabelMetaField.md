@@ -7,4 +7,4 @@ const LabelMetaField: ZodObject<{
 }, $strict>;
 ```
 
-meta 槽位（container=件数默认开；item=家庭名默认关）。
+meta 槽位（container=颜色名、item=家庭名；字段缺省关闭；系统 container 模板开启，item 模板保持关闭）。

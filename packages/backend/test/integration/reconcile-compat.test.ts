@@ -7,8 +7,8 @@
  * 2. 04 lifecycle 的参考时间：同一批过期行在「活库 now」下判为漂移，在「备份快照时刻」下不判；
  * 3. `deleteExpiredLifecycleBatch` 真实删除过期行（按批/宽限）、复跑幂等、清理后 04 为 0。
  *
- * 权威：`docs/architecture/backend/database-invariants.md` I4；修复依据
- * `docs/progress/label-feature-second-arch-red-team.md` N-P1-3 / P2-3。
+ * 权威：`docs/architecture/backend/database-invariants.md` I4（旧备份兼容、参考时刻与
+ * 生命周期清理见 §1/I4/I7）；恢复/演练对账：`docs/architecture/operations/backup-restore.md` §3.2。
  */
 
 import { cp, mkdtemp, readdir, readFile } from 'node:fs/promises';

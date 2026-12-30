@@ -4,6 +4,9 @@ import {
   clampSliderValue,
   clampStepperValue,
   matchesSelectQuery,
+  parseIntegerDraft,
+  resolveIntegerDraft,
+  sanitizeIntegerDraft,
 } from "./controls-math";
 
 describe("受控数值收敛", () => {
@@ -21,6 +24,36 @@ describe("受控数值收敛", () => {
     expect(clampSliderValue(0, 1, 30, 1)).toBe(1);
     expect(clampSliderValue(99, 1, 30, 1)).toBe(30);
     expect(clampSliderValue(27, 25, 100, 5)).toBe(25);
+  });
+});
+
+describe("整数草稿规则", () => {
+  it("清洗整数草稿：只保留数字，负号仅在允许负数时保留", () => {
+    expect(sanitizeIntegerDraft("12a", false)).toBe("12");
+    expect(sanitizeIntegerDraft("", false)).toBe("");
+    expect(sanitizeIntegerDraft("-", true)).toBe("-");
+    expect(sanitizeIntegerDraft("-50", true)).toBe("-50");
+    expect(sanitizeIntegerDraft("-50", false)).toBe("50");
+    expect(sanitizeIntegerDraft("1.5", false)).toBe("15");
+  });
+
+  it("解析整数草稿：空串、仅负号、小数/指数与非有限值不作为整数", () => {
+    expect(parseIntegerDraft("120")).toBe(120);
+    expect(parseIntegerDraft("-50")).toBe(-50);
+    expect(parseIntegerDraft("")).toBeNull();
+    expect(parseIntegerDraft("-")).toBeNull();
+    expect(parseIntegerDraft("1.5")).toBeNull();
+    expect(parseIntegerDraft("1e3")).toBeNull();
+    expect(parseIntegerDraft("9".repeat(400))).toBeNull();
+  });
+
+  it("提交整数草稿：空串/非法回落当前值，有限整数按区间收敛且不吸附步长", () => {
+    expect(resolveIntegerDraft("", 30, 30, 180)).toBe(30);
+    expect(resolveIntegerDraft("-", 30, 30, 180)).toBe(30);
+    expect(resolveIntegerDraft("1", 30, 30, 180)).toBe(30);
+    expect(resolveIntegerDraft("120", 30, 30, 180)).toBe(120);
+    expect(resolveIntegerDraft("999", 30, 30, 180)).toBe(180);
+    expect(resolveIntegerDraft("123", 0, 0, 100)).toBe(100);
   });
 });
 

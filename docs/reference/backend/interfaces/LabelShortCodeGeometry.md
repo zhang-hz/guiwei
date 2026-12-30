@@ -10,7 +10,7 @@
 readonly fontPt: number;
 ```
 
-字号（pt）：standard 7 / minimal 6。
+字号（pt）：standard / minimal 统一 5.5。
 
 ***
 
@@ -20,7 +20,7 @@ readonly fontPt: number;
 readonly h: number;
 ```
 
-高（dots，24）。
+高（dots，19）。
 
 ***
 

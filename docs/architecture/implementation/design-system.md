@@ -197,7 +197,7 @@ token 文件内提供同档增强覆盖。
 | 桌面复合 | `components/desktop/` | DataTable、FilterBar、Dialog、Inspector、CommandPalette、ShortcutHelp、KeyCap、ToastHost、overlay-stack | 管理台与 PC 应用共享；不复制到视图 |
 | 字段复合 | `components/fields/`（统一出口 `index.ts`） | Input、Textarea、SearchField、DateField、Checkbox、Radio、Switch、ColorPicker、DimensionGroup、PackagingEditor、QuantityStepper、SpecRows、StatusField、TagEditor | 受控/受 a11y 契约统一；私有视觉进各自 `<Name>.module.css`，表单输入外观仍唯一来自 `styles/fields.css`；可编辑数据框的单位由框内 `unit` 槽位承载（DimensionGroup 三边各自 `cm`，QuantityStepper 透传单位） |
 | 表单/反馈/导航杂项 | `components/` | GlassSearch/SearchField、NavBar、Overlays（Toast/Slider）、PullToRefresh、SyncIndicator、StatusBar、IsoCabinet、ItemPreview、Bits（Avatar/EmptyState/IconCircle 等） | 保留；Segmented/Chip/Switch 已迁到 `components/layout|fields`（Overlays/Bits 保留兼容再导出），其余杂项待页面迁移波收敛 |
-| 页面七态 | `app/states/`（PageState/page-state-copy）与 `components/layout/`（StatePanel/Banner/ConfirmDialog） | 七态由 PageState 统一渲染；状态面板与细条视觉在组件私有 Module，文案唯一来源仍是 page-state-copy | 保留；页面不得自拼空/错/载；确认流程走 ConfirmDialog |
+| 页面七态 | `app/states/`（PageState/page-state-copy）与 `components/layout/`（StatePanel/Banner/ConfirmDialog） | 七态由 PageState 统一渲染；状态面板与细条视觉分别在组件私有 Module（Banner 为 `components/layout/Banner.module.css`），Banner 的 `role` 只负责读屏语义、视觉统一使用提示底色，文案唯一来源仍是 page-state-copy | 保留；页面不得自拼空/错/载；确认流程走 ConfirmDialog |
 | 管理台壳层 | `admin/app/`、`admin/styles/`、`admin/views/`（16 视图） | AdminConsole、路由模型、键盘、DataTable 组合 | 保留；视图只编排共享组件与 Core 能力 |
 | 浮层行为底座 | `components/overlay/` | `useModalOverlay`（焦点陷阱/Esc 栈/滚动锁/焦点归还/壳层与桌面浮层登记） | 行为契约：Sheet、桌面 Dialog、确认层与保留自有视觉的领域浮层共用 |
 | 壳层个人入口 | `components/layout/AccountMenu.tsx` + `app/shell/AccountMenu.tsx`（壳层适配） | 账号与提醒一级菜单（提醒中心/账号与安全/家庭设置/安装） | 行为契约：手机页头与平板顶栏共用，不改变 `PRIMARY_NAV` 结构 |
@@ -207,7 +207,10 @@ token 文件内提供同档增强覆盖。
 **输入与单位槽位契约**：
 
 - `Input` 的 `unit` 使用 `.field-affix` 外壳与 `.field-affix__suffix`，单位后缀经 `aria-describedby` 关联；`.field-affix` 同时承担边框、焦点环与 `data-invalid`/`data-disabled` 状态，后缀取 `--label-2`，货币等前缀保留 `--label-3`。
+- `Input` 在 `type="number"` 时把 `min`/`max` 透传到原生 input；范围只作浏览器提示，业务校验仍在 feature/服务端。
 - `NumberStepper` 的 `unit` 是框内可见后缀（`appearance="stepper"` 与 `"field"` 一致），单位同时进入 `aria-valuetext`；`QuantityStepper` 把单位透传给 `NumberStepper`，库存型只读态以「值 单位」文本呈现。
+- `NumberStepper` 在聚焦编辑期间保留本地草稿（可暂空、仅负号或越界中间态），只有 `[min, max]` 内整数即时 `onChange` 且不吸附 `step`；失焦/Enter 提交时空串回落受控值、有限整数按区间收敛回显，非法字符丢弃、负号仅在 `min < 0` 时允许。−/+ 与 ↑/↓、Home/End 继续按 step 网格提交；外部 `value` 变化仅在非编辑态同步草稿。
+- 整数草稿的清洗、解析与提交规则集中在 `components/layout/controls-math.ts`（`sanitizeIntegerDraft`/`parseIntegerDraft`/`resolveIntegerDraft`）；柜体结构容量、叠放坐标、标签打印校准、拆分数量与邀请参数等即时整数字段复用同一套规则，不在各自输入事件里 clamp 键击。小数输入（`DimensionGroup`、标签自定义尺寸）保留小数字符串草稿，禁止改用整数 stepper。
 - `DimensionGroup` 的长/宽/高各自使用 `.field-affix` 并在框内显示 `cm`，支持 1 位小数输入。
 - `SettingsRow` 的 `label` 不带单位；单位属于右侧控件，dependent `inline` 为标签与控件两列，说明占整行。
 - `.field-affix__input[type="number"]` 隐藏浏览器原生步进按钮，使单位入框的数字字段与自定义控件外观一致。

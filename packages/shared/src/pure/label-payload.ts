@@ -3,10 +3,9 @@
  *
  * 职责：`url-v1` 是唯一二维码 profile：载荷 = `https://{origin}/s/{CODE}`。
  * 客户端 `/scan/code` 本地预检与服务端 `POST /codes/resolve` 共用本模块解析，
- * QR 几何常量（固定 v5、纠错 M、45 模块、180 dots）也在此冻结，渲染与断言只消费这里。
+ * QR 几何常量（固定 v6、纠错 M、45 模块、135 dots）也在此冻结，渲染与断言只消费这里。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §4.3（载荷）、§4.4（识别与拒绝）、
- * §8.4（QR 几何与确定性）；AC1/AC2。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（标签与码）。
  *
  * 边界：不发起网络请求、不打开链接、不记录原文；不信任客户端分片；
  * 只做 URL/路径/码串校验，实体归属与生命周期由服务端查库判定。
@@ -14,34 +13,34 @@
 
 import { parseLabelCode, type LabelCodeParseErrorCode } from './label-code.js';
 
-/** 载荷文本字节上限（ASCII 可打印）：生产 origin 49 字节，预留余量。 */
+/** 载荷文本字节上限（ASCII 可打印）：生产 origin 49 字节，预留余量；v6-M 物理容量更大但 url-v1 仍保持 84 字节。 */
 export const QR_PAYLOAD_MAX_BYTES = 84;
 
 /** 扫码原文长度上限（字节）；超过直接判 `CODE_INVALID`，不尝试解析。 */
 export const SCAN_RAW_MAX_BYTES = 512;
 
 /** 固定 QR 版本（url-v1）。 */
-export const QR_VERSION = 5;
+export const QR_VERSION = 6;
 
 /** 固定纠错级别（url-v1）。 */
 export const QR_ERROR_CORRECTION = 'M';
 
-/** 版本 5 的模块数（不含静区）。 */
-export const QR_MODULE_COUNT = 37;
+/** 版本 6 的模块数（不含静区）。 */
+export const QR_MODULE_COUNT = 41;
 
-/** 静区模块数（每边 4 模块）。 */
-export const QR_QUIET_ZONE_MODULES = 4;
+/** 静区模块数（每边 2 模块；贴边布局的独立边距由渲染常量补齐）。 */
+export const QR_QUIET_ZONE_MODULES = 2;
 
-/** 单模块 dots（固定几何，不随标签尺寸缩放）。 */
-export const QR_DOTS_PER_MODULE = 4;
+/** 单模块 dots（固定几何，不随标签尺寸缩放）：3 dots = 0.375mm（203dpi）。 */
+export const QR_DOTS_PER_MODULE = 3;
 
-/** 含静区的总模块数：37 + 4×2 = 45。 */
+/** 含静区的总模块数：41 + 2×2 = 45。 */
 export const QR_TOTAL_MODULES = QR_MODULE_COUNT + QR_QUIET_ZONE_MODULES * 2;
 
-/** QR 盒边长（dots）：45 × 4 = 180。 */
+/** QR 盒边长（dots）：45 × 3 = 135。 */
 export const QR_BOX_DOTS = QR_TOTAL_MODULES * QR_DOTS_PER_MODULE;
 
-/** QR 盒边长（mm，203dpi = 8 dots/mm）：180 / 8 = 22.5。 */
+/** QR 盒边长（mm，203dpi = 8 dots/mm）：135 / 8 = 16.875。 */
 export const QR_BOX_MM = QR_BOX_DOTS / 8;
 
 /** 公开壳路径前缀；唯一接受 `/s/{CODE}` 形态。 */

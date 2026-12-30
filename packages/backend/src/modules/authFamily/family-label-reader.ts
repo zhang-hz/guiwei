@@ -3,8 +3,8 @@
  *
  * 职责：为标签中心列表/记录提供家庭名称（item 标签 meta）与时区（打印记录 today/7d 自然日）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.10（labels 对其它域只读且经端口）、
- * §10.7（家庭时区自然日）。
+ * 权威文档：`docs/architecture/implementation/backend.md` §4.9（labels 只读端口与家庭投影）、
+ * `docs/architecture/implementation/data-and-api.md` §7.19（家庭时区自然日）。
  *
  * 边界：只读 `families` 两列；不返回设置全文、不写家庭；家庭不存在时返回空串/UTC。
  *

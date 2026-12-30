@@ -4,8 +4,8 @@
  * 职责：把版式计划输出为可直接打印/分享的 PDF：页面 = 标称毫米（dots/8 × 72/25.4 pt），
  * QR 逐模块矢量矩形、文本用嵌入字体绘制、短码用 mono；批量时按顺序 `addPage` 成一份多页 PDF。
  *
- * 边界：不做位图 PNG 内嵌（设计 §8.5 的位图页方案被 spike 的矢量方案取代：栅格化后文本区
- * IoU 0.895–0.972、QR 区 IoU=1.000，且 `pdftotext` 可提取，故本实现采用矢量页）；不渲染画布、
+ * 边界：不做位图 PNG 内嵌（矢量页的文本区 IoU 0.895–0.972、QR 区 IoU=1.000，
+ * 且 `pdftotext` 可提取）；不渲染画布、
  * 不写文件、不做解码验收（验收脚本负责）。
  *
  * 依赖方向：`pdf-lib` + `@pdf-lib/fontkit` + `subset-font`、`layout.ts`、`fonts.ts`、`constants.ts`；
@@ -16,7 +16,7 @@
  * - 字体按「本文档实际字符集」预子集后 `embedFont(bytes,{subset:false})`（绕过 pdf-lib 1.17.1
  *   `subset:true` 对本字体族的字形映射缺陷）；字体字节按字符集 SHA-256 缓存（LRU ≤16）；
  * - 文档不含运行时间戳：CreationDate/ModDate 固定 epoch，元数据固定，保证同输入同字节；
- * - QR 模块 = 0.5mm 精确（4 dots × 页面 pt/dot），静区不绘制（保持页白）。
+ * - QR 模块 = 0.375mm 精确（3 dots × 页面 pt/dot），静区不绘制（保持页白）。
  */
 import { createHash } from 'node:crypto';
 
@@ -107,7 +107,7 @@ async function subsetFontsForDocument(
 export interface LabelPdfPage {
   /** 版式计划（坐标 1× dots）。 */
   readonly plan: LabelLayoutPlan;
-  /** QR 矩阵（v5-M 37×37；与 PNG 渲染使用同一矩阵）。 */
+  /** QR 矩阵（v6-M 41×41；与 PNG 渲染使用同一矩阵）。 */
   readonly matrix: { readonly modules: Uint8Array; readonly moduleCount: number };
 }
 
@@ -179,7 +179,7 @@ function drawShortCode(
   });
 }
 
-/** 绘制矢量 QR（逐深色模块 4×4 dots 矩形；静区保持页白）。 */
+/** 绘制矢量 QR（逐深色模块 3×3 dots 矩形；静区保持页白）。 */
 function drawQrVector(
   page: Awaited<ReturnType<PDFDocument['addPage']>>,
   plan: LabelLayoutPlan,

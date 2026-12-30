@@ -4,8 +4,8 @@
  * 职责：实现 `POST /label-prints`（exported/shared/stuck 三类动作）与 `GET /label-prints`
  * （码/实体/动作/家庭时区时间范围 + 游标分页 + total）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（动作→变体矩阵）、
- * §5.7（重复提交语义）、§7.2 #16/#17、§7.3（请求契约 B4）、§10.2/§10.7。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（打印记录端点）、
+ * `docs/architecture/implementation/backend.md` §4.9（PrintService）。
  *
  * 边界：渲染/预览/批量一律不写记录（本服务只在真实动作成功后由 API 调用）；不写审计
  * （避免写放大）；不更新/删除记录。

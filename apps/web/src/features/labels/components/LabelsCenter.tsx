@@ -42,7 +42,10 @@ import {
 } from "../mutations";
 import { LabelPaperPreview } from "./LabelPaperPreview";
 import { LabelsSheet } from "./LabelsSheet";
-import styles from "./labels.module.css";
+import styles from "./labels-center.module.css";
+import feedbackStyles from "./labels-feedback.module.css";
+import rowStyles from "./labels-rows.module.css";
+import sheetStyles from "./labels-sheets.module.css";
 import { Button, ChipButton, LinkButton, RowButton } from "../../../components/ui";
 
 /** 标签中心页签。 */
@@ -55,7 +58,7 @@ export interface LabelsCenterProps {
   onTabChange?: (tab: LabelsTab) => void;
 }
 
-/** 记录实体类型筛选（设计 §10.7：记录页签按实体/动作筛选）。 */
+/** 记录实体类型筛选（记录页签按实体/动作筛选）。 */
 const RECORD_TYPE_OPTIONS: ReadonlyArray<{ value: LabelEntityType | "all"; label: string }> = [
   { value: "all", label: "全部" },
   { value: "item", label: "物品" },
@@ -142,7 +145,7 @@ function TemplateReadOnlySheet({
               复制并编辑
             </Button>
           )}
-          {template.system && <p className={styles.inlineNote}>系统模板只读；复制一份后可以修改。</p>}
+          {template.system && <p className={feedbackStyles.inlineNote}>系统模板只读；复制一份后可以修改。</p>}
         </div>
       )}
     </Sheet>
@@ -191,7 +194,7 @@ function PrintSnapshotSheet({
             <dt>代码</dt>
             <dd>{record.code}</dd>
           </dl>
-          <p className={styles.sheetStatus}>
+          <p className={feedbackStyles.sheetStatus}>
             快照来自当时的模板与字段，之后改名或改模板都不会改变这条记录。
           </p>
         </div>
@@ -345,7 +348,7 @@ export function LabelsCenter({ canWrite, timeZone, initialTab = "templates", onT
   return (
     <div className={styles.centerBody} data-testid="labels-center">
       {!online && (
-        <p className={styles.offlineStrip} role="status" data-testid="labels-offline-bar">
+        <p className={feedbackStyles.offlineStrip} role="status" data-testid="labels-offline-bar">
           离线 · 显示已加载的模板与记录；批量打印和编辑需要联网。
         </p>
       )}
@@ -386,11 +389,11 @@ export function LabelsCenter({ canWrite, timeZone, initialTab = "templates", onT
       {tab === "templates" ? (
         <div data-testid="labels-template-tab">
           {templatesQuery.isPending ? (
-            <section className={styles.sheetSection} aria-busy="true">
+            <section className={sheetStyles.sheetSection} aria-busy="true">
               <p className={styles.sectionNote}>正在读取模板…</p>
             </section>
           ) : templatesQuery.isError ? (
-            <div className={styles.inlineErrorBox} role="alert" data-testid="labels-templates-error">
+            <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="labels-templates-error">
               <p>模板没有加载出来：{describeLabelError(templatesQuery.error).title}</p>
               <Button variant="ghost" size="sm" onClick={() => void templatesQuery.refetch()}>
                 重试
@@ -398,13 +401,13 @@ export function LabelsCenter({ canWrite, timeZone, initialTab = "templates", onT
             </div>
           ) : (
             <>
-              <section className={styles.sheetSection}>
+              <section className={sheetStyles.sheetSection}>
                 <header className={styles.sectionHead}>
                   <h2 className={styles.sectionTitle}>系统模板</h2>
                 </header>
                 {systemTemplates.map(renderTemplateRow)}
               </section>
-              <section className={styles.sheetSection}>
+              <section className={sheetStyles.sheetSection}>
                 <header className={styles.sectionHead}>
                   <h2 className={styles.sectionTitle}>我的模板</h2>
                   <span className={styles.sectionNote}>从模板复制后进行修改</span>
@@ -466,7 +469,7 @@ export function LabelsCenter({ canWrite, timeZone, initialTab = "templates", onT
           {recordsQuery.isPending ? (
             <p className={styles.sectionNote}>正在读取打印记录…</p>
           ) : recordsQuery.isError ? (
-            <div className={styles.sheetSection} role="alert">
+            <div className={sheetStyles.sheetSection} role="alert">
               <p className={styles.sectionNote}>打印记录暂时读不到。</p>
               <Button variant="ghost" size="sm" onClick={() => void recordsQuery.refetch()}>
                 重试
@@ -482,7 +485,7 @@ export function LabelsCenter({ canWrite, timeZone, initialTab = "templates", onT
                 const disabledReason = reprintDisabledReason(record);
                 return (
                   <div key={record.id} className={styles.recordRow} data-testid={`label-record-${record.id}`}>
-                    <span className={styles.labelRowIcon} aria-hidden="true">
+                    <span className={rowStyles.labelRowIcon} aria-hidden="true">
                       <Icon name="printer" size={18} strokeWidth={1.8} />
                     </span>
                     <span className={styles.recordBody}>

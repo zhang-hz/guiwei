@@ -240,7 +240,6 @@ function NewContainerDialogBody({
                 value={values}
                 onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
                 testIdPrefix="admin-new-container"
-                inputClassName="adm-input"
                 layoutVariant="desktop"
               />
             )}

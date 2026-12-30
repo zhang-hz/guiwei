@@ -4,10 +4,10 @@
  * 职责：写入 exported/shared/stuck 记录、按码/实体/动作/时间范围分页读取、聚合打印摘要、
  * 读取「最近一条导出/分享」快照（stuck 克隆与内容有更新判定）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（记录语义与状态）、
- * §6.1（label_prints DDL）、§10.2/§10.7（记录与历史）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（label_prints）、§7.19（记录端点）；
+ * `docs/architecture/implementation/backend.md` §6.1（记录写事务）。
  *
- * 边界：**无 UPDATE/DELETE 代码路径**（记录只追加，AC7/AC13）；不读模板/码表以外的域；
+ * 边界：**无 UPDATE/DELETE 代码路径**（记录只追加）；不读模板/码表以外的域；
  * 快照由调用方生成（template_snapshot/fields_snapshot），仓储只原样落库。
  *
  * 关键不变量：

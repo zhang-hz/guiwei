@@ -5,8 +5,8 @@
  * 介质预设与尺寸对应关系、介质打印宽高与「标称 mm × 校准修正」一致、footer 显示列上限；
  * 并产出 `LABEL_TEMPLATE_INVALID` / `LABEL_SIZE_UNSUPPORTED` 的聚合阻断项。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §8.1（尺寸/介质档案/校准）、
- * §8.2（minimal 槽位白名单、字号/容量）、§8.7（校验分级）、§9.2（spec 默认值）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9、§7.19（模板 spec 语义）；
+ * `docs/design/pages/label-template-editor.md`（字段/尺寸/介质与校准约束）。
  *
  * 边界：不校验字体覆盖（渲染实现预检）、不计算垂直自然高（布局实现）；不做像素渲染。
  * 共享 schema 已保证类型/枚举/整数/范围，本文件只拒绝「结构合法但业务不可用」的 spec。
@@ -29,7 +29,7 @@ import {
 import { displayWidth } from './fields.js';
 import type { LabelFieldIssue } from './errors.js';
 
-/** 标准版式最小宽（dots）：右列需容纳 QR 外的文本列（§8.1）。 */
+/** 标准版式最小宽（dots）：右列需容纳 QR 外的文本列。 */
 const STANDARD_MIN_WIDTH_DOTS = 300;
 
 /** 标准版式最小高（dots）。 */
@@ -38,13 +38,27 @@ const STANDARD_MIN_HEIGHT_DOTS = 240;
 /** minimal 版式最小宽（dots）。 */
 const MINIMAL_MIN_WIDTH_DOTS = 212;
 
-/** minimal 单行最小高（dots）。 */
-const MINIMAL_MIN_HEIGHT_ONE_LINE = 276;
+/** minimal 单行最小高（dots）：名称区顶 155 + 默认 7pt 行高 24 + 内容下界 37。 */
+const MINIMAL_MIN_HEIGHT_ONE_LINE = 216;
 
-/** minimal 两行名称最小高（dots）。 */
-const MINIMAL_MIN_HEIGHT_TWO_LINES = 300;
+/** minimal 两行名称最小高（dots）：名称区顶 155 + 两行 48 + 内容下界 37。 */
+const MINIMAL_MIN_HEIGHT_TWO_LINES = 240;
 
-/** footer 静态文本最大显示列（§8.2）。 */
+/** minimal 三行名称最小高（dots）：名称区顶 155 + 三行 72 + 内容下界 37。 */
+const MINIMAL_MIN_HEIGHT_THREE_LINES = 264;
+
+/** minimal 四行名称最小高（dots）：名称区顶 155 + 四行 96 + 内容下界 37。 */
+const MINIMAL_MIN_HEIGHT_FOUR_LINES = 288;
+
+/** minimal 最小高度按名称上限行数查表（默认 7pt 行高；实际字号仍由布局校验）。 */
+const MINIMAL_MIN_HEIGHTS = Object.freeze({
+  1: MINIMAL_MIN_HEIGHT_ONE_LINE,
+  2: MINIMAL_MIN_HEIGHT_TWO_LINES,
+  3: MINIMAL_MIN_HEIGHT_THREE_LINES,
+  4: MINIMAL_MIN_HEIGHT_FOUR_LINES,
+} as const);
+
+/** footer 静态文本最大显示列。 */
 const FOOTER_MAX_COLUMNS = 24;
 
 /** 介质打印宽高与「标称 × 校准修正」派生值的允许误差（mm；1 位小数舍入的容差）。 */
@@ -150,7 +164,7 @@ export function specIssues(spec: LabelTemplateSpec, expectedKind?: LabelTemplate
       issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.widthDots', message: '极简版式至少需要 26.5 毫米宽' });
     }
     const minimumHeight =
-      spec.fields.name.maxLines >= 2 ? MINIMAL_MIN_HEIGHT_TWO_LINES : MINIMAL_MIN_HEIGHT_ONE_LINE;
+      MINIMAL_MIN_HEIGHTS[spec.fields.name.maxLines as 1 | 2 | 3 | 4] ?? MINIMAL_MIN_HEIGHT_ONE_LINE;
     if (heightDots < minimumHeight) {
       issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.heightDots', message: '极简版式高度不足' });
     }

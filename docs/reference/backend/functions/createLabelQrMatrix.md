@@ -18,7 +18,7 @@ function createLabelQrMatrix(payload: string): LabelQrMatrix;
 
 [`LabelQrMatrix`](../interfaces/LabelQrMatrix.md)
 
-固定 v5-M 矩阵（37×37）与载荷字节数。
+固定 v6-M 矩阵（41×41）与载荷字节数。
 
 ## Throws
 

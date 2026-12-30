@@ -15,6 +15,7 @@ import { EmptyState } from "../../../components/Bits";
 import { DataTable, type DataTableColumn } from "../../../components/desktop/DataTable";
 import { FilterBar } from "../../../components/desktop/FilterBar";
 import { PageState } from "../../../app/states/PageState";
+import { Banner } from "../../../components/layout/Banner";
 import { useOnlineStatus } from "../../../data/index";
 import {
   useAdminStatus,
@@ -404,17 +405,15 @@ export default function ContainersView() {
       />
 
       {feedback && (
-        <div
-          className={`state-banner adm-feedback${feedback.tone === "error" ? " adm-feedback--error" : ""}`}
+        <Banner
+          icon={feedback.tone === "error" ? "close" : "check"}
+          title={feedback.tone === "error" ? "操作失败" : "操作结果"}
+          caption={feedback.text}
           role={feedback.tone === "error" ? "alert" : "status"}
-          data-testid="admin-feedback"
-          data-tone={feedback.tone}
-        >
-          <span className="adm-feedback__text">{feedback.text}</span>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFeedback(null)}>
-            收起
-          </button>
-        </div>
+          actionLabel="收起"
+          onAction={() => setFeedback(null)}
+          testId="admin-feedback"
+        />
       )}
 
       {containersQuery.isPending && allContainers.length === 0 ? (

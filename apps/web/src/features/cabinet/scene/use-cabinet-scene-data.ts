@@ -23,6 +23,7 @@ import { defaultContainerColumns } from "../../container/layout";
 import { focusHudDelayMs, focusMotionMode } from "../focus";
 import type {
   CabinetSceneModel,
+  SceneCell,
   SceneContainer,
 } from "./adapter";
 import { adaptCellDetail, adaptScene } from "./adapter";
@@ -41,6 +42,28 @@ export interface CabinetSceneDataInput {
   openParam: string | null;
   cellParam: string | null;
   still: boolean;
+}
+
+/**
+ * 当前选中格位的展示数据来源。
+ *
+ * 格位详情查询按 `selectedCell` 重新发起，而切换选中时上一格位的详情响应可能仍然留在
+ * 查询结果中。只有详情格位 key 与当前选中一致时才采用详情（容量更新更及时）；否则必须
+ * 回退场景快照，避免用上一个格位的名称 / 容量 / 物品渲染当前格位的 Sheet。
+ *
+ * @param selectedCell 当前选中的格位 key；无选中时为 null
+ * @param detail 当前格位详情视图（可能仍是上一个选中格的响应）
+ * @param model 场景视图（含格位快照）
+ * @returns 当前选中格位的展示数据；无选中或场景未就绪时为 undefined
+ */
+export function resolvePickedCell(
+  selectedCell: string | null,
+  detail: { readonly cell: SceneCell } | null,
+  model: { readonly cellByKey: ReadonlyMap<string, SceneCell> } | null,
+): SceneCell | undefined {
+  if (!selectedCell) return undefined;
+  if (detail && detail.cell.key === selectedCell) return detail.cell;
+  return model?.cellByKey.get(selectedCell);
 }
 
 /** 柜体页数据与瞬时 UI。 */
@@ -315,9 +338,7 @@ export function useCabinetSceneData(input: CabinetSceneDataInput) {
     containerAncestors,
     toggleContainer,
     selectCell,
-    pickedCell: selectedCell
-      ? cellDetailView?.cell ?? model?.cellByKey.get(selectedCell)
-      : undefined,
+    pickedCell: resolvePickedCell(selectedCell, cellDetailView, model),
     cellContainers: ((): SceneContainer[] => {
       if (!selectedCell || !model) return [];
       const fromScene = model.containers.filter(

@@ -9,7 +9,8 @@
  * 3. 幂等复跑 0 行；审计 source 正确；
  * 4. 安装态 SQL 字节等于控制面清单 sha256（打包→安装路径→执行三方一致）。
  *
- * 权威：设计 §6.4/§6.5；修复依据 `docs/progress/label-feature-second-arch-red-team.md` P2-5。
+ * 权威：设计 §6.4/§6.5；安装态补码与清单校验：`docs/architecture/implementation/data-and-api.md`
+ * §4.9、`docs/architecture/operations/control-plane-design.md` §3.1。
  */
 
 import { execFile } from 'node:child_process';

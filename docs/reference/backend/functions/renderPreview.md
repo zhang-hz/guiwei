@@ -18,7 +18,7 @@ function renderPreview(input: Omit<LabelRenderInput, "variant">, options?: Label
 }>;
 ```
 
-预览渲染（默认渲染器；png_1x + data URL）。
+预览渲染（默认渲染器；png_2x + data URL）。
 
 ## Parameters
 

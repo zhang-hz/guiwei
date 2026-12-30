@@ -4,8 +4,7 @@
  * 职责：模板列表/读取/默认解析/写入（创建、原地编辑、删除、设默认）；系统模板只读由服务层保证，
  * 仓储不做权限判断。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §6.1（label_templates DDL）、
- * §9.1（模板种类、默认解析链、删除回退）、§9.2（spec）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（label_templates）、§7.19（模板端点）。
  *
  * 边界：不解析 spec 业务规则（`spec-policy.ts` 负责）；不访问码/记录表。
  *

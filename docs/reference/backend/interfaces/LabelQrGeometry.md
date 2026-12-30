@@ -10,7 +10,7 @@ QR 几何（多预设恒定，不随标签尺寸缩放）。
 readonly moduleDots: number;
 ```
 
-单模块 dots（4）。
+单模块 dots（3）。
 
 ***
 
@@ -20,7 +20,7 @@ readonly moduleDots: number;
 readonly quietZoneDots: number;
 ```
 
-每边静区（dots，16）。
+每边静区（dots，6）。
 
 ***
 
@@ -30,7 +30,7 @@ readonly quietZoneDots: number;
 readonly sizeDots: number;
 ```
 
-含静区盒边长（dots，180）。
+含静区盒边长（dots，135）。
 
 ***
 

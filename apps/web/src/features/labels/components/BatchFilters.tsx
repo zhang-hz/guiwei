@@ -13,10 +13,12 @@
 import type { LabelTemplateView, LocationTreeResponse } from "@guiwei/shared";
 
 import { templateSummary, type BatchEntityFilter, type BatchScope } from "../model";
-import styles from "./labels.module.css";
+import styles from "./labels-batch.module.css";
+import controlStyles from "./labels-controls.module.css";
+import feedbackStyles from "./labels-feedback.module.css";
 import { Button, ChipButton } from "../../../components/ui";
 
-/** 范围筛选选项（与设计 §10.5 一致：未打印/内容有更新/全部）。 */
+/** 范围筛选选项（未打印/内容有更新/全部）。 */
 const SCOPE_OPTIONS: ReadonlyArray<{ value: BatchScope; label: string }> = [
   { value: "unprinted", label: "未打印" },
   { value: "contentUpdated", label: "内容有更新" },
@@ -107,7 +109,7 @@ export function BatchFilters({
           </label>
           <select
             id="batch-room"
-            className={styles.inlineSelect}
+            className={controlStyles.inlineSelect}
             value={roomId}
             onChange={(event) => onRoom(event.target.value)}
             data-testid="batch-room-filter"
@@ -124,7 +126,7 @@ export function BatchFilters({
           </label>
           <select
             id="batch-cabinet"
-            className={styles.inlineSelect}
+            className={controlStyles.inlineSelect}
             value={cabinetId}
             onChange={(event) => onCabinet(event.target.value)}
             data-testid="batch-cabinet-filter"
@@ -173,12 +175,12 @@ export function BatchFilters({
       </div>
 
       {!online && (
-        <p className={styles.offlineStrip} role="status" data-testid="batch-offline-bar">
+        <p className={feedbackStyles.offlineStrip} role="status" data-testid="batch-offline-bar">
           离线 · 不加载缩略图，也不能预检或生成；列表来自已加载的数据。
         </p>
       )}
       {templatesError && (
-        <div className={styles.inlineErrorBox} role="alert" data-testid="batch-templates-error">
+        <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="batch-templates-error">
           <p>模板暂时读不到，不能预检或生成。</p>
           <Button variant="ghost" size="sm" onClick={onRetryTemplates}>
             重试
@@ -186,7 +188,7 @@ export function BatchFilters({
         </div>
       )}
       {entityFilter === "all" && !templatesError && (
-        <p className={styles.inlineNote} data-testid="batch-type-hint">
+        <p className={feedbackStyles.inlineNote} data-testid="batch-type-hint">
           一次批量只能用同一模板：物品与收纳盒要按类型分开打印（选「收纳盒」筛选用收纳盒模板）。
         </p>
       )}

@@ -35,7 +35,7 @@ export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url)).replac
 export const REQUIRED_NODE = '24.16.0';
 
 /** 固定 pnpm 版本，与根 `package.json` 的 `packageManager` 一致。 */
-export const REQUIRED_PNPM = '12.5.1';
+export const REQUIRED_PNPM = '12.31.0';
 
 /** 固定退出码契约。 */
 export const EXIT = Object.freeze({

@@ -4,8 +4,8 @@
  * 职责：`GW-0123-1000123-0` 形态的唯一格式化/解析实现；Web 本地预检、服务端 resolve、
  * 迁移 SQL 的 `gw_label_format` 与测试 golden 向量共用同一语义。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §4.1（码格式不可变契约）、
- * §4.2（家庭前缀/序列不复用）、§5.1 L1；`docs/architecture/backend/database-invariants.md` I7。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（码格式契约）；
+ * `docs/architecture/backend/database-invariants.md` I7。
  *
  * 边界：只做字符串与十进制运算；不查库、不判断家庭/实体、不生成随机数、不访问网络。
  * 失败以判别联合返回，不抛异常（输入来自扫码/手输，属常规校验路径）。

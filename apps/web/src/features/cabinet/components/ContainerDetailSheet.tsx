@@ -6,70 +6,117 @@
  *
  * 信息架构（自上而下）：
  * 1. 页头：名称 +「收纳盒 · 已打开/已合上」；
- * 2. 概览：容量只读（占用/总量 + 类型默认或已配置）、位置纯文本行、叠放层行；
- *    容量配置收进独立的容量 Sheet，详情页不再内联输入框与保存按钮；
- *    容量输入的单位是输入框内后缀，FormField 标签不带单位；概览与类型默认等只读文本保留单位；
- * 3. 小盒（有嵌套时）与盒内物品：各自独立区块，标题右侧给数量；
+ * 2. 概览：容量只读（已用/总件位 + 类型默认或已配置）、位置、叠放层，使用共享
+ *    `.list-group` + `ListRow` 承载并与其它区块形成分隔；容量超出、只读等提示由共享
+ *    `Banner` / `StatePanel` 表达。容量配置收进独立的容量 Sheet，详情页不内联输入框
+ *    与保存按钮；不再显示容量占用条；
+ * 3. 盒内小盒（有嵌套时）与盒内物品：各自独立区块，标题右侧给数量；行内点击走共享
+ *    `RowButton`，空态走共享 `StatePanel`；物品行首用服务端主图缩略 URL 懒加载，
+ *    无主图时回退共享列表行的盒形图标，不逐行创建 WebGL 预览；
  * 4. 标签与编码：码行（复制）+「打印/分享标签」文字动作；
- * 5. 管理：每行一个动作的列表行，不再用一排同形按钮；
- * 6. 危险区：删除收纳盒独立一行，二次确认与内容物去向由 ConfirmFlow 承担。
+ * 5. 管理：每行一个动作的共享列表行，不再用一排同形按钮；
+ * 6. 危险区：删除收纳盒单独一行，二次确认与内容物去向由 ConfirmFlow 承担。
  *
  * 底部唯一主操作由状态决定（已合上 → 打开、已打开且可写 → 放入物品、
  * 已打开只读 → 合上）：它经 Sheet footer 的 `ActionDock` 悬浮呈现，footer 透明、
  * 按钮之外没有第二条固定操作条；其余动作只以内容区块的低层级行表达。
  *
- * 视觉：收纳盒内容块视觉在 `components/surfaces/cabinet/CabinetSheets.module.css`；
- * 内容节奏只由共享布局原语提供——区块之间 `Stack gap="section"`、区块内 `Stack gap="group"`、
- * 行内文字 `Stack gap="tight"`；本文件不声明 margin/gap/字号/分隔线，文字溢出统一用
- * `u-clamp-1` / `u-wrap` 工具类。
+ * 视觉：只使用共享布局原语与共享组件；本文件不声明 margin/gap/字号/分隔线/内联视觉样式。
+ * 文字溢出统一用 `u-clamp-1` / `u-wrap` 工具类；标签行保持 `LabelStatusRow` 自身契约。
  */
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 
 import { containerCapacity } from "@guiwei/shared/pure";
 
-import { Icon } from "../../../lib/icons";
+import { Icon, type IconName } from "../../../lib/icons";
 import { Radio } from "../../../components/fields";
 import {
   ActionBar,
   ActionDock,
+  Banner,
   FormField,
+  ListRow,
   NumberStepper,
   SettingsRow,
   Sheet,
   SheetSection,
   Stack,
+  StatePanel,
   type ActionDockPrimary,
 } from "../../../components/layout";
 import { LinkButton, RowButton } from "../../../components/ui";
 import { ConfirmFlow } from "../../../components/patterns";
+import listsStyles from "../../../components/screens/ItemLists.module.css";
+import "../../item/item-lists.css";
 import { LabelStatusRow } from "../../labels/components/LabelStatusRow";
 import { stockLabel } from "../../../data/model";
-import { containerKindLabel } from "../scene/adapter";
+import { containerKindLabel, type SceneItem } from "../scene/adapter";
 import {
   capacityOverText,
   containerDeleteConfirmText,
   containerDeleteStrategyOptions,
   type ContainerDeleteStrategy,
 } from "../scene/view-model";
-import shared from "../../../components/surfaces/cabinet/CabinetSheets.module.css";
 import type { CabinetScreenState } from "../useCabinetScreenState";
 
 /** 容量输入允许的件位区间（与服务端 `capacityPoints` 约束一致）。 */
 const CAPACITY_MIN = 0;
 const CAPACITY_MAX = 999;
 
-/** 列表行标题 + 说明的结构；行尾统一是 chevron，不使用第二个同权动作。 */
-function actionRowBody(title: string, caption: string) {
+/** 物品行行首：服务端主图懒加载；没有主图时复用共享列表行的回退图标。 */
+function itemRowLeading(item: SceneItem) {
+  return item.thumbUrl ? (
+    <img
+      className={`${listsStyles.rowThumb} item-list-row__thumb`}
+      src={item.thumbUrl}
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
+  ) : (
+    <span
+      className={`${listsStyles.rowThumb} item-list-row__thumb ${listsStyles.rowThumbFallback} item-list-row__thumb--fallback`}
+      aria-hidden="true"
+    >
+      <Icon name="box" size={18} strokeWidth={1.8} />
+    </span>
+  );
+}
+
+/** 管理区动作行：共享列表行结构 + 可点主体；行尾固定 chevron，不承载第二个同权动作。 */
+function actionRow({
+  icon,
+  title,
+  caption,
+  testId,
+  disabled,
+  onClick,
+}: {
+  icon: IconName;
+  title: string;
+  caption: string;
+  testId: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <>
-      <span className="list-row__body">
+    <ListRow
+      leading={
+        <span className="list-row__icon" aria-hidden="true">
+          <Icon name={icon} size={16} strokeWidth={1.9} />
+        </span>
+      }
+      trailing={
+        <span className="list-row__chevron" aria-hidden="true">
+          <Icon name="chevronRight" size={16} strokeWidth={2} />
+        </span>
+      }
+    >
+      <RowButton layout="stack" testId={testId} disabled={disabled} onClick={onClick}>
         <span className="list-row__title">{title}</span>
-        <span className="list-row__caption">{caption}</span>
-      </span>
-      <span className="list-row__chevron" aria-hidden="true">
-        <Icon name="chevronRight" size={16} strokeWidth={2} />
-      </span>
-    </>
+        <span className="list-row__caption u-wrap">{caption}</span>
+      </RowButton>
+    </ListRow>
   );
 }
 
@@ -229,17 +276,21 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
 
             <SheetSection title="概览" testId="container-overview">
               <Stack gap="group">
-                <Stack gap="field" data-testid="cabinet-container-capacity">
-                  <SettingsRow
-                    density="compact"
-                    label="容量"
-                    value={`已用 ${capacity.usedPoints} / ${capacityPoints} 件位`}
-                    description={
-                      configuredCapacity
-                        ? "使用自定义容量"
-                        : `类型默认容量 · ${typeDefaultPoints} 件位`
+                <div className="list-group">
+                  <ListRow
+                    testId="cabinet-container-capacity"
+                    leading={
+                      <span className="list-row__icon" aria-hidden="true">
+                        <Icon name="layers" size={16} strokeWidth={1.9} />
+                      </span>
                     }
-                    control={
+                    title="容量"
+                    caption={
+                      configuredCapacity
+                        ? `已用 ${capacity.usedPoints} / ${capacityPoints} 件位 · 使用自定义容量`
+                        : `已用 ${capacity.usedPoints} / ${capacityPoints} 件位 · 类型默认容量 ${typeDefaultPoints} 件位`
+                    }
+                    trailing={
                       <LinkButton
                         testId="container-capacity-open"
                         disabled={!canWrite}
@@ -249,56 +300,52 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                       </LinkButton>
                     }
                   />
-                  {/* 进度条是横向占满的附属视觉：用横向 Stack 承载，弹性的宽度语义才成立。 */}
-                  <Stack direction="horizontal" gap="tight" aria-hidden="true">
-                    <span className={shared.cellCapacityBar}>
-                      <span
-                        className={shared.cellCapacityFill}
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            (capacity.usedPoints / Math.max(1, capacityPoints)) * 100,
-                          )}%`,
-                        }}
-                      />
-                    </span>
-                  </Stack>
-                  {overText && (
-                    <div className={`container-tip ${shared.tipWarn}`} data-tone="over">
-                      {overText}
-                    </div>
-                  )}
-                </Stack>
-
-                <SettingsRow
-                  density="compact"
-                  label="位置"
-                  testId="container-path-row"
-                  value={containerPathText}
-                />
-
-                {siblingContainers.length > 1 && activePlacement && (
-                  <SettingsRow
-                    density="compact"
-                    label="叠放层"
-                    testId="container-stack-row"
-                    value={`第 ${activePlacement.layer + 1} 层 · 占 ${activePlacement.units} 列`}
-                    control={
-                      <Stack direction="horizontal" gap="tight">
-                        <LinkButton
-                          disabled={!canWrite || activePlacement.layer <= 0}
-                          onClick={() => void moveContainerStack(-1)}
-                        >
-                          上一层
-                        </LinkButton>
-                        <LinkButton
-                          disabled={!canWrite || activePlacement.layer >= 3}
-                          onClick={() => void moveContainerStack(1)}
-                        >
-                          下一层
-                        </LinkButton>
-                      </Stack>
+                  <ListRow
+                    testId="container-path-row"
+                    leading={
+                      <span className="list-row__icon" aria-hidden="true">
+                        <Icon name="pin" size={16} strokeWidth={1.9} />
+                      </span>
                     }
+                  >
+                    <span className="list-row__title">位置</span>
+                    <span className="list-row__caption u-wrap">{containerPathText}</span>
+                  </ListRow>
+                  {siblingContainers.length > 1 && activePlacement && (
+                    <ListRow
+                      testId="container-stack-row"
+                      leading={
+                        <span className="list-row__icon" aria-hidden="true">
+                          <Icon name="layers" size={16} strokeWidth={1.9} />
+                        </span>
+                      }
+                      title="叠放层"
+                      caption={`第 ${activePlacement.layer + 1} 层 · 占 ${activePlacement.units} 列`}
+                      trailing={
+                        <Stack direction="horizontal" gap="tight">
+                          <LinkButton
+                            disabled={!canWrite || activePlacement.layer <= 0}
+                            onClick={() => void moveContainerStack(-1)}
+                          >
+                            上一层
+                          </LinkButton>
+                          <LinkButton
+                            disabled={!canWrite || activePlacement.layer >= 3}
+                            onClick={() => void moveContainerStack(1)}
+                          >
+                            下一层
+                          </LinkButton>
+                        </Stack>
+                      }
+                    />
+                  )}
+                </div>
+                {overText && (
+                  <Banner
+                    icon="layers"
+                    title={overText}
+                    role="status"
+                    testId="container-capacity-over"
                   />
                 )}
               </Stack>
@@ -310,34 +357,38 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                 aside={`${childrenContainers.length} 个`}
                 testId="container-children"
               >
-                <Stack gap="tight">
+                <div className="list-group">
                   {childrenContainers.map((child) => {
                     const childOpen = openContainerIds.includes(child.id);
                     return (
-                      <RowButton
+                      <ListRow
                         key={child.id}
-                        layout="row"
-                        pressed={childOpen}
-                        testId={`cabinet-child-container-${child.id}`}
-                        onClick={() => toggleContainer(child.id)}
+                        leading={
+                          <span className="list-row__icon" aria-hidden="true">
+                            <Icon name="box" size={16} strokeWidth={1.9} />
+                          </span>
+                        }
+                        trailing={
+                          <span className="list-row__chevron" aria-hidden="true">
+                            <Icon name="chevronRight" size={16} strokeWidth={2} />
+                          </span>
+                        }
                       >
-                        <span
-                          className={shared.chipDot}
-                          style={{ "--chip-dot-color": child.color } as CSSProperties}
-                        />
-                        <span className="list-row__body">
+                        <RowButton
+                          layout="stack"
+                          pressed={childOpen}
+                          testId={`cabinet-child-container-${child.id}`}
+                          onClick={() => toggleContainer(child.id)}
+                        >
                           <span className="list-row__title u-wrap">{child.name}</span>
                           <span className="list-row__caption">
                             {childOpen ? "已打开" : "已合上"} · {child.itemCount} 件物品
                           </span>
-                        </span>
-                        <span className="list-row__chevron" aria-hidden="true">
-                          <Icon name="chevronRight" size={16} strokeWidth={2} />
-                        </span>
-                      </RowButton>
+                        </RowButton>
+                      </ListRow>
                     );
                   })}
-                </Stack>
+                </div>
               </SheetSection>
             )}
 
@@ -347,54 +398,39 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
               testId="container-items"
             >
               {containerItems.length === 0 ? (
-                <Stack
-                  gap="field"
-                  align="center"
-                  className={shared.cellEmpty}
-                  data-testid="container-items-empty"
-                >
-                  <Icon name="box" size={24} strokeWidth={1.6} />
-                  <span>这个{kindLabel}还是空的</span>
-                </Stack>
+                <StatePanel
+                  kind="empty"
+                  icon="box"
+                  title={`这个${kindLabel}还是空的`}
+                  testId="container-items-empty"
+                />
               ) : (
-                <Stack gap="tight">
+                <div className="list-group">
                   {containerItems.map((item) => (
-                    <RowButton
+                    <ListRow
                       key={item.id}
-                      layout="row"
-                      testId={`container-item-${item.id}`}
-                      onClick={() => navigate(`/items/${item.id}`)}
-                    >
-                      {item.thumbUrl ? (
-                        <img
-                          className={shared.cellItemThumb}
-                          src={item.thumbUrl}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ) : (
-                        <span
-                          className={`${shared.cellItemThumb} ${shared.cellItemThumbFallback}`}
-                          aria-hidden="true"
-                        >
-                          <Icon name="box" size={24} strokeWidth={1.6} />
+                      leading={itemRowLeading(item)}
+                      trailing={
+                        <span className="list-row__chevron" aria-hidden="true">
+                          <Icon name="chevronRight" size={16} strokeWidth={2} />
                         </span>
-                      )}
-                      <span className="list-row__body">
+                      }
+                    >
+                      <RowButton
+                        layout="stack"
+                        testId={`container-item-${item.id}`}
+                        onClick={() => navigate(`/items/${item.id}`)}
+                      >
                         <span className="list-row__title u-wrap">{item.name}</span>
                         <span className="list-row__caption">
                           {item.category}
                           {stockLabel(item) ? ` · ${stockLabel(item)}` : ""}
                           {item.quantity > 1 ? ` · 共 ${item.quantity} 件` : ""}
                         </span>
-                      </span>
-                      <span className="list-row__chevron" aria-hidden="true">
-                        <Icon name="chevronRight" size={16} strokeWidth={2} />
-                      </span>
-                    </RowButton>
+                      </RowButton>
+                    </ListRow>
                   ))}
-                </Stack>
+                </div>
               )}
             </SheetSection>
 
@@ -410,55 +446,48 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
             </SheetSection>
 
             <SheetSection title="管理" testId="container-manage">
-              <Stack gap="tight" data-testid="container-manage-actions">
-                <RowButton
-                  layout="row"
-                  testId="container-toggle-open"
-                  onClick={() => toggleContainer(activeContainer.id)}
-                >
-                  {actionRowBody(
-                    containerIsOpen ? `合上${kindLabel}` : `打开${kindLabel}`,
-                    containerIsOpen
-                      ? "合上后，盒内物品不在 3D 柜体中显示"
-                      : "打开后，盒内物品在 3D 柜体中显示",
-                  )}
-                </RowButton>
-                <RowButton
-                  layout="row"
-                  testId="container-edit-layout"
-                  disabled={!canWrite}
-                  onClick={() => openContainerLayout(activeContainer)}
-                >
-                  {actionRowBody(
-                    "编辑内部分隔",
-                    canWrite ? "调整隔板，把盒内分成多个分区" : (writeRowReason ?? ""),
-                  )}
-                </RowButton>
-                <RowButton
-                  layout="row"
-                  testId="container-move"
-                  disabled={!canWrite}
-                  onClick={() => setMoveContainerId(activeContainer.id)}
-                >
-                  {actionRowBody(
-                    "移动位置",
-                    canWrite ? "移到其他格位，或调整叠放位置" : (writeRowReason ?? ""),
-                  )}
-                </RowButton>
-                <RowButton
-                  layout="row"
-                  testId="container-new-child"
-                  disabled={!canWrite}
-                  onClick={() =>
-                    openContainerEditor(activeContainer.cellKey, activeContainer.id)
-                  }
-                >
-                  {actionRowBody(
-                    "新建小盒",
-                    canWrite ? "在这个收纳盒里再分出一个分类小盒" : (writeRowReason ?? ""),
-                  )}
-                </RowButton>
-              </Stack>
+              <div className="list-group" data-testid="container-manage-actions">
+                {actionRow({
+                  icon: "box",
+                  title: containerIsOpen ? `合上${kindLabel}` : `打开${kindLabel}`,
+                  caption: containerIsOpen
+                    ? "合上后，盒内物品不在 3D 柜体中显示"
+                    : "打开后，盒内物品在 3D 柜体中显示",
+                  testId: "container-toggle-open",
+                  onClick: () => toggleContainer(activeContainer.id),
+                })}
+                {actionRow({
+                  icon: "sliders",
+                  title: "编辑内部分隔",
+                  caption: canWrite
+                    ? "调整隔板，把盒内分成多个分区"
+                    : (writeRowReason ?? ""),
+                  testId: "container-edit-layout",
+                  disabled: !canWrite,
+                  onClick: () => openContainerLayout(activeContainer),
+                })}
+                {actionRow({
+                  icon: "move",
+                  title: "移动位置",
+                  caption: canWrite
+                    ? "移到其他格位，或调整叠放位置"
+                    : (writeRowReason ?? ""),
+                  testId: "container-move",
+                  disabled: !canWrite,
+                  onClick: () => setMoveContainerId(activeContainer.id),
+                })}
+                {actionRow({
+                  icon: "layers",
+                  title: "新建小盒",
+                  caption: canWrite
+                    ? "在这个收纳盒里再分出一个分类小盒"
+                    : (writeRowReason ?? ""),
+                  testId: "container-new-child",
+                  disabled: !canWrite,
+                  onClick: () =>
+                    openContainerEditor(activeContainer.cellKey, activeContainer.id),
+                })}
+              </div>
             </SheetSection>
 
             <SheetSection title="危险区" testId="container-danger">

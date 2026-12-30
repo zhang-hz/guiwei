@@ -102,7 +102,9 @@
   gap: var(--card-gap);
 }
 
-/* 快捷：手机横向条；宽屏在 L2 改成多列网格。滚动规范同样由 `[data-hscroll]` 承担。 */
+/* 快捷与提醒共用同一瓦片网格：手机横向条；宽屏在 L2 改成多列网格。
+   网格间距只由 `--card-gap` 的 gap 承担；提醒行的基础列表 margin 在 L2 宽度层清零，
+   避免与网格间距叠加。滚动规范同样由 `[data-hscroll]` 承担。 */
 .tile-grid {
   display: flex;
   gap: var(--card-gap);

@@ -1,9 +1,10 @@
 /**
- * 标签码格式化/解析/校验位测试（AC1）。
+ * 标签码格式化/解析/校验位测试。
  *
  * 覆盖：5 个 golden 向量、长度/字符/类型/serial 边界、校验位失败与结构失败区分、
  * 格式化-解析往返幂等、手输规范化。
- * 权威：v2.1 §4.1；不变量 L1。
+ * 权威：`docs/architecture/implementation/data-and-api.md` §4.9；
+ * `docs/architecture/backend/database-invariants.md` I7（L1）。
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';

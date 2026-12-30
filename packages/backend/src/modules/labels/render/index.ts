@@ -9,7 +9,7 @@
  *
  * 关键不变量：
  * - 渲染端口 `LabelRendererPort` 的实现由 `createLabelRenderer` 提供（字体/缓存/并发可注入）；
- * - 预览与正式输出共用同一 `render` 实现（预览固定 png_1x）；
+ * - 预览与正式输出共用同一 `render` 实现（预览固定 png_2x）；
  * - 模块函数 `renderLabel`/`renderBatch`/`renderPreview` 使用进程级默认渲染器（懒创建）。
  */
 export { LabelRenderError } from '../render-port.js';

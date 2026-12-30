@@ -4,15 +4,15 @@
  * 职责：在同一事务内完成「确保命名空间 → 行锁分配序列 → 校验码格式 → 插入码与开放绑定 → 写审计」，
  * 供物品/收纳盒创建、家庭创建（仅命名空间）与手动补发码共用；禁止在别处复制发码 SQL。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.2（自动发码唯一出口）、
- * §5.7（锁序：实体 FOR KEY SHARE → 命名空间计数器 UPDATE RETURNING → 插码）、§5.8（审计）。
+ * 权威文档：`docs/architecture/implementation/backend.md` §4.9（创建路径接入与发码）、
+ * §5.3（跨模块编排）、§6.1（事务边界与锁序）；`docs/architecture/backend/database-invariants.md` §1。
  *
  * 边界：不校验实体是否存在/是否已有码（调用方在各自事务内完成）；不做 HTTP 错误映射。
  * 失败（序列耗尽/数据库错误）向上抛出，调用方事务整体回滚，禁止「成功但无码」。
  *
  * 关键不变量：
  * - 发码失败 → 整个实体创建事务回滚（调用方必须传入自己的事务）；
- * - 同一事务内先锁实体行再分配序列，锁序与 §5.7 一致；
+ * - 同一事务内先锁实体行再分配序列，锁序与 `docs/architecture/implementation/backend.md` §6.1 一致；
  * - 码串 = `formatLabelCode(namespace,type,serial)`（与数据库 CHECK 同语义），测试向量共用。
  */
 import { formatLabelCode } from '@guiwei/shared';

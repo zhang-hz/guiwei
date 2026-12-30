@@ -154,7 +154,6 @@ export function CabinetScene({
         }
         invalidate();
       }}
-      onPointerMissed={() => onSelectCell(null)}
       style={{ position: "absolute", inset: 0, touchAction: "none" }}
     >
       <Lib.Suspense fallback={null}>
@@ -191,4 +190,3 @@ export function CabinetScene({
     </>
   );
 }
-

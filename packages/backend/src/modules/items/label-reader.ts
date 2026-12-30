@@ -2,10 +2,9 @@
  * 标签域的物品只读投影（items 模块实现 `LabelItemReadPort`）。
  *
  * 职责：为标签中心实体列表与扫码找物结果提供物品的只读投影：名称/位置短路径（房间 · 柜体 ·
- * 格位/收纳盒）/分类路径/主图/状态/件数，以及发码/转移前的实体行锁（`FOR KEY SHARE`）。
+ * 可读格位或收纳盒名）/分类路径/主图/状态/件数，以及发码/转移前的实体行锁（`FOR KEY SHARE`）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.7（锁序）、
- * §5.10（labels 对 items 只读且经导出的只读端口）、§7.3（LabelEntityView/CodeResolveItem）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（标签与码）。
  *
  * 边界：只读；不写 items；不判断码/标签状态；软删物品仍返回（`deletedAt` 非空），由 labels 层
  * 决定 `target_deleted` 语义。位置短路径在此一次 JOIN 完成，避免 labels 侧 N+1。
@@ -14,7 +13,11 @@
  * - 所有查询按 `family_id` 过滤，跨家庭返回 null/空；
  * - 列表按 `created_at DESC, id DESC` 排序（与实体列表分页口径一致）；
  * - `lock` 只加行锁（`FOR KEY SHARE`），不更新任何列。
+ * - 位置路径不输出 raw cellKey：格位文案由共享 `formatCellLabel` 按真实 `cabinet.structure` 生成，
+ *   物品在盒内时同时读取盒所在格位作为有效放置锚点；全部 JOIN 一次完成，不产生 N+1。
  */
+import { formatCellLabel, type CellKind } from '@guiwei/shared';
+
 import type { SqlExecutor } from '../../db/query.js';
 import type { LabelEntityListFilter, LabelItemReadPort, LabelEntityRow } from '../labels/entity-port.js';
 
@@ -30,6 +33,10 @@ interface ItemLabelRow {
   readonly room_id: string | null;
   readonly room_name: string | null;
   readonly cell_key: string | null;
+  readonly structure: unknown;
+  readonly cell_section_index: number | null;
+  readonly cell_row_index: number | null;
+  readonly cell_slot_index: number | null;
   readonly container_id: string | null;
   readonly container_name: string | null;
   readonly category_path: string | null;
@@ -45,11 +52,15 @@ const ITEM_SELECT = `SELECT i.id,
          i.created_at,
          to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') || 'Z' AS created_at_text,
          i.deleted_at,
-         i.cabinet_id,
+         COALESCE(ctn.cabinet_id, i.cabinet_id) AS cabinet_id,
          b.name AS cabinet_name,
          b.room_id,
          r.name AS room_name,
          c.cell_key,
+         COALESCE(c.section_index, ctn_cell.section_index, ctn_parent_cell.section_index) AS cell_section_index,
+         COALESCE(c.row_index, ctn_cell.row_index, ctn_parent_cell.row_index) AS cell_row_index,
+         COALESCE(c.slot_index, ctn_cell.slot_index, ctn_parent_cell.slot_index) AS cell_slot_index,
+         b.structure,
          i.container_id,
          ctn.name AS container_name,
          CASE WHEN cat.id IS NULL THEN NULL
@@ -60,12 +71,52 @@ const ITEM_SELECT = `SELECT i.id,
          i.quantity::text AS quantity,
          i.unit
     FROM items i
-    LEFT JOIN cabinets b ON b.id = i.cabinet_id
+    LEFT JOIN containers ctn ON ctn.id = i.container_id
+    LEFT JOIN containers ctn_parent ON ctn_parent.id = ctn.parent_container_id
+    LEFT JOIN cells ctn_cell ON ctn_cell.id = ctn.cell_id
+    LEFT JOIN cells ctn_parent_cell ON ctn_parent_cell.id = ctn_parent.cell_id
+    LEFT JOIN cabinets b ON b.id = COALESCE(ctn.cabinet_id, i.cabinet_id)
     LEFT JOIN rooms r ON r.id = b.room_id
     LEFT JOIN cells c ON c.id = i.cell_id
-    LEFT JOIN containers ctn ON ctn.id = i.container_id
     LEFT JOIN categories cat ON cat.id = i.category_id
     LEFT JOIN categories parent ON parent.id = cat.parent_id`;
+
+/** 判断值是否为格位类型枚举。 */
+function isCellKind(value: unknown): value is CellKind {
+  return value === 'shelf' || value === 'drawer' || value === 'hanging';
+}
+
+/**
+ * 由格位序号与真实柜体结构生成可读格位标签。
+ *
+ * @param row 格位序号元数据与柜体结构 JSON。
+ * @returns 共享 `formatCellLabel` 文案；缺格位、结构缺失或规模/类型非法时返回 null（不猜测规模）。
+ */
+function readableCellLabel(row: ItemLabelRow): string | null {
+  if (row.cell_section_index === null || row.cell_row_index === null || row.cell_slot_index === null) {
+    return null;
+  }
+  const rawSections =
+    typeof row.structure === 'object' && row.structure !== null
+      ? (row.structure as { sections?: unknown }).sections
+      : undefined;
+  if (!Array.isArray(rawSections) || rawSections.length === 0) return null;
+  const section = rawSections[row.cell_section_index] as { rows?: unknown } | undefined;
+  const rows = section?.rows;
+  if (!Array.isArray(rows)) return null;
+  const rowConfig = rows[row.cell_row_index] as { slots?: unknown; kind?: unknown } | undefined;
+  const slotCount = rowConfig?.slots;
+  const kind = rowConfig?.kind;
+  if (typeof slotCount !== 'number' || !Number.isInteger(slotCount) || slotCount < 1 || !isCellKind(kind)) return null;
+  return formatCellLabel({
+    kind,
+    sectionIndex: row.cell_section_index,
+    rowIndex: row.cell_row_index,
+    slotIndex: row.cell_slot_index,
+    sectionCount: rawSections.length,
+    slotCount,
+  });
+}
 
 /** 行 → 标签实体投影。 */
 function toEntityRow(row: ItemLabelRow): LabelEntityRow {
@@ -81,6 +132,7 @@ function toEntityRow(row: ItemLabelRow): LabelEntityRow {
     cabinetId: row.cabinet_id,
     cabinetName: row.cabinet_name,
     cellKey: row.cell_key,
+    cellLabel: readableCellLabel(row),
     containerId: row.container_id,
     containerName: row.container_name,
     itemCount: null,
@@ -110,7 +162,7 @@ export function createLabelItemReader(options: { readonly db: SqlExecutor }): La
       }
       if (filter.cabinetId !== undefined) {
         values.push(filter.cabinetId);
-        clauses.push(`i.cabinet_id = $${values.length}`);
+        clauses.push(`COALESCE(ctn.cabinet_id, i.cabinet_id) = $${values.length}`);
       }
       if (filter.q !== undefined && filter.q.length > 0) {
         values.push(`%${filter.q}%`);

@@ -431,6 +431,29 @@ describe("物品详情页", () => {
     expect(document.getElementById("item-split-count-unit")?.textContent).toBe("袋");
     expect(screen.getByText("共 3 袋")).toBeTruthy();
   });
+
+  it("拆分数量逐位输入、清空与越界失焦都保留中间态并按界限收敛", async () => {
+    mountDetail(makeItemDTO({ quantity: 5, unit: "袋" }));
+    fireEvent.click(await screen.findByTestId("item-action-split"));
+    const input = (await screen.findByRole("spinbutton", {
+      name: /拆出数量/u,
+    })) as HTMLInputElement;
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "4" } });
+    expect(input.value).toBe("4");
+    fireEvent.change(input, { target: { value: "9" } });
+    expect(input.value).toBe("9");
+    fireEvent.blur(input);
+    expect(input.value).toBe("4");
+
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(input.value).toBe("0");
+    fireEvent.blur(input);
+    expect(input.value).toBe("1");
+  });
 });
 
 describe("模型管理 Sheet 默认视图", () => {

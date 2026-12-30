@@ -347,12 +347,31 @@ describe('18 端点端到端契约', () => {
 
   it('模板 7 端点 + 预览（0 写）', async () => {
     const context = await createContext();
-    const listBefore = await injectJson<{ items: Array<{ id: string; system: boolean; kind: string; isDefault: boolean }> }>(
+    const listBefore = await injectJson<{
+      items: Array<{
+        id: string;
+        system: boolean;
+        kind: string;
+        isDefault: boolean;
+        spec: {
+          fields: {
+            name: { sizePt: number; maxLines: number };
+            location: { sizePt: number; maxLines: number };
+            meta: { enabled: boolean };
+          };
+        };
+      }>;
+    }>(
       asInjectable(context.app),
       { method: 'GET', url: '/api/v1/label-templates' },
     );
     expect(listBefore.statusCode).toBe(200);
     expect(listBefore.body.items.filter((item) => item.system)).toHaveLength(2);
+    for (const template of listBefore.body.items.filter((item) => item.system)) {
+      expect(template.spec.fields.name).toMatchObject({ sizePt: 8, maxLines: 4 });
+      expect(template.spec.fields.location).toMatchObject({ sizePt: 6.5, maxLines: 2 });
+      expect(template.spec.fields.meta.enabled).toBe(template.kind === 'container');
+    }
     const systemItem = listBefore.body.items.find((item) => item.system && item.kind === 'item')!;
 
     const created = await injectJson<{ id: string; name: string; familyId: string }>(asInjectable(context.app), {
@@ -405,7 +424,11 @@ describe('18 端点端到端契约', () => {
     );
     expect(preview.statusCode).toBe(200);
     expect(preview.body.previewDataUrl.startsWith('data:image/png;base64,')).toBe(true);
-    expect(preview.body.qrBoxDots).toBe(180);
+    // 预览以 png_2x（406dpi）展示，避免 1× 位图在浏览器中被放大成像素块。
+    const previewPng = Buffer.from(preview.body.previewDataUrl.slice(preview.body.previewDataUrl.indexOf(',') + 1), 'base64');
+    expect(previewPng.readUInt32BE(16)).toBe(640);
+    expect(previewPng.readUInt32BE(20)).toBe(480);
+    expect(preview.body.qrBoxDots).toBe(135);
     expect(preview.body.previewKey).toHaveLength(64);
     const after = await context.pool.query<{ count: string }>('SELECT count(*)::text AS count FROM label_prints');
     expect(after.rows[0]?.count).toBe(before.rows[0]?.count);

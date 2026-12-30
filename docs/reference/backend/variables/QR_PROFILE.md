@@ -2,15 +2,15 @@
 
 ```ts
 const QR_PROFILE: Readonly<{
-  boxDots: 180;
+  boxDots: 135;
   byteCapacity: 84;
   errorCorrectionLevel: "M";
-  moduleCount: 37;
-  moduleDots: 4;
-  quietZoneDots: 16;
-  quietZoneModules: 4;
+  moduleCount: 41;
+  moduleDots: 3;
+  quietZoneDots: 6;
+  quietZoneModules: 2;
   totalModules: 45;
-  version: 5;
+  version: 6;
 }>;
 ```
 

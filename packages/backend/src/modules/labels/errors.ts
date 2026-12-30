@@ -5,8 +5,8 @@
  * （`{code, statusCode, detail, extension.errors[]}`），并为 422 领域校验提供「聚合全部阻断项」
  * 的统一结构；路由层不再重复构造错误码。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.5（错误码映射）、
- * §8.7（校验分级：422 聚合全部阻断）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §8（错误码注册表）、
+ * §6.2（Problem+JSON 与 errors[]）。
  *
  * 边界：不依赖 Fastify；HTTP 状态码与共享 `ERROR_CATALOG` 保持一致（`ERROR_CATALOG[code].httpStatus`）。
  * 不负责把错误渲染为响应体（API 错误插件负责）。

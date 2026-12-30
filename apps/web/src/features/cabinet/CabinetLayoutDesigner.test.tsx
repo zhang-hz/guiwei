@@ -178,6 +178,8 @@ describe("柜体结构视觉编辑器", () => {
     expect(screen.queryByTestId("cabinet-row-capacity-reset")).toBeNull();
 
     fireEvent.change(input, { target: { value: "30" } });
+    expect(input.value).toBe("30");
+    fireEvent.blur(input);
     expect((screen.getByTestId("cabinet-row-capacity-input") as HTMLInputElement).value).toBe("20");
     const reset = screen.getByTestId("cabinet-row-capacity-reset");
     expect(reset.getAttribute("aria-label")).toBe("恢复默认容量");
@@ -250,9 +252,12 @@ describe("分区宽/层高数值输入", () => {
   it("修改分区宽/层高调用 onChange，比例和为 1 且保留既有 id", () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} widthCm={180} heightCm={220} />);
-    fireEvent.change(stepperInput("cabinet-section-width-input"), {
-      target: { value: "120" },
-    });
+    const widthInput = stepperInput("cabinet-section-width-input");
+    fireEvent.change(widthInput, { target: { value: "1" } });
+    fireEvent.change(widthInput, { target: { value: "12" } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(widthInput, { target: { value: "120" } });
+    expect(widthInput.value).toBe("120");
     const widthChanged = onChange.mock.calls.at(-1)?.[0] as CabinetSectionConfig[];
     expect(widthChanged[0]!.widthRatio).toBeCloseTo(120 / 180, 9);
     expect(widthChanged[1]!.widthRatio).toBeCloseTo(60 / 180, 9);
@@ -272,13 +277,17 @@ describe("分区宽/层高数值输入", () => {
   it("输入越界时钳制到整数 min/max，直接输入不渲染步进按钮", () => {
     render(<Harness widthCm={180} heightCm={220} />);
     const widthInput = stepperInput("cabinet-section-width-input");
+    fireEvent.focus(widthInput);
     fireEvent.change(widthInput, { target: { value: "999" } });
-    expect(stepperInput("cabinet-section-width-input").value).toBe("162");
+    expect(widthInput.value).toBe("999");
     expect(screen.queryByTestId("cabinet-section-width-input-increment")).toBeNull();
-    fireEvent.change(stepperInput("cabinet-section-width-input"), {
-      target: { value: "1" },
-    });
-    expect(stepperInput("cabinet-section-width-input").value).toBe("18");
+    fireEvent.blur(widthInput);
+    expect(widthInput.value).toBe("162");
+    fireEvent.focus(widthInput);
+    fireEvent.change(widthInput, { target: { value: "1" } });
+    expect(widthInput.value).toBe("1");
+    fireEvent.blur(widthInput);
+    expect(widthInput.value).toBe("18");
     expect(screen.queryByTestId("cabinet-section-width-input-decrement")).toBeNull();
   });
 

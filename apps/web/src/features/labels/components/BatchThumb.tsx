@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../../lib/icons";
 import { useLabelPreview } from "../queries";
 import { LabelPaperPreview } from "./LabelPaperPreview";
-import styles from "./labels.module.css";
+import styles from "./labels-batch.module.css";
 
 /** 观察元素是否进入视口；不支持 IntersectionObserver 时按可见处理。 */
 function useInViewport(enabled: boolean): { ref: React.RefObject<HTMLSpanElement | null>; inView: boolean } {

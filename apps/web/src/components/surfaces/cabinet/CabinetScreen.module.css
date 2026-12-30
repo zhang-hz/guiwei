@@ -35,13 +35,7 @@
   visibility: hidden;
 }
 
-/* ---------- 浮层细条（离线/只读/反馈） ---------- */
-.banner {
-  border-bottom: 0;
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-sm);
-}
-
+/* ---------- 浮层反馈 ---------- */
 .feedback {
   border-radius: var(--r-md);
 }

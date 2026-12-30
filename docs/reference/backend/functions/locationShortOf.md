@@ -18,8 +18,9 @@ function locationShortOf(row: LabelEntityRow): string | null;
 
 `string` \| `null`
 
-「房间 · 柜体 · 格位/收纳盒」；无任何位置片段返回 null。
+「房间 · 柜体 · 可读位置」；没有有效放置（待归位）返回 null。
 
 ## Remarks
 
-物品在盒内时用盒名替代格位键；收纳盒自身用所在格位键。
+物品在盒内时以盒名作为位置片段，物品/容器直接位于格位时使用 `cellLabel`；
+盒内物品仍要求其收纳盒锚定在格位上，否则按待归位处理。任何分支都不拼接 raw cellKey。

@@ -151,7 +151,7 @@ footer 静态文本（关闭/空时为 null）。
 
 `string` \| `null` = `...`
 
-meta 文本（container=件数；item=家庭名；关闭时为 null）。
+meta 文本（container=颜色名；item=家庭名；关闭时为 null）。
 
 ##### name
 
@@ -184,4 +184,4 @@ meta 文本（container=件数；item=家庭名；关闭时为 null）。
 ## Remarks
 
 用历史记录的模板 spec 生成当前快照，避免「模板尺寸变化」被误判为内容更新；
-stuck 记录不参与判定（设计 §5.6）。
+stuck 记录不参与判定。

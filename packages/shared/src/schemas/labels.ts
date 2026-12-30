@@ -5,8 +5,8 @@
  * 以及模板 `spec`（含 `media` 介质档案子对象）的完整结构；服务端校验、OpenAPI 生成、
  * 前端类型与测试都从这里消费，禁止第二套模板结构。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.3（DTO）、§8.1（介质档案）、
- * §8.7–§8.8（校验/预览）、§9.2（spec 示例）、§10.5（批量）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（模板 spec 与介质档案）、
+ * §7.19（端点/DTO）；`docs/design/pages/label-template-editor.md`（字段与校验）。
  *
  * 边界：只表达结构与取值约束；布局坐标、容量、字号换算、字体覆盖、渲染像素与
  * “介质尺寸与预设是否对应”等业务校验在服务端 `labels` 模块实现，本文件不复制算法。
@@ -147,10 +147,10 @@ const TextAlign = z.enum(['left', 'center']);
 export const LabelNameField = z.strictObject({
   /** 固定开启；名称是标签主信息。 */
   enabled: z.literal(true).default(true),
-  /** 字号（pt）：6–9，默认 7。 */
+  /** 字号（pt）：6–9，字段缺省 7；系统 40×30 模板为 8。 */
   sizePt: FontSize.default(7),
-  /** 最大行数：1–3，默认 3。 */
-  maxLines: z.number().int().min(1).max(3).default(3),
+  /** 最大行数：1–4，默认 3。 */
+  maxLines: z.number().int().min(1).max(4).default(3),
   /** 对齐。 */
   align: TextAlign.default('left'),
 });
@@ -161,7 +161,7 @@ export type LabelNameField = z.infer<typeof LabelNameField>;
 export const LabelLocationField = z.strictObject({
   /** 是否启用（默认开）。 */
   enabled: z.boolean().default(true),
-  /** 字号（pt）：5–8，默认 6。 */
+  /** 字号（pt）：5–8，字段缺省 6；系统 40×30 模板为 6.5。 */
   sizePt: FontSize.default(6),
   /** 最大行数：1–2，默认 2。 */
   maxLines: z.number().int().min(1).max(2).default(2),
@@ -171,7 +171,7 @@ export const LabelLocationField = z.strictObject({
 /** {@link LabelLocationField} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type LabelLocationField = z.infer<typeof LabelLocationField>;
 
-/** meta 槽位（container=件数默认开；item=家庭名默认关）。 */
+/** meta 槽位（container=颜色名、item=家庭名；字段缺省关闭；系统 container 模板开启，item 模板保持关闭）。 */
 export const LabelMetaField = z.strictObject({
   /** 是否启用。 */
   enabled: z.boolean().default(false),
@@ -209,7 +209,7 @@ export const LabelFields = z.strictObject({
     maxLines: 2,
     align: 'left',
   }),
-  /** meta（container=件数默认开；item=家庭名默认关，由服务端按 kind 解析默认）。 */
+  /** meta（container=颜色名、item=家庭名；字段缺省关闭，系统 container 模板开启）。 */
   meta: LabelMetaField.default({ enabled: false, sizePt: 5.5 }),
   /** footer 静态文本。 */
   footer: LabelFooterField.default({ enabled: false, text: '', sizePt: 5.5 }),
@@ -339,7 +339,7 @@ export const LabelFieldsSnapshot = z.object({
   name: z.string(),
   /** 位置短路径（房间 · 柜体 · 格位/收纳盒；可空）。 */
   location: z.string().nullable(),
-  /** meta 文本（container=件数；item=家庭名；关闭时为 null）。 */
+  /** meta 文本（container=颜色名；item=家庭名；关闭时为 null）。 */
   meta: z.string().nullable(),
   /** footer 静态文本（关闭/空时为 null）。 */
   footer: z.string().nullable(),
@@ -393,7 +393,7 @@ export type LabelPreviewRequest = z.infer<typeof LabelPreviewRequest>;
 
 /** 预览响应：`previewKey` 是缓存键（不含 media）。 */
 export const LabelPreviewResponse = z.object({
-  /** data URL（`data:image/png;base64,...`），仅用于显示，不进分享路径。 */
+  /** data URL（`data:image/png;base64,...`，服务端以 png_2x 渲染），仅用于显示，不进分享路径。 */
   previewDataUrl: z.string(),
   /** 不阻断警告。 */
   warnings: z.array(LabelWarning),
@@ -401,7 +401,7 @@ export const LabelPreviewResponse = z.object({
   widthDots: z.number().int().positive(),
   /** 画布高（dots）。 */
   heightDots: z.number().int().positive(),
-  /** QR 盒边长（dots，固定 180）。 */
+  /** QR 盒边长（dots，固定 135）。 */
   qrBoxDots: z.number().int().positive(),
   /** 缓存键：hash(specCanonical, fieldsCanonical, rendererVersion, fontSha)，不含 media。 */
   previewKey: z.string(),
@@ -464,7 +464,7 @@ export type LabelBlockingError = z.infer<typeof LabelBlockingError>;
 export const BatchPreflightItem = z.object({
   /** 码 id。 */
   codeId: Id,
-  /** 状态（映射与优先级见设计 §10.5）。 */
+  /** 状态（映射与优先级见 `docs/design/pages/label-batch.md`）。 */
   status: BatchPreflightStatus,
   /** 跳过原因（仅 `skipped`）。 */
   reason: BatchSkipReason.optional(),

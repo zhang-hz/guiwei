@@ -5,6 +5,7 @@
  * `aria-describedby` 与 44pt 高度；页面不再内联拼 form-field/form-input 结构。
  * 带 `unit` 时改用 `.field-affix` 外壳，单位作为框内只读后缀并经 `aria-describedby`
  * 关联到输入框；外壳携带 `data-invalid`/`data-disabled` 供 fields.css 统一渲染状态。
+ * `type="number"` 时透传原生 `min`/`max`，范围提示由浏览器提供、业务校验仍在调用方。
  *
  * 边界：只支持单行文本类 input（text/search/number/email/password/tel/url），
  * 多行用 Textarea，选择用 SelectField；不提供 className/style 逃生口。
@@ -47,6 +48,10 @@ export interface InputProps {
   disabled?: boolean;
   readOnly?: boolean;
   maxLength?: number;
+  /** 数值输入最小值；仅 `type="number"` 时透传到原生 `min`。 */
+  min?: number;
+  /** 数值输入最大值；仅 `type="number"` 时透传到原生 `max`。 */
+  max?: number;
   autoComplete?: string;
   inputMode?: "text" | "numeric" | "decimal" | "tel" | "email" | "url" | "search";
   enterKeyHint?: "enter" | "done" | "go" | "next" | "previous" | "search" | "send";
@@ -74,6 +79,8 @@ export function Input({
   disabled = false,
   readOnly = false,
   maxLength,
+  min,
+  max,
   autoComplete,
   inputMode,
   enterKeyHint,
@@ -104,6 +111,8 @@ export function Input({
             disabled={disabled}
             readOnly={readOnly}
             maxLength={maxLength}
+            min={min}
+            max={max}
             autoComplete={autoComplete}
             inputMode={inputMode}
             enterKeyHint={enterKeyHint}
@@ -127,6 +136,8 @@ export function Input({
           disabled={disabled}
           readOnly={readOnly}
           maxLength={maxLength}
+          min={min}
+          max={max}
           autoComplete={autoComplete}
           inputMode={inputMode}
           enterKeyHint={enterKeyHint}

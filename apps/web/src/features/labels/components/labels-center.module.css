@@ -1,0 +1,221 @@
+/* 层：components｜owner：标签域组件私有视觉 · 标签中心、只读模板/快照 Sheet 与模板列表行。
+ *
+ * 所有权：标签中心摘要、区块标题、模板/记录列表行、筛选 chips、只读参数列表与历史快照列表；
+ * 模板行/默认徽标/区块说明也被模板编辑器的模板列表复用。
+ * 不负责模板编辑器表单、Sheet 内容布局、校验清单、批量页与扫码页。
+ * 依赖方向：被 LabelsCenter、LabelTemplateEditor、BatchEntityList 等消费；只读共享 tokens。
+ */
+@layer components {
+
+/* ---------- 只读模板 Sheet ---------- */
+
+.readOnlyBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.specSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* ---------- 标签中心 ---------- */
+
+.centerBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.centerSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.centerSummaryText {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.centerLink {
+  min-height: var(--touch-target);
+  color: var(--accent);
+  font: var(--t-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-top: var(--sp-2);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-title-3);
+}
+
+.sectionNote {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.templateRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) var(--sp-1);
+  text-align: left;
+}
+
+.templateRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.templateRowTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.templateRowCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.badge {
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: var(--t-caption-2);
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.recordRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+  text-align: left;
+}
+
+.recordBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.recordTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.recordCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.recordActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.recordAction {
+  min-height: var(--touch-target);
+  color: var(--accent);
+  font: var(--t-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.recordActionDisabled {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.filterChip {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.filterChip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* ---------- 快照 Sheet ---------- */
+
+.snapshotBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.snapshotList {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.snapshotList dt {
+  color: var(--label-3);
+}
+
+.snapshotList dd {
+  margin: 0;
+  color: var(--label);
+  overflow-wrap: anywhere;
+}
+}

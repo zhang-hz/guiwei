@@ -28,7 +28,8 @@
  * - 状态切换走物品 PATCH（服务端状态机），库存流水/取用/补货见 `InventoryPanel`；
  * - 位置卡提供 `?focus=&cell=` 3D 深链，回到柜体时定位并高亮物品；
  * - 编辑弹层遇到 409 时提供「重新加载 / 保留我的修改」两个动作（`ItemEditSheet`）；
- * - 拆分集合的拆出数量输入框与 Sheet 副标题都使用物品单位（`item.unit`）；
+ * - 拆分集合的拆出数量输入框与 Sheet 副标题都使用物品单位（`item.unit`）；数量输入保留
+ *   本地草稿，合法整数实时提交，失焦/Enter 时按 1..quantity-1 收敛；
  * - 长按/右键与顶栏「更多」打开上下文菜单（编辑/移动/待归位/收藏/3D/恢复/删除）。
  *
  * 权限：viewer 可查看与收藏，其余写操作禁用并给一句原因（不隐藏入口）。
@@ -55,6 +56,11 @@ import {
   ScreenScaffold,
   Stack,
 } from "../components/layout";
+import {
+  parseIntegerDraft,
+  resolveIntegerDraft,
+  sanitizeIntegerDraft,
+} from "../components/layout/controls-math";
 import { Icon } from "../lib/icons";
 import { Button } from "../components/ui";
 import { ItemDetailModelSection } from "../components/screens/ItemDetailModelSection";
@@ -127,6 +133,7 @@ export function ItemDetailScreen() {
   const [moveOpen, setMoveOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitCount, setSplitCount] = useState(1);
+  const [splitCountDraft, setSplitCountDraft] = useState<string | null>(null);
   const [lotSheetOpen, setLotSheetOpen] = useState(false);
   const [menuDeleteConfirm, setMenuDeleteConfirm] = useState(false);
   const deleteConfirm = useConfirmFlow();
@@ -249,6 +256,14 @@ export function ItemDetailScreen() {
   const isDeleted = deleted !== null;
   const placement = itemPlacementView(item, normalizedTree);
   const canSplitItem = canSplit(item);
+
+  /** 拆分数量草稿收敛：空串/非法回落当前值，整数按 1..quantity-1 截断。 */
+  const commitSplitCount = () => {
+    setSplitCount(
+      resolveIntegerDraft(splitCountDraft ?? "", splitCount, 1, Math.max(1, item.quantity - 1)),
+    );
+    setSplitCountDraft(null);
+  };
 
   /** 打开快速编辑 Sheet；只读/离线/回收站给出可读原因，入口不隐藏。 */
   const openEdit = () => {
@@ -617,6 +632,7 @@ export function ItemDetailScreen() {
               onSplit={() => {
                 if (!canSplitItem || !canMutate) return;
                 setSplitCount(1);
+                setSplitCountDraft(null);
                 setSplitOpen(true);
               }}
               canSplitItem={canSplitItem}
@@ -694,8 +710,20 @@ export function ItemDetailScreen() {
               type="number"
               min={1}
               max={Math.max(1, item.quantity - 1)}
-              value={splitCount}
-              onChange={(event) => setSplitCount(Number(event.target.value))}
+              value={splitCountDraft ?? String(splitCount)}
+              onFocus={() => setSplitCountDraft(String(splitCount))}
+              onChange={(event) => {
+                const next = sanitizeIntegerDraft(event.target.value, false);
+                setSplitCountDraft(next);
+                const parsed = parseIntegerDraft(next);
+                if (parsed !== null && parsed >= 1 && parsed < item.quantity) {
+                  setSplitCount(parsed);
+                }
+              }}
+              onBlur={commitSplitCount}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commitSplitCount();
+              }}
               aria-describedby="item-split-count-unit"
             />
             <span className="field-affix__suffix" id="item-split-count-unit">

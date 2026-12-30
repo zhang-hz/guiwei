@@ -1,0 +1,106 @@
+/* 层：components｜owner：标签域组件私有视觉 · 纸面预览（LabelPaperPreview）。
+ *
+ * 所有权：纸面预览的纸/码/占位/骨架与错误呈现；纸恒纯白、码恒纯黑，不叠加 App 装饰。
+ * 不负责校验清单、打印指引、模板编辑器、标签中心、批量页与扫码页。
+ * 依赖方向：只被 LabelPaperPreview 消费；只读共享 tokens，不依赖其它标签 CSS Module。
+ */
+@layer components {
+
+/* ---------- 纸面预览（纸恒纯白、码恒纯黑；不叠加 App 装饰） ---------- */
+
+.paperFrame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.paper {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  background: var(--label-paper);
+  color: var(--label-ink);
+  border: 1px solid var(--separator);
+  border-radius: 3px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.paperImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--label-paper);
+}
+
+.paperPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--sp-4);
+  color: #666;
+  font: var(--t-caption);
+  text-align: center;
+  background: var(--label-paper);
+}
+
+.paperSkeleton {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(100deg, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.04));
+  animation: paperPulse 1.2s ease-in-out infinite;
+}
+}
+
+@keyframes paperPulse {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+@layer components {
+  .paperSkeleton {
+    animation: none;
+  }
+}
+}
+@layer components {
+
+.paperCaption {
+  color: var(--label-3);
+  font: var(--t-caption);
+  text-align: center;
+}
+
+.paperError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  color: var(--label-2);
+  text-align: center;
+  background: var(--label-paper);
+}
+
+.paperErrorText {
+  margin: 0;
+  color: #444;
+  font: var(--t-caption);
+}
+
+.compactPaper {
+  max-width: 100%;
+}
+}

@@ -217,7 +217,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | 包 | 版本 | 许可 | 用途 / 说明 |
 |---|---|---|---|
 | `@napi-rs/canvas` | 1.2.1 | MIT | 标签版式/中文/QR 逐模块栅格化（Skia 原生绑定；平台二进制随 npm 可选依赖分发） |
-| `qrcode` | 1.5.4 | MIT | 生成固定 v5-M QR 模块矩阵（逐模块整数 dots 绘制） |
+| `qrcode` | 1.5.4 | MIT | 生成固定 v6-M QR 模块矩阵（逐模块整数 dots 绘制） |
 | `pdf-lib` | 1.17.1 | MIT | 标签 PDF 页面/矢量 QR/嵌入字体 |
 | `@pdf-lib/fontkit` | 1.1.1 | MIT | pdf-lib 的 TTF 解析/嵌入适配 |
 | `fontkit` | 3.0.0 | MIT | 字体 cmap 缺字预检与文本度量 |

@@ -1,9 +1,9 @@
 /**
- * 标签码 DTO 结构测试（AC1/AC17 契约形状）。
+ * 标签码 DTO 结构测试（契约形状）。
  *
  * 覆盖：发码/解析/转移/退役请求的严格校验、resolve 判别联合、实体口径行可空码、
  * 汇总分桶结构、分页形状（hasMore/total 可选）。
- * 权威：v2.1 §7.2/§7.3/§7.4。
+ * 权威：`docs/architecture/implementation/data-and-api.md` §7.19。
  */
 import { describe, expect, it } from 'vitest';
 
