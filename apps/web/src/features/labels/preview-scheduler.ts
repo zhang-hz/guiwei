@@ -1,5 +1,5 @@
 /**
- * 标签预览调度器（K24）：300ms 防抖 + 单在途 + 550ms 最小间隔 + 100 次/分令牌桶 + 429 暂停。
+ * 标签预览调度器：300ms 防抖 + 单在途 + 550ms 最小间隔 + 100 次/分令牌桶 + 429 暂停。
  *
  * 职责：把编辑器的连续表单变化收敛成低频 preview 请求；规格/实体变化时 Abort 旧请求，
  * 429 时暂停队列并暴露「请 N 秒后再试」状态，不弹错误 Toast。
@@ -62,7 +62,7 @@ export interface PreviewScheduler {
   getState(): PreviewState;
 }
 
-/** 默认调度参数（设计 K24）。 */
+/** 默认调度参数。 */
 export const PREVIEW_DEFAULTS = Object.freeze({
   debounceMs: 300,
   minIntervalMs: 550,

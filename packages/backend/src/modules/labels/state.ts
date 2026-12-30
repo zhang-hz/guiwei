@@ -4,8 +4,8 @@
  * 职责：实现实体/码口径的展示状态判定（互斥优先级 `retired > stuck > exported > unprinted > noCode`）、
  * 「内容有更新」叠加标记的判定入口，以及 `GET /codes/summary` 的实体口径分桶与码口径计数聚合。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（派生展示状态表）、
- * §7.3（CodesSummaryView）、AC22（summary 与列表一致）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（实体展示状态与汇总口径）、
+ * §7.19（CodesSummaryView）。
  *
  * 边界：只做纯计算；时间比较由调用方提供（服务端时钟统一），不读库、不做日历时区换算。
  *
@@ -85,7 +85,7 @@ export function deriveCodePrintState(input: LabelStateInput & { readonly retired
  * @param hasActiveCode 是否当前有 active 码（reired 实体不叠加）。
  * @returns 需要补打提示时 true。
  * @remarks 用历史记录的模板 spec 生成当前快照，避免「模板尺寸变化」被误判为内容更新；
- * stuck 记录不参与判定（设计 §5.6）。
+ * stuck 记录不参与判定。
  */
 export function deriveContentUpdated(
   lastExportedRecord: { readonly fieldsSnapshot: LabelFieldsSnapshot } | null,

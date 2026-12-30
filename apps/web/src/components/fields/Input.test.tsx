@@ -73,4 +73,41 @@ describe("共享 Input", () => {
     expect(document.getElementById(`${input.id}-error`)?.textContent).toBe("请填写重量");
     expect(document.getElementById(`${input.id}-unit`)?.textContent).toBe("kg");
   });
+
+  it("数字输入把 min/max 透传到原生 input（含 unit 外壳）", () => {
+    const { container, rerender } = render(
+      <Input
+        label="容量"
+        value=""
+        type="number"
+        min={0}
+        max={999}
+        onChange={() => undefined}
+        testId="capacity"
+      />,
+    );
+    const plain = screen.getByLabelText("容量") as HTMLInputElement;
+    expect(plain.className).toBe("form-input");
+    expect(plain.getAttribute("type")).toBe("number");
+    expect(plain.min).toBe("0");
+    expect(plain.max).toBe("999");
+
+    rerender(
+      <Input
+        label="容量"
+        value=""
+        type="number"
+        unit="件位"
+        min={0}
+        max={999}
+        onChange={() => undefined}
+        testId="capacity"
+      />,
+    );
+    const affixed = screen.getByLabelText("容量") as HTMLInputElement;
+    expect(affixed.className).toBe("field-affix__input");
+    expect(affixed.min).toBe("0");
+    expect(affixed.max).toBe("999");
+    expect(container.querySelector(".field-affix")).not.toBeNull();
+  });
 });

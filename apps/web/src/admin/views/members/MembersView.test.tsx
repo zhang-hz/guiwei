@@ -574,4 +574,29 @@ describe("邀请对话框字段单位", () => {
     );
     expect(document.getElementById("admin-invite-uses-hint")?.textContent).toBe("1–20 次");
   });
+
+  it("有效期/使用次数可清空与逐位输入，失焦后按范围收敛", async () => {
+    renderView();
+    await screen.findByTestId("admin-member-invite");
+    fireEvent.click(screen.getByTestId("admin-member-invite"));
+    expect(await screen.findByTestId("admin-invite-dialog")).toBeTruthy();
+
+    const days = screen.getByRole("spinbutton", { name: "有效期" }) as HTMLInputElement;
+    fireEvent.focus(days);
+    fireEvent.change(days, { target: { value: "" } });
+    expect(days.value).toBe("");
+    fireEvent.change(days, { target: { value: "3" } });
+    expect(days.value).toBe("3");
+    fireEvent.change(days, { target: { value: "99" } });
+    expect(days.value).toBe("99");
+    fireEvent.blur(days);
+    expect(days.value).toBe("30");
+
+    const uses = screen.getByRole("spinbutton", { name: "使用次数" }) as HTMLInputElement;
+    fireEvent.focus(uses);
+    fireEvent.change(uses, { target: { value: "25" } });
+    expect(uses.value).toBe("25");
+    fireEvent.blur(uses);
+    expect(uses.value).toBe("20");
+  });
 });

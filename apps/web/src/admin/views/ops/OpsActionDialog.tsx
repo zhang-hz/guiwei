@@ -11,8 +11,8 @@
  * - 离线时禁用确认并解释原因。
  */
 import { DesktopDialog } from "../../../components/desktop/Dialog";
-import { Icon } from "../../../lib/icons";
 import { Button } from "../../../components/ui";
+import { Banner } from "../../../components/layout/Banner";
 import styles from "../../../components/screens/AdminOps.module.css";
 import { formatDateTime } from "../../../features/admin/model";
 import {
@@ -161,18 +161,22 @@ export function OpsActionDialog({
         <p className={`adm-ops__hint ${styles.hint}`}>{spec.auditNote}</p>
 
         {!online ? (
-          <div className="state-banner" role="status" data-testid="admin-ops-dialog-offline">
-            <Icon name="globe" size={14} strokeWidth={2} />
-            <span className="state-banner__caption">
-              当前离线：提交会失败，恢复网络后再执行一键操作。
-            </span>
-          </div>
+          <Banner
+            role="status"
+            icon="globe"
+            title="离线"
+            caption="当前离线：提交会失败，恢复网络后再执行一键操作。"
+            testId="admin-ops-dialog-offline"
+          />
         ) : null}
         {errorText ? (
-          <div className="state-banner" role="alert" data-testid="admin-ops-dialog-error">
-            <Icon name="bell" size={14} strokeWidth={2} />
-            <span className="state-banner__caption">{errorText}</span>
-          </div>
+          <Banner
+            role="alert"
+            icon="bell"
+            title="操作失败"
+            caption={errorText}
+            testId="admin-ops-dialog-error"
+          />
         ) : null}
       </div>
     </DesktopDialog>

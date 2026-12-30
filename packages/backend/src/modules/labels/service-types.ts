@@ -4,7 +4,8 @@
  * 职责：定义 labels 三个服务（code/template/print）共用的家庭作用域、请求元信息与
  * 模板解析端口；API 层与创建路径接入只依赖这些类型。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.10（模块方向/事务边界）。
+ * 权威文档：`docs/architecture/implementation/backend.md` §3.3（依赖方向与组合根）、
+ * §4.9（labels 服务公共类型与事务边界）。
  *
  * 边界：不放入具体业务方法；模板解析实现位于 `template-service.ts`（端口由它实现）。
  */

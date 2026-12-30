@@ -1,0 +1,170 @@
+/* 层：components｜owner：标签域组件私有视觉 · 校验/打印指引/行内反馈。
+ *
+ * 所有权：PrintCheckList 的阻断与警告清单、PrintGuideSheet 的打印步骤与 FAQ，以及标签域共用的
+ * 行内说明/错误、离线细条、加载失败块、状态文字与离线正文。
+ * 不负责纸面预览、编辑器表单、标签中心列表、Sheet 布局、批量页与扫码页。
+ * 依赖方向：被标签域组件与扫码页消费；只读共享 tokens，不依赖其它标签 CSS Module。
+ */
+@layer components {
+
+/* ---------- 校验清单 ---------- */
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.checkSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.checkTitle {
+  margin: 0;
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.checkTitleError {
+  color: var(--danger);
+}
+
+.checkTitleWarn {
+  color: var(--warning);
+}
+
+.checkItems {
+  margin: 0;
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.checkField {
+  color: var(--label-3);
+}
+
+/* ---------- 打印指引 ---------- */
+
+.guideBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.guideSize {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.guideSteps {
+  margin: 0;
+  padding-left: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-body);
+}
+
+.guideList {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+  list-style: none;
+}
+
+.guideHint {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.guideFaq summary {
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  color: var(--label);
+  font: var(--t-label);
+  cursor: pointer;
+}
+
+.guideFaq p {
+  margin: 0;
+  padding: 0 0 var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+}
+
+@layer components {
+
+.sheetStatus {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.inlineNote {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.inlineNoteError {
+  color: var(--danger);
+}
+
+/* 离线细条：只提示降级范围，不遮挡内容；与「缓存列表」同一视觉层级。 */
+.offlineStrip {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+/* 页级/区段级加载失败：错误文字 + 重试动作，避免把失败渲染成空态。 */
+.inlineErrorBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font: var(--t-footnote);
+}
+
+.inlineErrorBox p {
+  margin: 0;
+}
+
+.offlineBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  color: var(--label-2);
+  font: var(--t-body);
+}
+}

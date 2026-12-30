@@ -4,8 +4,7 @@
  * 职责：定义 18 个标签域端点中的码生命周期（发码/解析/转移/退役）、标签实体列表、
  * 实体与码双口径汇总、码详情与扫码结果 DTO；服务端路由、OpenAPI 生成与前端类型共用。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.6（派生展示状态）、
- * §7.2（端点清单）、§7.3（DTO）、§7.4（resolve 流水线）；不变量 L4–L6。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（展示状态）、§7.19（标签与码端点/DTO）。
  *
  * 边界：不包含渲染/模板/记录 DTO（见 `labels.ts`）；不表达码串算法（见 `pure/label-code.ts`）
  * 与二维码载荷（见 `pure/label-payload.ts`）；不查库、不判定归属。
@@ -70,11 +69,11 @@ export const LabelEntityView = z.object({
   entityId: Id,
   /** 实体名称。 */
   entityName: z.string(),
-  /** 位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）。 */
+  /** 位置短路径（房间 · 柜体 · 可读位置；物品在盒内取盒名；无有效放置为 null，不含 raw cellKey）。 */
   locationShort: z.string().nullable(),
   /** 当前码（无码为 null；有 retired 历史时返回最近 retired 码）。 */
   code: LabelCodeSummary.nullable(),
-  /** 实体展示状态（互斥，优先级见 §5.6）。 */
+  /** 实体展示状态（互斥，优先级见 `docs/architecture/implementation/data-and-api.md` §4.9）。 */
   printState: EntityLabelState,
   /** 叠加标记：最近导出/分享后名称或位置有更新（仅 active 码实体）。 */
   contentUpdated: z.boolean(),
@@ -209,7 +208,7 @@ export type CodeResolveContainer = z.infer<typeof CodeResolveContainer>;
 
 /** 位置路径（首屏完整展示；容器自身/父容器已扩展到路径）。 */
 export const CodeResolveLocation = z.object({
-  /** 可读路径（房间 · 柜体 · 格位/收纳盒）。 */
+  /** 可读路径（房间 · 柜体 · 可读格位或盒名；待归位为「待归位」；不含 raw cellKey）。 */
   path: z.string(),
   /** 房间名（可空）。 */
   roomName: z.string().nullable(),
@@ -229,7 +228,8 @@ export type CodeResolveLocation = z.infer<typeof CodeResolveLocation>;
  * `POST /codes/resolve` 响应（判别联合）。
  *
  * @remarks `unknown` 统一覆盖“恢复点之后/跨部署残余/非本家庭”；跨家庭与不存在都返回 `unknown`
- * 或 404 `CODE_NOT_FOUND` 的口径差异见设计 §7.4，前端文案一致，不泄露存在性。
+ * 或 404 `CODE_NOT_FOUND` 的口径差异见 `docs/architecture/implementation/data-and-api.md` §7.19，
+ * 前端文案一致，不泄露存在性。
  */
 export const CodeResolveResponse = z.discriminatedUnion('kind', [
   z.object({

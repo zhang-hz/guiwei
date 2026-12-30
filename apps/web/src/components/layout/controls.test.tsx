@@ -21,6 +21,7 @@ function StepperHost({
   disabled = false,
   appearance,
   unit,
+  onValueChange,
 }: {
   initial?: number;
   min?: number;
@@ -29,6 +30,7 @@ function StepperHost({
   disabled?: boolean;
   appearance?: "stepper" | "field";
   unit?: string;
+  onValueChange?: (value: number) => void;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -43,7 +45,10 @@ function StepperHost({
       appearance={appearance}
       disabled={disabled}
       testId="stepper"
-      onChange={setValue}
+      onChange={(next) => {
+        setValue(next);
+        onValueChange?.(next);
+      }}
     />
   );
 }
@@ -102,18 +107,105 @@ describe("NumberStepper", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("键入超界数字即时收敛到边界，非数字被丢弃", () => {
-    render(<StepperHost initial={5} />);
+  it("min>0 时逐位输入保留草稿，达到合法区间才上报", () => {
+    const onValueChange = vi.fn();
+    render(
+      <StepperHost initial={30} min={30} max={180} unit="cm" onValueChange={onValueChange} />,
+    );
     const input = screen.getByRole("spinbutton") as HTMLInputElement;
 
-    fireEvent.change(input, { target: { value: "1200" } });
-    expect(input.value).toBe("999");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "1" } });
+    expect(input.value).toBe("1");
+    fireEvent.change(input, { target: { value: "12" } });
+    expect(input.value).toBe("12");
+    expect(onValueChange).not.toHaveBeenCalled();
 
-    fireEvent.change(input, { target: { value: "abc" } });
+    fireEvent.change(input, { target: { value: "120" } });
+    expect(input.value).toBe("120");
+    expect(onValueChange).toHaveBeenLastCalledWith(120);
+    expect(input.getAttribute("aria-valuetext")).toBe("120 cm");
+  });
+
+  it("清空后失焦回落受控值，再输入可重新提交", () => {
+    const onValueChange = vi.fn();
+    render(
+      <StepperHost initial={30} min={30} max={180} unit="cm" onValueChange={onValueChange} />,
+    );
+    const input = screen.getByRole("spinbutton") as HTMLInputElement;
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "" } });
     expect(input.value).toBe("");
+    expect(onValueChange).not.toHaveBeenCalled();
 
     fireEvent.blur(input);
+    expect(input.value).toBe("30");
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "4" } });
+    fireEvent.change(input, { target: { value: "45" } });
+    expect(onValueChange).toHaveBeenLastCalledWith(45);
+    fireEvent.blur(input);
+    expect(input.value).toBe("45");
+  });
+
+  it("越界草稿在失焦或 Enter 时收敛并回显边界值", () => {
+    const onValueChange = vi.fn();
+    render(
+      <StepperHost initial={30} min={30} max={180} unit="cm" onValueChange={onValueChange} />,
+    );
+    const input = screen.getByRole("spinbutton") as HTMLInputElement;
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "999" } });
     expect(input.value).toBe("999");
+    expect(input.getAttribute("aria-valuetext")).toBe("30 cm");
+    fireEvent.blur(input);
+    expect(input.value).toBe("180");
+    expect(onValueChange).toHaveBeenLastCalledWith(180);
+    expect(input.getAttribute("aria-valuetext")).toBe("180 cm");
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.value).toBe("30");
+    expect(onValueChange).toHaveBeenLastCalledWith(30);
+  });
+
+  it("键入只丢弃非法字符，负号仅在 min<0 时保留", () => {
+    const onValueChange = vi.fn();
+    render(
+      <StepperHost initial={0} min={-100} max={100} unit="‰" onValueChange={onValueChange} />,
+    );
+    const input = screen.getByRole("spinbutton") as HTMLInputElement;
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "-" } });
+    expect(input.value).toBe("-");
+    expect(onValueChange).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "-50" } });
+    expect(input.value).toBe("-50");
+    expect(onValueChange).toHaveBeenLastCalledWith(-50);
+  });
+
+  it("编辑中的外部 prop 变化不覆盖草稿，非编辑态则同步", () => {
+    const onChange = vi.fn();
+    const base = { min: 0, max: 999, label: "件位", testId: "stepper", onChange };
+    const { rerender } = render(<NumberStepper {...base} value={5} />);
+    const input = screen.getByRole("spinbutton") as HTMLInputElement;
+    rerender(<NumberStepper {...base} value={9} />);
+    expect(input.value).toBe("9");
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "12" } });
+    expect(input.value).toBe("12");
+    rerender(<NumberStepper {...base} value={20} />);
+    expect(input.value).toBe("12");
+
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(12);
+    expect(input.value).toBe("12");
   });
 
   it("键盘可调：↑/↓ 步进，Home/End 直达边界", () => {
@@ -163,13 +255,21 @@ describe("NumberStepper", () => {
     expect(input.getAttribute("aria-valuemax")).toBe("180");
     expect(input.getAttribute("aria-valuetext")).toBe("5 cm");
 
+    fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "999" } });
+    expect(input.value).toBe("999");
+    expect(input.getAttribute("aria-valuetext")).toBe("5 cm");
+    fireEvent.blur(input);
     expect(input.value).toBe("180");
     expect(input.getAttribute("aria-valuetext")).toBe("180 cm");
 
+    fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "1" } });
+    expect(input.value).toBe("1");
+    fireEvent.blur(input);
     expect(input.value).toBe("5");
 
+    fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "abc" } });
     expect(input.value).toBe("");
     fireEvent.blur(input);

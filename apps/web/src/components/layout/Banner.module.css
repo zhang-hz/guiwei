@@ -1,0 +1,50 @@
+/* 层：components（已收层）｜owner：复合组件（Banner）｜层与所有权矩阵见 styles/layers.css。
+ *
+ * 组件私有视觉：页面/区块顶部的细条提示。
+ * 视觉统一使用提示底色（不按 role 着色）；标题与说明分别消费字体角色 token，说明允许换行；
+ * 动作统一使用共享 LinkButton，本 Module 不定义按钮视觉。
+ */
+
+@layer components {
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--sp-8);
+  min-width: 0;
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--separator);
+  color: var(--label-2);
+  background: color-mix(in oklab, var(--warning) 12%, transparent);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.icon {
+  flex: none;
+}
+
+.title {
+  flex: none;
+  color: var(--label);
+  font: var(--type-field-label);
+  letter-spacing: var(--tracking-role-field-label);
+}
+
+.caption {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-role-caption);
+}
+
+.action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+}

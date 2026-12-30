@@ -12,7 +12,7 @@ import type { LabelTemplateSpec } from "@guiwei/shared";
 
 import { Sheet } from "../../../components/layout/Sheet";
 import { formatMm, mediaHints, printGuideSize } from "../model";
-import styles from "./labels.module.css";
+import styles from "./labels-feedback.module.css";
 import { Button } from "../../../components/ui";
 
 /** 指引平台上下文。 */

@@ -27539,7 +27539,7 @@
                               "default": 3,
                               "type": "integer",
                               "minimum": 1,
-                              "maximum": 3
+                              "maximum": 4
                             },
                             "align": {
                               "default": "left",
@@ -27999,7 +27999,7 @@
                             "default": 3,
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 3
+                            "maximum": 4
                           },
                           "align": {
                             "default": "left",
@@ -31808,7 +31808,7 @@
                               "default": 3,
                               "type": "integer",
                               "minimum": 1,
-                              "maximum": 3
+                              "maximum": 4
                             },
                             "align": {
                               "default": "left",
@@ -32275,7 +32275,7 @@
                         "default": 3,
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 3
+                        "maximum": 4
                       },
                       "align": {
                         "default": "left",
@@ -40943,7 +40943,7 @@
                 "default": 3,
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 3
+                "maximum": 4
               },
               "align": {
                 "default": "left",
@@ -41316,7 +41316,7 @@
         "additionalProperties": false
       },
       "LabelMetaField": {
-        "description": "meta 槽位（件数/家庭名）",
+        "description": "meta 槽位（颜色/家庭名）",
         "type": "object",
         "properties": {
           "enabled": {
@@ -41353,7 +41353,7 @@
             "default": 3,
             "type": "integer",
             "minimum": 1,
-            "maximum": 3
+            "maximum": 4
           },
           "align": {
             "default": "left",
@@ -41589,7 +41589,7 @@
                         "default": 3,
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 3
+                        "maximum": 4
                       },
                       "align": {
                         "default": "left",
@@ -42099,7 +42099,7 @@
                               "default": 3,
                               "type": "integer",
                               "minimum": 1,
-                              "maximum": 3
+                              "maximum": 4
                             },
                             "align": {
                               "default": "left",
@@ -42662,7 +42662,7 @@
                         "default": 3,
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 3
+                        "maximum": 4
                       },
                       "align": {
                         "default": "left",
@@ -43211,7 +43211,7 @@
                               "default": 3,
                               "type": "integer",
                               "minimum": 1,
-                              "maximum": 3
+                              "maximum": 4
                             },
                             "align": {
                               "default": "left",
@@ -43546,7 +43546,7 @@
                     "default": 3,
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 3
+                    "maximum": 4
                   },
                   "align": {
                     "default": "left",
@@ -43878,7 +43878,7 @@
                         "default": 3,
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 3
+                        "maximum": 4
                       },
                       "align": {
                         "default": "left",
@@ -50301,7 +50301,7 @@
                         "default": 3,
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 3
+                        "maximum": 4
                       },
                       "align": {
                         "default": "left",

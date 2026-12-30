@@ -91,7 +91,7 @@ location: string | null;
 meta: string | null;
 ```
 
-meta 文本（container=件数；item=家庭名；关闭时为 null）。
+meta 文本（container=颜色名；item=家庭名；关闭时为 null）。
 
 #### name
 
@@ -167,7 +167,7 @@ readonly shortCode: LabelShortCodeGeometry;
 readonly slots: readonly LabelLayoutSlot[];
 ```
 
-槽位（按绘制顺序）。
+槽位（固定语义顺序；y 由各区域独立计算）。
 
 ***
 

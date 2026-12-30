@@ -518,7 +518,7 @@ button.reminder-row:active {
 }
 
 /* 提醒空态：与列同宽的紧凑状态卡，左对齐两行（Value 事实 + Caption 说明）。
-   700–899 容器下 `.stock-card` 会切成三列网格，跨列保护由 L2 承担。 */
+   它与提醒行同为共享瓦片网格的普通项，列宽与间距由网格承担，不单独跨列。 */
 .stock-empty {
   display: flex;
   flex-direction: column;

@@ -2,9 +2,10 @@
  * 标签码域仓储（namespaces / codes / code_bindings）。
  *
  * 职责：为发码、转移、退役、resolve 与实体标签列表提供参数化 SQL；所有写路径由调用方事务
- * （`Tx`）驱动，锁序与唯一约束依赖数据库保证（见设计 §5.7）。
+ * （`Tx`）驱动，锁序与唯一约束依赖数据库保证（见 `docs/architecture/implementation/backend.md` §6.2）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.2–§5.7、§6.1（DDL）、
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（端点）；
+ * `docs/architecture/implementation/backend.md` §6.1（事务边界）、§6.2（锁序）；
  * `docs/architecture/backend/database-invariants.md` I7。
  *
  * 边界：只访问 `code_namespaces`/`codes`/`code_bindings`/`label_prints` 四张标签域表与

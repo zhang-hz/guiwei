@@ -1,7 +1,8 @@
 /**
  * 标签版式纯函数：模板 spec + 字段快照 → 整数 dots 的槽位、换行、QR/短码几何与警告。
  *
- * 职责：按设计 §8.3 公式生成 standard/minimal 版式的全部元素坐标（槽位高、间距、对齐、
+ * 职责：按 `docs/architecture/implementation/backend.md` §4.9 的渲染几何生成 standard/minimal
+ * 版式的全部元素坐标（槽位高、间距、对齐、
  * 截断后的行文本）、显示容量与不阻断警告；渲染（canvas/PDF）只消费本结果，不再自行排版。
  *
  * 边界：不做字体覆盖预检（`fonts.ts`）、不画像素、不生成二维码矩阵、不做 spec/介质校验
@@ -13,12 +14,13 @@
  * 渲染层依赖本模块，本模块不得反向依赖 canvas/PDF。
  *
  * 关键不变量：
- * - 全部坐标为整数 dots，原点左上；槽位顺序固定 name→location→meta→separator→footer（仅启用项）；
- * - name 顶部恒为 16（与 QR 顶对齐）；standard 右列 x=204、w=W−220；短码 y=H−40、h=24；
- * - natural=Σ槽高+4×(n−1) > avail=H−60 时不可排（`LABEL_SIZE_UNSUPPORTED`）；
- * - 空格 spare 的分配公式：extra=floor(spare/n)、rem=spare−extra×n、槽间距=4+extra、
- *   最后槽后留白=extra+rem（40×30 全槽位坐标由此冻结，AC11a 断言）；
- * - 文本只按显示列换行/截断，不自动缩字号、不越出 maxLines。
+ * - 全部坐标为整数 dots，原点左上；槽位数组按 name→location→meta→separator→footer 输出，
+ *   纵向位置按区域独立计算；
+ * - QR 盒固定在 (12,12)、135×135（含每边 2 模块静区），可见符号自 (18,18) 起；文本安全边保持 16 dots；
+ * - standard 右列 x=155、w=W−171，名称顶部 18，名称/meta 按实际行数顶部紧凑排列；位置在 QR 下方通栏，
+ *   其 y=max(QR 盒下沿+6, 右列底+4)；separator/footer 在位置之后通栏间隔 4 dots；
+ * - 短码 y=H−35、h=19、字号 5.5pt；位置两行止于 H−37，文本区下界 H−36，越界报 `LABEL_SIZE_UNSUPPORTED`；
+ * - 文本只按显示列换行/截断，不自动缩字号、不越出 maxLines；不使用空余高度均分行距。
  */
 import type { LabelFieldsSnapshot, LabelTemplateSpec } from '@guiwei/shared';
 
@@ -27,22 +29,24 @@ import { displayWidth } from '../fields.js';
 import type { LabelRenderWarning } from '../render-port.js';
 import {
   DOTS_PER_PT,
-  FOOTER_SLOT_HEIGHT_DOTS,
   MINIMAL_MIN_WIDTH_DOTS,
-  MINIMAL_NAME_MIN_LINE_HEIGHT_DOTS,
   MINIMAL_NAME_ZONE_BOTTOM_OFFSET,
   MINIMAL_NAME_ZONE_TOP_DOTS,
-  META_SLOT_HEIGHT_DOTS,
   QR_BOX_DOTS,
+  QR_CONTENT_GAP_DOTS,
+  QR_EDGE_MARGIN_DOTS,
   QR_MODULE_DOTS,
   QR_ORIGIN_DOTS,
   QR_QUIET_ZONE_DOTS,
+  QR_SYMBOL_ORIGIN_DOTS,
+  SAFE_MARGIN_DOTS,
   SEPARATOR_HEIGHT_DOTS,
   SHORT_CODE_BOTTOM_OFFSET,
   SHORT_CODE_HEIGHT_DOTS,
   SHORT_CODE_HORIZONTAL_MARGIN,
   SHORT_CODE_SIZE_PT,
   SLOT_GAP_MIN_DOTS,
+  STANDARD_CONTENT_BOTTOM_OFFSET,
   STANDARD_MIN_HEIGHT_DOTS,
   STANDARD_MIN_WIDTH_DOTS,
   STANDARD_RIGHT_COLUMN_OFFSET,
@@ -115,11 +119,11 @@ export interface LabelQrGeometry {
   readonly x: number;
   /** 含静区的盒左上 y（dots）。 */
   readonly y: number;
-  /** 含静区盒边长（dots，180）。 */
+  /** 含静区盒边长（dots，135）。 */
   readonly sizeDots: number;
-  /** 单模块 dots（4）。 */
+  /** 单模块 dots（3）。 */
   readonly moduleDots: number;
-  /** 每边静区（dots，16）。 */
+  /** 每边静区（dots，6）。 */
   readonly quietZoneDots: number;
 }
 
@@ -131,9 +135,9 @@ export interface LabelShortCodeGeometry {
   readonly y: number;
   /** 宽（dots，= W−32）。 */
   readonly w: number;
-  /** 高（dots，24）。 */
+  /** 高（dots，19）。 */
   readonly h: number;
-  /** 字号（pt）：standard 7 / minimal 6。 */
+  /** 字号（pt）：standard / minimal 统一 5.5。 */
   readonly fontPt: number;
   /** 17 字符 canonical 短码。 */
   readonly text: string;
@@ -151,7 +155,7 @@ export interface LabelLayoutPlan {
   readonly qr: LabelQrGeometry;
   /** 短码几何与文本。 */
   readonly shortCode: LabelShortCodeGeometry;
-  /** 槽位（按绘制顺序）。 */
+  /** 槽位（固定语义顺序；y 由各区域独立计算）。 */
   readonly slots: readonly LabelLayoutSlot[];
   /** 字段快照（原样回显，供渲染与记录一致）。 */
   readonly fields: LabelFieldsSnapshot;
@@ -265,7 +269,7 @@ function validateTextSlotConfig(
     issues.push({ code: 'LABEL_TEMPLATE_INVALID', field: 'name', message: '名称槽位必须开启' });
   }
   sizeIssue('name', fields.name.sizePt, 6, 9);
-  linesIssue('name', fields.name.maxLines, 1, spec.layout === 'minimal' ? 2 : 3);
+  linesIssue('name', fields.name.maxLines, 1, 4);
   sizeIssue('location', fields.location.sizePt, 5, 8);
   linesIssue('location', fields.location.maxLines, 1, 2);
   sizeIssue('meta', fields.meta.sizePt, 5, 6);
@@ -306,113 +310,179 @@ function validateSize(spec: LabelTemplateSpec, issues: LabelFieldIssue[]): void 
   }
 }
 
-/** 把槽位高度与位置按公式排布到 standard 版式。 */
+/**
+ * 构造一个按实际行数计高的文本槽位。
+ *
+ * @returns 槽位；空文本且无需保留名称槽时返回 `null`。container 颜色为空时静默隐藏（不告警）。
+ */
+function createTextSlot(options: {
+  id: LabelTextSlotId;
+  text: string | null;
+  maxLines: number;
+  sizePt: number;
+  x: number;
+  width: number;
+  align: 'left' | 'center';
+  measure: LabelTextMeasure;
+  warnings: LabelRenderWarning[];
+  suppressEmptyWarning?: boolean;
+}): LabelTextSlot | null {
+  const { id, text, maxLines, sizePt, x, width, align, measure, warnings } = options;
+  const raw = text ?? '';
+  const lineHeight = lineHeightDotsFor(sizePt);
+  if (raw.length === 0) {
+    if (id === 'name') {
+      return {
+        id,
+        x,
+        y: 0,
+        w: width,
+        h: lineHeight,
+        fontPt: sizePt,
+        lineHeightDots: lineHeight,
+        maxLines,
+        align,
+        lines: [],
+        truncated: false,
+        displayColumns: 0,
+      };
+    }
+    if (options.suppressEmptyWarning !== true) {
+      warnings.push({ code: 'LABEL_TEXT_HIDDEN', field: id, message: `${slotLabel(id)}为空，已隐藏该行` });
+    }
+    return null;
+  }
+  const wrapped = wrapTextToLines(raw, width, maxLines, sizePt, 'cjk', measure);
+  if (wrapped.truncated) {
+    warnings.push({ code: 'LABEL_TEXT_TRUNCATED', field: id, message: `${slotLabel(id)}过长，已按标签宽度截断` });
+  }
+  return {
+    id,
+    x,
+    y: 0,
+    w: width,
+    h: lineHeight * Math.max(1, wrapped.lines.length),
+    fontPt: sizePt,
+    lineHeightDots: lineHeight,
+    maxLines,
+    align,
+    lines: wrapped.lines,
+    truncated: wrapped.truncated,
+    displayColumns: displayWidth(wrapped.lines.join('')),
+  };
+}
+
+/** 把槽位按顶部紧凑、位置通栏在 QR 下方的方式排布到 standard 版式。 */
 function layoutStandardSlots(
   spec: LabelTemplateSpec,
   fields: LabelFieldsSnapshot,
   measure: LabelTextMeasure,
-  issues: LabelFieldIssue[],
   warnings: LabelRenderWarning[],
-): { slots: LabelLayoutSlot[]; textSlots: LabelTextSlot[] } {
+): LabelLayoutSlot[] {
   const widthDots = spec.size.widthDots;
-  const heightDots = spec.size.heightDots;
   const columnWidth = widthDots - STANDARD_RIGHT_COLUMN_OFFSET;
-  const textSlots: LabelTextSlot[] = [];
-
-  /** 构造一个文本槽位（含换行/截断/警告）。 */
-  const makeTextSlot = (id: LabelTextSlotId, text: string | null, maxLines: number, sizePt: number): LabelTextSlot | null => {
-    const raw = text ?? '';
-    if (raw.length === 0) {
-      if (id !== 'name') {
-        warnings.push({ code: 'LABEL_TEXT_HIDDEN', field: id, message: `${slotLabel(id)}为空，已隐藏该行` });
-      }
-      return null;
-    }
-    const lineHeight = lineHeightDotsFor(sizePt);
-    const wrapped = wrapTextToLines(raw, columnWidth, maxLines, sizePt, 'cjk', measure);
-    if (wrapped.truncated) {
-      warnings.push({ code: 'LABEL_TEXT_TRUNCATED', field: id, message: `${slotLabel(id)}过长，已按标签宽度截断` });
-    }
-    const slot: LabelTextSlot = {
+  const fullWidth = widthDots - SAFE_MARGIN_DOTS * 2;
+  const create = (
+    id: LabelTextSlotId,
+    text: string | null,
+    maxLines: number,
+    sizePt: number,
+    x: number,
+    width: number,
+    align: 'left' | 'center',
+    suppressEmptyWarning = false,
+  ): LabelTextSlot | null =>
+    createTextSlot({
       id,
-      x: STANDARD_RIGHT_COLUMN_X,
-      y: 0,
-      w: columnWidth,
-      h: lineHeight * maxLines,
-      fontPt: sizePt,
-      lineHeightDots: lineHeight,
+      text,
       maxLines,
-      align: id === 'name' || id === 'location' ? spec.fields[id].align : 'left',
-      lines: wrapped.lines,
-      truncated: wrapped.truncated,
-      displayColumns: displayWidth(wrapped.lines.join('')),
-    };
-    textSlots.push(slot);
-    return slot;
-  };
-
-  const heightEntries: { slot: LabelLayoutSlot }[] = [];
-  const nameSlot = makeTextSlot('name', fields.name, spec.fields.name.maxLines, spec.fields.name.sizePt);
-  if (nameSlot) heightEntries.push({ slot: nameSlot });
-  if (spec.fields.location.enabled) {
-    const locationSlot = makeTextSlot('location', fields.location, spec.fields.location.maxLines, spec.fields.location.sizePt);
-    if (locationSlot) heightEntries.push({ slot: locationSlot });
-  }
-  if (spec.fields.meta.enabled) {
-    const metaSlot = makeTextSlot('meta', fields.meta, 1, spec.fields.meta.sizePt);
-    if (metaSlot) {
-      metaSlot.h = Math.max(META_SLOT_HEIGHT_DOTS, metaSlot.lineHeightDots);
-      heightEntries.push({ slot: metaSlot });
-    }
-  }
-  if (spec.fields.separator) {
-    heightEntries.push({
-      slot: { id: 'separator', x: STANDARD_RIGHT_COLUMN_X, y: 0, w: columnWidth, h: SEPARATOR_HEIGHT_DOTS },
+      sizePt,
+      x,
+      width,
+      align,
+      measure,
+      warnings,
+      suppressEmptyWarning,
     });
+
+  const nameSlot = create(
+    'name',
+    fields.name,
+    spec.fields.name.maxLines,
+    spec.fields.name.sizePt,
+    STANDARD_RIGHT_COLUMN_X,
+    columnWidth,
+    spec.fields.name.align,
+  );
+  const locationSlot = spec.fields.location.enabled
+    ? create(
+        'location',
+        fields.location,
+        spec.fields.location.maxLines,
+        spec.fields.location.sizePt,
+        SAFE_MARGIN_DOTS,
+        fullWidth,
+        spec.fields.location.align,
+      )
+    : null;
+  const metaSlot = spec.fields.meta.enabled
+    ? create(
+        'meta',
+        fields.meta,
+        1,
+        spec.fields.meta.sizePt,
+        STANDARD_RIGHT_COLUMN_X,
+        columnWidth,
+        'left',
+        spec.kind === 'container',
+      )
+    : null;
+
+  let rightColumnBottom = QR_SYMBOL_ORIGIN_DOTS;
+  if (nameSlot !== null) {
+    nameSlot.y = QR_SYMBOL_ORIGIN_DOTS;
+    rightColumnBottom = nameSlot.y + nameSlot.h;
   }
+  if (metaSlot !== null) {
+    metaSlot.y = rightColumnBottom + SLOT_GAP_MIN_DOTS;
+    rightColumnBottom = metaSlot.y + metaSlot.h;
+  }
+
+  // 位置与二维码之间留 6 dots；加上 QR 盒内下静区 6 dots 后满足每边 ≥4 模块。
+  let cursor = Math.max(
+    QR_ORIGIN_DOTS + QR_BOX_DOTS + QR_CONTENT_GAP_DOTS,
+    rightColumnBottom + SLOT_GAP_MIN_DOTS,
+  );
+  if (locationSlot !== null) {
+    locationSlot.y = cursor;
+    cursor = locationSlot.y + locationSlot.h + SLOT_GAP_MIN_DOTS;
+  }
+  const separatorSlot: LabelSeparatorSlot | null = spec.fields.separator
+    ? { id: 'separator', x: SAFE_MARGIN_DOTS, y: cursor, w: fullWidth, h: SEPARATOR_HEIGHT_DOTS }
+    : null;
+  if (separatorSlot !== null) cursor = separatorSlot.y + separatorSlot.h + SLOT_GAP_MIN_DOTS;
+  let footerSlot: LabelTextSlot | null = null;
   if (spec.fields.footer.enabled) {
-    const footerSlot = makeTextSlot('footer', fields.footer, 1, spec.fields.footer.sizePt);
-    if (footerSlot) {
-      footerSlot.h = Math.max(FOOTER_SLOT_HEIGHT_DOTS, footerSlot.lineHeightDots);
-      heightEntries.push({ slot: footerSlot });
-    }
+    footerSlot = create(
+      'footer',
+      fields.footer,
+      1,
+      spec.fields.footer.sizePt,
+      SAFE_MARGIN_DOTS,
+      fullWidth,
+      'left',
+    );
+    if (footerSlot !== null) footerSlot.y = cursor;
   }
-  // 空值隐藏后槽位数减少：按实际可绘制槽位重新分 spacing（与设计「仅启用项」一致；
-  // 值为空的槽位不占垂直空间，避免留下无法解释的空白）。
-  const slots = heightEntries.map((entry) => entry.slot);
-  const n = slots.length;
-  const natural = slots.reduce((sum, slot) => sum + slot.h, 0) + SLOT_GAP_MIN_DOTS * (n - 1);
-  const avail = heightDots - 60;
-  if (n === 0) {
-    issues.push({ code: 'LABEL_FIELD_MISSING', field: 'name', message: '标签内容为空' });
-    return { slots: [], textSlots };
-  }
-  if (natural > avail) {
-    issues.push({
-      code: 'LABEL_SIZE_UNSUPPORTED',
-      field: 'size',
-      message: '文本自然高度超出标签内容区，请缩短文本或使用更大标签',
-    });
-    return { slots, textSlots };
-  }
-  const spare = avail - natural;
-  const extra = Math.floor(spare / n);
-  const rem = spare - extra * n;
-  const gap = SLOT_GAP_MIN_DOTS + extra;
-  let cursor = SAFE_MARGIN_TOP;
-  for (let index = 0; index < slots.length; index += 1) {
-    const slot = slots[index]!;
-    slot.y = cursor;
-    cursor += slot.h;
-    if (index < slots.length - 1) cursor += gap;
-  }
-  // 最后槽位之后留白 = extra + rem；内容区下界 = H−44（短码槽上方 4 dots）。
-  void rem;
-  return { slots, textSlots };
-}
 
-/** standard 版式 name 顶部恒 16（与 QR 顶对齐）。 */
-const SAFE_MARGIN_TOP = 16;
+  const slots: LabelLayoutSlot[] = [];
+  if (nameSlot !== null) slots.push(nameSlot);
+  if (locationSlot !== null) slots.push(locationSlot);
+  if (metaSlot !== null) slots.push(metaSlot);
+  if (separatorSlot !== null) slots.push(separatorSlot);
+  if (footerSlot !== null) slots.push(footerSlot);
+  return slots;
+}
 
 /** 构造短码槽（standard/minimal 共用）。 */
 function layoutShortCode(
@@ -425,7 +495,7 @@ function layoutShortCode(
   }
   const widthDots = spec.size.widthDots;
   return {
-    x: SAFE_MARGIN_TOP,
+    x: SAFE_MARGIN_DOTS,
     y: spec.size.heightDots - SHORT_CODE_BOTTOM_OFFSET,
     w: widthDots - SHORT_CODE_HORIZONTAL_MARGIN,
     h: SHORT_CODE_HEIGHT_DOTS,
@@ -453,47 +523,35 @@ function layoutMinimal(
   const widthDots = spec.size.widthDots;
   const heightDots = spec.size.heightDots;
   const sizePt = spec.fields.name.sizePt;
-  const lineHeight = Math.max(MINIMAL_NAME_MIN_LINE_HEIGHT_DOTS, lineHeightDotsFor(sizePt));
-  const totalHeight = lineHeight * spec.fields.name.maxLines;
-  const zoneTop = MINIMAL_NAME_ZONE_TOP_DOTS;
-  const zoneBottom = heightDots - MINIMAL_NAME_ZONE_BOTTOM_OFFSET;
-  if (zoneBottom - zoneTop < totalHeight) {
-    issues.push({
-      code: 'LABEL_SIZE_UNSUPPORTED',
-      field: 'size',
-      message: '极简版式高度不足（单行最小 276 dots，双行最小 300 dots）',
-    });
-    return [];
-  }
-  const nameWidth = widthDots - MINIMAL_NAME_HORIZONTAL_MARGIN;
-  const wrapped = wrapTextToLines(fields.name, nameWidth, spec.fields.name.maxLines, sizePt, 'cjk', measure);
-  if (wrapped.truncated) {
-    warnings.push({ code: 'LABEL_TEXT_TRUNCATED', field: 'name', message: '名称过长，已按标签宽度截断' });
-  }
+  const nameWidth = widthDots - SAFE_MARGIN_DOTS * 2;
+  const nameSlot = createTextSlot({
+    id: 'name',
+    text: fields.name,
+    maxLines: spec.fields.name.maxLines,
+    sizePt,
+    x: SAFE_MARGIN_DOTS,
+    width: nameWidth,
+    align: spec.fields.name.align,
+    measure,
+    warnings,
+  });
+  if (nameSlot === null) return [];
   if (fields.name.length === 0) {
     warnings.push({ code: 'LABEL_TEXT_HIDDEN', field: 'name', message: '名称为空，已隐藏该行' });
   }
-  const y = zoneTop + Math.floor((zoneBottom - zoneTop - totalHeight) / 2);
-  return [
-    {
-      id: 'name',
-      x: SAFE_MARGIN_TOP,
-      y,
-      w: nameWidth,
-      h: totalHeight,
-      fontPt: sizePt,
-      lineHeightDots: lineHeight,
-      maxLines: spec.fields.name.maxLines,
-      align: spec.fields.name.align,
-      lines: wrapped.lines,
-      truncated: wrapped.truncated,
-      displayColumns: displayWidth(wrapped.lines.join('')),
-    },
-  ];
+  const zoneTop = MINIMAL_NAME_ZONE_TOP_DOTS;
+  const zoneBottom = heightDots - MINIMAL_NAME_ZONE_BOTTOM_OFFSET;
+  if (zoneBottom - zoneTop < nameSlot.h) {
+    issues.push({
+      code: 'LABEL_SIZE_UNSUPPORTED',
+      field: 'size',
+      message: '极简版式高度不足，名称区放不下当前实际行数',
+    });
+    return [];
+  }
+  nameSlot.y = zoneTop + Math.floor((zoneBottom - zoneTop - nameSlot.h) / 2);
+  return [nameSlot];
 }
-
-/** minimal 名称槽横向留白：左右各 16 dots（宽 = W−32）。 */
-const MINIMAL_NAME_HORIZONTAL_MARGIN = 32;
 
 /** 字号可读阈值（与 fields.ts 一致；低于阈值只告警不阻断）。 */
 const FONT_TOO_SMALL_THRESHOLD = Object.freeze({ name: 6, location: 6, meta: 5, footer: 5, shortCode: 5.5 } as const);
@@ -548,36 +606,50 @@ export function buildLabelLayout(
     moduleDots: QR_MODULE_DOTS,
     quietZoneDots: QR_QUIET_ZONE_DOTS,
   };
-  if (qr.x < SAFE_MARGIN_TOP || qr.x + qr.sizeDots > widthDots - SAFE_MARGIN_TOP) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '二维码无法放入安全边内' });
+  if (
+    qr.x < QR_EDGE_MARGIN_DOTS ||
+    qr.x + qr.sizeDots > widthDots - QR_EDGE_MARGIN_DOTS ||
+    qr.y < QR_EDGE_MARGIN_DOTS ||
+    qr.y + qr.sizeDots > heightDots - QR_EDGE_MARGIN_DOTS
+  ) {
+    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '二维码无法放入独立边距内' });
   }
 
   const shortCode = layoutShortCode(spec, fields, issues);
-  const textSlots = spec.layout === 'minimal' ? layoutMinimal(spec, fields, measure, issues, warnings) : [];
   let slots: LabelLayoutSlot[] = [];
   if (spec.layout === 'standard') {
-    const result = layoutStandardSlots(spec, fields, measure, issues, warnings);
-    slots = result.slots;
-    if (fields.name.trim().length === 0) {
-      issues.push({ code: 'LABEL_FIELD_MISSING', field: 'name', message: '名称为空' });
-    }
+    slots = layoutStandardSlots(spec, fields, measure, warnings);
   } else {
-    slots = textSlots;
-    if (fields.name.trim().length === 0) {
-      issues.push({ code: 'LABEL_FIELD_MISSING', field: 'name', message: '名称为空' });
-    }
+    slots = layoutMinimal(spec, fields, measure, issues, warnings);
+  }
+  if (fields.name.trim().length === 0) {
+    issues.push({ code: 'LABEL_FIELD_MISSING', field: 'name', message: '名称为空' });
   }
 
   appendReadabilityWarnings(spec, warnings);
-  // 几何不变量：所有元素在安全边内、互不重叠（分离布局公式保证，但运行时 spec 可能被篡改）。
+  // 几何不变量：文本保留 16 dots 安全边，内容不得越过短码槽上方 4 dots；QR 不得与内容重叠。
+  const contentBottom = heightDots - STANDARD_CONTENT_BOTTOM_OFFSET;
   for (const slot of slots) {
-    if (slot.x < SAFE_MARGIN_TOP || slot.y < SAFE_MARGIN_TOP || slot.x + slot.w > widthDots - SAFE_MARGIN_TOP || slot.y + slot.h > heightDots - SAFE_MARGIN_TOP) {
-      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '版式元素越过安全边' });
+    if (
+      slot.x < SAFE_MARGIN_DOTS ||
+      slot.y < SAFE_MARGIN_DOTS ||
+      slot.x + slot.w > widthDots - SAFE_MARGIN_DOTS ||
+      slot.y + slot.h > contentBottom
+    ) {
+      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '文本区超出安全边或与短码槽重叠' });
       break;
     }
   }
-  if (shortCode.y - (slots.at(-1) ? slots.at(-1)!.y + slots.at(-1)!.h : SAFE_MARGIN_TOP) < 4) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '文本区与短码槽间距不足' });
+  const qrRight = qr.x + qr.sizeDots;
+  const qrBottom = qr.y + qr.sizeDots;
+  for (const slot of slots) {
+    if (slot.x < qrRight && qr.x < slot.x + slot.w && slot.y < qrBottom && qr.y < slot.y + slot.h) {
+      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '二维码与文本区重叠' });
+      break;
+    }
+  }
+  if (qrBottom > shortCode.y - SLOT_GAP_MIN_DOTS) {
+    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '二维码与短码槽间距不足' });
   }
 
   return {

@@ -44,13 +44,25 @@ readonly cellKey: string | null;
 
 ***
 
+### cellLabel
+
+```ts
+readonly cellLabel: string | null;
+```
+
+可读格位标签（由 label-reader 按真实 cabinet.structure 的分区数、行格数与行类型生成）。
+物品在盒内时为该盒锚定的格位标签（仅用于判断放置是否有效），直接位于格位时为所在格位标签；
+无有效放置（待归位）为 null。展示路径不输出 raw cellKey。
+
+***
+
 ### color?
 
 ```ts
 readonly color?: string | null;
 ```
 
-收纳盒颜色（仅收纳盒 resolve 用）。
+收纳盒颜色 hex（标签颜色行与 resolve 用；未知/空时标签隐藏颜色）。
 
 ***
 

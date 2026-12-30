@@ -5,6 +5,7 @@
  * - `ContainerLayoutDesigner`（与手机/平板同一套列/层模型）编辑内部隔板；
  * - `ContainerStackDesigner` 编辑同格位顶层收纳盒的叠放（拖层/换位/占位宽度）；
  * - 叠放坐标也可直接输入（层/列/占位），与服务端 `placement` schema 同范围。
+ *   输入期间保留本地草稿，失焦/Enter 时才按整数范围收敛，避免键入中间态被重写。
  *
  * 保存：内部隔板走 `PATCH /containers/:id`（整体替换 compartments），叠放走
  * `PATCH /containers/:id/placement`（逐盒 If-Match）。容量只展示，不阻止保存。
@@ -17,6 +18,11 @@ import { DesktopDialog } from "../../../components/desktop/Dialog";
 import { PageState } from "../../../app/states/PageState";
 import { ContainerLayoutDesigner } from "../../../features/container/ContainerLayoutDesigner";
 import { ContainerStackDesigner } from "../../../features/container/ContainerStackDesigner";
+import {
+  parseIntegerDraft,
+  resolveIntegerDraft,
+  sanitizeIntegerDraft,
+} from "../../../components/layout/controls-math";
 import { useCellDetailQuery } from "../../../features/cabinet/scene/queries";
 import {
   usePatchContainerMutation,
@@ -32,13 +38,18 @@ import {
   containerEditBlockedReason,
   isPlacementDirty,
   normalizePlacement,
-  normalizeNonNegativeInt,
-  normalizeUnits,
   stackDesignerContainers,
 } from "./container-view-model";
 import styles from "../../../components/screens/AdminContainers.module.css";
 
 type LayoutTab = "inner" | "stack";
+
+/** 叠放坐标可编辑字段与输入范围；层/列无上界，占位 1–4 与服务端 schema 一致。 */
+const PLACEMENT_BOUNDS: Record<keyof PlacementRequest, { min: number; max: number }> = {
+  layer: { min: 0, max: Number.MAX_SAFE_INTEGER },
+  column: { min: 0, max: Number.MAX_SAFE_INTEGER },
+  units: { min: 1, max: 4 },
+};
 
 /** 对话框属性。 */
 export interface ContainerLayoutDialogProps {
@@ -62,6 +73,9 @@ export function ContainerLayoutDialog({
     units: container.placement.units,
   });
   const [stackPlacements, setStackPlacements] = useState<Map<string, PlacementRequest>>(new Map());
+  const [placementDrafts, setPlacementDrafts] = useState<
+    Partial<Record<keyof PlacementRequest, string>>
+  >({});
   const [error, setError] = useState<string | null>(null);
   const patch = usePatchContainerMutation(container.cabinetId);
   const patchPlacement = usePlaceContainerMutation(container.cabinetId);
@@ -86,6 +100,7 @@ export function ContainerLayoutDialog({
       units: container.placement.units,
     });
     setStackPlacements(new Map());
+    setPlacementDrafts({});
     setTab("inner");
     setError(null);
   }, [container]);
@@ -108,6 +123,31 @@ export function ContainerLayoutDialog({
       map.set(container.id, next);
       return map;
     });
+  };
+
+  const beginPlacementDraft = (field: keyof PlacementRequest) => {
+    setPlacementDrafts((current) => ({ ...current, [field]: String(currentPlacement[field]) }));
+  };
+
+  const changePlacementDraft = (field: keyof PlacementRequest, raw: string) => {
+    const next = sanitizeIntegerDraft(raw, false);
+    setPlacementDrafts((current) => ({ ...current, [field]: next }));
+    const parsed = parseIntegerDraft(next);
+    const { min, max } = PLACEMENT_BOUNDS[field];
+    if (parsed === null || parsed < min || parsed > max) return;
+    editPlacement({ ...currentPlacement, [field]: parsed });
+  };
+
+  const commitPlacementDraft = (field: keyof PlacementRequest) => {
+    const raw = placementDrafts[field] ?? "";
+    const bounds = PLACEMENT_BOUNDS[field];
+    const next = resolveIntegerDraft(raw, currentPlacement[field], bounds.min, bounds.max);
+    setPlacementDrafts((current) => {
+      const nextDrafts = { ...current };
+      delete nextDrafts[field];
+      return nextDrafts;
+    });
+    if (next !== currentPlacement[field]) editPlacement({ ...currentPlacement, [field]: next });
   };
 
   const save = async () => {
@@ -245,14 +285,14 @@ export function ContainerLayoutDialog({
                   <input
                     type="number"
                     min={0}
-                    value={currentPlacement.layer}
+                    value={placementDrafts.layer ?? String(currentPlacement.layer)}
                     data-testid="admin-container-layer"
-                    onChange={(event) =>
-                      editPlacement({
-                        ...currentPlacement,
-                        layer: normalizeNonNegativeInt(Number(event.target.value)),
-                      })
-                    }
+                    onFocus={() => beginPlacementDraft("layer")}
+                    onChange={(event) => changePlacementDraft("layer", event.target.value)}
+                    onBlur={() => commitPlacementDraft("layer")}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") commitPlacementDraft("layer");
+                    }}
                   />
                 </label>
                 <label className={`con-layout__field ${styles.fieldLabel}`}>
@@ -260,14 +300,14 @@ export function ContainerLayoutDialog({
                   <input
                     type="number"
                     min={0}
-                    value={currentPlacement.column}
+                    value={placementDrafts.column ?? String(currentPlacement.column)}
                     data-testid="admin-container-column"
-                    onChange={(event) =>
-                      editPlacement({
-                        ...currentPlacement,
-                        column: normalizeNonNegativeInt(Number(event.target.value)),
-                      })
-                    }
+                    onFocus={() => beginPlacementDraft("column")}
+                    onChange={(event) => changePlacementDraft("column", event.target.value)}
+                    onBlur={() => commitPlacementDraft("column")}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") commitPlacementDraft("column");
+                    }}
                   />
                 </label>
                 <label className={`con-layout__field ${styles.fieldLabel}`}>
@@ -276,14 +316,14 @@ export function ContainerLayoutDialog({
                     type="number"
                     min={1}
                     max={4}
-                    value={currentPlacement.units}
+                    value={placementDrafts.units ?? String(currentPlacement.units)}
                     data-testid="admin-container-units"
-                    onChange={(event) =>
-                      editPlacement({
-                        ...currentPlacement,
-                        units: normalizeUnits(Number(event.target.value)),
-                      })
-                    }
+                    onFocus={() => beginPlacementDraft("units")}
+                    onChange={(event) => changePlacementDraft("units", event.target.value)}
+                    onBlur={() => commitPlacementDraft("units")}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") commitPlacementDraft("units");
+                    }}
                   />
                 </label>
               </div>

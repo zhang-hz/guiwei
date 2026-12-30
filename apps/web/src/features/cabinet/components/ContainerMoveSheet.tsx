@@ -6,17 +6,15 @@
  *
  * 自 `screens/CabinetScreen.tsx` 拆分的页面子组件；状态与回调由页面以 `CabinetScreenState` 注入。
  *
- * 视觉：柜内列表与格位索引视觉在 `components/surfaces/cabinet/CabinetSheets.module.css`；
- * 内容节奏只由共享布局原语提供——顶层区块之间 `Stack gap="section"`、搜索与分段
- * `Stack gap="field"`、分组之间 `Stack gap="group"`、分组标题与行、行与行之间
- * `Stack gap="field"` / `gap="tight"`；本文件不声明 margin/gap。
+ * 视觉：搜索使用共享 `SearchField`，格位索引用共享 `Chip`，分组/物品行使用共享
+ * `ListRow` + `RowButton`；本文件不声明私有视觉类与内联样式。
  */
-import { Icon } from "../../../lib/icons";
-import { Segmented } from "../../../components/Overlays";
-import { SheetSection, Stack } from "../../../components/layout";
+import { SearchField } from "../../../components/fields";
+import { Chip, ListRow, Segmented, SheetSection, Stack, StatePanel } from "../../../components/layout";
 import { Sheet } from "../../../components/layout/Sheet";
+import { LinkButton, RowButton } from "../../../components/ui";
+import { Icon } from "../../../lib/icons";
 import { CellMovePicker } from "./CellMovePicker";
-import shared from "../../../components/surfaces/cabinet/CabinetSheets.module.css";
 import type { CabinetScreenState } from "../useCabinetScreenState";
 
 export function ContainerMoveSheet({ state }: { state: CabinetScreenState }) {
@@ -59,13 +57,13 @@ export function ContainerMoveSheet({ state }: { state: CabinetScreenState }) {
         detent="large"
       >
         <Stack gap="section" data-testid="cabinet-list-sheet">
-          <Stack gap="field">
-            <input
-              className={`form-input ${shared.cabinetSearch}`}
+          <Stack gap="group">
+            <SearchField
+              label="搜索柜内物品"
               value={listQuery}
-              onChange={(event) => setListQuery(event.target.value)}
+              onChange={setListQuery}
               placeholder="搜索名称、分类、标签或收纳盒"
-              aria-label="搜索柜内物品"
+              testId="cabinet-list-search"
             />
             <Segmented
               ariaLabel="柜内物品分组方式"
@@ -84,73 +82,88 @@ export function ContainerMoveSheet({ state }: { state: CabinetScreenState }) {
               {cells.map((cell) => {
                 const over = cell.capacity.over > 0;
                 return (
-                  <button
+                  <Chip
                     key={cell.key}
-                    className="chip"
-                    aria-pressed={over}
-                    data-testid={`cabinet-cell-${cell.key}`}
-                    data-over={over ? "1" : "0"}
+                    testId={`cabinet-cell-${cell.key}`}
+                    title={over ? "已超出配置容量" : undefined}
                     onClick={() => {
                       selectCell(cell.key);
                       setListOpen(false);
                     }}
                   >
-                    {cell.label}
-                    <span className={shared.chipState}>
-                      {cell.capacity.usedPoints}/{cell.capacity.capacityPoints}
-                    </span>
-                  </button>
+                    {cell.label} · {cell.capacity.usedPoints}/{cell.capacity.capacityPoints}
+                    {over ? " · 超出" : ""}
+                  </Chip>
                 );
               })}
             </Stack>
           </SheetSection>
 
           {listGroups.length === 0 ? (
-            <Stack gap="field" align="center" className={shared.cellEmpty}>
-              <Icon name="search" size={24} strokeWidth={1.6} />
-              <span>{listQueryClean ? "没有匹配的物品" : "这个柜子还没有物品"}</span>
-            </Stack>
+            <StatePanel
+              kind="empty"
+              icon="search"
+              title={listQueryClean ? "没有匹配的物品" : "这个柜子还没有物品"}
+              testId="cabinet-list-empty"
+            />
           ) : (
-            <Stack gap="group">
+            <Stack gap="section">
               {listGroups.map((group) => {
                 const collapsed = collapsedGroups.includes(group.key);
                 const expanded = expandedGroups.includes(group.key);
                 const shown = expanded ? group.items : group.items.slice(0, 12);
                 return (
-                  <Stack key={group.key} gap="field" className={shared.cabinetListGroup}>
-                    <button
-                      className={shared.cabinetListLabel}
-                      data-testid={`cabinet-list-group-${group.key}`}
-                      onClick={() => toggleListGroup(group.key, "collapsed")}
-                    >
-                      <span>{group.label}</span>
-                      <Stack as="span" direction="horizontal" gap="tight" align="center">
-                        {group.items.length} 件
-                        <Icon
-                          name={collapsed ? "chevronDown" : "chevronUp"}
-                          size={12}
-                          strokeWidth={2.2}
-                        />
-                      </Stack>
-                    </button>
-                    {!collapsed && (
-                      <Stack gap="tight">
-                        {shown.map((item) => (
-                          <button
+                  <Stack key={group.key} gap="field">
+                    <div className="list-group">
+                      <ListRow
+                        leading={
+                          <span className="list-row__icon" aria-hidden="true">
+                            <Icon name="layers" size={16} strokeWidth={1.9} />
+                          </span>
+                        }
+                        trailing={
+                          <span className="list-row__chevron" aria-hidden="true">
+                            <Icon
+                              name={collapsed ? "chevronDown" : "chevronUp"}
+                              size={14}
+                              strokeWidth={2.2}
+                            />
+                          </span>
+                        }
+                      >
+                        <RowButton
+                          layout="stack"
+                          testId={`cabinet-list-group-${group.key}`}
+                          onClick={() => toggleListGroup(group.key, "collapsed")}
+                        >
+                          <span className="list-row__title">{group.label}</span>
+                          <span className="list-row__caption">{group.items.length} 件</span>
+                        </RowButton>
+                      </ListRow>
+                      {!collapsed &&
+                        shown.map((item) => (
+                          <ListRow
                             key={item.id}
-                            className={`list-row list-row--tap ${shared.cabinetListRow}`}
-                            onClick={() => openItem(item.id)}
-                          >
-                            <span className="list-row__icon">
-                              <Icon name="box" size={16} strokeWidth={1.8} />
-                            </span>
-                            <span className="list-row__body">
-                              <span className="list-row__title">
-                                {item.name}
-                                {item.quantity > 1 && (
-                                  <span className={shared.cellItemQty}>×{item.quantity}</span>
-                                )}
+                            leading={
+                              <span className="list-row__icon" aria-hidden="true">
+                                <Icon name="box" size={16} strokeWidth={1.8} />
                               </span>
+                            }
+                            trailing={
+                              <>
+                                {item.quantity > 1 && <span>{`×${item.quantity}`}</span>}
+                                <span className="list-row__chevron" aria-hidden="true">
+                                  <Icon name="chevronRight" size={15} strokeWidth={2} />
+                                </span>
+                              </>
+                            }
+                          >
+                            <RowButton
+                              layout="stack"
+                              testId={`cabinet-list-item-${item.id}`}
+                              onClick={() => openItem(item.id)}
+                            >
+                              <span className="list-row__title u-wrap">{item.name}</span>
                               <span className="list-row__caption">
                                 {item.category}
                                 {item.containerId
@@ -163,21 +176,17 @@ export function ContainerMoveSheet({ state }: { state: CabinetScreenState }) {
                               >
                                 {itemPathText(item)}
                               </span>
-                            </span>
-                            <span className="list-row__chevron">
-                              <Icon name="chevronRight" size={15} strokeWidth={2} />
-                            </span>
-                          </button>
+                            </RowButton>
+                          </ListRow>
                         ))}
-                        {group.items.length > 12 && (
-                          <button
-                            className={shared.cabinetListMore}
-                            onClick={() => toggleListGroup(group.key, "expanded")}
-                          >
-                            {expanded ? "收起" : `显示其余 ${group.items.length - 12} 件`}
-                          </button>
-                        )}
-                      </Stack>
+                    </div>
+                    {!collapsed && group.items.length > 12 && (
+                      <LinkButton
+                        onClick={() => toggleListGroup(group.key, "expanded")}
+                        testId={`cabinet-list-more-${group.key}`}
+                      >
+                        {expanded ? "收起" : `显示其余 ${group.items.length - 12} 件`}
+                      </LinkButton>
                     )}
                   </Stack>
                 );

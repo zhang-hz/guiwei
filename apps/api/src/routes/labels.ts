@@ -31,8 +31,8 @@ import type { LabelsMeta, LabelsScope, SingleRenderResult } from '@guiwei/backen
  * 边界：渲染/预览/批量**纯读 0 写**；记录只由 `POST /label-prints` 在真实动作后写入；
  * 路由只拼 HTTP 头/文件名/状态码（渲染实现不产出 HTTP 头）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.1（限流/响应头）、§7.2 #7–#17、
- * §8.5（输出变体与响应头）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码端点）、
+ * §6.7（限流与配额）。
  */
 
 /** 家庭作用域 → 标签域作用域。 */

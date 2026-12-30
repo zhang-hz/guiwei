@@ -11,8 +11,10 @@
  * 不做版本/草稿/分配/导入导出/自由画布。
  * 单位位置：可编辑数值框的单位在框内（校准修正用千分比后缀、自定义尺寸用毫米后缀），
  * 标签不带单位；只读打印宽高、预览尺寸与打印指南保留单位文本。
+ * 数值编辑：整数校准字段由共享 NumberStepper 承担（本地草稿允许负号、清空与中间态，
+ * 失焦或 Enter 按 [-100, 100] 收敛提交）；自定义尺寸仍保留小数毫米草稿，不经过整数 stepper。
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { LabelTemplateSpec } from "@guiwei/shared";
 
 import { useOnlineStatus } from "../../../data/query/use-online-status";
@@ -22,6 +24,7 @@ import { ScreenScaffold } from "../../../components/layout/ScreenScaffold";
 import { ActionBar } from "../../../components/layout/ActionBar";
 import { ConfirmDialog } from "../../../components/layout/ConfirmDialog";
 import { Sheet } from "../../../components/layout/Sheet";
+import { NumberStepper } from "../../../components/layout";
 import { describeLabelError, labelErrorText } from "../../codes/model";
 import { useLabelPreview, useLabelTemplatesQuery } from "../queries";
 import {
@@ -60,7 +63,11 @@ import {
 } from "../model";
 import { LabelPaperPreview } from "./LabelPaperPreview";
 import { PrintCheckList } from "./PrintCheckList";
-import styles from "./labels.module.css";
+import styles from "./labels-editor.module.css";
+import centerStyles from "./labels-center.module.css";
+import controlStyles from "./labels-controls.module.css";
+import feedbackStyles from "./labels-feedback.module.css";
+import sheetStyles from "./labels-sheets.module.css";
 import { Button, ChipButton, RowButton } from "../../../components/ui";
 
 /** 尺寸预设选项（编辑器）。 */
@@ -70,6 +77,11 @@ const SIZE_OPTIONS = [
   { value: "size-48x30", label: "48 × 30 毫米" },
   { value: "size-48x40", label: "48 × 40 毫米" },
   { value: "size-30x40", label: "30 × 40 毫米（极简）" },
+] as const;
+/** 打印校准可编辑字段（千分比，范围由共享 schema 固定为 -100..100）。 */
+const CALIBRATION_FIELDS = [
+  { key: "width", label: "宽修正", ariaLabel: "宽度修正千分比", valueKey: "widthCorrectionPermille" },
+  { key: "height", label: "高修正", ariaLabel: "高度修正千分比", valueKey: "heightCorrectionPermille" },
 ] as const;
 
 export interface LabelTemplateEditorProps {
@@ -92,6 +104,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
   const template = templates.find((item) => item.id === templateId) ?? null;
   const system = template?.system ?? false;
 
+  const calibrationHintId = useId();
   const [name, setName] = useState("");
   const [spec, setSpec] = useState<LabelTemplateSpec | null>(null);
   const [baseKey, setBaseKey] = useState("");
@@ -219,6 +232,11 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
       return typeof next === "function" ? next(current) : next;
     });
   };
+  const applyCorrection = (key: "width" | "height", value: number) => {
+    update((current) =>
+      updatePrintCalibration(current, key === "width" ? { widthCorrectionPermille: value } : { heightCorrectionPermille: value }),
+    );
+  };
 
   const applyCustom = () => {
     const width = Number(widthMmDraft);
@@ -269,13 +287,13 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
           </span>
         </div>
         {spec.layout === "minimal" && (
-          <p className={styles.formHint}>极简版式只印二维码、名称和短码；位置/件数/底部文字已关闭。</p>
+          <p className={styles.formHint}>极简版式只印二维码、名称和短码；位置/{template.kind === "container" ? "颜色" : "家庭名"}/底部文字已关闭。</p>
         )}
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>尺寸</span>
           <span className={styles.fieldRowControls}>
             <select
-              className={styles.inlineSelect}
+              className={controlStyles.inlineSelect}
               value={sizeOptionFor(spec)}
               onChange={(event) => update((current) => applySizePreset(current, event.target.value))}
               data-testid="template-size-select"
@@ -303,7 +321,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>介质预设</span>
           <select
-            className={styles.inlineSelect}
+            className={controlStyles.inlineSelect}
             value={spec.media.presetId}
             data-testid="template-media-preset"
             onChange={(event) =>
@@ -323,7 +341,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
           </select>
         </div>
         {mediaMismatch ? (
-          <p className={styles.inlineNoteError} role="alert" data-testid="template-media-mismatch">
+          <p className={feedbackStyles.inlineNoteError} role="alert" data-testid="template-media-mismatch">
             {mediaMismatch}保存或预览会被服务端拒绝（422）。
           </p>
         ) : (
@@ -335,7 +353,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
           <span className={styles.fieldRowLabel}>纸张</span>
           <span className={styles.fieldRowControls}>
             <select
-              className={styles.inlineSelect}
+              className={controlStyles.inlineSelect}
               value={spec.media.paper}
               onChange={(event) =>
                 update((current) =>
@@ -347,7 +365,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
               <option value="continuous">连续纸</option>
             </select>
             <select
-              className={styles.inlineSelect}
+              className={controlStyles.inlineSelect}
               value={spec.media.material}
               onChange={(event) =>
                 update((current) =>
@@ -368,53 +386,28 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
             <span>宽 {formatMm(guideSize.widthMm)}、高 {formatMm(guideSize.heightMm)}（自动）</span>
           </span>
         </div>
-        <div className={styles.fieldRow}>
-          <span className={styles.fieldRowLabel}>宽修正</span>
-          <span className={`field-affix ${styles.inlineAffix}`}>
-            <input
-              className="field-affix__input"
-              type="number"
-              min={-100}
-              max={100}
-              value={spec.media.print.widthCorrectionPermille}
-              onChange={(event) =>
-                update((current) =>
-                  updatePrintCalibration(current, {
-                    widthCorrectionPermille: Number(event.target.value),
-                  }),
-                )
-              }
-              aria-label="宽度修正千分比"
-            />
-            <span className="field-affix__suffix" aria-hidden="true">
-              ‰
-            </span>
-          </span>
-        </div>
-        <div className={styles.fieldRow}>
-          <span className={styles.fieldRowLabel}>高修正</span>
-          <span className={`field-affix ${styles.inlineAffix}`}>
-            <input
-              className="field-affix__input"
-              type="number"
-              min={-100}
-              max={100}
-              value={spec.media.print.heightCorrectionPermille}
-              onChange={(event) =>
-                update((current) =>
-                  updatePrintCalibration(current, {
-                    heightCorrectionPermille: Number(event.target.value),
-                  }),
-                )
-              }
-              aria-label="高度修正千分比"
-            />
-            <span className="field-affix__suffix" aria-hidden="true">
-              ‰
-            </span>
-          </span>
-        </div>
-        <p className={styles.formHint}>
+        {CALIBRATION_FIELDS.map(({ key, label, ariaLabel, valueKey }) => {
+          const value = spec.media.print[valueKey];
+          return (
+            <div className={styles.fieldRow} key={key}>
+              <span className={styles.fieldRowLabel}>{label}</span>
+              <div className={styles.inlineAffix}>
+                <NumberStepper
+                  appearance="field"
+                  value={value}
+                  min={-100}
+                  max={100}
+                  label={ariaLabel}
+                  unit="‰"
+                  describedBy={calibrationHintId}
+                  testId={`template-correction-${key}`}
+                  onChange={(next) => applyCorrection(key, next)}
+                />
+              </div>
+            </div>
+          );
+        })}
+        <p className={styles.formHint} id={calibrationHintId}>
           在汉码 App 里输入宽 {formatMm(guideSize.widthMm)}、高 {formatMm(guideSize.heightMm)}
           （毫米）。打印宽/高由尺寸与修正自动算出；校准不改变纸面像素，只影响打印指引。
         </p>
@@ -423,28 +416,16 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
       <section className={styles.formGroup}>
         <h2 className={styles.formGroupTitle}>字段</h2>
         <FieldRow
-          label="名称"
-          enabled
-          sizePt={spec.fields.name.sizePt}
-          maxLines={spec.fields.name.maxLines}
-          minSize={6}
-          maxSize={9}
-          minLines={1}
-          maxLinesLimit={3}
+          label="名称" enabled sizePt={spec.fields.name.sizePt} maxLines={spec.fields.name.maxLines}
+          minSize={6} maxSize={9} minLines={1} maxLinesLimit={4}
           onSize={(value) => update((current) => setFieldSize(current, "name", value))}
           onLines={(value) => update((current) => setFieldMaxLines(current, "name", value))}
           onAlign={(align) => update((current) => setFieldAlign(current, "name", align))}
           align={spec.fields.name.align}
         />
         <FieldRow
-          label="位置"
-          enabled={spec.fields.location.enabled}
-          sizePt={spec.fields.location.sizePt}
-          maxLines={spec.fields.location.maxLines}
-          minSize={5}
-          maxSize={8}
-          minLines={1}
-          maxLinesLimit={2}
+          label="位置" enabled={spec.fields.location.enabled} sizePt={spec.fields.location.sizePt}
+          maxLines={spec.fields.location.maxLines} minSize={5} maxSize={8} minLines={1} maxLinesLimit={2}
           disabled={spec.layout === "minimal"}
           onToggle={(value) => update((current) => setFieldEnabled(current, "location", value))}
           onSize={(value) => update((current) => setFieldSize(current, "location", value))}
@@ -453,21 +434,15 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
           align={spec.fields.location.align}
         />
         <FieldRow
-          label={template.kind === "container" ? "件数" : "家庭名"}
-          enabled={spec.fields.meta.enabled}
-          sizePt={spec.fields.meta.sizePt}
-          minSize={5}
-          maxSize={6}
+          label={template.kind === "container" ? "颜色" : "家庭名"}
+          enabled={spec.fields.meta.enabled} sizePt={spec.fields.meta.sizePt} minSize={5} maxSize={6}
           disabled={spec.layout === "minimal"}
           onToggle={(value) => update((current) => setFieldEnabled(current, "meta", value))}
           onSize={(value) => update((current) => setFieldSize(current, "meta", value))}
         />
         <FieldRow
-          label="底部文字"
-          enabled={spec.fields.footer.enabled}
-          sizePt={spec.fields.footer.sizePt}
-          minSize={5}
-          maxSize={6}
+          label="底部文字" enabled={spec.fields.footer.enabled} sizePt={spec.fields.footer.sizePt}
+          minSize={5} maxSize={6}
           disabled={spec.layout === "minimal"}
           onToggle={(value) => update((current) => setFieldEnabled(current, "footer", value))}
           onSize={(value) => update((current) => setFieldSize(current, "footer", value))}
@@ -501,7 +476,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
 
       <PrintCheckList errors={issues} warnings={previewData?.warnings ?? []} extraWarnings={localIssues} />
       {saveError && (
-        <div className={styles.inlineErrorBox} role="alert" data-testid="template-save-error">
+        <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="template-save-error">
           <p>{saveError}</p>
         </div>
       )}
@@ -514,12 +489,12 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
   );
 
   const showState = () => {
-    if (templatesQuery.isPending) return <p className={styles.sectionNote}>正在读取模板…</p>;
+    if (templatesQuery.isPending) return <p className={centerStyles.sectionNote}>正在读取模板…</p>;
     if (templatesQuery.isError) {
       return (
-        <div className={styles.inlineErrorBox} role="alert" data-testid="template-editor-error">
+        <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="template-editor-error">
           <p>模板没有加载出来：{describeLabelError(templatesQuery.error).title}</p>
-          <p className={styles.sectionNote}>
+          <p className={centerStyles.sectionNote}>
             这不影响已有标签；可以重试读取，或先回标签中心查看其它模板。
           </p>
           <Button variant="ghost" size="sm" onClick={() => void templatesQuery.refetch()}>
@@ -533,8 +508,8 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
     }
     if (!template) {
       return (
-        <div className={styles.sheetSection}>
-          <p className={styles.sectionNote}>没有找到这个模板，可能已被删除。</p>
+        <div className={sheetStyles.sheetSection}>
+          <p className={centerStyles.sectionNote}>没有找到这个模板，可能已被删除。</p>
           <Button variant="ghost" size="sm" onClick={goBack}>
             回到标签
           </Button>
@@ -593,7 +568,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         {template && (
           <div className={styles.editorLayout}>
             <div className={styles.editorListCol}>
-              <p className={styles.sectionNote}>模板</p>
+              <p className={centerStyles.sectionNote}>模板</p>
               {templates.map((item) => (
                 <RowButton
                   key={item.id}
@@ -601,12 +576,12 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
                   pressed={item.id === template.id}
                   onClick={() => requestLeaveTo(`/labels/templates/${item.id}`)}
                 >
-                  <span className={styles.templateRowBody}>
-                    <span className={styles.templateRowTitle}>
+                  <span className={centerStyles.templateRowBody}>
+                    <span className={centerStyles.templateRowTitle}>
                       {item.name}
-                      {item.isDefault && <span className={styles.badge}>默认</span>}
+                      {item.isDefault && <span className={centerStyles.badge}>默认</span>}
                     </span>
-                    <span className={styles.templateRowCaption}>
+                    <span className={centerStyles.templateRowCaption}>
                       {item.system ? "系统模板 · 只读" : TEMPLATE_KIND_TEXT[item.kind]}
                     </span>
                   </span>
@@ -621,8 +596,8 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
 
             <div className={styles.editorPreviewCol}>
               {system ? (
-                <div className={styles.sheetSection}>
-                  <p className={styles.inlineNote}>系统模板只读；复制一份后可以修改。</p>
+                <div className={sheetStyles.sheetSection}>
+                  <p className={feedbackStyles.inlineNote}>系统模板只读；复制一份后可以修改。</p>
                   <Button variant="tint" block testId="template-copy" onClick={copy}>
                     复制并编辑
                   </Button>
@@ -687,7 +662,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         title="选择模板"
         testId="template-picker"
       >
-        <div className={styles.moreList}>
+        <div className={sheetStyles.moreList}>
           {templates.map((item) => (
             <RowButton
               key={item.id}
@@ -698,7 +673,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
               }}
             >
               <span>{item.name}</span>
-              <span className={styles.moreRowCaption}>{item.system ? "系统" : "我的"}</span>
+              <span className={sheetStyles.moreRowCaption}>{item.system ? "系统" : "我的"}</span>
             </RowButton>
           ))}
         </div>
@@ -707,7 +682,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         open={customSizeOpen}
         title="自定义尺寸"
         description={
-          <div className={styles.sheetSection}>
+          <div className={sheetStyles.sheetSection}>
             <label className="form-row">
               <span className="form-label">宽</span>
               <span className="field-affix">
@@ -758,94 +733,47 @@ function sizeOptionFor(spec: LabelTemplateSpec): string {
   return found?.value ?? "custom";
 }
 
+type FieldRowProps = {
+  label: string; enabled: boolean; sizePt: number; maxLines?: number;
+  minSize: number; maxSize: number; minLines?: number; maxLinesLimit?: number;
+  align?: "left" | "center"; disabled?: boolean; onToggle?: (enabled: boolean) => void;
+  onSize: (sizePt: number) => void; onLines?: (lines: number) => void;
+  onAlign?: (align: "left" | "center") => void;
+};
+
 /** 单个槽位编辑行（开关/字号/行数/对齐）。 */
 function FieldRow({
-  label,
-  enabled,
-  sizePt,
-  maxLines,
-  minSize,
-  maxSize,
-  minLines,
-  maxLinesLimit,
-  align,
-  disabled = false,
-  onToggle,
-  onSize,
-  onLines,
-  onAlign,
-}: {
-  label: string;
-  enabled: boolean;
-  sizePt: number;
-  maxLines?: number;
-  minSize: number;
-  maxSize: number;
-  minLines?: number;
-  maxLinesLimit?: number;
-  align?: "left" | "center";
-  disabled?: boolean;
-  onToggle?: (enabled: boolean) => void;
-  onSize: (sizePt: number) => void;
-  onLines?: (lines: number) => void;
-  onAlign?: (align: "left" | "center") => void;
-}) {
-  const sizeOptions: number[] = [];
-  for (let size = minSize; size <= maxSize; size += 0.5) sizeOptions.push(size);
+  label, enabled, sizePt, maxLines, minSize, maxSize, minLines, maxLinesLimit,
+  align, disabled, onToggle, onSize, onLines, onAlign,
+}: FieldRowProps) {
+  const sizes = Array.from({ length: Math.round((maxSize - minSize) / 0.5) + 1 }, (_, index) => minSize + index * 0.5);
+  const lines: number[] = maxLines !== undefined && onLines && minLines !== undefined && maxLinesLimit !== undefined
+    ? Array.from({ length: maxLinesLimit - minLines + 1 }, (_, index) => minLines + index) : [];
   return (
     <div className={styles.fieldRow} data-testid={`field-row-${label}`}>
       <span className={styles.fieldRowLabel}>
         {onToggle ? (
-          <label className={styles.checkRow}>
-            <input
-              type="checkbox"
-              checked={enabled}
-              disabled={disabled}
-              onChange={(event) => onToggle(event.target.checked)}
-              aria-label={`显示${label}`}
-            />
+          <label>
+            <input type="checkbox" checked={enabled} disabled={disabled}
+              onChange={(event) => onToggle(event.target.checked)} aria-label={`显示${label}`} />
             {label}
           </label>
-        ) : (
-          label
-        )}
+        ) : label}
       </span>
       <span className={styles.fieldRowControls}>
-        <select
-          className={styles.inlineSelect}
-          value={sizePt}
-          onChange={(event) => onSize(Number(event.target.value))}
-          aria-label={`${label}字号`}
-        >
-          {sizeOptions.map((size) => (
-            <option key={size} value={size}>
-              {size} 号字
-            </option>
-          ))}
+        <select className={controlStyles.inlineSelect} value={sizePt}
+          onChange={(event) => onSize(Number(event.target.value))} aria-label={`${label}字号`}>
+          {sizes.map((size) => <option key={size} value={size}>{size} 号字</option>)}
         </select>
-        {maxLines !== undefined && onLines && minLines !== undefined && maxLinesLimit !== undefined && (
-          <select
-            className={styles.inlineSelect}
-            value={maxLines}
-            onChange={(event) => onLines(Number(event.target.value))}
-            aria-label={`${label}行数`}
-          >
-            {Array.from({ length: maxLinesLimit - minLines + 1 }, (_, index) => minLines + index).map(
-              (line) => (
-                <option key={line} value={line}>
-                  {line} 行
-                </option>
-              ),
-            )}
+        {lines.length > 0 && (
+          <select className={controlStyles.inlineSelect} value={maxLines}
+            onChange={(event) => onLines?.(Number(event.target.value))} aria-label={`${label}行数`}>
+            {lines.map((line) => <option key={line} value={line}>{line} 行</option>)}
           </select>
         )}
         {align && onAlign && (
-          <select
-            className={styles.inlineSelect}
-            value={align}
-            onChange={(event) => onAlign(event.target.value === "center" ? "center" : "left")}
-            aria-label={`${label}对齐`}
-          >
+          <select className={controlStyles.inlineSelect} value={align}
+            onChange={(event) => onAlign(event.target.value === "center" ? "center" : "left")} aria-label={`${label}对齐`}>
             <option value="left">左对齐</option>
             <option value="center">居中</option>
           </select>

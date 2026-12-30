@@ -3,7 +3,7 @@
  *
  * 职责：设置视图分区块标题、说明文字与只读等宽值的字号/字重/颜色声明。
  * 边界：不写视图级分区排布/间距（在 `admin/styles/views/settings.css`）；不复刻
- * 共享 `.card`/`.badge`/`.btn`/`.state-banner`/表单控件外观；不覆盖 L1 控件。
+ * 共享 `.card`/`.badge`/`.btn`/表单控件外观；不覆盖 L1 控件。
  * 依赖方向：components 层 Module 只消费 token；被
  * `admin/views/settings/SettingsView.tsx` 直接组合。
  * 级联位于 `@layer components` 层。

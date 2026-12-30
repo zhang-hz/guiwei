@@ -12,7 +12,7 @@ ARG NODE_IMAGE=node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940
 FROM ${NODE_IMAGE} AS base
 # 本地/.51 默认 npmmirror；GitHub Actions 用 --build-arg NPM_REGISTRY 覆盖为国际源。
 ARG NPM_REGISTRY=https://registry.npmmirror.com
-ARG PNPM_VERSION=12.5.1
+ARG PNPM_VERSION=12.31.0
 ENV PNPM_HOME=/pnpm
 ENV PATH=/pnpm:$PATH
 ENV PNPM_CONFIG_CACHE_DIR=/pnpm/cache

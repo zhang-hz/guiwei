@@ -4,7 +4,8 @@
  * 契约：`POST /family/invitations` 角色只允许 editor/viewer，ttl 1–30 天、次数 1–20；
  * token 明文只在创建响应返回一次，客户端不持久化，因此关闭对话框后不能再次查看。
  * 表单单位随控件呈现：有效期「天」与使用次数「次」是 `.field-affix` 框内只读后缀，
- * 通过 `aria-describedby` 连同范围提示一起关联；标签只写字段名。
+ * 通过 `aria-describedby` 连同范围提示一起关联；标签只写字段名。两个整数字段保留
+ * 本地草稿（允许清空与临时越界），键入合法值时实时写入，失焦/Enter 再按范围收敛。
  *
  * 复用：
  * - 参数校验只用 `features/family/model.validateInvitationDraft`（不复制范围常量）；
@@ -18,7 +19,13 @@ import { Icon } from "../../../lib/icons";
 import { DesktopDialog } from "../../../components/desktop/Dialog";
 import { Button } from "../../../components/ui";
 import { Segmented } from "../../../components/Overlays";
+import { Banner } from "../../../components/layout/Banner";
 import { FormField } from "../../../components/layout/FormField";
+import {
+  parseIntegerDraft,
+  resolveIntegerDraft,
+  sanitizeIntegerDraft,
+} from "../../../components/layout/controls-math";
 import {
   adminToast,
 } from "../../app/admin-runtime";
@@ -64,6 +71,8 @@ export default function InviteDialog({
   const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [ttlDays, setTtlDays] = useState(7);
   const [maxUses, setMaxUses] = useState(1);
+  const [ttlDraft, setTtlDraft] = useState<string | null>(null);
+  const [maxUsesDraft, setMaxUsesDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<InvitationCreatedResponse | null>(null);
   const mutation = useCreateInvitationMutation();
@@ -74,6 +83,8 @@ export default function InviteDialog({
     setRole(initialDraft?.role ?? "editor");
     setTtlDays(initialDraft?.ttlDays ?? 7);
     setMaxUses(initialDraft?.maxUses ?? 1);
+    setTtlDraft(null);
+    setMaxUsesDraft(null);
     setError(null);
     setCreated(null);
   }, [open, initialDraft]);
@@ -87,6 +98,31 @@ export default function InviteDialog({
   const ttlDescribedBy = `admin-invite-days-${ttlError ? "error" : "hint"} admin-invite-days-unit`;
   const usesDescribedBy = `admin-invite-uses-${usesError ? "error" : "hint"} admin-invite-uses-unit`;
   const link = created ? inviteLinkForToken(created.token) : "";
+
+  const changeDraft = (
+    raw: string,
+    setDraft: (value: string) => void,
+    setValue: (value: number) => void,
+    min: number,
+    max: number,
+  ) => {
+    const next = sanitizeIntegerDraft(raw, false);
+    setDraft(next);
+    setError(null);
+    const parsed = parseIntegerDraft(next);
+    if (parsed === null || parsed < min || parsed > max) return;
+    setValue(parsed);
+  };
+
+  const commitTtlDraft = () => {
+    setTtlDays(resolveIntegerDraft(ttlDraft ?? "", ttlDays, INVITE_TTL_MIN, INVITE_TTL_MAX));
+    setTtlDraft(null);
+  };
+
+  const commitUsesDraft = () => {
+    setMaxUses(resolveIntegerDraft(maxUsesDraft ?? "", maxUses, INVITE_MAX_USES_MIN, INVITE_MAX_USES_MAX));
+    setMaxUsesDraft(null);
+  };
 
   const submit = useCallback(() => {
     if (!online) {
@@ -159,10 +195,12 @@ export default function InviteDialog({
     >
       {created ? (
         <div className="adm-members__form" data-testid="admin-invite-result">
-          <p className="state-banner adm-members__notice" role="alert">
-            <Icon name="shield" size={14} strokeWidth={2} />
-            邀请链接只显示这一次。关闭后 token 无法再次查看；需要时请重新创建。
-          </p>
+          <Banner
+            role="alert"
+            icon="shield"
+            title="邀请链接仅显示一次"
+            caption="邀请链接只显示这一次。关闭后 token 无法再次查看；需要时请重新创建。"
+          />
           <FormField label="邀请链接" htmlFor="admin-invite-link">
             <input
               id="admin-invite-link"
@@ -220,12 +258,22 @@ export default function InviteDialog({
                   type="number"
                   min={INVITE_TTL_MIN}
                   max={INVITE_TTL_MAX}
-                  value={ttlDays}
+                  value={ttlDraft ?? String(ttlDays)}
                   aria-invalid={ttlError ? true : undefined}
                   aria-describedby={ttlDescribedBy}
-                  onChange={(event) => {
-                    setTtlDays(Number(event.target.value));
-                    setError(null);
+                  onFocus={() => setTtlDraft(String(ttlDays))}
+                  onChange={(event) =>
+                    changeDraft(
+                      event.target.value,
+                      setTtlDraft,
+                      setTtlDays,
+                      INVITE_TTL_MIN,
+                      INVITE_TTL_MAX,
+                    )
+                  }
+                  onBlur={commitTtlDraft}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") commitTtlDraft();
                   }}
                   data-testid="admin-invite-days"
                 />
@@ -245,12 +293,22 @@ export default function InviteDialog({
                   type="number"
                   min={INVITE_MAX_USES_MIN}
                   max={INVITE_MAX_USES_MAX}
-                  value={maxUses}
+                  value={maxUsesDraft ?? String(maxUses)}
                   aria-invalid={usesError ? true : undefined}
                   aria-describedby={usesDescribedBy}
-                  onChange={(event) => {
-                    setMaxUses(Number(event.target.value));
-                    setError(null);
+                  onFocus={() => setMaxUsesDraft(String(maxUses))}
+                  onChange={(event) =>
+                    changeDraft(
+                      event.target.value,
+                      setMaxUsesDraft,
+                      setMaxUses,
+                      INVITE_MAX_USES_MIN,
+                      INVITE_MAX_USES_MAX,
+                    )
+                  }
+                  onBlur={commitUsesDraft}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") commitUsesDraft();
                   }}
                   data-testid="admin-invite-uses"
                 />

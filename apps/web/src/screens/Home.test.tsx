@@ -86,6 +86,23 @@ function contentSummary() {
   });
 }
 
+/** 提醒夹具：超过 3 条，用于验证首页只渲染前 3 条。 */
+function summaryWithReminders() {
+  return HomeSummaryResponse.parse({
+    ...contentSummary(),
+    reminders: Array.from({ length: 4 }, (_, index) => ({
+      id: `reminder-${index + 1}`,
+      kind: "low_stock",
+      title: `提醒 ${index + 1}`,
+      body: `说明 ${index + 1}`,
+      state: "unread",
+      target: { type: "item", id: `item-${index + 1}` },
+      createdAt: "2026-01-04T00:00:00Z",
+      readAt: null,
+    })),
+  });
+}
+
 /** 最小会话夹具：只构造入口可见性需要的角色字段。 */
 function sessionWithRole(role: ApiRole) {
   return SessionResponse.parse({
@@ -150,11 +167,31 @@ describe("首页找物入口", () => {
 });
 
 describe("首页提醒区块", () => {
-  it("无提醒时展示两行空态（库存充足 + 没有需要处理的提醒）", () => {
+  it("无提醒时展示两行空态，并与快捷共用同一瓦片网格", () => {
     const html = renderHome(contentSummary());
+    const reminderGrid =
+      html.match(/<div[^>]*data-testid="home-reminder-grid"[^>]*>/u)?.[0] ?? "";
+    expect(reminderGrid).toContain('class="tile-grid"');
     expect(html).toContain('data-testid="home-reminder-empty"');
     expect(html).toContain('<span class="stock-empty__title">库存充足</span>');
     expect(html).toContain('<span class="stock-empty__caption">没有需要处理的提醒</span>');
+    // 快捷与提醒各一个同一网格类；提醒不再使用页面自绘容器。
+    expect(html.match(/class="tile-grid"/gu) ?? []).toHaveLength(2);
+    expect(html).not.toContain("stock-card");
+  });
+
+  it("提醒行与空态卡同为网格项，最多渲染前 3 条", () => {
+    const html = renderHome(summaryWithReminders());
+    const reminderGrid =
+      html.match(/<div[^>]*data-testid="home-reminder-grid"[^>]*>[\s\S]*?<\/section>/u)?.[0] ??
+      "";
+    expect(reminderGrid).toContain('class="tile-grid"');
+    expect(reminderGrid).not.toContain("home-reminder-empty");
+    expect(reminderGrid.match(/class="reminder-row"/gu) ?? []).toHaveLength(3);
+    expect(reminderGrid).toContain("提醒 1");
+    expect(reminderGrid).toContain("说明 3");
+    expect(reminderGrid).not.toContain("提醒 4");
+    expect(html).not.toContain("stock-card");
   });
 });
 

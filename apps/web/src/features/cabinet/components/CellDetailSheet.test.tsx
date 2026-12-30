@@ -74,7 +74,7 @@ function Harness({
     cellContainers: containers,
     drawerCount: 1,
     openItem: vi.fn(),
-    openContainerEditor: vi.fn(),
+    setQuickContainerOpen: vi.fn(),
     reorderContainers: vi.fn(async () => undefined),
     applyStackPreset: vi.fn(async () => undefined),
     cellDetailStatus: "ready",
@@ -133,17 +133,18 @@ describe("格位详情与叠放", () => {
     );
   });
 
-  it("叠放预设可用；新建收纳盒是格位详情主操作", () => {
+  it("叠放预设可用；新建收纳盒关闭格位 Sheet 并打开位置感知创建界面", () => {
     const state = Harness();
     fireEvent.click(screen.getByText("2 × 2"));
     expect(state.applyStackPreset).toHaveBeenCalledWith("two-two");
     fireEvent.click(screen.getByTestId("cell-detail-create-container"));
-    expect(state.openContainerEditor).toHaveBeenCalledWith("cab-1-s0:r0:c0");
+    expect(state.setSheetOpen).toHaveBeenCalledWith(false);
+    expect(state.setQuickContainerOpen).toHaveBeenCalledWith(true);
   });
 
   it("只读成员看到禁用主操作与原因，不隐藏创建入口", () => {
     const readonly = Harness({ canWrite: false });
-    expect(readonly.openContainerEditor).not.toHaveBeenCalled();
+    expect(readonly.setQuickContainerOpen).not.toHaveBeenCalled();
     const button = screen.getByTestId("cell-detail-create-container") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByTestId("cell-detail-create-readonly").textContent).toContain(
@@ -168,7 +169,16 @@ describe("格位详情与叠放", () => {
     expect(state.toggleContainer).toHaveBeenCalledWith("box-1");
     fireEvent.click(within(row).getByText("盒子 box-1"));
     expect(state.setContainerSheetId).toHaveBeenCalledWith("box-1");
-    fireEvent.click(screen.getByText("充电器"));
+    const directItemRow = screen.getByTestId("cell-item-item-2").closest(".list-row") as HTMLElement;
+    const trailing = directItemRow.querySelector(".list-row__trailing") as HTMLElement;
+    expect(within(trailing).getByText("×2")).toBeTruthy();
+    expect(directItemRow.querySelector(".list-row__title")?.textContent).not.toContain("×2");
+    expect(
+      Array.from(directItemRow.querySelectorAll(".list-row__caption")).some((node) =>
+        node.textContent?.includes("×2"),
+      ),
+    ).toBe(false);
+    fireEvent.click(within(directItemRow).getByText("充电器"));
     expect(state.openItem).toHaveBeenCalledWith("item-2");
   });
 
@@ -179,7 +189,8 @@ describe("格位详情与叠放", () => {
     expect(screen.getByText("这个格子还是空的")).toBeTruthy();
     expect(screen.getByTestId("cell-empty-hint").textContent).toContain("还没有收纳盒");
     fireEvent.click(screen.getByTestId("cell-detail-create-container"));
-    expect(state.openContainerEditor).toHaveBeenCalledWith("cab-1-s0:r0:c0");
+    expect(state.setSheetOpen).toHaveBeenCalledWith(false);
+    expect(state.setQuickContainerOpen).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByTestId("cell-empty-add"));
     expect(state.navigate).toHaveBeenCalledWith("/add?cabinet=cab-1&cell=cab-1-s0:r0:c0");
   });

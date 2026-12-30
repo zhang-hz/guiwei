@@ -2,13 +2,13 @@
  * 标签介质尺寸换算与校准指引单元测试（纯函数）。
  *
  * 覆盖：标称 mm 舍入、校准修正派生、±10% 边界、无 -0 输出；确保服务端校验与前端指引共用
- * 同一换算规则（AC24）。
+ * 同一换算规则。
  */
 import { describe, expect, it } from 'vitest';
 
 import { DOTS_PER_MM, calibratedMmFromDots, nominalMmFromDots, printGuideMm } from './label-media.js';
 
-describe('标签介质尺寸换算（AC24）', () => {
+describe('标签介质尺寸换算', () => {
   it('标称 mm：dots/8 保留 1 位小数', () => {
     expect(DOTS_PER_MM).toBe(8);
     expect(nominalMmFromDots(320)).toBe(40);

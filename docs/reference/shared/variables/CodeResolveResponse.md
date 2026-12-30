@@ -66,4 +66,5 @@ const CodeResolveResponse: ZodDiscriminatedUnion<[ZodObject<{
 ## Remarks
 
 `unknown` 统一覆盖“恢复点之后/跨部署残余/非本家庭”；跨家庭与不存在都返回 `unknown`
-或 404 `CODE_NOT_FOUND` 的口径差异见设计 §7.4，前端文案一致，不泄露存在性。
+或 404 `CODE_NOT_FOUND` 的口径差异见 `docs/architecture/implementation/data-and-api.md` §7.19，
+前端文案一致，不泄露存在性。

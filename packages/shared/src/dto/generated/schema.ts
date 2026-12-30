@@ -9232,7 +9232,7 @@ export interface components {
             /** @default  */
             note: string;
         };
-        /** @description meta 槽位（件数/家庭名） */
+        /** @description meta 槽位（颜色/家庭名） */
         LabelMetaField: {
             /** @default false */
             enabled: boolean;

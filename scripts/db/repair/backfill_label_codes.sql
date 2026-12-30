@@ -12,7 +12,8 @@
 --   本 SQL 不猜测用户意图、不自动补码，只在输出里以 `skipped_needs_code` 计数提示；
 -- - 排除：已有开放绑定的 active 实体。
 --
--- 权威：docs/progress/code-feature-design-final-v2.1.md §6.4（执行面）、§6.5（补码 SOP）、§5.6（合法状态）。
+-- 权威：docs/architecture/implementation/data-and-api.md §4.9（标签域与补码执行面）；
+-- 运维执行面见 docs/architecture/operations/production-runbook.md。
 -- 执行面：`ops labels-backfill --dry-run`（默认，只读）与 `ops labels-backfill --apply --yes`
 -- （要求维护态 paused；每批一个 `psql --single-transaction`，批大小 ≤5000）。
 --

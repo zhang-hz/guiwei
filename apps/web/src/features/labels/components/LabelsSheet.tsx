@@ -42,7 +42,8 @@ import {
 import { LabelPaperPreview } from "./LabelPaperPreview";
 import { PrintCheckList } from "./PrintCheckList";
 import { PrintGuideSheet } from "./PrintGuideSheet";
-import styles from "./labels.module.css";
+import styles from "./labels-sheets.module.css";
+import feedbackStyles from "./labels-feedback.module.css";
 import { Button, ChipButton, RowButton } from "../../../components/ui";
 
 /** 单件标签上下文（物品/收纳盒/扫码结果同源）。 */
@@ -77,7 +78,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const [busy, setBusy] = useState<"png" | "pdf" | "share" | "record" | "issue" | null>(null);
   /**
    * 已生成待分享的文件 + 渲染时的模板快照：分享与记录必须使用同一 renderKey/templateId，
-   * 否则切换模板后会把旧模板字节分享出去（P1-A）。
+   * 否则切换模板后会把旧模板字节分享出去。
    */
   const [prepared, setPrepared] = useState<{
     download: LabelRenderDownload;
@@ -87,14 +88,14 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const [noticeText, setNoticeText] = useState<string | null>(null);
   /**
    * 409 `LABEL_RENDER_KEY_STALE` 的恢复出口：记录失败时保留失败动作，
-   * 界面给「重新生成」按钮（设计 §7.2/Page Spec 要求，不能只能关掉重开）。
+   * 界面给「重新生成」按钮（标签 Sheet 设计要求，不能只能关掉重开）。
    */
   const [staleAction, setStaleAction] = useState<"share" | "pdf" | "png" | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [stuckOpen, setStuckOpen] = useState(false);
   /**
    * 子层（指引/转移/停用换码）：同一时刻只显示一层，先关当前再开下一层，
-   * 不在标签 Sheet 上叠第二层 Sheet（设计 §12.2）。
+   * 不在标签 Sheet 上叠第二层 Sheet（见 `docs/design/pages/label-sheet.md` 叠层规则）。
    */
   const [overlay, setOverlay] = useState<"guide" | "transfer" | "retire" | null>(null);
   const [transferDone, setTransferDone] = useState(false);
@@ -369,12 +370,12 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const body = () => {
     if (!context) return null;
     if (rowQuery.isPending) {
-      return <p className={styles.sheetStatus}>正在读取标签状态…</p>;
+      return <p className={feedbackStyles.sheetStatus}>正在读取标签状态…</p>;
     }
     if (rowQuery.isError) {
       const view = describeLabelError(rowQuery.error);
       return (
-        <div className={styles.offlineBody} role="alert">
+        <div className={feedbackStyles.offlineBody} role="alert">
           <p>{view.title}</p>
           <Button variant="ghost" size="sm" onClick={() => void rowQuery.refetch()}>
             重试
@@ -383,12 +384,12 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
       );
     }
     if (!row) {
-      return <p className={styles.sheetStatus}>没有找到这件物品的标签信息。</p>;
+      return <p className={feedbackStyles.sheetStatus}>没有找到这件物品的标签信息。</p>;
     }
 
     if (row.printState === "noCode") {
       return (
-        <div className={styles.offlineBody} data-testid="labels-sheet-no-code">
+        <div className={feedbackStyles.offlineBody} data-testid="labels-sheet-no-code">
           <p>还没有标签码，生成后就能打印。</p>
           {canWrite && online ? (
             <ActionBar
@@ -400,16 +401,16 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
               }}
             />
           ) : (
-            <p className={styles.inlineNote}>生成编码需要编辑权限并保持联网。</p>
+            <p className={feedbackStyles.inlineNote}>生成编码需要编辑权限并保持联网。</p>
           )}
-          {errorText && <p className={styles.inlineNoteError}>{errorText}</p>}
+          {errorText && <p className={feedbackStyles.inlineNoteError}>{errorText}</p>}
         </div>
       );
     }
 
     if (row.printState === "retired" || !activeCode) {
       return (
-        <div className={styles.offlineBody} data-testid="labels-sheet-retired">
+        <div className={feedbackStyles.offlineBody} data-testid="labels-sheet-retired">
           <p>标签已停用，需要换新码。</p>
           {canWrite && online ? (
             <ActionBar
@@ -421,9 +422,9 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
               }}
             />
           ) : (
-            <p className={styles.inlineNote}>换新码需要编辑权限并保持联网。</p>
+            <p className={feedbackStyles.inlineNote}>换新码需要编辑权限并保持联网。</p>
           )}
-          {errorText && <p className={styles.inlineNoteError}>{errorText}</p>}
+          {errorText && <p className={feedbackStyles.inlineNoteError}>{errorText}</p>}
         </div>
       );
     }
@@ -457,7 +458,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
         )}
 
         {templates.isError && (
-          <div className={styles.inlineErrorBox} role="alert" data-testid="labels-templates-fallback">
+          <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="labels-templates-fallback">
             <p>模板列表没有加载出来，本次按系统默认模板生成；网络恢复后可重试。</p>
             <Button variant="ghost" size="sm" onClick={() => void templates.refetch()}>
               重试
@@ -465,15 +466,15 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
           </div>
         )}
         {noticeText && (
-          <p className={styles.inlineNote} role="status" data-testid="labels-sheet-notice">
+          <p className={feedbackStyles.inlineNote} role="status" data-testid="labels-sheet-notice">
             {noticeText}
           </p>
         )}
 
         {!online ? (
-          <div className={styles.offlineBody} data-testid="labels-sheet-offline">
+          <div className={feedbackStyles.offlineBody} data-testid="labels-sheet-offline">
             <p>离线 · 只能查看已同步的标签码与状态，打印和分享需要联网。</p>
-            <p className={styles.inlineNote}>标签码：{activeCode.code}</p>
+            <p className={feedbackStyles.inlineNote}>标签码：{activeCode.code}</p>
           </div>
         ) : (
           <>
@@ -495,7 +496,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
         )}
 
         {errorText && (
-          <div className={styles.inlineErrorBox} role="alert" data-testid="labels-sheet-error">
+          <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="labels-sheet-error">
             <p>{errorText}</p>
             {staleAction && (
               <Button
@@ -510,7 +511,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
           </div>
         )}
         {preview.state.status === "rate-limited" && (
-          <p className={styles.inlineNote}>预览太频繁，请稍等几秒；结果会自动更新。</p>
+          <p className={feedbackStyles.inlineNote}>预览太频繁，请稍等几秒；结果会自动更新。</p>
         )}
 
         {canWrite && online && (
@@ -607,13 +608,13 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
                 </>
               )}
             </div>
-            <p className={styles.sheetStatus}>
+            <p className={feedbackStyles.sheetStatus}>
               补打不会换码；旧标签请取下销毁。模板：{template ? templateSummary(template) : "系统默认"}
             </p>
           </div>
         )}
 
-        {!canWrite && <p className={styles.inlineNote}>打印和分享标签需要编辑权限。</p>}
+        {!canWrite && <p className={feedbackStyles.inlineNote}>打印和分享标签需要编辑权限。</p>}
       </div>
     );
   };

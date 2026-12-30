@@ -2,10 +2,9 @@
  * 标签域 OpenAPI 注册项：18 个端点（7 GET + 11 非 GET）与全部标签域 DTO 组件。
  *
  * 职责：把 `schemas/codes.ts` / `schemas/labels.ts` 的 DTO 登记为 `components.schemas`，
- * 并把 18 个端点按设计 §7.2 逐条登记（方法/路径/权限/请求与响应/错误码）。
+ * 并把 18 个端点按数据与接口契约 §7.19 逐条登记（方法/路径/权限/请求与响应/错误码）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.2（端点清单）、§7.3（DTO）、
- * §6.4（渲染/记录语义）；`docs/architecture/implementation/data-and-api.md` 同批更新。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（端点清单与 DTO）。
  *
  * 边界：只登记元数据；路径处理、鉴权、渲染与记录写入在后端 `labels` 模块实现。
  * 不登记 `GET /label-renders/batch-pdf`（批量只有 POST：预检与生成同端点，dryRun 区分）。
@@ -47,7 +46,7 @@ export const LABEL_SCHEMAS: readonly OpenApiSchemaRegistration[] = [
   { name: 'LabelMediaProfile', schema: labels.LabelMediaProfile, description: '介质档案（模板 spec 内嵌，无新表）' },
   { name: 'LabelNameField', schema: labels.LabelNameField, description: '名称槽位（必开）' },
   { name: 'LabelLocationField', schema: labels.LabelLocationField, description: '位置槽位' },
-  { name: 'LabelMetaField', schema: labels.LabelMetaField, description: 'meta 槽位（件数/家庭名）' },
+  { name: 'LabelMetaField', schema: labels.LabelMetaField, description: 'meta 槽位（颜色/家庭名）' },
   { name: 'LabelFooterField', schema: labels.LabelFooterField, description: 'footer 静态文本槽位' },
   { name: 'LabelFields', schema: labels.LabelFields, description: '模板字段槽位集合' },
   { name: 'LabelTemplateSpec', schema: labels.LabelTemplateSpec, description: '模板 spec（整数 dots + 介质档案）' },

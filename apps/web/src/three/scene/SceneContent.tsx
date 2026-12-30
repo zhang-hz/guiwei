@@ -12,18 +12,18 @@ import { CabinetBody } from "./CabinetBody";
 import { CameraController } from "./CameraController";
 import { CellFrame } from "./CellFrame";
 import { ContainerGroup } from "./ContainerGroup";
-import type { ContainerNode } from "./buildScene";
 import { Doors } from "./CabinetDoors";
 import { DrawerFront } from "./CabinetDoors";
 import { ItemMesh } from "./ItemMesh";
-import type { ScenePlacement } from "./buildScene";
 import { SlidingDoors } from "./CabinetDoors";
 import { ThreeRenderProbe } from "./ThreeRenderProbe";
 import { buildLayout } from "./layout";
-import { buildScene, visualSizeCmOf } from "./buildScene";
+import { buildScene, drawerOffsetZForCell, isDrawerOpen } from "./buildScene";
 import { cabinetPalette } from "./primitives";
 import { isContainerVisible } from "./buildScene";
 import { isItemVisible } from "./buildScene";
+import { ScenePickLayer } from "./ScenePickLayer";
+import type { ItemRenderBounds } from "./pick";
 
 export function SceneContent({
   cabinet,
@@ -69,6 +69,7 @@ export function SceneContent({
   const controlsRef = Lib.useRef<Lib.OrbitControlsImpl>(null);
   const itemsGroupRef = Lib.useRef<Lib.THREE.Group>(null);
   const closedContainersRef = Lib.useRef<Lib.THREE.Group>(null);
+  const itemRenderBoundsRef = Lib.useRef<Map<string, ItemRenderBounds>>(new Map());
   const invalidate = Lib.useThree((state) => state.invalidate);
   Lib.useEffect(() => {
     if (!paused) invalidate();
@@ -76,6 +77,29 @@ export function SceneContent({
   const focusItem = focusItemId ? items.find((item) => item.id === focusItemId) : undefined;
   const focusCell = focusItem ? layout.cellByKey.get(focusItem.cellKey) ?? null : null;
   const selectedCell = selectedCellKey ? layout.cellByKey.get(selectedCellKey) ?? null : null;
+  const focusCellKey = focusCell?.key ?? null;
+
+  // Clay 子树量出的局部包围盒随模型加载 / 回退切换更新；只写 ref，不触发场景重渲染。
+  const handleItemRenderBounds = (itemId: string, bounds: ItemRenderBounds | null) => {
+    const map = itemRenderBoundsRef.current;
+    if (!bounds) {
+      map.delete(itemId);
+      return;
+    }
+    const previous = map.get(itemId);
+    if (
+      previous &&
+      previous.size[0] === bounds.size[0] &&
+      previous.size[1] === bounds.size[1] &&
+      previous.size[2] === bounds.size[2] &&
+      previous.center[0] === bounds.center[0] &&
+      previous.center[1] === bounds.center[1] &&
+      previous.center[2] === bounds.center[2]
+    ) {
+      return;
+    }
+    map.set(itemId, bounds);
+  };
 
   Lib.useEffect(() => {
     invalidate();
@@ -100,10 +124,6 @@ export function SceneContent({
     () => built.contained.filter((p) => isItemVisible(p, openContainerIds, built.nodeById)),
     [built, openContainerIds],
   );
-  const clickableItems = Lib.useMemo(
-    () => [...built.direct, ...visibleContained],
-    [built.direct, visibleContained],
-  );
 
   const visibleContainerNodes = Lib.useMemo(
     () => built.containers.filter((node) => isContainerVisible(node, openContainerIds, built.nodeById)),
@@ -117,7 +137,11 @@ export function SceneContent({
     () => visibleContainerNodes.filter((node) => !openContainerIds.includes(node.container.id)),
     [visibleContainerNodes, openContainerIds],
   );
-  Lib.useMergedGroup(closedContainersRef, [closedContainerNodes], { label: "containers-closed" });
+  Lib.useMergedGroup(
+    closedContainersRef,
+    [closedContainerNodes, openDrawerKey, focusItemId, layout.D],
+    { label: "containers-closed" },
+  );
 
   const drawerCells = layout.cells.filter((cell) => cell.kind === "drawer");
   const isTall = cabinet.dimsCm[1] >= 160;
@@ -132,10 +156,10 @@ export function SceneContent({
   const shadowHalfSpan = maxSpan / 2 + 12;
   const platformRadius = maxSpan / 2 + 8;
 
-  // 所有物品共用统一点击层，渲染层可以跨物品合批；焦点环是透明材质，不参与合并。
+  // 所有物品共用合并组，渲染层可以跨物品合批；命中由 ScenePickLayer 统一解析，不挂网格事件。
   Lib.useMergedGroup(
     itemsGroupRef,
-    [built.direct, visibleContained, openDrawerKey, focusItemId],
+    [built.direct, visibleContained, openDrawerKey, focusItemId, layout.D],
     { label: "items-global" },
   );
 
@@ -219,7 +243,7 @@ export function SceneContent({
           <DrawerFront
             key={cell.key}
             cell={cell}
-            open={openDrawerKey === cell.key || focusCell?.key === cell.key}
+            open={isDrawerOpen(cell, openDrawerKey, focusCellKey)}
             layout={layout}
             palette={cabinetColors}
           />
@@ -234,6 +258,12 @@ export function SceneContent({
               nodeById={built.nodeById}
               palette={cabinetColors}
               mergeInternals={false}
+              drawerOffsetZ={drawerOffsetZForCell(
+                node.cell,
+                layout,
+                openDrawerKey,
+                focusCellKey,
+              )}
             />
           ))}
         </group>
@@ -244,14 +274,17 @@ export function SceneContent({
             openIds={openContainerIds}
             nodeById={built.nodeById}
             palette={cabinetColors}
+            drawerOffsetZ={drawerOffsetZForCell(
+              node.cell,
+              layout,
+              openDrawerKey,
+              focusCellKey,
+            )}
           />
         ))}
 
         <group ref={itemsGroupRef}>
           {[...built.direct, ...visibleContained].map((placement) => {
-            const drawerOpen =
-              placement.cell.kind === "drawer" &&
-              (openDrawerKey === placement.cell.key || focusCell?.key === placement.cell.key);
             return Array.from({ length: placement.copies }).map((_, copyIndex) => (
               <ItemMesh
                 key={`${placement.item.id}-${copyIndex}`}
@@ -259,8 +292,13 @@ export function SceneContent({
                 palette={palette}
                 focused={placement.item.id === focusItemId && copyIndex === 0}
                 copyIndex={copyIndex}
-                drawerOffsetZ={drawerOpen ? layout.D * 0.4 : 0}
-                onSelect={() => onSelectItem(placement.item.id)}
+                drawerOffsetZ={drawerOffsetZForCell(
+                  placement.cell,
+                  layout,
+                  openDrawerKey,
+                  focusCellKey,
+                )}
+                onRenderBounds={handleItemRenderBounds}
               />
             ));
           })}
@@ -311,68 +349,24 @@ export function SceneContent({
           />
         )}
 
-        {/* 统一点击层：物品 → 收纳盒 → 格位（射线投射到柜体深度平面，保证坐标准确） */}
-        <mesh
-          position={[0, layout.H / 2, layout.D / 2 + 9]}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (event.delta > 8) return;
-            const plane = new Lib.THREE.Plane(new Lib.THREE.Vector3(0, 0, 1), 0);
-            const hit = new Lib.THREE.Vector3();
-            const projected = event.ray.intersectPlane(plane, hit);
-            const point = projected ?? event.point;
-
-            let bestItem: ScenePlacement | null = null;
-            let bestDistance = Infinity;
-            for (const placement of clickableItems) {
-              const size = Math.max(...visualSizeCmOf(placement.item)) * placement.scale * 0.55;
-              const dx = point.x - placement.position[0];
-              const dy = point.y - placement.position[1];
-              const distance = Math.hypot(dx, dy);
-              if (distance < Math.max(size, 7) && distance < bestDistance) {
-                bestDistance = distance;
-                bestItem = placement;
-              }
-            }
-            if (bestItem) {
-              onSelectItem(bestItem.item.id);
-              return;
-            }
-
-            let bestContainer: ContainerNode | null = null;
-            let bestContainerScore = Infinity;
-            for (const node of built.containers) {
-              if (!isContainerVisible(node, openContainerIds, built.nodeById)) continue;
-              const [w, h] = node.dims;
-              const cx = node.base[0];
-              const cy = node.base[1] + h / 2;
-              if (
-                Math.abs(point.x - cx) <= w / 2 + 0.12 &&
-                Math.abs(point.y - cy) <= h / 2 + 0.12
-              ) {
-                const score = Math.hypot(point.x - cx, point.y - cy);
-                if (score < bestContainerScore) {
-                  bestContainerScore = score;
-                  bestContainer = node;
-                }
-              }
-            }
-            if (bestContainer) {
-              onToggleContainer(bestContainer.container.id);
-              return;
-            }
-
-            const cell = layout.cells.find(
-              (entry) =>
-                Math.abs(point.x - entry.cx) <= entry.cw / 2 &&
-                Math.abs(point.y - entry.cy) <= entry.ch / 2,
-            );
-            onSelectCell(cell ? cell.key : null);
-          }}
-        >
-          <planeGeometry args={[layout.W + 50, layout.H + 40]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} side={Lib.THREE.DoubleSide} />
-        </mesh>
+        {/* 指针命中与目标高亮：直接按相机射线做三维求交，不经过屏幕 / 世界二维半径估算。 */}
+        <ScenePickLayer
+          layout={layout}
+          built={built}
+          doors={cabinet.structure.doors}
+          doorsOpen={doorsOpen}
+          openDrawerKey={openDrawerKey}
+          focusCell={focusCell}
+          openContainerIds={openContainerIds}
+          itemRenderBounds={itemRenderBoundsRef.current}
+          palette={palette}
+          selectedCellKey={selectedCellKey}
+          still={still}
+          instant={instant}
+          onSelectCell={onSelectCell}
+          onSelectItem={onSelectItem}
+          onToggleContainer={onToggleContainer}
+        />
       </group>
 
       <Lib.OrbitControls
@@ -400,4 +394,3 @@ export function SceneContent({
 }
 
 /* ---------------- 导出 ---------------- */
-

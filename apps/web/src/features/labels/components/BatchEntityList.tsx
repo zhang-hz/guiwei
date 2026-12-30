@@ -21,7 +21,9 @@ import {
   isSelectableEntity,
   warningTexts,
 } from "../model";
-import styles from "./labels.module.css";
+import styles from "./labels-batch.module.css";
+import centerStyles from "./labels-center.module.css";
+import feedbackStyles from "./labels-feedback.module.css";
 import { BatchThumb } from "./BatchThumb";
 import { Button, LinkButton } from "../../../components/ui";
 import type { BatchEntityFilter } from "../model";
@@ -79,9 +81,9 @@ export function BatchEntityList({
         </LinkButton>
       </div>
       {listPending ? (
-        <p className={styles.sectionNote}>正在读取标签…</p>
+        <p className={centerStyles.sectionNote}>正在读取标签…</p>
       ) : listError ? (
-        <div className={styles.inlineErrorBox} role="alert" data-testid="batch-list-error">
+        <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="batch-list-error">
           <p>{stripSentenceEnd(describeLabelError(listError).title)}，列表没有加载出来。</p>
           <Button variant="ghost" size="sm" onClick={onRetry}>
             重试
@@ -90,7 +92,7 @@ export function BatchEntityList({
       ) : rows.length === 0 ? (
         <div className={styles.batchEmpty}>
           <p>没有可打印的标签。</p>
-          <p className={styles.sectionNote}>可以调整筛选，或先给物品生成标签码。</p>
+          <p className={centerStyles.sectionNote}>可以调整筛选，或先给物品生成标签码。</p>
           <Button variant="ghost" size="sm" onClick={onBack}>
             回到标签
           </Button>

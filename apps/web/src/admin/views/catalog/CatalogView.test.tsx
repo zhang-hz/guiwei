@@ -199,7 +199,11 @@ describe("商品目录视图", () => {
       expect(screen.queryByTestId("admin-catalog-third-party-row-third-party-1")).toBeNull(),
     );
     expect(screen.queryByTestId("admin-inspector")).toBeNull();
-    expect(screen.getByTestId("admin-feedback").textContent).toContain("已删除缓存");
+    const feedback = screen.getByTestId("admin-feedback");
+    expect(feedback.textContent).toContain("已删除缓存");
+    expect(feedback.getAttribute("role")).toBe("status");
+    fireEvent.click(screen.getByRole("button", { name: "收起" }));
+    expect(screen.queryByTestId("admin-feedback")).toBeNull();
     expect(screen.getByTestId("admin-catalog-third-party-row-third-party-2")).toBeTruthy();
   });
 
@@ -227,6 +231,7 @@ describe("商品目录视图", () => {
       expect(screen.getByTestId("admin-feedback").textContent).toContain("已被其他成员修改"),
     );
     expect(screen.getByTestId("admin-feedback").textContent).toContain("已重新加载");
+    expect(screen.getByTestId("admin-feedback").getAttribute("role")).toBe("alert");
     await waitFor(() => expect(listCalls).toBeGreaterThan(baseline));
     expect(screen.getByTestId("admin-inspector")).toBeTruthy();
   });

@@ -80,7 +80,7 @@ function Harness({
 }
 
 describe("新建收纳盒快捷入口", () => {
-  it("多格位先选格位，再进入同一套表单；提交携带格位与叠放坐标", async () => {
+  it("位置用共享 SelectField 选择，表单字段用共享控件，提交携带所选格位与叠放坐标", async () => {
     const createContainer = vi.fn(async () => ({
       data: {
         container: { id: "con-new", name: "药品盒", cellKey: "cell-2" },
@@ -91,26 +91,38 @@ describe("新建收纳盒快捷入口", () => {
     const onCreated = vi.fn() as unknown as Mock<(response: CreateContainerResponse) => void>;
     render(<Harness createContainer={createContainer} onCreated={onCreated} />);
 
-    expect(screen.getByTestId("create-container-cell-picker")).toBeTruthy();
-    expect(screen.queryByTestId("new-container-name")).toBeNull();
-    fireEvent.click(screen.getByTestId("create-container-cell-cell-2"));
-    expect(screen.queryByTestId("create-container-cell-picker")).toBeNull();
-    expect(screen.getByTestId("create-container-picked-cell").textContent).toContain("第 1 层 · 右");
+    // 未选格位时表单仍可用，但提交主按钮禁用。
+    expect((screen.getByTestId("create-container-submit") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "位置" }));
+
+    const option = screen.getByTestId("create-container-cell-option-cell-2");
+    expect(option.textContent).toContain("第 1 层 · 右");
+    expect(option.textContent).toContain("0 件物品");
+    expect(option.textContent).toContain("2 个收纳盒");
+    fireEvent.click(option);
+    expect(screen.getByRole("button", { name: "位置" }).textContent).toContain("第 1 层 · 右");
+    expect((screen.getByTestId("create-container-submit") as HTMLButtonElement).disabled).toBe(false);
+
     const capacityInput = screen.getByTestId("new-container-capacity");
     expect(
       capacityInput.closest(".field-affix")?.querySelector(".field-affix__suffix")?.textContent,
     ).toBe("件位");
-    expect(capacityInput.getAttribute("aria-label")).toBe("收纳盒容量件位");
+    expect(screen.getByLabelText("容量（可选）")).toBe(capacityInput);
     expect(screen.queryByText("容量（件位，可选）")).toBeNull();
 
     fireEvent.change(screen.getByTestId("new-container-name"), {
       target: { value: "药品盒" },
     });
     fireEvent.click(screen.getByTestId("new-container-kind-basket"));
+    fireEvent.click(screen.getByTestId("new-container-color-option-c08479"));
+    expect(screen.getByTestId("new-container-color-option-c08479").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
     fireEvent.change(screen.getByTestId("new-container-capacity"), {
       target: { value: "12" },
     });
-    fireEvent.click(screen.getByTestId("new-container-stack-plus"));
+    fireEvent.click(screen.getByTestId("new-container-stack-increment"));
+    expect(screen.getByRole("spinbutton", { name: "叠放层" })).toHaveProperty("value", "2");
     fireEvent.click(screen.getByTestId("create-container-submit"));
 
     await waitFor(() => expect(createContainer).toHaveBeenCalledTimes(1));
@@ -119,17 +131,37 @@ describe("新建收纳盒快捷入口", () => {
     expect(input).toMatchObject({
       kind: "basket",
       name: "药品盒",
+      color: "#C08479",
       capacityPoints: 12,
       placement: { layer: 1, column: 2, units: 1 },
     });
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
   });
 
-  it("从柜体选中格位进入时直接显示表单，不再要求选格位", () => {
-    render(<Harness initialCellKey="cell-1" />);
-    expect(screen.queryByTestId("create-container-cell-picker")).toBeNull();
-    expect(screen.getByTestId("create-container-picked-cell").textContent).toContain("第 1 层 · 左");
+  it("带入的初始格位默认选中，仍可切换到其它格位并真实提交", async () => {
+    const createContainer = vi.fn(async () => ({
+      data: {
+        container: { id: "con-new", name: "证件盒", cellKey: "cell-2" },
+        cell: { key: "cell-2" },
+      },
+      etag: null,
+    })) as unknown as CreateContainerMock;
+    render(<Harness initialCellKey="cell-1" createContainer={createContainer} />);
+
+    expect(screen.getByRole("button", { name: "位置" }).textContent).toContain("第 1 层 · 左");
     expect(screen.getByTestId("new-container-name")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "位置" }));
+    fireEvent.click(screen.getByTestId("create-container-cell-option-cell-2"));
+    expect(screen.getByRole("button", { name: "位置" }).textContent).toContain("第 1 层 · 右");
+
+    fireEvent.change(screen.getByTestId("new-container-name"), {
+      target: { value: "证件盒" },
+    });
+    fireEvent.click(screen.getByTestId("create-container-submit"));
+
+    await waitFor(() => expect(createContainer).toHaveBeenCalledTimes(1));
+    expect(createContainer.mock.calls[0]?.[0]).toBe("cell-2");
   });
 
   it("只读/离线时保留入口与表单，但禁用提交并给出原因", () => {
@@ -144,7 +176,13 @@ describe("新建收纳盒快捷入口", () => {
     expect(screen.getByTestId("create-container-offline").textContent).toContain("离线时只能查看");
   });
 
-  it("格位为空/加载中/读取失败都有可读状态", () => {
+  it("只有唯一格位时自动选中，提交主按钮可直接使用", () => {
+    render(<Harness cells={CELLS.slice(0, 1)} />);
+    expect(screen.getByRole("button", { name: "位置" }).textContent).toContain("第 1 层 · 左");
+    expect((screen.getByTestId("create-container-submit") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("格位为空/加载中/读取失败都有共享状态面板", () => {
     const { rerender } = render(<Harness cells={[]} />);
     expect(screen.getByTestId("create-container-cells-empty").textContent).toContain("还没有可用的格位");
 
@@ -153,5 +191,37 @@ describe("新建收纳盒快捷入口", () => {
 
     rerender(<Harness cells={[]} cellsError="格位没有加载出来" />);
     expect(screen.getByTestId("create-container-cells-error").textContent).toContain("格位没有加载出来");
+  });
+
+  it("容量留空保持类型默认语义；不在输入框上写死旧的范围属性", async () => {
+    const createContainer = vi.fn(async () => ({
+      data: {
+        container: { id: "con-new", name: "新收纳盒", cellKey: "cell-1" },
+        cell: { key: "cell-1" },
+      },
+      etag: null,
+    })) as unknown as CreateContainerMock;
+    render(<Harness initialCellKey="cell-1" createContainer={createContainer} />);
+
+    const capacityInput = screen.getByTestId("new-container-capacity") as HTMLInputElement;
+    expect(capacityInput.value).toBe("");
+    expect(capacityInput.getAttribute("type")).toBe("number");
+    expect(capacityInput.getAttribute("placeholder")).toBe("留空按类型默认容量");
+
+    fireEvent.click(screen.getByTestId("create-container-submit"));
+    await waitFor(() => expect(createContainer).toHaveBeenCalledTimes(1));
+    const input = createContainer.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(input.capacityPoints).toBeUndefined();
+  });
+
+  it("提交失败时用共享提示条给出可读原因", async () => {
+    const createContainer = vi.fn(async () => {
+      throw new Error("boom");
+    }) as unknown as CreateContainerMock;
+    render(<Harness initialCellKey="cell-1" createContainer={createContainer} />);
+
+    fireEvent.click(screen.getByTestId("create-container-submit"));
+    const banner = await screen.findByTestId("create-container-error");
+    expect(banner.textContent).toContain("操作没有完成，请重试");
   });
 });

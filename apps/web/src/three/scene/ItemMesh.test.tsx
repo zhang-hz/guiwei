@@ -73,7 +73,6 @@ function renderMesh(color: string): void {
       placement={placement(color)}
       palette={{} as never}
       focused={false}
-      onSelect={() => undefined}
       drawerOffsetZ={0}
     />,
   );

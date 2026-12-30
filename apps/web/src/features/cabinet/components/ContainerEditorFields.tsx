@@ -1,15 +1,33 @@
 /**
  * 收纳盒创建表单字段（名称 / 类型 / 颜色 / 容量 / 内部隔板 / 叠放层）。
  *
- * 柜体页的新建 Sheet、格位快捷入口与管理台新建对话框共用这一个字段组件：
+ * 柜体页的新建 Sheet、格位详情的新建入口与管理台新建对话框共用这一个字段组件：
  * 领域字段与文案只在这里维护，调用方只持有 `value` 并按 `onChange` 合并补丁。
- * 容量字段只写展示值，不参与任何容量裁决；叠放层只在顶层容器上出现。
- * 容量的「件位」是输入框内的只读后缀（`.field-affix` 外壳），可见标签不带单位；
- * 输入框通过含单位的 aria-label 保留可访问名称，后缀对读屏隐藏以避免重复播报。
+ *
+ * 共享契约：
+ * - 结构走 `FieldGroup` / `FormGrid` / `FormField`，控件走 `Input` / `ColorPicker` /
+ *   `NumberStepper` / `Chip`；
+ * - 颜色预设唯一来源是 `@guiwei/shared` 的 `CONTAINER_COLOR_TABLE`（只读消费 hex/label）；
+ * - 内部隔板保留共享可视化编辑器 `ContainerLayoutDesigner`，仅通过 `layoutVariant`
+ *   控制编辑器的密度；
+ * - 容量保持可空字符串语义（空串由 `containerDraftFromEditor` 解释为类型默认容量），
+ *   单位“件位”显示在输入框内；
+ * - 叠放层只在顶层容器出现（1–4 层，1 为底层），子盒不渲染该字段；
+ * - 不声明视觉类、内联样式或输入样式逃生口，不负责字段校验、请求组装与权限判断。
  */
+import { CONTAINER_COLOR_TABLE } from "@guiwei/shared";
+
 import type { ContainerCompartmentColumn } from "../../../data/model";
+import {
+  Chip,
+  FieldGroup,
+  FormField,
+  FormGrid,
+  NumberStepper,
+  Stack,
+} from "../../../components/layout";
+import { ColorPicker, Input } from "../../../components/fields";
 import { ContainerLayoutDesigner } from "../../container/ContainerLayoutDesigner";
-import { Icon } from "../../../lib/icons";
 
 /** 收纳盒创建表单值。 */
 export interface ContainerEditorValues {
@@ -31,8 +49,11 @@ const CONTAINER_KIND_OPTIONS = [
   { value: "stack" as const, label: "堆叠箱" },
 ];
 
-/** 默认颜色板（与柜体材质的暖色系一致）。 */
-const CONTAINER_COLORS = ["#C9B6A0", "#D9C6A6", "#B9C3B4", "#C08479", "#8FA2B8", "#C2B49A"];
+/** 颜色预设直接消费共享色表的 hex 与中文名，保持编辑器与标签展示同源。 */
+const CONTAINER_COLOR_PRESETS = CONTAINER_COLOR_TABLE.map(({ hex, label }) => ({
+  value: hex,
+  label,
+}));
 
 /**
  * 渲染收纳盒创建表单字段。
@@ -41,18 +62,14 @@ const CONTAINER_COLORS = ["#C9B6A0", "#D9C6A6", "#B9C3B4", "#C08479", "#8FA2B8",
  * @param onChange 字段补丁回调，调用方负责合并到本地状态。
  * @param showStack 顶层容器显示叠放层，子盒隐藏。
  * @param testIdPrefix 稳定 testid 前缀，沿用柜体页既有的 `new-container-*`。
- * @param inputClassName 普通输入样式类；管理台传 `adm-input`，客户端保持 `form-input`。
- *   容量输入使用共享 `.field-affix` 外壳与 `.field-affix__input` 内层，不叠加该类，
- *   避免管理台出现第二层输入框外观。
  * @param layoutVariant 隔板编辑器密度：客户端底部 Sheet 用 app，管理台桌面对话框用 desktop。
- * @returns 名称、类型、颜色、容量、内部隔板与叠放层的表单分节。
+ * @returns 基本信息与内部布局两个字段组。
  */
 export function ContainerEditorFields({
   value,
   onChange,
   showStack = true,
   testIdPrefix = "new-container",
-  inputClassName = "form-input",
   layoutVariant = "app",
 }: {
   /** 当前字段值。 */
@@ -63,140 +80,106 @@ export function ContainerEditorFields({
   showStack?: boolean;
   /** 稳定 testid 前缀；默认沿用柜体页既有的 `new-container-*`。 */
   testIdPrefix?: string;
-  /**
-   * 普通输入样式类；管理台传 `adm-input`，客户端保持 `form-input`。
-   * 容量输入固定走共享 `.field-affix` 外壳，不使用该类。
-   */
-  inputClassName?: string;
   /** 隔板编辑器密度：客户端底部 Sheet 用 app，管理台桌面对话框用 desktop。 */
   layoutVariant?: "app" | "desktop";
 }) {
+  const stackId = `${testIdPrefix}-stack`;
+  const stackHintId = `${stackId}-hint`;
+
   return (
     <>
-      <div className="form-section">
-        <label className="form-label" htmlFor={`${testIdPrefix}-name`}>
-          名称
-        </label>
-        <input
+      <FieldGroup
+        id={`${testIdPrefix}-basic`}
+        title="基本信息"
+        testId={`${testIdPrefix}-basic`}
+      >
+        <Input
           id={`${testIdPrefix}-name`}
-          className={inputClassName}
-          data-testid={`${testIdPrefix}-name`}
+          label="名称"
           value={value.name}
-          onChange={(event) => onChange({ name: event.target.value })}
           placeholder="比如：证件盒"
           maxLength={40}
-          aria-label="收纳盒名称"
+          testId={`${testIdPrefix}-name`}
+          onChange={(name) => onChange({ name })}
         />
-      </div>
-
-      <div className="form-section">
-        <div className="form-label" id={`${testIdPrefix}-kind-label`}>
-          类型
-        </div>
-        <div
-          className="form-chips"
-          role="group"
-          aria-labelledby={`${testIdPrefix}-kind-label`}
-        >
-          {CONTAINER_KIND_OPTIONS.map((kind) => (
-            <button
-              key={kind.value}
-              type="button"
-              className="chip"
-              data-testid={`${testIdPrefix}-kind-${kind.value}`}
-              aria-pressed={value.kind === kind.value}
-              onClick={() => onChange({ kind: kind.value })}
+        <FormGrid>
+          <FormField label="类型">
+            <Stack
+              direction="horizontal"
+              gap="field"
+              wrap
+              align="center"
+              role="group"
+              aria-label="类型"
             >
-              {kind.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="form-section">
-        <div className="form-label" id={`${testIdPrefix}-color-label`}>
-          颜色
-        </div>
-        <div className="form-swatches" role="group" aria-labelledby={`${testIdPrefix}-color-label`}>
-          {CONTAINER_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className="model-swatch"
-              style={{ background: color }}
-              onClick={() => onChange({ color })}
-              aria-label={color}
-              aria-pressed={value.color === color}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="form-section">
-        <label className="form-label" htmlFor={`${testIdPrefix}-capacity`}>
-          容量（可选）
-        </label>
-        <span className="field-affix">
-          <input
+              {CONTAINER_KIND_OPTIONS.map((kind) => (
+                <Chip
+                  key={kind.value}
+                  active={value.kind === kind.value}
+                  testId={`${testIdPrefix}-kind-${kind.value}`}
+                  onClick={() => onChange({ kind: kind.value })}
+                >
+                  {kind.label}
+                </Chip>
+              ))}
+            </Stack>
+          </FormField>
+          <Input
             id={`${testIdPrefix}-capacity`}
-            className="field-affix__input"
-            data-testid={`${testIdPrefix}-capacity`}
+            label="容量（可选）"
             type="number"
+            inputMode="numeric"
+            unit="件位"
             min={0}
             max={999}
-            inputMode="numeric"
             value={value.capacity}
             placeholder="留空按类型默认容量"
-            aria-label="收纳盒容量件位"
-            onChange={(event) => onChange({ capacity: event.target.value })}
+            testId={`${testIdPrefix}-capacity`}
+            onChange={(capacity) => onChange({ capacity })}
           />
-          {/* 单位已包含在 aria-label 中，视觉后缀不再参与读屏，避免重复播报。 */}
-          <span className="field-affix__suffix" aria-hidden="true">
-            件位
-          </span>
-        </span>
-      </div>
+        </FormGrid>
+        <FormField label="颜色">
+          <ColorPicker
+            value={value.color.trim() ? value.color : null}
+            presets={CONTAINER_COLOR_PRESETS}
+            testId={`${testIdPrefix}-color`}
+            onChange={(color) => onChange({ color: color ?? "" })}
+          />
+        </FormField>
+      </FieldGroup>
 
-      <div className="form-section">
-        <div className="form-label">内部隔板</div>
-        <ContainerLayoutDesigner
-          columns={value.columns}
-          onChange={(columns) => onChange({ columns })}
-          variant={layoutVariant}
-        />
-      </div>
-
-      {showStack && (
-        <div className="form-section">
-          <div className="form-row">
-            <span className="form-label">叠放层</span>
-            <div className="stepper">
-              <button
-                type="button"
-                className="tap-target"
-                data-testid={`${testIdPrefix}-stack-minus`}
-                aria-label="降低叠放层"
-                onClick={() => onChange({ stack: Math.max(1, value.stack - 1) })}
-              >
-                <Icon name="minus" size={14} strokeWidth={2.4} />
-              </button>
-              <span>{value.stack === 1 ? "底层" : `第 ${value.stack} 层`}</span>
-              <button
-                type="button"
-                className="tap-target"
-                data-testid={`${testIdPrefix}-stack-plus`}
-                aria-label="提高叠放层"
-                onClick={() => onChange({ stack: Math.min(4, value.stack + 1) })}
-              >
-                <Icon name="plus" size={14} strokeWidth={2.4} />
-              </button>
-            </div>
-          </div>
-          <div className="container-tip">
-            底层放得下多个盒子时会并排；上层盒子会落在下层之上。创建后可在格位详情里用「叠放方式」一键排成 1 托 2、2 托 1 等布局。
-          </div>
-        </div>
-      )}
+      <FieldGroup
+        id={`${testIdPrefix}-layout`}
+        title="内部布局"
+        testId={`${testIdPrefix}-layout`}
+      >
+        <FormField label="内部隔板">
+          <ContainerLayoutDesigner
+            columns={value.columns}
+            onChange={(columns) => onChange({ columns })}
+            variant={layoutVariant}
+          />
+        </FormField>
+        {showStack && (
+          <FormField
+            label="叠放层"
+            htmlFor={stackId}
+            hint="1 为底层，4 为最高层。底层放得下多个盒子时会并排；上层盒子会落在下层之上。创建后可在格位详情里用「叠放方式」一键排成 1 托 2、2 托 1 等布局。"
+          >
+            <NumberStepper
+              id={stackId}
+              label="叠放层"
+              value={value.stack}
+              min={1}
+              max={4}
+              unit="层"
+              describedBy={stackHintId}
+              testId={`${testIdPrefix}-stack`}
+              onChange={(stack) => onChange({ stack })}
+            />
+          </FormField>
+        )}
+      </FieldGroup>
     </>
   );
 }

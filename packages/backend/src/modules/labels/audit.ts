@@ -4,7 +4,7 @@
  * 职责：为发码/转移/退役/模板写操作写可筛审计行（`codes.issue` / `codes.transfer` / `codes.retire` /
  * `labels.template.*`），与业务写入同事务；审计失败即回滚业务。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.8（审计动作与摘要字段）。
+ * 权威文档：`docs/architecture/implementation/backend.md` §6.1（labels 写路径与审计动作）。
  *
  * 边界：只写 `audit_logs`，不读写其它业务表；打印/导出/贴好不写审计（写 `label_prints`）。
  *

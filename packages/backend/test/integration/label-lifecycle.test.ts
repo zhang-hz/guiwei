@@ -199,6 +199,47 @@ describe('resolve 流水线', () => {
     expect(byRaw).toEqual(byCode);
   });
 
+  it('位置短路径用可读格位或盒名，不输出 raw cellKey；待归位为 null', async () => {
+    const cellKey = await createCell();
+    const placed = (await context.items.create(
+      context.scope,
+      { name: '格位物品', placement: { cellKey } } as never,
+      testMeta(),
+    )) as { item: { id: string } };
+    const placedRow = await entityRow('item', placed.item.id);
+    expect(placedRow.locationShort).toBe('标签测试房间 · 标签测试柜 · 左区 · 第 1 层');
+    expect(placedRow.locationShort).not.toContain('cab-');
+
+    const container = (await context.containers.createInCell(
+      context.scope,
+      cellKey,
+      { kind: 'box', name: '定位盒' } as never,
+      testMeta(),
+    )) as { container: { id: string } };
+    const containerRow = await entityRow('container', container.container.id);
+    expect(containerRow.locationShort).toBe('标签测试房间 · 标签测试柜 · 左区 · 第 1 层');
+    expect(containerRow.locationShort).not.toContain('cab-');
+
+    const boxed = (await context.items.create(
+      context.scope,
+      { name: '盒内物品', placement: { containerId: container.container.id } } as never,
+      testMeta(),
+    )) as { item: { id: string } };
+    const boxedRow = await entityRow('item', boxed.item.id);
+    expect(boxedRow.locationShort).toBe('标签测试房间 · 标签测试柜 · 定位盒');
+    expect(boxedRow.locationShort).not.toContain('cab-');
+
+    const inbox = await createItem('待归位物品');
+    const inboxRow = await entityRow('item', inbox);
+    expect(inboxRow.locationShort).toBeNull();
+
+    const resolved = await context.codes.resolve(context.scope, { code: boxedRow.code!.code });
+    expect(resolved.kind).toBe('hit');
+    if (resolved.kind !== 'hit') throw new Error('unreachable');
+    expect(resolved.location.path).toBe('标签测试房间 · 标签测试柜 · 定位盒');
+    expect(resolved.location.path).not.toContain('cab-');
+  });
+
   it('收纳盒命中含件数/柜体', async () => {
     const cellKey = await createCell();
     const created = (await context.containers.createInCell(

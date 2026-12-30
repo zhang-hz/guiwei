@@ -10,7 +10,7 @@
  *
  * 关键不变量：
  * - 所有几何坐标先按 1× dots 计算，再用 `setTransform(scale)` 等比放大；整数 dots × 整数 scale
- *   保证 QR 模块/分隔线落在整像素上（1×=4px 模块、2×=8px、3×=12px）；
+ *   保证 QR 模块/分隔线落在整像素上（1×=3px 模块、2×=6px、3×=9px）；
  * - 文本字号/行高/基线都来自 1× dots 度量；2×/3× 由 Skia 按设备像素重新光栅化；
  * - 输出画布只含 0/255 二值像素（阈值化由 PNG 编码完成；本层不输出灰阶以外内容）。
  */
@@ -97,7 +97,7 @@ function drawShortCode(context: CanvasRenderingContext2D, plan: LabelLayoutPlan,
  * 把版式计划渲染到 canvas。
  *
  * @param plan 版式计划（坐标均为 1× dots）。
- * @param matrix QR 矩阵（v5-M 37×37）。
+ * @param matrix QR 矩阵（v6-M 41×41）。
  * @param fonts 字体上下文（必须已注册 canvas 字体）。
  * @param scale 栅格化倍数：1/2/3（默认 1）。
  * @returns canvas 与像素尺寸。

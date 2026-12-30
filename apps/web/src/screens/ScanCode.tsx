@@ -38,7 +38,8 @@ import { describePlacementError } from "../features/placement/model";
 import { TransferSheet } from "../features/codes/components/TransferSheet";
 import { RetireCodeDialog } from "../features/codes/components/RetireCodeDialog";
 import { LabelsSheet } from "../features/labels/components/LabelsSheet";
-import styles from "../features/labels/components/labels.module.css";
+import styles from "../features/labels/components/labels-scan.module.css";
+import feedbackStyles from "../features/labels/components/labels-feedback.module.css";
 import { Button, IconButton } from "../components/ui";
 
 /** 扫码阶段：取景 / 解析中 / 结果。 */
@@ -505,7 +506,7 @@ export function ScanCodeScreen() {
             />
           </label>
           {manualError && (
-            <p className={styles.inlineNoteError} role="alert" data-testid="scan-manual-error">
+            <p className={feedbackStyles.inlineNoteError} role="alert" data-testid="scan-manual-error">
               {manualError}
             </p>
           )}
@@ -527,7 +528,7 @@ export function ScanCodeScreen() {
         subtitle="打印、转移或换新码"
         testId="scan-more-sheet"
       >
-        <div className={styles.moreActions}>
+        <div>
           <Button
             variant="secondary"
             block

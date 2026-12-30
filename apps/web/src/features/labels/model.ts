@@ -426,7 +426,7 @@ export function localSpecIssues(spec: LabelTemplateSpec): string[] {
   const issues: string[] = [];
   if (spec.layout === "minimal") {
     if (spec.fields.location.enabled || spec.fields.meta.enabled) {
-      issues.push("极简版式只显示名称和短码，位置与件数需要关闭。");
+      issues.push("极简版式只显示名称和短码，位置与附加信息需要关闭。");
     }
     if (spec.fields.footer.enabled || spec.fields.separator) {
       issues.push("极简版式不支持底部文字和分隔线。");

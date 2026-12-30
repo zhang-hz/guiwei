@@ -9,8 +9,8 @@
  * 导航行之下只有一个不滚动的内容区；3D 舞台的可用区高度由「内容区 − 实测底部 HUD」决定，
  * 实测值写入页面根的 `--cabinet-stage-bottom`，供画布让位（相机按画布尺寸取景）。
  *
- * 视觉：由 `components/surfaces/cabinet/CabinetScreen.module.css` 与
- * `CabinetSheets.module.css` 承担；本文件与 `styles/cabinet.css` 只保留页面布局。
+ * 视觉：页面舞台由 `components/surfaces/cabinet/CabinetScreen.module.css` 承担，
+ * 弹层内容只使用共享布局原语与共享组件；本文件与 `styles/cabinet.css` 只保留页面布局。
  */
 import { useLayoutEffect, useRef } from "react";
 

@@ -745,50 +745,6 @@
   white-space: nowrap;
 }
 
-/* ========================= 柜体容器编辑器复用的原语 ======================= */
-/*
- * `.stepper` 与 `.picker-list` 只被柜体收纳盒编辑器（ContainerEditorFields /
- * CellMovePicker）消费；其他页面已改用共享 QuantityStepper，此处保留共享原语
- * 以避免改动柜体编辑器视觉。
- */
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 38px;
-  padding: 0 5px;
-  border-radius: 19px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.stepper button {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: var(--label-2);
-  background: var(--surface-2);
-}
-
-.stepper span {
-  min-width: 26px;
-  text-align: center;
-  font: var(--t-headline);
-}
-
-.picker-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-bottom: 8px;
-}
-
-.picker-list .list-row {
-  border-radius: 14px;
-}
-
 /* ---- ActionDock：悬浮胶囊主操作 + 图标次操作 ----
  * 只定义浮起形态（胶囊圆角、抬升阴影、右对齐与命中区），不承载安全区：
  * 位置由壳层 .screen__dock 决定（绝对定位在安全区上方），页面不得再包 position:fixed。

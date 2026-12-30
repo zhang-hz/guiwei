@@ -46,18 +46,19 @@ describe("Home / Family 页面样式只剩布局", () => {
     }
   });
 
-  it("首页搜索行只保留布局：扫码入口视觉在 L1，空态跨列修复在 L2", () => {
+  it("首页搜索行只保留布局：扫码入口视觉在 L1，快捷与提醒共用瓦片网格", () => {
     const home = stripComments(read("styles/home.css"));
     expect(home).not.toContain("home-search__scan");
     expect(home).not.toContain("@media");
+    expect(home).toContain(".tile-grid {");
+    expect(home).toMatch(/\.tile-grid\s*\{[^}]*gap:\s*var\(--card-gap\);/u);
     const navigation = read("styles/navigation.css");
     expect(navigation).toContain(".search-scan {");
     expect(read("styles/controls.css")).not.toContain(".icon-circle--pill");
     const wide = stripComments(read("styles/layout-wide.css"));
-    expect(wide).toContain(".dashboard-bottom .stock-card > .stock-empty");
-    expect(wide).toMatch(
-      /\.dashboard-bottom \.stock-card > \.stock-empty\s*\{\s*grid-column:\s*1 \/ -1;/u,
-    );
+    expect(wide).toContain(".tile-grid {");
+    expect(wide).toMatch(/\.tile-grid\s*\{[^}]*grid-template-columns:\s*repeat\(/u);
+    expect(wide).not.toContain(".stock-card");
     expect(wide).not.toContain(":has(");
   });
 

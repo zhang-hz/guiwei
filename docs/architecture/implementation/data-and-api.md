@@ -281,6 +281,10 @@ Run:    queued → running → succeeded / failed / cancelled
 - `codes`：码实例，码串=`gw_label_format(namespace,type,serial)` 由 CHECK 与共享纯函数同语义；状态 `active→retired` 终态；码行永不删除。
 - `code_bindings`：绑定历史只关闭不删除（`transferred|retired|entity_purged`），两个部分唯一索引保证每码/每实体至多一个开放绑定；实体硬删由 `AFTER DELETE` 触发器退役码并关闭绑定，软删不触发。
 - `label_templates`：系统模板 `family_id IS NULL` 只读（2 套内置名）；家庭模板原地编辑、每家庭每 kind 至多一个默认；历史 `label_prints.template_id` 删除时 SET NULL、快照保留。
+- 系统模板两套均为 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示共享 `CONTAINER_COLOR_TABLE` 中的已知中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。
+- 收纳盒颜色契约：共享 `pure/container-color.ts` 的六色表为 `#C9B6A0 浅咖`、`#D9C6A6 米色`、`#B9C3B4 灰绿`、`#C08479 豆沙`、`#8FA2B8 灰蓝`、`#C2B49A 卡其`；`containerColorLabel` 只返回已知中文名，未知/空返回 `null`，绝不回显 hex。
+- 渲染几何固定：`url-v1` 二维码为 v6-M、41×41 模块、每边 2 模块静区（6 dots），单模块 3 dots（0.375mm）、QR 盒 135 dots（16.875mm），独立边距 12 dots、左上角 `(12,12)`，可见符号自 18 dots 起；文本安全边保持 16 dots。标准版式名称/meta 在右列（`x=155`、宽 `W−171`，名称顶部 18），名称按实际 1–4 行计高、meta 紧随其后间隔 4 dots；位置全宽在 QR 下方（`y=max(QR 盒下沿+6, 右列底+4)`、宽 `W−32`、按实际行高最多 2 行）；位置两行止于 `H−37`，separator/footer 在位置之后通栏间隔 4 dots（最多用到 `H−36`）；短码通栏居中、字号 5.5pt、槽高 19 dots、`y=H−35`，不与文本重叠；极简版式 QR 居中（`y=12`）、名称区在 QR 下方按实际 1–4 行居中、短码同上。空余高度不再均分为行距。
+- 标签位置短路径（实体行 `locationShort` 与扫码结果 `location.path`）由服务端生成「房间 · 柜体 · 可读位置」：物品在盒内取盒名，物品/容器在格位取共享 `formatCellLabel` 按真实 `cabinet.structure` 的分区数、行格数与行类型生成的可读格位；无有效放置时 `locationShort` 为 `null`、扫码路径显示「待归位」；不输出 raw `cellKey`。标签读取端一次 JOIN 取格位元数据与柜体结构，不产生 N+1。
 - `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；`code_id` 复合外键 RESTRICT 保护历史；无 UPDATE/DELETE 代码路径。
 - 实体展示状态由服务端派生（互斥 `retired > stuck > exported > unprinted > noCode`）并叠加 `contentUpdated`；码/标签数据永久保留，产品不提供家庭硬删（唯一硬删路径是两个 e2e 清理脚本，按码域→业务→家庭→用户固定顺序）。
 - **补码执行面**：`scripts/db/repair/backfill_label_codes.sql`（纯 SQL，参数经 GUC `guiwei.backfill_apply`/`guiwei.backfill_source`/`guiwei.backfill_batch_limit` 注入）只为**没有任何绑定历史**的实体补码（切换窗口旧镜像创建；与 07c 同口径）；有绑定历史但当前无开放绑定的 retired/转移源实体是合法状态，不自动补码、只在输出 `skipped_needs_code` 计数。序列从命名空间计数器续号（`max(serial)+1` 兜底），不再按无码行从 1 重排，因此老码家庭窗口补码不会撞唯一约束；单批上限默认 5000（`--batch-limit` 可调），`ops labels-backfill --apply` 按 `remaining_candidates` 循环到 0；缺 `code_namespaces` 行时 apply 前 `RAISE` 拒绝（fail-closed），dry-run 输出 `missing_namespaces`。迁移 0028 的回填同样只处理缺绑定实体并推进计数器。
@@ -1422,5 +1426,6 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | POST | `/label-prints` | 编辑 | `{action,variant?,templateId?,items?[{codeId,renderKey}],codeIds?,renderKey?}` | 201 `{items}`；stuck 幂等命中 200；服务端按当前 spec/fields 重算 renderKey，不一致 409 `LABEL_RENDER_KEY_STALE`；`stuck` 克隆最近导出记录（无导出 422 `LABEL_EXPORT_REQUIRED`）；单事务逐码写入；60/分 |
 
 - 渲染/预览/批量**一律纯读**；记录唯一写入口是 `POST /label-prints`，在真实动作（下载/分享 resolve/确认贴好）成功后调用；分享取消 0 记录。
+- 预览响应 `previewDataUrl` 固定为 `png_2x`（406dpi）原生渲染结果，浏览器按纸面比例平滑缩放；`widthDots/heightDots` 仍为模板逻辑尺寸，`qrBoxDots` 为 135。单件/批量导出 PNG 仍用 `png_2x`，1× 1-bit 203dpi 原生变体保持不变，打印记录变体矩阵不变。
 - 渲染响应头：`Content-Disposition`（ASCII 文件名）、`Cache-Control: private, no-store`、`X-Label-Code/Variant/Width-Dots/Height-Dots/Render-Key`、`X-Request-Id`；记录写响应含 `X-Request-Id`。
 - 分页游标 `base64url(JSON {k:[createdAt],id})`，记录 keyset 使用数据库微秒精度时间文本；非法游标 400 `INVALID_CURSOR`。

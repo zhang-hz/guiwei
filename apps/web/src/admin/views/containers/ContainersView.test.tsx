@@ -132,6 +132,29 @@ describe("收纳盒视图", () => {
     expect(screen.getByTestId("admin-container-layout-tab-inner")).toBeTruthy();
   });
 
+  it("布局对话框的叠放坐标保留草稿，失焦后收敛到整数范围", async () => {
+    renderView([container()]);
+    fireEvent.click(await screen.findByTestId("admin-container-layout-con-1"));
+    await screen.findByTestId("admin-container-layout-dialog");
+    fireEvent.click(screen.getByTestId("admin-container-layout-tab-stack"));
+
+    const layer = screen.getByTestId("admin-container-layer") as HTMLInputElement;
+    fireEvent.focus(layer);
+    fireEvent.change(layer, { target: { value: "" } });
+    expect(layer.value).toBe("");
+    fireEvent.change(layer, { target: { value: "12" } });
+    expect(layer.value).toBe("12");
+    fireEvent.blur(layer);
+    expect(layer.value).toBe("12");
+
+    const units = screen.getByTestId("admin-container-units") as HTMLInputElement;
+    fireEvent.focus(units);
+    fireEvent.change(units, { target: { value: "9" } });
+    expect(units.value).toBe("9");
+    fireEvent.blur(units);
+    expect(units.value).toBe("4");
+  });
+
   it("点「删除」打开策略选择对话框，默认上移父级", async () => {
     renderView([container()]);
 

@@ -1,0 +1,150 @@
+/* 层：components｜owner：标签域组件私有视觉 · 批量打印页。
+ *
+ * 所有权：批量页筛选条、预检 chips、实体分组标题、批量行/缩略图与进度/空态说明。
+ * 不负责标签中心、模板编辑器、Sheet 布局与扫码页。
+ * 依赖方向：被 BatchFilters、BatchEntityList、BatchPrintPanel 与 BatchThumb 消费；只读共享 tokens。
+ */
+@layer components {
+
+/* ---------- 批量页 ---------- */
+
+.batchBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.batchFilters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.filterLabel {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+
+.batchChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.preflightChip {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.preflightChipActive {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.entityGroupTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.batchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+  text-align: left;
+}
+
+.batchRowDisabled {
+  opacity: 0.62;
+}
+
+.batchCheck {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  accent-color: var(--accent);
+}
+
+.batchThumb {
+  width: 64px;
+  height: 48px;
+  flex: 0 0 64px;
+  border: 1px solid var(--separator);
+  border-radius: 2px;
+  object-fit: contain;
+  background: var(--label-paper);
+}
+
+.batchThumbPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 48px;
+  flex: 0 0 64px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  color: var(--label-3);
+}
+
+.batchRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.batchRowTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.batchRowCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.batchRowReason {
+  color: var(--warning);
+  font: var(--t-caption);
+}
+
+.progressText {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-footnote);
+}
+
+.batchEmpty {
+  padding: var(--sp-6) var(--sp-3);
+  text-align: center;
+  color: var(--label-2);
+  font: var(--t-body);
+}
+
+.batchFooterNote {
+  margin: 0;
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+}

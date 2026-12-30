@@ -1,7 +1,7 @@
 /**
  * 标签模板/批量展示模型测试：尺寸与介质派生、spec 不可变更新、分批与摘要文案。
  *
- * 覆盖 AC11/AC12/AC24 的纯计算部分；不触网。
+ * 覆盖标签纯计算部分；不触网。
  */
 import { describe, expect, it } from "vitest";
 
@@ -72,7 +72,7 @@ function specFixture(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateS
       note: "",
     },
     fields: {
-      name: { enabled: true, sizePt: 7, maxLines: 3, align: "left" },
+      name: { enabled: true, sizePt: 7, maxLines: 4, align: "left" },
       location: { enabled: true, sizePt: 6, maxLines: 2, align: "left" },
       meta: { enabled: false, sizePt: 5.5 },
       footer: { enabled: false, text: "", sizePt: 5.5 },

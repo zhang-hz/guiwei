@@ -11,7 +11,7 @@ import type { LabelPreviewResponse } from "@guiwei/shared";
 
 import { Button } from "../../../components/ui/Button";
 import { formatMm } from "../model";
-import styles from "./labels.module.css";
+import styles from "./labels-preview.module.css";
 
 export interface LabelPaperPreviewProps {
   /** 预览响应；null 时展示骨架或空态。 */

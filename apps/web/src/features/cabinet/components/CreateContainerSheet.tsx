@@ -1,19 +1,27 @@
 /**
- * 新建收纳盒快捷 Sheet：先选格位，再填同一个表单。
+ * 顶层「新建收纳盒」Sheet：位置选择与字段表单在同一个界面内完成。
  *
- * 使用场景：柜体页 HUD 的「添加收纳盒」与空间页柜子卡的快捷入口。组件只负责
- * 选择格位、渲染 `ContainerEditorFields` 与提交 canonical 创建 mutation；
- * 字段映射走 `containerDraftFromEditor`，请求组装走 `createContainerRequestFromDraft`，
- * 不复制柜体页的创建规则。容量只展示，权限/离线只禁用提交并给出原因。
+ * 使用场景：柜体页 HUD 的「添加收纳盒」、空间页柜子卡的快捷入口，以及格位详情的
+ * 「新建收纳盒」入口。位置使用共享 `FormField` + `SelectField` 从当前柜体格位中选择，
+ * 默认选中带入格位或唯一格位；字段本体复用 `ContainerEditorFields`，请求组装走
+ * `createContainerRequestFromDraft`，不复制柜体页的创建规则。容量只展示，权限/离线
+ * 只禁用提交并给出原因。
+ *
+ * 视觉：所有状态使用共享 `StatePanel` / `Banner`，提交主操作放 Sheet footer 的 `ActionBar`；
+ * 本组件不声明私有视觉类与内联样式。
  */
 import { useState } from "react";
 import type { CreateContainerResponse } from "@guiwei/shared";
 
-import { Icon } from "../../../lib/icons";
-import { Stack } from "../../../components/layout";
-import { Sheet } from "../../../components/layout/Sheet";
-import { Button } from "../../../components/ui";
-import shared from "../../../components/surfaces/cabinet/CabinetSheets.module.css";
+import {
+  ActionBar,
+  Banner,
+  FormField,
+  SelectField,
+  Sheet,
+  Stack,
+  StatePanel,
+} from "../../../components/layout";
 import { useApp } from "../../../store";
 import { describeCabinetWriteError } from "../scene/view-model";
 import { useCreateContainerMutation } from "../mutations";
@@ -27,7 +35,7 @@ import {
   type ContainerEditorValues,
 } from "./ContainerEditorFields";
 
-/** 快捷入口可选的格位。 */
+/** 顶层新建收纳盒可选的格位。 */
 export interface ContainerCellChoice {
   key: string;
   label: string;
@@ -53,7 +61,7 @@ export interface CreateContainerSheetProps {
   cabinetId: string;
   cabinetName: string;
   cells: readonly ContainerCellChoice[];
-  /** 从格位详情/柜体选中格位进入时直接跳过选格位步骤。 */
+  /** 从格位详情/柜体选中格位进入时默认选中该格位。 */
   initialCellKey?: string | null;
   canWrite: boolean;
   online: boolean;
@@ -88,30 +96,31 @@ function CreateContainerSheetBody({
 }: CreateContainerSheetProps) {
   const showToast = useApp((state) => state.showToast);
   const create = useCreateContainerMutation(cabinetId);
-  /**
-   * 格位选择：
-   * - `undefined` = 用户还没选，按初始格位/唯一格位推导；
-   * - `null` = 用户点了「更换格位」，强制回到选择列表；
-   * - `string` = 用户显式选择的格位。
-   */
-  const [cellChoice, setCellChoice] = useState<string | null | undefined>(undefined);
+  /** 用户显式选择的格位；未选择时按初始格位/唯一格位推导。 */
+  const [cellChoice, setCellChoice] = useState<string | null>(null);
   const [values, setValues] = useState<ContainerEditorValues>(emptyValues);
   const [error, setError] = useState<string | null>(null);
 
-  const derivedCellKey = (() => {
-    if (cellChoice === null) return null;
-    if (cellChoice && cells.some((cell) => cell.key === cellChoice)) return cellChoice;
-    if (initialCellKey && cells.some((cell) => cell.key === initialCellKey)) {
-      return initialCellKey;
-    }
-    return cells.length === 1 ? (cells[0]?.key ?? null) : null;
-  })();
+  const derivedCellKey =
+    cellChoice && cells.some((cell) => cell.key === cellChoice)
+      ? cellChoice
+      : initialCellKey && cells.some((cell) => cell.key === initialCellKey)
+        ? initialCellKey
+        : cells.length === 1
+          ? (cells[0]?.key ?? null)
+          : null;
   const pickedCell = derivedCellKey
     ? (cells.find((cell) => cell.key === derivedCellKey) ?? null)
     : null;
 
+  const cellOptions = cells.map((cell) => ({
+    value: cell.key,
+    label: cell.label,
+    hint: `${cell.itemCount ?? 0} 件物品 · ${cell.containerCount ?? 0} 个收纳盒`,
+  }));
+
   const submit = async () => {
-    if (!pickedCell || !canWrite || !online) return;
+    if (!pickedCell || !canWrite || !online || create.isPending) return;
     setError(null);
     const draft = containerDraftFromEditor({
       cellKey: pickedCell.key,
@@ -143,89 +152,77 @@ function CreateContainerSheetBody({
     : cabinetName
       ? `${cabinetName} · 选择格位`
       : "选择格位";
+  const formVisible =
+    !cellsError && !(cellsLoading && cells.length === 0) && cells.length > 0;
 
   return (
-    <Sheet open onClose={onClose} title={title} subtitle={subtitle} detent="large">
+    <Sheet
+      open
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      detent="large"
+      footer={
+        formVisible ? (
+          <ActionBar
+            variant="pinned"
+            primary={{
+              label: "创建收纳盒",
+              busy: create.isPending,
+              busyLabel: "正在创建…",
+              icon: "check",
+              disabled: !canWrite || !online || !pickedCell,
+              testId: "create-container-submit",
+              onClick: () => void submit(),
+            }}
+          />
+        ) : undefined
+      }
+    >
       <Stack gap="section" data-testid="create-container-sheet">
         {cellsError ? (
-          <div
-            className={`container-tip ${shared.tipWarn}`}
-            role="alert"
-            data-testid="create-container-cells-error"
-          >
-            {cellsError}
-            {onRetryCells && (
-              <Button size="sm" variant="ghost" onClick={onRetryCells}>
-                重试
-              </Button>
-            )}
-          </div>
+          <StatePanel
+            kind="error"
+            icon="box"
+            title="格位读取失败"
+            description={cellsError}
+            actionLabel={onRetryCells ? "重试" : undefined}
+            onAction={onRetryCells}
+            testId="create-container-cells-error"
+          />
         ) : cellsLoading && cells.length === 0 ? (
-          <p className="container-tip" role="status" data-testid="create-container-cells-loading">
-            正在读取格位…
-          </p>
+          <StatePanel
+            kind="loading"
+            icon="clock"
+            title="正在读取格位…"
+            testId="create-container-cells-loading"
+          />
         ) : cells.length === 0 ? (
-          <Stack
-            gap="field"
-            align="center"
-            className={shared.cellEmpty}
-            data-testid="create-container-cells-empty"
-          >
-            <Icon name="layers" size={24} strokeWidth={1.6} />
-            <span>这个柜子还没有可用的格位，先在柜体设置里调整结构。</span>
-          </Stack>
-        ) : !pickedCell ? (
-          <div className="list-group" data-testid="create-container-cell-picker">
-            {cells.map((cell) => (
-              <button
-                key={cell.key}
-                type="button"
-                className="list-row list-row--tap"
-                data-testid={`create-container-cell-${cell.key}`}
-                onClick={() => setCellChoice(cell.key)}
-              >
-                <span className="list-row__icon">
-                  <Icon name="layers" size={16} strokeWidth={1.9} />
-                </span>
-                <span className="list-row__body">
-                  <span className="list-row__title">{cell.label}</span>
-                  <span className="list-row__caption">
-                    {cell.itemCount ?? 0} 件物品 · {cell.containerCount ?? 0} 个收纳盒
-                  </span>
-                </span>
-                <span className="list-row__chevron">
-                  <Icon name="chevronRight" size={16} strokeWidth={2} />
-                </span>
-              </button>
-            ))}
-          </div>
+          <StatePanel
+            kind="empty"
+            icon="layers"
+            title="这个柜子还没有可用的格位"
+            description="先在柜体设置里调整结构。"
+            testId="create-container-cells-empty"
+          />
         ) : (
           <>
-            <Stack
-              direction="horizontal"
-              gap="field"
-              align="center"
-              justify="between"
-              className={shared.containerPickedCell}
-              data-testid="create-container-picked-cell"
+            <FormField
+              label="位置"
+              htmlFor="create-container-cell"
+              hint="新收纳盒会创建在所选格位的顶层；选项显示该格位的物品与收纳盒数量。"
             >
-              <Stack as="span" gap="tight" className={shared.containerPickedBody}>
-                <span className={shared.containerPickedLabel}>位置</span>
-                <span className={shared.containerPickedValue}>
-                  {pickedCell.label} · {pickedCell.containerCount ?? 0} 个收纳盒
-                </span>
-              </Stack>
-              {cells.length > 1 && (
-                <button
-                  type="button"
-                  className={shared.sheetSectionAction}
-                  data-testid="create-container-change-cell"
-                  onClick={() => setCellChoice(null)}
-                >
-                  更换格位
-                </button>
-              )}
-            </Stack>
+              <SelectField
+                id="create-container-cell"
+                value={pickedCell?.key ?? ""}
+                options={cellOptions}
+                label="位置"
+                placeholder="选择格位"
+                emptyText="没有匹配的格位"
+                testId="create-container-cell"
+                onChange={(key) => setCellChoice(key)}
+              />
+            </FormField>
 
             <ContainerEditorFields
               value={values}
@@ -233,35 +230,32 @@ function CreateContainerSheetBody({
             />
 
             {!canWrite && (
-              <div className="container-tip" data-testid="create-container-readonly">
-                只读成员不能创建收纳盒。
-              </div>
+              <Banner
+                icon="lock"
+                title="只读"
+                caption="只读成员不能创建收纳盒。"
+                role="note"
+                testId="create-container-readonly"
+              />
             )}
             {!online && (
-              <div className="container-tip" data-testid="create-container-offline">
-                离线时只能查看，联网后才能创建收纳盒。
-              </div>
+              <Banner
+                icon="globe"
+                title="离线"
+                caption="离线时只能查看，联网后才能创建收纳盒。"
+                role="status"
+                testId="create-container-offline"
+              />
             )}
             {error && (
-              <div
-                className={`container-tip ${shared.tipWarn}`}
+              <Banner
+                icon="box"
+                title="创建失败"
+                caption={error}
                 role="alert"
-                data-testid="create-container-error"
-              >
-                {error}
-              </div>
+                testId="create-container-error"
+              />
             )}
-
-            <Button
-              variant="primary"
-              block
-              testId="create-container-submit"
-              disabled={!canWrite || !online || create.isPending}
-              onClick={() => void submit()}
-            >
-              <Icon name="check" size={16} strokeWidth={2.4} />
-              {create.isPending ? "正在创建…" : "创建收纳盒"}
-            </Button>
           </>
         )}
       </Stack>

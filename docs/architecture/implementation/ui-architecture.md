@@ -155,7 +155,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 布局原语 | `components/layout/`（20+ 个：ScreenScaffold、PageHeader、ActionBar、CardSection、SettingsRow、FormField、Sheet、Toolbar、ListRow、StatBlock、MediaCard、RoomCard 等） | 结构与视觉保留；差异走受控 props/variant，不新增页面专属变体；单页内容卡（如 EntryCard）按特性归属、不进布局出口 |
 | 桌面复合组件 | `components/desktop/`（DataTable、FilterBar、Dialog、Inspector、CommandPalette、ShortcutHelp、KeyCap、ToastHost、overlay-stack） | 管理台与 PC 应用共享；视图只组合 |
 | 领域字段组件 | `components/fields/`（Input/Textarea/SearchField/Checkbox/Radio/Switch 与 ColorPicker、DimensionGroup、PackagingEditor、QuantityStepper、SpecRows、StatusField、TagEditor） | 保留；受控/a11y 契约统一，私有视觉在各自 `<Name>.module.css`，表单输入外观仍由 `styles/fields.css` 提供 |
-| 页面七态 | `app/states/`（PageState、page-state-copy）与 `components/layout/`（StatePanel、Banner、ConfirmDialog） | 作为所有页面状态的唯一入口；状态面板/细条视觉在组件私有 Module |
+| 页面七态 | `app/states/`（PageState、page-state-copy）与 `components/layout/`（StatePanel、Banner、ConfirmDialog） | 作为所有页面状态的唯一入口；状态面板与细条视觉分别在组件私有 Module（Banner 为 `components/layout/Banner.module.css`），Banner 的 `role` 只负责读屏语义，视觉统一使用提示底色 |
 | 浮层行为 | `components/overlay/use-modal-overlay.ts` | Sheet/Dialog/确认层/领域浮层共用的焦点陷阱、Esc 栈、滚动锁与焦点归还底座；视觉仍归各组件 |
 | 表格动作 | `components/desktop/DataTable.tsx`、`components/ui/TableRowAction.tsx` | 固定右操作列（`pin: "right"`）、横向滚动提示、列优先级与 28px 行内动作的唯一实现 |
 | 壳层个人入口 | `components/layout/AccountMenu.tsx`（呈现）+ `app/shell/AccountMenu.tsx`（导航适配） | 账号与提醒一级菜单；不改变 `PRIMARY_NAV` 结构 |

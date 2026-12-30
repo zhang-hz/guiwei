@@ -1,9 +1,10 @@
 /**
- * 标签模板/介质/预览/批量/记录 DTO 结构测试（AC11a/AC13 契约形状）。
+ * 标签模板/介质/预览/批量/记录 DTO 结构测试（契约形状）。
  *
  * 覆盖：默认 40×30 spec 可解析且默认值补齐、五个尺寸预设与介质预设常量、
  * minimal/standard 取值、模板 CRUD 请求、批量预检状态、记录视图快照。
- * 权威：v2.1 §7.3、§8.1–§8.2、§9.2、§10.5。
+ * 权威：`docs/architecture/implementation/data-and-api.md` §7.19；
+ * `docs/design/pages/label-template-editor.md`；`docs/design/pages/label-batch.md`。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -46,7 +47,7 @@ const DEFAULT_SPEC = {
     note: '',
   },
   fields: {
-    name: { enabled: true, sizePt: 7, maxLines: 3, align: 'left' },
+    name: { enabled: true, sizePt: 7, maxLines: 4, align: 'left' },
     location: { enabled: true, sizePt: 6, maxLines: 2, align: 'left' },
     meta: { enabled: false, sizePt: 5.5 },
     footer: { enabled: false, text: '', sizePt: 5.5 },
@@ -85,6 +86,19 @@ describe('模板 spec', () => {
     expect(LabelTemplateSpec.safeParse(tooWide).success).toBe(false);
     const fractional = { ...DEFAULT_SPEC, size: { widthDots: 320.5, heightDots: 240 } };
     expect(LabelTemplateSpec.safeParse(fractional).success).toBe(false);
+  });
+
+  it('名称最多 4 行，5 行被拒绝', () => {
+    const fourLines = {
+      ...DEFAULT_SPEC,
+      fields: { ...DEFAULT_SPEC.fields, name: { ...DEFAULT_SPEC.fields.name, maxLines: 4 } },
+    };
+    expect(LabelTemplateSpec.safeParse(fourLines).success).toBe(true);
+    const fiveLines = {
+      ...fourLines,
+      fields: { ...fourLines.fields, name: { ...fourLines.fields.name, maxLines: 5 } },
+    };
+    expect(LabelTemplateSpec.safeParse(fiveLines).success).toBe(false);
   });
 
   it('minimal 版式与 30×40 尺寸可解析（槽位规则由服务端校验）', () => {

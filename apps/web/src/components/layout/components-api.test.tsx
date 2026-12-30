@@ -89,9 +89,12 @@ describe("Banner", () => {
         testId="banner"
       />,
     );
-    expect(screen.getByTestId("banner").getAttribute("role")).toBe("status");
+    const banner = screen.getByTestId("banner");
+    expect(banner.getAttribute("role")).toBe("status");
     expect(screen.getByText("离线 · 只读")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "重试联网" }));
+    const action = screen.getByRole("button", { name: "重试联网" });
+    expect(action.className).toContain("btn--link");
+    fireEvent.click(action);
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 

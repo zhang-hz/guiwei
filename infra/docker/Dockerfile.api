@@ -18,7 +18,7 @@ FROM ${NODE_IMAGE} AS base
 # 依赖源与 pnpm 版本：与仓库 packageManager 一致；本地/.51 默认 npmmirror，
 # GitHub Actions 用 `--build-arg NPM_REGISTRY=https://registry.npmjs.org` 覆盖（由 release 构建入口透传）。
 ARG NPM_REGISTRY=https://registry.npmmirror.com
-ARG PNPM_VERSION=12.5.1
+ARG PNPM_VERSION=12.31.0
 ENV PNPM_HOME=/pnpm
 ENV PATH=/pnpm:$PATH
 # pnpm v12 的元数据缓存目录（CLI 无 --cache-dir，用 PNPM_CONFIG_* 覆盖）；fetch/build 两阶段共用

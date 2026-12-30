@@ -128,7 +128,7 @@ describe("邀请家人 Sheet 控件", () => {
     );
   });
 
-  it("越界键入被收敛：次数不会超过契约上限，也不会留下空值", async () => {
+  it("越界键入在失焦后收敛：次数不会超过契约上限，也不会留下空值", async () => {
     const { createInvitation } = renderInvite();
     await screen.findByTestId("family-invite-sheet");
 
@@ -136,6 +136,8 @@ describe("邀请家人 Sheet 控件", () => {
       name: "可使用次数",
     }) as HTMLInputElement;
     fireEvent.change(maxUses, { target: { value: "99" } });
+    expect(maxUses.value).toBe("99");
+    fireEvent.blur(maxUses);
     expect(maxUses.value).toBe("20");
     fireEvent.change(maxUses, { target: { value: "abc" } });
     fireEvent.blur(maxUses);

@@ -268,7 +268,7 @@ def build_bundle(
         "dirty": False,
         "builtAt": "2026-01-01T00:00:00Z",
         "node": "24.16.0",
-        "pnpm": "12.5.1",
+        "pnpm": "12.31.0",
         "docker": "test",
         "artifacts": artifacts,
         "site": {

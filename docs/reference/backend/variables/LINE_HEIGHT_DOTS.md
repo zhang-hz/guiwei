@@ -18,5 +18,5 @@ const LINE_HEIGHT_DOTS: Readonly<{
 
 ## Remarks
 
-设计 §8.2 给出 round(1.25×pt×203/72) 公式，同时冻结 name 7pt→24 的 golden
+行高按 round(1.25×pt×203/72) 计算，同时冻结 name 7pt→24 的 golden
 坐标（公式会得 25）；因此 7pt 采用冻结值 24，其余 0.5pt 档按公式四舍五入。

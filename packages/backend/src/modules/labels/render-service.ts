@@ -5,8 +5,8 @@
  * 负责解析模板、生成字段快照、渲染前校验（聚合阻断）、字覆盖预检、renderKey/批量键计算与
  * 响应头元数据；像素绘制交给注入的 `LabelRendererPort`。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.2 #13–#15、§8.5（输出变体/响应头）、
- * §8.7（校验分级）、§10.5（批量 dryRun 状态映射与优先级）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码端点）、
+ * `docs/architecture/implementation/backend.md` §4.9（RenderService）。
  *
  * 边界：**纯读**——不写记录、不写库、不产生副作用；记录由真实动作成功后 `POST /label-prints` 写入。
  * 渲染器未装配时返回 500 `LABEL_RENDER_FAILED`（不返回占位图）。

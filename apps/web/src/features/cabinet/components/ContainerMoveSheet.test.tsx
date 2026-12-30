@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { LocationTreeResponse } from "@guiwei/shared";
 
 import type { SceneContainer } from "../scene/adapter";
@@ -149,8 +149,19 @@ describe("柜内物品列表与收纳盒移动", () => {
     expect(screen.getAllByTestId("cabinet-list-item-location")[0]?.textContent).toBe(
       "玄关 · 玄关柜 · 第 1 层 · 证件盒",
     );
+    const chargingRow = screen.getByTestId("cabinet-list-item-item-2").closest(".list-row") as HTMLElement;
+    const trailing = chargingRow.querySelector(".list-row__trailing") as HTMLElement;
+    expect(within(trailing).getByText("×2")).toBeTruthy();
+    expect(chargingRow.querySelector(".list-row__title")?.textContent).not.toContain("×2");
+    expect(
+      Array.from(chargingRow.querySelectorAll(".list-row__caption")).some((node) =>
+        node.textContent?.includes("×2"),
+      ),
+    ).toBe(false);
     fireEvent.click(screen.getByText("护照"));
     expect(state.openItem).toHaveBeenCalledWith("item-1");
+    fireEvent.click(within(chargingRow).getByText("充电器"));
+    expect(state.openItem).toHaveBeenCalledWith("item-2");
   });
 
   it("格位索引可定位格位并关闭列表", () => {

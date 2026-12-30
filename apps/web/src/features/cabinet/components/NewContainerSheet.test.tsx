@@ -22,7 +22,7 @@ const COLUMNS: ContainerCompartmentColumn[] = [
 
 function Harness({
   canWrite = true,
-  parentId = null,
+  parentId = "box-1",
   onCreate = vi.fn(async () => null),
 }: {
   canWrite?: boolean;
@@ -59,8 +59,8 @@ function Harness({
   return <NewContainerSheet state={state} />;
 }
 
-describe("新建收纳盒", () => {
-  it("名称/类型/容量可编辑，创建按钮调用 feature 层创建命令", () => {
+describe("新建小盒", () => {
+  it("名称/类型/颜色/容量可编辑，创建按钮调用 feature 层创建命令", () => {
     const onCreate = vi.fn(async () => null);
     render(<Harness onCreate={onCreate} />);
     fireEvent.change(screen.getByTestId("new-container-name"), {
@@ -70,8 +70,10 @@ describe("新建收纳盒", () => {
     fireEvent.change(screen.getByTestId("new-container-capacity"), {
       target: { value: "12" },
     });
-    fireEvent.click(screen.getByLabelText("#C08479"));
-    expect(screen.getByLabelText("#C08479").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTestId("new-container-color-option-c08479"));
+    expect(
+      screen.getByTestId("new-container-color-option-c08479").getAttribute("aria-pressed"),
+    ).toBe("true");
     expect((screen.getByTestId("new-container-name") as HTMLInputElement).value).toBe("药品盒");
     expect(screen.getByTestId("new-container-kind-basket").getAttribute("aria-pressed")).toBe(
       "true",
@@ -81,7 +83,7 @@ describe("新建收纳盒", () => {
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
-  it("容量单位收进输入框，标签不带单位，并保留空值/范围/可访问名称", () => {
+  it("容量单位收进输入框，标签不带单位，并保留空值语义", () => {
     render(<Harness />);
     const capacityInput = screen.getByTestId("new-container-capacity") as HTMLInputElement;
     const shell = capacityInput.closest(".field-affix");
@@ -89,34 +91,34 @@ describe("新建收纳盒", () => {
 
     expect(shell).not.toBeNull();
     expect(suffix?.textContent).toBe("件位");
-    expect(suffix?.getAttribute("aria-hidden")).toBe("true");
+    expect(suffix?.getAttribute("aria-hidden")).toBeNull();
+    expect(capacityInput.getAttribute("aria-describedby")).toBe(suffix?.id);
     expect(capacityInput.className).toBe("field-affix__input");
     expect(capacityInput.getAttribute("type")).toBe("number");
     expect(capacityInput.min).toBe("0");
     expect(capacityInput.max).toBe("999");
     expect(capacityInput.value).toBe("");
     expect(capacityInput.placeholder).toBe("留空按类型默认容量");
-    expect(capacityInput.getAttribute("aria-label")).toBe("收纳盒容量件位");
+    expect(screen.getByLabelText("容量（可选）")).toBe(capacityInput);
     expect(screen.getByText("容量（可选）")).toBeTruthy();
     expect(screen.queryByText("容量（件位，可选）")).toBeNull();
   });
 
-  it("留空容量与叠放层可调；创建命令仍只调用一次", () => {
-    const onCreate = vi.fn(async () => null);
-    render(<Harness onCreate={onCreate} />);
-    fireEvent.click(screen.getByTestId("new-container-stack-plus"));
-    expect(screen.getByText("第 2 层")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("new-container-create"));
-    expect(onCreate).toHaveBeenCalledTimes(1);
-  });
-
-  it("新建小盒（父容器）不渲染叠放层；只读成员禁用创建", () => {
+  it("子盒不渲染叠放层；只读成员禁用创建并给出原因", () => {
     render(<Harness parentId="box-1" />);
-    expect(screen.queryByText("叠放层")).toBeNull();
     expect(screen.getByText("新建小盒")).toBeTruthy();
+    expect(screen.queryByText("叠放层")).toBeNull();
+    fireEvent.click(screen.getByTestId("new-container-create"));
     cleanup();
+
     render(<Harness canWrite={false} />);
     expect((screen.getByTestId("new-container-create") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("只读成员不能创建收纳盒。")).toBeTruthy();
+  });
+
+  it("没有父收纳盒时不允许用子盒表单创建顶层收纳盒", () => {
+    render(<Harness parentId={null} />);
+    expect((screen.getByTestId("new-container-create") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("子盒需要在父收纳盒内创建。")).toBeTruthy();
   });
 });

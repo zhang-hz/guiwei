@@ -216,7 +216,7 @@
       bottom: -12px;
     }
 
-    /* 快捷 / 补货提醒 / 总览：横向三分区 */
+    /* 快捷 / 提醒 / 总览：横向三分区 */
     .dashboard-bottom {
       display: grid;
       grid-template-columns: minmax(0, 1.28fr) minmax(0, 1.02fr) minmax(0, 0.82fr);
@@ -253,12 +253,6 @@
       flex: none;
     }
 
-    .stock-card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--card-gap);
-    }
-
     /* 提醒行：宽屏是列表形态（点 + 两行文字），不是卡片里的小块。 */
     .reminder-row {
       gap: 10px;
@@ -268,10 +262,14 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* 只把「行间节奏」限定在仪表盘分组与 Sheet 内：提醒中心页面用自己的列表间距覆盖。 */
-    .dash-block .reminder-row + .reminder-row,
+    /* Sheet 内提醒行沿用 --card-gap；仪表盘提醒行落在共享网格里，间距只由网格 gap 承担。 */
     .sheet .reminder-row + .reminder-row {
       margin-top: var(--card-gap);
+    }
+
+    /* 清零基础提醒行的列表 margin：仪表盘里提醒行与空态卡都是共享网格的普通项。 */
+    .dashboard-bottom .tile-grid > .reminder-row + .reminder-row {
+      margin-top: 0;
     }
 
     button.reminder-row:active {
@@ -288,7 +286,7 @@
       color: var(--label-3);
     }
 
-    /* 竖屏：房间 2×2，底部三分区改两列，补货提醒独占一行 */
+    /* 竖屏：房间 2×2，底部三分区改两列，提醒独占一行 */
     @container app (max-width: 899px) {
       .media-card__thumb,
       .media-card__thumb-fallback {
@@ -308,7 +306,7 @@
         gap: var(--section-gap);
       }
 
-      /* 竖屏排成两行：快捷 + 总览并列，补货提醒通栏，避免三行浪费高度 */
+      /* 竖屏排成两行：快捷 + 总览并列，提醒通栏，避免三行浪费高度 */
       .dashboard-bottom .dash-block--quick {
         grid-column: 1;
         grid-row: 1;
@@ -322,16 +320,6 @@
       .dashboard-bottom .dash-block--stock {
         grid-column: 1 / -1;
         grid-row: 2;
-      }
-
-      .dashboard-bottom .stock-card {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-
-      /* 空态卡必须跨满整行，不能只占三列网格的一列。 */
-      .dashboard-bottom .stock-card > .stock-empty {
-        grid-column: 1 / -1;
       }
     }
 

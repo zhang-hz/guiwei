@@ -15,12 +15,15 @@ export function ContainerGroup({
   nodeById,
   palette,
   mergeInternals = true,
+  drawerOffsetZ = 0,
 }: {
   node: ContainerNode;
   openIds: string[];
   nodeById: Map<string, ContainerNode>;
   palette: Lib.ScenePalette;
   mergeInternals?: boolean;
+  /** 所在抽屉抽开时的 Z 前移（cm）；与抽屉内物品共用，保证盒体与物品不分离。 */
+  drawerOffsetZ?: number;
 }) {
   const lid = Lib.useRef<Lib.THREE.Group>(null);
   const open = openIds.includes(node.container.id);
@@ -62,7 +65,7 @@ export function ContainerGroup({
   if (!visible) return null;
 
   return (
-    <group position={node.base}>
+    <group position={[node.base[0], node.base[1], node.base[2] + drawerOffsetZ]}>
       <group ref={bodyRef}>
         {/* 托盘：底 + 四壁（打开后能看到内部） */}
         <Lib.RoundedBox
@@ -139,4 +142,3 @@ export function ContainerGroup({
 
 
 /* ---------------- 格位框 / 高亮 ---------------- */
-

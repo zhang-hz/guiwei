@@ -4,8 +4,8 @@
  * 职责：把 labels 模块的三个服务 + 渲染服务按生产装配方式组装为 `LabelsServices`：
  * 实体/家庭只读端口（items/spaces/authFamily 实现）、模板解析、渲染端口注入顺序在此唯一确定。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.10（模块方向）、
- * §14.1 S4（渲染实现注入 API 组合根）。
+ * 权威文档：`docs/architecture/implementation/backend.md` §3.3（组合根与依赖方向）、
+ * §4.9（labels 服务与端口）；`docs/architecture/implementation/data-and-api.md` §7.19。
  *
  * 边界：不读取 `process.env`（字体目录/渲染器由调用方决定）；不创建连接池/UoW；
  * **渲染器初始化失败即抛错（fail-fast）**：字体资产/原生依赖缺失会在启动暴露，而不是让

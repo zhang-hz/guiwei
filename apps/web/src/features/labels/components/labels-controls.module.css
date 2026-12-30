@@ -1,0 +1,18 @@
+/* 层：components｜owner：标签域组件私有视觉 · 紧凑行内表单控件。
+ *
+ * 所有权：模板编辑器与批量筛选共用的行内 select 外观；不负责完整表单布局、字段标签、
+ * 按钮或校准输入列（列宽由 labels-editor 拥有）。
+ * 依赖方向：被 LabelTemplateEditor 与 BatchFilters 消费；只读共享 tokens，不依赖其它标签 CSS Module。
+ */
+@layer components {
+
+.inlineSelect {
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--label);
+  font: var(--t-caption);
+}
+}

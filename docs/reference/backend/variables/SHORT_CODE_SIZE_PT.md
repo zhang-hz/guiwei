@@ -2,9 +2,9 @@
 
 ```ts
 const SHORT_CODE_SIZE_PT: Readonly<{
-  minimal: 6;
-  standard: 7;
+  minimal: 5.5;
+  standard: 5.5;
 }>;
 ```
 
-短码字号（pt）：standard 7（201.3 dots/17 字符）、minimal 6。
+短码字号（pt）：standard / minimal 统一 5.5（可读阈值下限）。

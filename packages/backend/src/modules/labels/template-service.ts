@@ -4,8 +4,8 @@
  * 职责：实现 18 端点中的模板 CRUD、`POST /label-templates/preview`，以及渲染/记录路径共用的
  * 模板解析端口（显式 templateId → 家庭该 kind 默认 → 系统内置名模板）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.2 #7–#12、§8.1/§8.7（校验分级）、
- * §8.8（预览契约）、§9.1（模板种类/默认解析/创建删除）、§9.2（spec）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码）、
+ * `docs/design/pages/label-template-editor.md`（模板字段与默认值）。
  *
  * 边界：不实现像素渲染（调用注入的 `LabelRendererPort`）；不写记录（预览 0 写）；
  * 系统模板只读（403），不做版本/草稿/分配。
@@ -13,7 +13,8 @@
  * 关键不变量：
  * - 写入库的 spec 必须先通过共享 Zod + `spec-policy` 业务校验；阻断项 422 聚合全部；
  * - 家庭内名称唯一；每家庭每 kind 至多一个默认；系统模板不设默认且不可改删；
- * - 预览 `previewKey` 不含介质档案；`spec` 优先于 `templateId`；预览使用与正式渲染同一端口。
+ * - 预览 `previewKey` 不含介质档案；`spec` 优先于 `templateId`；预览与正式渲染共用同一端口，
+ *   预览以 png_2x 生成 data URL，避免 1× 位图在浏览器中被放大成像素块。
  */
 import {
   formatCodeQrPayload,
@@ -86,7 +87,7 @@ export interface TemplateServiceOptions {
   readonly clock?: () => Date;
 }
 
-/** 预览样例数据（golden 示例码与文案，§8.8）。 */
+/** 预览样例数据（golden 示例码、文案与收纳盒颜色，§8.8）。 */
 const PREVIEW_SAMPLES = Object.freeze({
   item: {
     code: 'GW-0123-1000123-0',
@@ -96,8 +97,8 @@ const PREVIEW_SAMPLES = Object.freeze({
   container: {
     code: 'GW-0001-2000001-3',
     name: '示例收纳盒',
-    location: '书房 · 抽屉柜 · 左区',
-    itemCount: 12,
+    location: '书房 · 抽屉柜 · 第 1 层',
+    color: '#C9B6A0',
   },
 } as const);
 
@@ -387,7 +388,7 @@ export class TemplateService implements LabelTemplateResolver {
     const payload = formatCodeQrPayload(this.publicOrigin, sample.code);
     let rendered;
     try {
-      rendered = await renderer.render({ spec, fields: built.snapshot, payload, variant: 'png_1x' });
+      rendered = await renderer.render({ spec, fields: built.snapshot, payload, variant: 'png_2x' });
     } catch (error) {
       throw this.renderError(error);
     }
@@ -540,10 +541,11 @@ function exampleRow(kind: LabelTemplateKind): LabelEntityRow {
     cabinetId: null,
     cabinetName: '抽屉柜',
     cellKey: null,
+    cellLabel: '第 1 层',
     containerId: null,
     containerName: kind === 'item' ? '左区' : null,
-    itemCount: kind === 'container' ? PREVIEW_SAMPLES.container.itemCount : null,
-    color: null,
+    itemCount: null,
+    color: kind === 'container' ? PREVIEW_SAMPLES.container.color : null,
   };
 }
 

@@ -4,8 +4,8 @@
  * 职责：把「发码并绑定」与「确保家庭命名空间」暴露给 items/spaces/authFamily 的**调用方事务**，
  * 复用 labels 模块唯一发码内核；业务模块不复制码表 SQL。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.2（创建即发码，失败整体回滚）、
- * §5.10（模块方向：items/spaces/authFamily 在自己事务内调用 labels.tx.*）。
+ * 权威文档：`docs/architecture/implementation/backend.md` §4.9（创建路径接入端口）、
+ * §5.3（跨模块编排清单）。
  *
  * 边界：不做实体存在性校验（调用方刚插入/已持有实体行锁）；不解码 HTTP 输入；不开启事务。
  *

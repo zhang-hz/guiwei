@@ -5,19 +5,20 @@
  * - 格位 key 直接来自 `GET /locations/tree`（含柜体短 id），可直接用于容器移动请求；
  * - 容量只展示：目标格位超出配置时给出提示，但不阻止选择（ADR-131）；
  * - 只移动容器本身，不在这里选择子容器/物品。
+ *
+ * 视觉：行使用共享 `ListRow` + `RowButton`，空态使用共享 `StatePanel`，
+ * 返回动作使用共享 `Button`；不声明私有视觉类。
  */
 import { useEffect, useState } from "react";
 import type { LocationTreeResponse } from "@guiwei/shared";
 import { containerUnits } from "@guiwei/shared/pure";
 
 import { Icon } from "../../../lib/icons";
-import { Stack } from "../../../components/layout";
+import { ListRow, Stack, StatePanel } from "../../../components/layout";
 import { Sheet } from "../../../components/layout/Sheet";
+import { Button, RowButton } from "../../../components/ui";
 import type { SceneContainer } from "../scene/adapter";
 import { projectedCapacityText } from "../scene/view-model";
-import { Button } from "../../../components/ui";
-import shared from "../../../components/surfaces/cabinet/CabinetSheets.module.css";
-import styles from "../../../components/surfaces/cabinet/CellMovePicker.module.css";
 
 type Step = "room" | "cabinet" | "cell";
 
@@ -86,7 +87,7 @@ export function CellMovePicker({
           gap="tight"
           wrap
           align="center"
-          className={styles.breadcrumb}
+          className="t-caption t-tertiary"
         >
           <span>{room?.name ?? "选择房间"}</span>
           <Icon name="chevronRight" size={11} strokeWidth={2.2} />
@@ -105,80 +106,100 @@ export function CellMovePicker({
           </Button>
         )}
 
-        <div className="picker-list">
-          {step === "room" &&
-            (tree?.rooms.length ?? 0) === 0 && (
-              <Stack gap="field" align="center" className={shared.cellEmpty}>
-                <span>位置还没有加载出来，稍后再试</span>
-              </Stack>
-            )}
-          {step === "room" &&
-            tree?.rooms.map((entry) => (
-              <button
+        {step === "room" && (tree?.rooms.length ?? 0) === 0 && (
+          <StatePanel
+            kind="empty"
+            icon="pin"
+            title="位置还没有加载出来，稍后再试"
+            testId="cabinet-move-picker-empty"
+          />
+        )}
+
+        {step === "room" && (tree?.rooms.length ?? 0) > 0 && (
+          <div className="list-group">
+            {tree?.rooms.map((entry) => (
+              <ListRow
                 key={entry.id}
-                className="list-row list-row--tap"
-                onClick={() => pickRoom(entry.id)}
+                leading={
+                  <span className="list-row__icon" aria-hidden="true">
+                    <Icon name="door" size={16} strokeWidth={1.9} />
+                  </span>
+                }
+                trailing={
+                  <span className="list-row__chevron" aria-hidden="true">
+                    <Icon name="chevronRight" size={16} strokeWidth={2} />
+                  </span>
+                }
               >
-                <span className="list-row__icon">
-                  <Icon name="door" size={16} strokeWidth={1.9} />
-                </span>
-                <span className="list-row__body">
+                <RowButton layout="stack" onClick={() => pickRoom(entry.id)}>
                   <span className="list-row__title">{entry.name}</span>
                   <span className="list-row__caption">{entry.cabinets.length} 个柜子</span>
-                </span>
-                <span className="list-row__chevron">
-                  <Icon name="chevronRight" size={16} strokeWidth={2} />
-                </span>
-              </button>
+                </RowButton>
+              </ListRow>
             ))}
+          </div>
+        )}
 
-          {step === "cabinet" &&
-            room?.cabinets.map((entry) => (
-              <button
+        {step === "cabinet" && (
+          <div className="list-group">
+            {room?.cabinets.map((entry) => (
+              <ListRow
                 key={entry.id}
-                className="list-row list-row--tap"
-                onClick={() => pickCabinet(entry.id)}
+                leading={
+                  <span className="list-row__icon" aria-hidden="true">
+                    <Icon name="box" size={16} strokeWidth={1.9} />
+                  </span>
+                }
+                trailing={
+                  <span className="list-row__chevron" aria-hidden="true">
+                    <Icon name="chevronRight" size={16} strokeWidth={2} />
+                  </span>
+                }
               >
-                <span className="list-row__icon">
-                  <Icon name="box" size={16} strokeWidth={1.9} />
-                </span>
-                <span className="list-row__body">
+                <RowButton layout="stack" onClick={() => pickCabinet(entry.id)}>
                   <span className="list-row__title">{entry.name}</span>
                   <span className="list-row__caption">{entry.cells.length} 个格位</span>
-                </span>
-                <span className="list-row__chevron">
-                  <Icon name="chevronRight" size={16} strokeWidth={2} />
-                </span>
-              </button>
+                </RowButton>
+              </ListRow>
             ))}
+          </div>
+        )}
 
-          {step === "cell" &&
-            cabinet?.cells.map((cell) => {
+        {step === "cell" && (
+          <div className="list-group">
+            {cabinet?.cells.map((cell) => {
               const projected = projectedCapacityText(cell.capacity, movingUnits);
               const over = projected.over > 0;
               const current = cell.key === currentCellKey;
               return (
-                <button
+                <ListRow
                   key={cell.key}
-                  className="list-row list-row--tap"
-                  data-testid={`cabinet-move-cell-${cell.key}`}
-                  data-over={over ? "1" : "0"}
-                  onClick={() => onSelect(cell.key)}
+                  leading={
+                    <span className="list-row__icon" aria-hidden="true">
+                      <Icon
+                        name={
+                          cell.kind === "drawer"
+                            ? "drawer"
+                            : cell.kind === "hanging"
+                              ? "door"
+                              : "layers"
+                        }
+                        size={16}
+                        strokeWidth={1.9}
+                      />
+                    </span>
+                  }
+                  trailing={
+                    <span className="list-row__chevron" aria-hidden="true">
+                      <Icon name="chevronRight" size={16} strokeWidth={2} />
+                    </span>
+                  }
                 >
-                  <span className="list-row__icon">
-                    <Icon
-                      name={
-                        cell.kind === "drawer"
-                          ? "drawer"
-                          : cell.kind === "hanging"
-                            ? "door"
-                            : "layers"
-                      }
-                      size={16}
-                      strokeWidth={1.9}
-                    />
-                  </span>
-                  <span className="list-row__body">
+                  <RowButton
+                    layout="stack"
+                    testId={`cabinet-move-cell-${cell.key}`}
+                    onClick={() => onSelect(cell.key)}
+                  >
                     <span className="list-row__title">
                       {cell.label}
                       {current ? " · 当前位置" : ""}
@@ -187,14 +208,12 @@ export function CellMovePicker({
                       移动后 {projected.text}
                       {over ? ` · 会超出 ${projected.over} 件位` : ""}
                     </span>
-                  </span>
-                  <span className="list-row__chevron">
-                    <Icon name="chevronRight" size={16} strokeWidth={2} />
-                  </span>
-                </button>
+                  </RowButton>
+                </ListRow>
               );
             })}
-        </div>
+          </div>
+        )}
       </Stack>
     </Sheet>
   );

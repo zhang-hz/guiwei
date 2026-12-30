@@ -7,6 +7,7 @@
 import * as Lib from "./shared";
 import type { CabinetLayout } from "./layout";
 import type { LayoutCell } from "./layout";
+import { drawerOpenOffsetZ } from "./layout";
 
 export function Doors({ open, layout, palette }: { open: boolean; layout: CabinetLayout; palette: Lib.ScenePalette }) {
   const left = Lib.useRef<Lib.THREE.Group>(null);
@@ -175,7 +176,7 @@ export function DrawerFront({
   }, [open, invalidate]);
   Lib.useFrame((state, delta) => {
     if (!group.current) return;
-    const target = open ? layout.D * 0.4 : 0;
+    const target = open ? drawerOpenOffsetZ(layout) : 0;
     group.current.position.z = Lib.THREE.MathUtils.damp(group.current.position.z, target, 4, delta);
     if (Math.abs(group.current.position.z - target) > 0.01) state.invalidate();
   });
@@ -212,4 +213,3 @@ export function DrawerFront({
 }
 
 /* ---------------- 物品 / 收纳盒层次 ---------------- */
-

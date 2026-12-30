@@ -74,7 +74,7 @@ function recordFixture(overrides: Partial<LabelPrintView> = {}): LabelPrintView 
         note: "",
       },
       fields: {
-        name: { enabled: true, sizePt: 7, maxLines: 3, align: "left" },
+        name: { enabled: true, sizePt: 7, maxLines: 4, align: "left" },
         location: { enabled: true, sizePt: 6, maxLines: 2, align: "left" },
         meta: { enabled: false, sizePt: 5.5 },
         footer: { enabled: false, text: "", sizePt: 5.5 },

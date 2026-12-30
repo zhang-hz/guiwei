@@ -2,10 +2,9 @@
  * 标签域的收纳盒只读投影（spaces 模块实现 `LabelContainerReadPort`）。
  *
  * 职责：为标签中心实体列表与扫码找物结果提供收纳盒只读投影：名称/颜色/位置短路径
- * （房间 · 柜体 · 格位）/盒内件数，以及发码/转移前的实体行锁（`FOR KEY SHARE`）。
+ * （房间 · 柜体 · 可读格位）/盒内件数，以及发码/转移前的实体行锁（`FOR KEY SHARE`）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §5.7（锁序）、
- * §5.10（labels 对 containers 只读且经导出的只读端口）、§7.3（CodeResolveContainer）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（标签与码）。
  *
  * 边界：只读；不写 containers；不判断码/标签状态；软删收纳盒仍返回（`deletedAt` 非空）。
  * 盒内件数只计未软删物品（与容器 DTO 的 itemCount 口径一致）。
@@ -13,8 +12,12 @@
  * 关键不变量：
  * - 所有查询按 `family_id` 过滤；
  * - 列表按 `created_at DESC, id DESC` 排序；
- * - 嵌套容器（depth=1）的格位键取父容器所在格位。
+ * - 嵌套容器（depth=1）的格位键取父容器所在格位；
+ * - 位置路径不输出 raw cellKey：格位文案由共享 `formatCellLabel` 按真实 `cabinet.structure`
+ *   生成，全部 JOIN 一次完成，不产生 N+1。
  */
+import { formatCellLabel, type CellKind } from '@guiwei/shared';
+
 import type { SqlExecutor } from '../../db/query.js';
 import type { LabelContainerReadPort, LabelEntityListFilter, LabelEntityRow } from '../labels/entity-port.js';
 
@@ -31,6 +34,10 @@ interface ContainerLabelRow {
   readonly room_id: string | null;
   readonly room_name: string | null;
   readonly cell_key: string | null;
+  readonly structure: unknown;
+  readonly cell_section_index: number | null;
+  readonly cell_row_index: number | null;
+  readonly cell_slot_index: number | null;
   readonly item_count: number;
 }
 
@@ -46,6 +53,10 @@ const CONTAINER_SELECT = `SELECT c.id,
          b.room_id,
          r.name AS room_name,
          COALESCE(cell.cell_key, parent_cell.cell_key) AS cell_key,
+         COALESCE(cell.section_index, parent_cell.section_index) AS cell_section_index,
+         COALESCE(cell.row_index, parent_cell.row_index) AS cell_row_index,
+         COALESCE(cell.slot_index, parent_cell.slot_index) AS cell_slot_index,
+         b.structure,
          (SELECT count(*)::int FROM items i
            WHERE i.container_id = c.id AND i.deleted_at IS NULL) AS item_count
     FROM containers c
@@ -54,6 +65,43 @@ const CONTAINER_SELECT = `SELECT c.id,
     LEFT JOIN cells cell ON cell.id = c.cell_id
     LEFT JOIN containers parent ON parent.id = c.parent_container_id
     LEFT JOIN cells parent_cell ON parent_cell.id = parent.cell_id`;
+
+/** 判断值是否为格位类型枚举。 */
+function isCellKind(value: unknown): value is CellKind {
+  return value === 'shelf' || value === 'drawer' || value === 'hanging';
+}
+
+/**
+ * 由格位序号与真实柜体结构生成可读格位标签。
+ *
+ * @param row 格位序号元数据与柜体结构 JSON。
+ * @returns 共享 `formatCellLabel` 文案；缺格位、结构缺失或规模/类型非法时返回 null（不猜测规模）。
+ */
+function readableCellLabel(row: ContainerLabelRow): string | null {
+  if (row.cell_section_index === null || row.cell_row_index === null || row.cell_slot_index === null) {
+    return null;
+  }
+  const rawSections =
+    typeof row.structure === 'object' && row.structure !== null
+      ? (row.structure as { sections?: unknown }).sections
+      : undefined;
+  if (!Array.isArray(rawSections) || rawSections.length === 0) return null;
+  const section = rawSections[row.cell_section_index] as { rows?: unknown } | undefined;
+  const rows = section?.rows;
+  if (!Array.isArray(rows)) return null;
+  const rowConfig = rows[row.cell_row_index] as { slots?: unknown; kind?: unknown } | undefined;
+  const slotCount = rowConfig?.slots;
+  const kind = rowConfig?.kind;
+  if (typeof slotCount !== 'number' || !Number.isInteger(slotCount) || slotCount < 1 || !isCellKind(kind)) return null;
+  return formatCellLabel({
+    kind,
+    sectionIndex: row.cell_section_index,
+    rowIndex: row.cell_row_index,
+    slotIndex: row.cell_slot_index,
+    sectionCount: rawSections.length,
+    slotCount,
+  });
+}
 
 /** 行 → 标签实体投影。 */
 function toEntityRow(row: ContainerLabelRow): LabelEntityRow {
@@ -69,6 +117,7 @@ function toEntityRow(row: ContainerLabelRow): LabelEntityRow {
     cabinetId: row.cabinet_id,
     cabinetName: row.cabinet_name,
     cellKey: row.cell_key,
+    cellLabel: readableCellLabel(row),
     containerId: null,
     containerName: null,
     itemCount: Number(row.item_count),

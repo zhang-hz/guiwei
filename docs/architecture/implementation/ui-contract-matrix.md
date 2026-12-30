@@ -148,12 +148,12 @@
 | 3D 场景与格位渲染 | 场景 `detail=full` | — | — | `QK.cabinet.scene(id,"full")` | 成员 | loading（poster）→ready；精确绑定模型不可用时显示明确状态，不替换为其他模型 | 一次聚合取全 |
 | 拖拽旋转/缩放/点击空白 | — | — | — | — | 成员 | 纯客户端 | 不触发写 |
 | 开门/关门、抽屉开合 | — | — | — | — | 成员 | 纯客户端（交互态） | 开合不持久化 |
-| 点击格位 Sheet（容量条/物品/收纳盒） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个格子还是空的」+放入 | 容量只展示 |
+| 点击格位 Sheet（容量只读/物品/收纳盒） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个格子还是空的」+放入 | 容量只展示；容量文本用共享列表行，超出用共享提示条 |
 | 点击物品打开详情 | — | — | — | — | 成员 | 纯客户端导航 | 物品缩略/模型引用来自场景 DTO（`photos≤1`、`model.resolvedStatus`）；数量 >1 时仅显示数量与拆分入口，3D 叠放由场景渲染（无逐件集合 Sheet） |
-| 新建收纳盒 | — | `POST /cells/:cellKey/containers`（含 `capacityPoints` 可选） | — | 失效 `QK.cabinet.scene(id,"full")`、`QK.locations.tree` | 编辑 | 表单错误内联；**容量不阻止** | 幂等键；容量字段只影响展示 |
+| 新建收纳盒 | — | `POST /cells/:cellKey/containers`（含 `capacityPoints` 可选） | — | 失效 `QK.cabinet.scene(id,"full")`、`QK.locations.tree` | 编辑 | 表单错误内联；**容量不阻止** | 幂等键；容量字段只影响展示；客户端顶部「新建收纳盒」只有这一个位置感知 Sheet：共享 `FormField` + `SelectField` 选择本柜格位，默认当前选中/唯一格位；格位详情入口关闭格位 Sheet 后带入当前格位 |
 | 容量配置（层/收纳盒） | 场景/结构 DTO 的 `capacity` | `PUT /cabinets/:id/structure`（行 capacity）、`PATCH /containers/:id {capacityPoints}` | — | 失效 `QK.cabinet.scene`、`QK.locations.tree` | 编辑 | 保存失败保留草稿 | 容量只展示、不裁决；不产生容量错误 |
 | 打开/合上收纳盒 | — | — | — | — | 成员 | 纯客户端 | 3D 可见性状态 |
-| 收纳盒详情（容量/子盒/物品/路径） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个收纳盒还是空的」 | 路径由服务端路径文本或共享函数 |
+| 收纳盒详情（容量/子盒/物品/路径） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个收纳盒/收纳篮/分隔盒/堆叠箱还是空的」 | 路径由服务端路径文本或共享函数；概览使用共享列表分组，不显示容量条；只读与超出用共享提示条 |
 | 编辑内部分隔 | — | `PATCH /containers/:id`（compartments） | — | 失效 `QK.cabinet.scene`、`QK.container.detail` | 编辑 | 保存失败提示并保留草稿 | If-Match |
 | 叠放编辑/预设/拖拽排序 | — | `PATCH /containers/:id/placement`、`PATCH /cells/:cellKey/containers/order` | — | 失效 `QK.cabinet.scene` | 编辑 | pending 态；409 STACK_CONFLICT → 重排后重做 | 整组事务 |
 | 上/下一层 | 同上 | `PATCH /containers/:id/placement` | — | 同上 | 编辑 | 边界禁用 | 层号范围由契约 |

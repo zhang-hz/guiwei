@@ -1,0 +1,79 @@
+/* 层：components｜owner：标签域组件私有视觉 · 标签 Sheet 内容布局与选择入口。
+ *
+ * 所有权：Sheet 内容纵向分组、模板选择组、更多入口列表与行尾次要说明；不负责行内反馈
+ * （由 labels-feedback 拥有）、具体页面列表与编辑器表单。
+ * 依赖方向：被 LabelsSheet、LabelsCenter、LabelTemplateEditor 与 BatchPrintPanel 消费；
+ * 只读共享 tokens，不依赖其它标签 CSS Module。
+ */
+@layer components {
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.sheetSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sheetLabel {
+  margin: 0;
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.templateSelect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.templateChoice {
+  min-height: var(--touch-target);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--r-pill);
+  color: var(--label);
+  font: var(--t-caption);
+  background: var(--surface);
+}
+
+.templateChoice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+}
+
+@layer components {
+
+.moreList {
+  display: flex;
+  flex-direction: column;
+}
+
+.moreRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--separator);
+  color: var(--label);
+  font: var(--t-label);
+  text-align: left;
+}
+
+.moreRow:last-child {
+  border-bottom: 0;
+}
+
+.moreRowCaption {
+  color: var(--label-3);
+  font: var(--t-caption);
+}
+}

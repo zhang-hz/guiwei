@@ -156,7 +156,7 @@ html[data-admin-density="compact"] .adm-table__cell { font-size: 12px; }
 | 控件 | 类/入口 | 视觉高度 | 字体角色 | 内边距 / 圆角 | 状态与对齐 |
 |---|---|---:|---|---|---|
 | 单行文本 | `.form-input`、`.form-field__control input` | 44 | Control text 16/23 | `0 12px` / 12 | 左对齐；hover 描边加深；focus 强调色内描边 + 3px 外环；disabled 55% 不透明度；error 使用 danger 描边 |
-| 数字 | 同上 + `inputMode="numeric/decimal"`；带单位时用 `Input` 的 `unit` | 44 | Control text，等宽数字 | 同上 | 左对齐；表格/统计中数字右对齐并使用 `font-variant-numeric: tabular-nums` |
+| 数字 | 同上 + `inputMode="numeric/decimal"`；带单位时用 `Input` 的 `unit`；范围用 `Input` 的 `min`/`max` 透传原生约束 | 44 | Control text，等宽数字 | 同上 | 左对齐；表格/统计中数字右对齐并使用 `font-variant-numeric: tabular-nums` |
 | 多行文本 | `.form-textarea` | min 96 | Control text 16/23 | `12px` / 12 | 顶对齐；`resize: vertical`；不因行数改变字号 |
 | 下拉 | `.form-select`、`.form-field__control select` | 44 | Control text 16/23 | 右侧 12+24 箭头 / 12 | 左对齐；箭头由 L1 统一自绘 |
 | 搜索框 | `.adm-filterbar__search`、搜索 bar | 44 | Control text 16/23 | `0 12px` / 12 | 图标 + 输入；`focus-within` 使用外环；占位文字使用 label-3 |
@@ -172,6 +172,14 @@ html[data-admin-density="compact"] .adm-table__cell { font-size: 12px; }
 - 数值居中字段（`NumberStepper` 的 `field` 外观、柜体结构编辑器的本层容量）把单位及尾部动作作为不参与输入宽度分配的框内右侧覆盖层；数值中心以整个输入框为基准，不因单位或重置按钮偏移。
 - 可访问性：`Input` 的单位后缀经 `aria-describedby` 关联到输入框；`NumberStepper` 的单位同时进入 `aria-valuetext`（如「30 天」）；滑杆读数保留单位，由控件读屏值提供。
 - 只读展示、统计、滑杆读数、单位定义/包装比例/规格自由文本不是数据框，可保留单位。禁止把单位写成 label 后缀、行尾文本或独立的行尾单位列。
+
+**整数输入编辑约定**：
+
+- `NumberStepper` 以及同类的即时整数输入在聚焦编辑期间保留本地草稿：允许暂时为空、仅负号（仅 `min < 0`）与尚未进入 `[min, max]` 的中间数字；键入过程不 clamp、不补位、不以受控值覆盖草稿。
+- 草稿当前已是 `[min, max]` 内整数时立即上报；键入路径不吸附 `step`。空串、越界与非数字草稿只更新本地草稿，失焦或 Enter 时才提交。
+- 提交时：空串回落当前受控值；有限整数按 `[min, max]` 收敛并回显权威值；非法字符丢弃；只接受整数，小数与指数写法不保留；负号只在 `min < 0` 时允许。
+- `NumberStepper` 的 −/+ 按钮与 ↑/↓、Home/End 仍按 `step` 网格或边界提交；外部 `value` 变化（表单重置、他人保存、切换选中）只在非编辑态同步草稿。
+- 其他直接输入整数的字段（柜体结构本层容量、收纳盒叠放层/列/占位、标签模板宽高修正千分比、物品拆分数量、邀请有效期与使用次数）使用同一“本地草稿 + 失焦/Enter 提交”语义；允许空值的容量字段把空串解释为清空覆盖值。需要小数的字段（`DimensionGroup`、标签自定义尺寸）保留小数字符串草稿，不经过整数 stepper。
 
 宽度规则：
 

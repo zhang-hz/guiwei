@@ -10,7 +10,7 @@
 import type { LabelBlockingError, LabelWarning } from "@guiwei/shared";
 
 import { warningTexts } from "../model";
-import styles from "./labels.module.css";
+import styles from "./labels-feedback.module.css";
 
 export interface PrintCheckListProps {
   /** 阻断项（服务端 422 errors[] 或批量预检 errors[]）。 */

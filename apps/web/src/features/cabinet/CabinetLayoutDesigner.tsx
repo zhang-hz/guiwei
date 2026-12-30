@@ -4,6 +4,7 @@
  * 职责：按“分区（列）+ 每列独立层板”的结构编辑柜体正视图，拖动分界线改列宽/层高，
  * 预设给出常用排布，可增删分区/层与设置层类型、格位数、每格容量；分区宽/层高既可在
  * 当前选中行以厘米精确输入，也可拖拽隔板调整，两者共用同一比例下限。
+ * 尺寸与容量输入均保留本地草稿：合法值时实时提交，失焦/Enter 再收敛，不重写键入中间态。
  *
  * 边界：不做柜体结构归一化与合法性计算（`features/cabinet/model` 与
  * `features/cabinet/layout-sizing` 纯函数）；不直接保存（由页面 mutation 负责）；
@@ -20,6 +21,7 @@
 import { CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NumberStepper } from "../../components/layout";
+import { parseIntegerDraft, sanitizeIntegerDraft } from "../../components/layout/controls-math";
 import { Icon } from "../../lib/icons";
 import {
   CABINET_ROW_KINDS,
@@ -91,6 +93,10 @@ export function CabinetLayoutDesigner({
   const [selectedSection, setSelectedSection] = useState(0);
   const [selectedRow, setSelectedRow] = useState(0);
   const [preset, setPreset] = useState<StructurePreset>("symmetric");
+  /** 本层容量输入的本地草稿；附带分区/行位置，切换选中行时不串值。 */
+  const [capacityDraft, setCapacityDraft] = useState<{ key: string; text: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     sectionsRef.current = sections;
@@ -102,6 +108,10 @@ export function CabinetLayoutDesigner({
     ? Math.min(selectedRow, activeSectionData.rows.length - 1)
     : 0;
   const activeRow = activeSectionData?.rows[activeRowIndex];
+  const activeRowKey = activeRow ? `${activeSection}:${activeRowIndex}` : null;
+  const activeCapacityText =
+    activeRow?.capacity === undefined ? "" : String(activeRow.capacity);
+  const capacityDraftText = capacityDraft && capacityDraft.key === activeRowKey ? capacityDraft.text : null;
   const widthBounds = integerCmBounds(sectionWidthBounds(sections.length, widthCm));
   const rowBounds = integerCmBounds(
     rowHeightBounds(activeSectionData?.rows.length ?? 1, heightCm),
@@ -295,6 +305,27 @@ export function CabinetLayoutDesigner({
           : section,
       ),
     );
+  };
+
+  const commitCapacityDraft = () => {
+    if (!activeRow) return;
+    const key = `${activeSection}:${activeRowIndex}`;
+    const text = capacityDraft && capacityDraft.key === key ? capacityDraft.text : null;
+    if (text === null) {
+      setCapacityDraft(null);
+      return;
+    }
+    const bounds = CABINET_STRUCTURE_LIMITS.rowCapacityPoints;
+    if (text.trim() === "") {
+      if (activeRow.capacity !== undefined) updateRow({ capacity: undefined });
+    } else {
+      const parsed = parseIntegerDraft(text);
+      if (parsed !== null) {
+        const next = Math.min(bounds.max, Math.max(bounds.min, parsed));
+        if (next !== activeRow.capacity) updateRow({ capacity: next });
+      }
+    }
+    setCapacityDraft(null);
   };
 
   const commitSectionWidth = (nextCm: number) => {
@@ -618,27 +649,27 @@ export function CabinetLayoutDesigner({
                   min={CABINET_STRUCTURE_LIMITS.rowCapacityPoints.min}
                   max={CABINET_STRUCTURE_LIMITS.rowCapacityPoints.max}
                   inputMode="numeric"
-                  value={activeRow.capacity ?? ""}
+                  value={capacityDraftText ?? activeCapacityText}
                   placeholder="默认"
                   aria-label="本层每格容量件位"
                   data-testid="cabinet-row-capacity-input"
+                  onFocus={() => {
+                    if (!activeRowKey) return;
+                    setCapacityDraft({ key: activeRowKey, text: activeCapacityText });
+                  }}
                   onChange={(event) => {
-                    const raw = event.target.value;
-                    if (raw.trim() === "") {
-                      updateRow({ capacity: undefined });
-                      return;
+                    if (!activeRow || !activeRowKey) return;
+                    const next = sanitizeIntegerDraft(event.target.value, false);
+                    setCapacityDraft({ key: activeRowKey, text: next });
+                    const parsed = parseIntegerDraft(next);
+                    const bounds = CABINET_STRUCTURE_LIMITS.rowCapacityPoints;
+                    if (parsed !== null && parsed >= bounds.min && parsed <= bounds.max) {
+                      updateRow({ capacity: parsed });
                     }
-                    const parsed = Number(raw);
-                    if (!Number.isFinite(parsed)) return;
-                    updateRow({
-                      capacity: Math.min(
-                        CABINET_STRUCTURE_LIMITS.rowCapacityPoints.max,
-                        Math.max(
-                          CABINET_STRUCTURE_LIMITS.rowCapacityPoints.min,
-                          Math.round(parsed),
-                        ),
-                      ),
-                    });
+                  }}
+                  onBlur={commitCapacityDraft}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") commitCapacityDraft();
                   }}
                 />
                 {/* 尾部覆盖层不参与输入宽度，数值以整个容量框居中；单位仅展示，重置按钮保持可点。 */}
@@ -650,7 +681,10 @@ export function CabinetLayoutDesigner({
                       className="tap-target"
                       aria-label="恢复默认容量"
                       data-testid="cabinet-row-capacity-reset"
-                      onClick={() => updateRow({ capacity: undefined })}
+                      onClick={() => {
+                        setCapacityDraft(null);
+                        updateRow({ capacity: undefined });
+                      }}
                     >
                       <Icon name="minus" size={12} strokeWidth={2.4} />
                     </button>

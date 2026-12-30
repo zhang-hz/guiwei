@@ -38,7 +38,7 @@ readonly glyphChecker: LabelGlyphCheckerPort;
 readonly version: string;
 ```
 
-渲染器版本（如 `label-renderer/1`）；参与 renderKey，行为变化必须升版。
+渲染器版本（如 `label-renderer/3`）；参与 renderKey，行为变化必须升版。
 
 #### Inherited from
 
@@ -216,7 +216,7 @@ renderPreview(input: Omit<LabelRenderInput, "variant">, options?: LabelRenderTas
 }>;
 ```
 
-渲染预览（`png_1x` + data URL；与正式输出同一渲染器/布局）。
+渲染预览（`png_2x` + data URL；与正式输出同一渲染器/布局）。
 
 #### Parameters
 
@@ -224,7 +224,7 @@ renderPreview(input: Omit<LabelRenderInput, "variant">, options?: LabelRenderTas
 
 `Omit`\<[`LabelRenderInput`](LabelRenderInput.md), `"variant"`\>
 
-spec/fields/payload（variant 由实现固定为 png_1x）。
+spec/fields/payload（variant 由实现固定为 png_2x，供浏览器平滑缩放）。
 
 ##### options?
 

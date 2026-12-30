@@ -30,7 +30,7 @@ readonly location: string | null;
 readonly meta: string | null;
 ```
 
-meta 文本（container=件数；item=家庭名；未启用为 null）。
+meta 文本（container=颜色名；item=家庭名；未启用或 container 颜色缺失/未知为 null）。
 
 ***
 

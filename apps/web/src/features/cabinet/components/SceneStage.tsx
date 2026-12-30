@@ -14,7 +14,7 @@ import { CabinetScene } from "../../../three/Scene";
 import { Button } from "../../../components/ui";
 import styles from "../../../components/surfaces/cabinet/CabinetScreen.module.css";
 import { IsoCabinet, variantForCabinet } from "../../../components/IsoCabinet";
-import { Icon } from "../../../lib/icons";
+import { Banner } from "../../../components/layout/Banner";
 import type { CabinetScreenState } from "../useCabinetScreenState";
 
 export function SceneStage({ state }: { state: CabinetScreenState }) {
@@ -84,17 +84,21 @@ export function SceneStage({ state }: { state: CabinetScreenState }) {
       {(offline || !canWrite || feedback) && (
         <div className="cabinet-banners">
           {offline && (
-            <div className={`state-banner ${styles.banner}`} data-testid="cabinet-offline-banner" role="status">
-              <span className="state-banner__title">离线 · 只读</span>
-              <span className="state-banner__caption">已显示上次加载的柜体场景，联网后才能修改</span>
-            </div>
+            <Banner
+              role="status"
+              title="离线 · 只读"
+              caption="已显示上次加载的柜体场景，联网后才能修改"
+              testId="cabinet-offline-banner"
+            />
           )}
           {!canWrite && !offline && (
-            <div className={`state-banner ${styles.banner}`} data-testid="cabinet-permission-notice" role="status">
-              <Icon name="lock" size={13} strokeWidth={2} />
-              <span className="state-banner__title">只读</span>
-              <span className="state-banner__caption">{readOnlyReason}</span>
-            </div>
+            <Banner
+              role="status"
+              icon="lock"
+              title="只读"
+              caption={readOnlyReason}
+              testId="cabinet-permission-notice"
+            />
           )}
           {feedback && (
             <div

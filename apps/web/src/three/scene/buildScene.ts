@@ -7,15 +7,81 @@
 import * as Lib from "./shared";
 import type { CabinetLayout } from "./layout";
 import type { LayoutCell } from "./layout";
+import { drawerOpenOffsetZ } from "./layout";
 
 /**
- * 物品视觉尺寸（cm）：当前按物品真实尺寸渲染。
+ * 物品声明尺寸（cm）：用于格位适配缩放，以及在尚未量到渲染包围盒时作为拾取兜底。
  *
  * @remarks 绑定模型 DTO 不再下发绝对展示尺寸（由精确 revision manifest 的测量摘要表达）；
- * 场景在拿到 manifest 测量前使用物品真实尺寸，不猜测模型尺寸。
+ * 占位 / 绑定 IR 的实际渲染几何可能与该声明尺寸不同，命中体优先使用 `ItemMesh` 量出的
+ * 实际渲染包围盒（见 `pick.ts` 的 `ItemRenderBounds`），不按声明尺寸猜测渲染结果。
  */
 export function visualSizeCmOf(item: Lib.Item): [number, number, number] {
   return item.size;
+}
+
+/**
+ * 物品副本的固定错位（cm）。
+ *
+ * 同一物品的 `copies` 个副本共用格位适配缩放，第 N 个副本相对首个副本错开
+ * X/Y/Z 三个方向；渲染与命中必须使用同一偏移，否则「看到的位置」和「点到的位置」分离。
+ *
+ * @param copyIndex 副本序号（从 0 开始）
+ * @returns 该副本相对首副本的位置偏移
+ */
+export function itemCopyOffset(copyIndex: number): [number, number, number] {
+  return copyIndex === 0 ? [0, 0, 0] : [copyIndex * 2.4, copyIndex * 0.4, copyIndex * 1];
+}
+
+/**
+ * 物品副本的实际朝向（弧度，绕 Y 轴）。
+ *
+ * @param itemRotationY 物品级朝向（弧度）
+ * @param copyIndex 副本序号（从 0 开始）
+ * @returns 叠加副本微转角后的朝向
+ */
+export function itemCopyRotationY(itemRotationY: number, copyIndex: number): number {
+  return itemRotationY + copyIndex * 0.14;
+}
+
+/**
+ * 抽屉是否处于抽开状态。
+ *
+ * 抽屉可被手动抽开（`openDrawerKey`），也可被找物焦点自动抽开（`focusCellKey`）；
+ * 抽屉面板、抽屉内物品前移、抽屉内物品命中都以该判断为准。
+ *
+ * @param cell 格位
+ * @param openDrawerKey 手动抽开的抽屉格 key
+ * @param focusCellKey 找物焦点所在格 key
+ * @returns 抽屉是否抽开（非抽屉格恒为 false）
+ */
+export function isDrawerOpen(
+  cell: Pick<LayoutCell, "key" | "kind">,
+  openDrawerKey: string | null,
+  focusCellKey: string | null,
+): boolean {
+  return cell.kind === "drawer" && (openDrawerKey === cell.key || focusCellKey === cell.key);
+}
+
+/**
+ * 格位 / 收纳盒所在抽屉抽开后的 Z 前移量（cm）。
+ *
+ * 同一格位内的物品、顶层收纳盒与嵌套收纳盒必须共用该偏移，渲染与拾取也共用；
+ * 非抽屉格或抽屉关闭时返回 0。
+ *
+ * @param cell 格位（取 key / kind）
+ * @param layout 当前柜体布局
+ * @param openDrawerKey 手动抽开的抽屉格 key
+ * @param focusCellKey 找物焦点所在格 key
+ * @returns 抽屉前移距离（cm）
+ */
+export function drawerOffsetZForCell(
+  cell: Pick<LayoutCell, "key" | "kind">,
+  layout: CabinetLayout,
+  openDrawerKey: string | null,
+  focusCellKey: string | null,
+): number {
+  return isDrawerOpen(cell, openDrawerKey, focusCellKey) ? drawerOpenOffsetZ(layout) : 0;
 }
 
 /**
@@ -48,7 +114,8 @@ export interface ContainerNode {
   itemCount: number;
 }
 
-interface BuiltScene {
+/** 场景构建结果：物品、容器节点、溢出计数与按 id 的容器索引。 */
+export interface BuiltScene {
   direct: ScenePlacement[];
   contained: ScenePlacement[];
   containers: ContainerNode[];
@@ -244,4 +311,3 @@ export function isItemVisible(
   if (!node) return true;
   return isContainerVisible(node, openIds, nodeById) && openIds.includes(node.container.id);
 }
-

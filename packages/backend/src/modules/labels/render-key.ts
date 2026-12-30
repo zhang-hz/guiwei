@@ -4,9 +4,8 @@
  * 职责：定义唯一键算法，供渲染响应头（`X-Label-Render-Key`）、打印记录写入口的服务端重算校验、
  * 预览缓存键与批量 PDF 键共用；同一算法在浏览器侧只消费、不复刻。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.3（批量键公式）、
- * §8.5（响应头）、§8.6（renderKey 输入：fontSha/spec 归一化 JSON（不含 media）/fields/payload/variant/尺寸）、
- * §8.8（previewKey 不含 media）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（渲染响应头与 previewKey 语义）、
+ * `docs/architecture/implementation/backend.md` §4.9（渲染端口与 renderKey 组成）。
  *
  * 边界：只做归一化 JSON 与 SHA-256；不读数据库、不读文件、不判断内容是否过期（比较由服务层做）。
  *
@@ -138,7 +137,7 @@ export interface LabelBatchKeyInput {
 }
 
 /**
- * 计算批量 PDF renderKey（公式与设计 §7.3 一致）。
+ * 计算批量 PDF renderKey。
  *
  * @param input 模板/尺寸/版本/有序逐码键。
  * @returns 64 位小写十六进制批量键。

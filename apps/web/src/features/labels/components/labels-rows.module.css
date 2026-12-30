@@ -1,0 +1,82 @@
+/* 层：components｜owner：标签域组件私有视觉 · 标签状态行（LabelStatusRow）。
+ *
+ * 所有权：物品/收纳盒详情与标签中心共用的标签行布局、图标、标题、说明、码容器与行内反馈；
+ * 不负责 Sheet 内容、批量页与模板编辑器。
+ * 依赖方向：被 LabelStatusRow 与 LabelsCenter 消费；只读共享 tokens，不依赖其它标签 CSS Module。
+ */
+@layer components {
+
+/* ---------- 标签行（物品/收纳盒详情 E2/E3） ---------- */
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  text-align: left;
+}
+
+.labelRow:active {
+  background: var(--surface-2);
+}
+
+.labelRowIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--label-2);
+}
+
+.labelRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.labelRowTitle {
+  color: var(--label);
+  font: var(--t-label);
+}
+
+.labelRowCaption {
+  color: var(--label-2);
+  font: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+
+.labelRowAction {
+  color: var(--accent);
+  font: var(--t-caption);
+  font-weight: var(--weight-semibold);
+}
+
+/* 行内码容器：拦截复制点击冒泡，避免复制时打开 Sheet。 */
+.labelRowCode {
+  align-self: flex-start;
+}
+
+/* 行尾「打开标签操作」使用共享 IconButton（键盘/读屏进入 Sheet 的显式入口，
+ * 几何与命中区由组件拥有；整行点击只服务触屏）。 */
+
+/* 行内写/复制反馈：本组件可能在 Sheet 内，失败/成功都不能用全局 Toast 压浮层。 */
+.labelRowFeedback {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  color: var(--label-2);
+  font: var(--t-caption);
+}
+
+.labelRowFeedback[data-tone="error"] {
+  color: var(--danger);
+}
+}

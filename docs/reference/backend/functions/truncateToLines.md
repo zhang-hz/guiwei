@@ -31,7 +31,7 @@ function truncateToLines(
 
 `number`
 
-最大行数（1–3）。
+最大行数（1–4）。
 
 ## Returns
 

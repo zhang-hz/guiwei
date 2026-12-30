@@ -4,7 +4,7 @@
  * 职责：实体列表与记录列表共用同一游标格式与排序口径 `created_at DESC, id DESC`；
  * 非法游标统一 400 `INVALID_CURSOR`（不静默回退第一页）。
  *
- * 权威文档：`docs/progress/code-feature-design-final-v2.1.md` §7.1（分页约定）。
+ * 权威文档：`docs/architecture/implementation/data-and-api.md` §6.5（分页、排序与筛选）。
  *
  * 边界：只编解码游标；不执行查询、不校验筛选组合（同一游标跨筛选使用由各 service 的
  * 语义决定，记录列表游标只含时间与 id，与筛选组合无关）。

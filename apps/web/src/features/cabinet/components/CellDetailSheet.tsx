@@ -1,25 +1,25 @@
 /**
  * 格位详情 Sheet：格位内物品/收纳盒、叠放与容量展示。
  *
- * 自 `screens/CabinetScreen.tsx` 拆分的页面子组件；状态与回调由页面以 `CabinetScreenState` 注入，
- * 组件只负责渲染与转发事件，不持有柜体业务规则。
+ * 自 `screens/CabinetScreen.tsx` 拆分的页面子组件；状态与回调由页面以
+ * `CabinetScreenState` 注入，组件只负责渲染与转发事件，不持有柜体业务规则。
  *
  * 容量只展示：`pickedCell.capacity` 来自服务端（超出仅提示）；收纳盒容量优先服务端展示值。
+ * 容量以只读列表行与超出提示表达，不绘制占用条。
  *
- * 视觉：格位/收纳盒/物品行的共享视觉在
- * `components/surfaces/cabinet/CabinetSheets.module.css`。
- * 内容节奏只由共享布局原语提供——区块之间 `Stack gap="section"`、收纳盒区块内
- * 编辑器/叠放方式/行列表之间 `Stack gap="group"`、行与行 `Stack gap="field"`、
- * 行内文字 `Stack gap="tight"`；本文件不声明 margin/gap。
+ * 收纳盒列表行的拖拽排序与叠放可视化属于专用区域：拖拽行使用共享 `ListRow` 与
+ * `RowButton`，拖拽/开合/排序仍由页面状态完成；`ContainerStackDesigner` 保留自身的
+ * 视觉编辑器。格位内「新建收纳盒」打开顶层位置感知创建界面，并先关闭本格位 Sheet。
+ *
+ * 视觉：只使用共享布局原语与共享组件；本文件不声明 margin/gap/字号/私有视觉类与内联样式。
  */
+import { Banner, Chip, ChipsScroller, ListRow, SheetSection, Stack, StatePanel } from "../../../components/layout";
+import { Sheet } from "../../../components/layout/Sheet";
+import { Button, IconButton, RowButton } from "../../../components/ui";
 import { ContainerStackDesigner } from "../../container/ContainerStackDesigner";
 import { Icon } from "../../../lib/icons";
 import { ItemThumb } from "../../../components/ItemPreview";
-import { SheetSection, Stack } from "../../../components/layout";
-import { Sheet } from "../../../components/layout/Sheet";
-import { Button } from "../../../components/ui";
 import { stockLabel } from "../../../data/model";
-import shared from "../../../components/surfaces/cabinet/CabinetSheets.module.css";
 import { containerCapacityPoints } from "../scene/adapter";
 import {
   capacityOverText,
@@ -46,6 +46,7 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
     containers,
     sheetOpen,
     setSheetOpen,
+    setQuickContainerOpen,
     openContainerIds,
     setContainerSheetId,
     dragContainerId,
@@ -57,11 +58,12 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
     cellContainers,
     drawerCount,
     openItem,
-    openContainerEditor,
     reorderContainers,
     applyStackPreset,
   } = state;
   const overText = pickedCell ? capacityOverText(pickedCell.capacity) : null;
+  const emptyCell = directItems.length + cellContainers.length === 0;
+
   return (
     <>
       <Sheet
@@ -73,51 +75,43 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
         {pickedCell && (
           <Stack gap="section" data-testid="cell-detail-sheet">
             {state.cellDetailStatus !== "ready" && (
-              <div
-                className="container-tip"
-                data-testid="cell-detail-status"
-                data-state={state.cellDetailStatus}
-                role="status"
-              >
-                {state.cellDetailStatus === "loading"
-                  ? "正在读取格位详情…"
-                  : "格位详情没有加载出来，当前显示场景快照"}
-                {state.cellDetailStatus === "error" && (
-                  <Button variant="ghost" size="sm" onClick={state.retryCellDetail}>
-                    重试
-                  </Button>
-                )}
-              </div>
+              <Banner
+                icon={state.cellDetailStatus === "loading" ? "clock" : "box"}
+                title={
+                  state.cellDetailStatus === "loading"
+                    ? "正在读取格位详情…"
+                    : "格位详情没有加载出来，当前显示场景快照"
+                }
+                role={state.cellDetailStatus === "error" ? "alert" : "status"}
+                actionLabel={state.cellDetailStatus === "error" ? "重试" : undefined}
+                onAction={state.cellDetailStatus === "error" ? state.retryCellDetail : undefined}
+                testId="cell-detail-status"
+              />
             )}
 
-            <Stack gap="field">
-              <Stack
-                direction="horizontal"
-                gap="field"
-                align="center"
-                className={shared.cellCapacity}
+            <Stack gap="group">
+              <div
+                className="list-group"
                 data-testid="cabinet-capacity-note"
                 data-over={pickedCell.capacity.over > 0 ? "1" : "0"}
               >
-                <span>格位{capacityText(pickedCell.capacity)}</span>
-                <span className={shared.cellCapacityBar}>
-                  <span
-                    className={shared.cellCapacityFill}
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        (pickedCell.capacity.usedPoints /
-                          Math.max(1, pickedCell.capacity.capacityPoints)) *
-                          100,
-                      )}%`,
-                    }}
-                  />
-                </span>
-              </Stack>
+                <ListRow
+                  leading={
+                    <span className="list-row__icon" aria-hidden="true">
+                      <Icon name="layers" size={16} strokeWidth={1.9} />
+                    </span>
+                  }
+                  title="容量"
+                  caption={`格位${capacityText(pickedCell.capacity)}`}
+                />
+              </div>
               {overText && (
-                <div className={`container-tip ${shared.tipWarn}`} data-tone="over">
-                  {overText}
-                </div>
+                <Banner
+                  icon="layers"
+                  title={overText}
+                  role="status"
+                  testId="cell-capacity-over"
+                />
               )}
             </Stack>
 
@@ -126,16 +120,23 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
                 variant="primary"
                 block
                 disabled={!canWrite}
-                onClick={() => openContainerEditor(pickedCell.key)}
+                onClick={() => {
+                  setSheetOpen(false);
+                  setQuickContainerOpen(true);
+                }}
                 testId="cell-detail-create-container"
               >
                 <Icon name="plus" size={16} strokeWidth={2.4} />
                 新建收纳盒
               </Button>
               {!canWrite && (
-                <div className="container-tip" data-testid="cell-detail-create-readonly">
-                  只读成员不能创建收纳盒。
-                </div>
+                <Banner
+                  icon="lock"
+                  title="只读"
+                  caption="只读成员不能创建收纳盒。"
+                  role="note"
+                  testId="cell-detail-create-readonly"
+                />
               )}
             </Stack>
 
@@ -156,45 +157,30 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
                 )}
 
                 {canWrite && cellContainers.length >= 2 && (
-                  <Stack
-                    direction="horizontal"
-                    gap="field"
-                    align="center"
-                    className={shared.stackPresets}
-                  >
-                    <span className={shared.stackPresetsLabel}>叠放方式</span>
-                    <Stack
-                      direction="horizontal"
-                      gap="field"
-                      className={shared.stackPresetsOptions}
-                    >
+                  <Stack gap="field">
+                    <span className="form-label">叠放方式</span>
+                    <ChipsScroller label="叠放方式">
                       {STACK_PRESETS.map((preset) => (
-                        <button
+                        <Chip
                           key={preset.key}
-                          className="chip"
                           onClick={() => void applyStackPreset(preset.key)}
                         >
                           {preset.label}
-                        </button>
+                        </Chip>
                       ))}
-                    </Stack>
+                    </ChipsScroller>
                   </Stack>
                 )}
 
                 {cellContainers.length === 0 ? (
-                  <Stack
-                    direction="horizontal"
-                    gap="field"
-                    align="center"
-                    justify="center"
-                    className={shared.containerEmpty}
-                    data-testid="cell-empty-hint"
-                  >
-                    <Icon name="box" size={22} strokeWidth={1.7} />
-                    <span>这个格位还没有收纳盒</span>
-                  </Stack>
+                  <Banner
+                    icon="box"
+                    title="这个格位还没有收纳盒"
+                    role="note"
+                    testId="cell-empty-hint"
+                  />
                 ) : (
-                  <Stack gap="field">
+                  <div className="list-group">
                     {[...cellContainers]
                       .sort((a, b) => {
                         const pa = a.placement ?? { layer: 0, column: 0, units: 1 };
@@ -203,19 +189,18 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
                       })
                       .map((container, index, list) => {
                         const open = openContainerIds.includes(container.id);
-                        const placement = container.placement ?? { layer: 0, column: 0, units: 1 };
+                        const placement = container.placement ?? {
+                          layer: 0,
+                          column: 0,
+                          units: 1,
+                        };
                         const capacityPoints = containerCapacityPoints(container);
                         const previous = list[index - 1];
                         const next = list[index + 1];
                         return (
-                          <Stack
+                          <ListRow
                             key={container.id}
-                            direction="horizontal"
-                            gap="field"
-                            align="center"
-                            className={shared.containerRow}
-                            data-dragging={dragContainerId === container.id ? "1" : undefined}
-                            data-testid={`cabinet-container-${container.id}`}
+                            testId={`cabinet-container-${container.id}`}
                             draggable={canWrite}
                             onDragStart={(event) => {
                               if (!canWrite) return;
@@ -228,137 +213,131 @@ export function CellDetailSheet({ state }: { state: CabinetScreenState }) {
                             onDrop={(event) => {
                               event.preventDefault();
                               if (!canWrite) return;
-                              if (dragContainerId) void reorderContainers(dragContainerId, container.id);
+                              if (dragContainerId) {
+                                void reorderContainers(dragContainerId, container.id);
+                              }
                               setDragContainerId(null);
                             }}
                             onDragEnd={() => setDragContainerId(null)}
+                            leading={
+                              <span className="list-row__icon" aria-hidden="true">
+                                <Icon name="move" size={15} strokeWidth={1.8} />
+                              </span>
+                            }
+                            trailing={
+                              <Stack direction="horizontal" gap="tight" align="center">
+                                <Chip
+                                  active={open}
+                                  testId={`container-toggle-${container.id}`}
+                                  onClick={() => toggleContainer(container.id)}
+                                >
+                                  {open ? "合上" : "打开"}
+                                </Chip>
+                                <IconButton
+                                  label={`上移 ${container.name}`}
+                                  icon="chevronUp"
+                                  size="sm"
+                                  testId={`container-order-up-${container.id}`}
+                                  disabled={!canWrite || !previous}
+                                  onClick={() => {
+                                    if (previous) {
+                                      void reorderContainers(container.id, previous.id);
+                                    }
+                                  }}
+                                />
+                                <IconButton
+                                  label={`下移 ${container.name}`}
+                                  icon="chevronDown"
+                                  size="sm"
+                                  testId={`container-order-down-${container.id}`}
+                                  disabled={!canWrite || !next}
+                                  onClick={() => {
+                                    if (next) {
+                                      void reorderContainers(container.id, next.id);
+                                    }
+                                  }}
+                                />
+                              </Stack>
+                            }
                           >
-                            <span className={shared.containerHandle}>
-                              <Icon name="move" size={15} strokeWidth={1.8} />
-                            </span>
-                            <Stack
-                              as="button"
-                              direction="horizontal"
-                              gap="field"
-                              align="center"
-                              className={shared.containerMain}
+                            <RowButton
+                              layout="stack"
                               onClick={() => setContainerSheetId(container.id)}
                             >
-                              <span
-                                className={shared.containerDot}
-                                style={{ background: container.color }}
-                              />
-                              <Stack as="span" gap="tight" className={shared.containerBody}>
-                                <span className={shared.containerName}>{container.name}</span>
-                                <span className={shared.containerMeta}>
-                                  第 {placement.layer + 1} 层 ·{" "}
-                                  {container.displayCapacity.usedPoints} / {capacityPoints} 件位 ·{" "}
-                                  {open ? "已打开" : "已合上"}
-                                </span>
-                              </Stack>
-                            </Stack>
-                            <button
-                              className={shared.containerToggle}
-                              aria-expanded={open}
-                              onClick={() => toggleContainer(container.id)}
-                            >
-                              {open ? "合上" : "打开"}
-                            </button>
-                            <Stack as="span" gap="tight">
-                              <button
-                                type="button"
-                                className="room-order-btn room-order-btn--compact"
-                                data-testid={`container-order-up-${container.id}`}
-                                aria-label={`上移 ${container.name}`}
-                                disabled={!canWrite || !previous}
-                                onClick={() => {
-                                  if (previous) void reorderContainers(container.id, previous.id);
-                                }}
-                              >
-                                <Icon name="chevronUp" size={13} strokeWidth={2.2} />
-                              </button>
-                              <button
-                                type="button"
-                                className="room-order-btn room-order-btn--compact"
-                                data-testid={`container-order-down-${container.id}`}
-                                aria-label={`下移 ${container.name}`}
-                                disabled={!canWrite || !next}
-                                onClick={() => {
-                                  if (next) void reorderContainers(container.id, next.id);
-                                }}
-                              >
-                                <Icon name="chevronDown" size={13} strokeWidth={2.2} />
-                              </button>
-                            </Stack>
-                          </Stack>
+                              <span className="list-row__title u-wrap">{container.name}</span>
+                              <span className="list-row__caption">
+                                第 {placement.layer + 1} 层 ·{" "}
+                                {container.displayCapacity.usedPoints} / {capacityPoints} 件位 ·{" "}
+                                {open ? "已打开" : "已合上"}
+                              </span>
+                            </RowButton>
+                          </ListRow>
                         );
                       })}
-                  </Stack>
+                  </div>
                 )}
               </Stack>
             </SheetSection>
 
-            {directItems.length + cellContainers.length === 0 && (
-              <Stack gap="field" align="center" className={shared.cellEmpty}>
-                <Icon name="box" size={26} strokeWidth={1.6} />
-                <span>{cellEmptyHint(cellContainers.length > 0)}</span>
-                <button
-                  className="btn btn--tint btn--sm"
-                  data-testid="cell-empty-add"
+            {emptyCell && (
+              <Stack gap="group" align="center">
+                <StatePanel
+                  kind="empty"
+                  icon="box"
+                  title={cellEmptyHint(cellContainers.length > 0)}
+                  testId="cell-empty-state"
+                />
+                <Button
+                  variant="tint"
+                  size="sm"
+                  testId="cell-empty-add"
                   disabled={!canWrite}
                   onClick={() =>
                     navigate(`/add?cabinet=${cabinet.id}&cell=${pickedCell.key}`)
                   }
                 >
                   放入物品
-                </button>
+                </Button>
               </Stack>
             )}
 
             {cellItems.length > 0 && (
               <SheetSection title="物品" aside={`${cellItems.length} 件`}>
-                <Stack gap="tight">
+                <div className="list-group">
                   {cellItems.map((item) => (
-                    <Stack
+                    <ListRow
                       key={item.id}
-                      as="button"
-                      direction="horizontal"
-                      gap="field"
-                      align="center"
-                      className={shared.cellItem}
-                      onClick={() => openItem(item.id)}
+                      leading={<ItemThumb item={item} size={44} />}
+                      trailing={
+                        <>
+                          {item.quantity > 1 && <span>{`×${item.quantity}`}</span>}
+                          <span className="list-row__chevron" aria-hidden="true">
+                            <Icon name="chevronRight" size={15} strokeWidth={2} />
+                          </span>
+                        </>
+                      }
                     >
-                      <ItemThumb item={item} size={54} />
-                      <Stack as="span" gap="tight" className={shared.cellItemBody}>
-                        <Stack
-                          as="span"
-                          direction="horizontal"
-                          gap="tight"
-                          align="center"
-                          className={shared.cellItemName}
-                        >
-                          {item.name}
-                          {item.quantity > 1 && (
-                            <span className={shared.cellItemQty}>×{item.quantity}</span>
-                          )}
-                        </Stack>
-                        <span className={shared.cellItemMeta}>
+                      <RowButton
+                        layout="stack"
+                        testId={`cell-item-${item.id}`}
+                        onClick={() => openItem(item.id)}
+                      >
+                        <span className="list-row__title u-wrap">{item.name}</span>
+                        <span className="list-row__caption">
                           {item.category}
                           {stockLabel(item) ? ` · ${stockLabel(item)}` : ""}
                           {item.containerId
                             ? ` · ${
-                                containers.find((container) => container.id === item.containerId)
-                                  ?.name ?? "收纳盒"
+                                containers.find(
+                                  (container) => container.id === item.containerId,
+                                )?.name ?? "收纳盒"
                               }`
                             : ""}
                         </span>
-                      </Stack>
-                      <span className={shared.cellItemChevron}>
-                        <Icon name="chevronRight" size={16} strokeWidth={2} />
-                      </span>
-                    </Stack>
+                      </RowButton>
+                    </ListRow>
                   ))}
-                </Stack>
+                </div>
               </SheetSection>
             )}
           </Stack>

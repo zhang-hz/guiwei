@@ -6,6 +6,8 @@
  *
  * 状态：loading 骨架 / ready / empty（空家庭三步引导，05 §16）/ error 可重试；
  * 提醒与计数全部消费服务端口径，不在客户端重算低库存/临期/待归位。
+ * 布局：宽屏仪表的快捷与提醒共用同一个瓦片网格；提醒行与空态卡只作为网格项，
+ * 列宽、间距（`--card-gap`）与换行规则由共享网格样式单处决定。
  */
 import { useEffect, useMemo, useState } from "react";
 
@@ -51,6 +53,9 @@ import type { HomeCounts } from "@guiwei/shared";
  * 避免首页手写第二份标题；CSV 数据导入已迁到管理台，首页不再提供该入口。
  */
 const MODEL_STUDIO_ROUTE = matchPageRoute("/import");
+
+/** 快捷与提醒共用的瓦片网格类：避免两处各自维护容器，导致列宽与间距漂移。 */
+const SHARED_TILE_GRID = "tile-grid";
 
 /** 首页组件根。 */
 export function HomeScreen() {
@@ -336,7 +341,7 @@ export function HomeScreen() {
             <div className="home-bottom dashboard-bottom">
               <section className="dash-block dash-block--quick">
                 <SectionHeader title="快捷" />
-                <div className="tile-grid" data-hscroll="bleed">
+                <div className={SHARED_TILE_GRID} data-hscroll="bleed">
                   <ActionTile
                     tone="accent"
                     icon={<Icon name="camera" size={19} strokeWidth={1.9} />}
@@ -381,7 +386,12 @@ export function HomeScreen() {
                   action="提醒中心"
                   onAction={() => navigate("/notifications")}
                 />
-                <div className="stock-card">
+                {/* 提醒与快捷落在同一网格类中：提醒行/空态卡只是网格项，不再自绘容器。 */}
+                <div
+                  className={SHARED_TILE_GRID}
+                  data-hscroll="bleed"
+                  data-testid="home-reminder-grid"
+                >
                   {data.reminders.length === 0 && (
                     <div className="stock-empty" data-testid="home-reminder-empty">
                       <span className="stock-empty__title">库存充足</span>

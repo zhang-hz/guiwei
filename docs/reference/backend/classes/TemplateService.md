@@ -352,7 +352,7 @@ footer 静态文本。
 
 `number` = `...`
 
-字号（pt）：5–8，默认 6。
+字号（pt）：5–8，字段缺省 6；系统 40×30 模板为 6.5。
 
 ###### spec.fields.meta
 
@@ -361,7 +361,7 @@ footer 静态文本。
   `sizePt`: `number`;
 \} = `...`
 
-meta（container=件数默认开；item=家庭名默认关，由服务端按 kind 解析默认）。
+meta（container=颜色名、item=家庭名；字段缺省关闭，系统 container 模板开启）。
 
 ###### spec.fields.meta.enabled
 
@@ -402,13 +402,13 @@ meta（container=件数默认开；item=家庭名默认关，由服务端按 kin
 
 `number` = `...`
 
-最大行数：1–3，默认 3。
+最大行数：1–4，默认 3。
 
 ###### spec.fields.name.sizePt
 
 `number` = `...`
 
-字号（pt）：6–9，默认 7。
+字号（pt）：6–9，字段缺省 7；系统 40×30 模板为 8。
 
 ###### spec.fields.separator
 
@@ -1134,7 +1134,7 @@ footer 静态文本。
 
 `number` = `...`
 
-字号（pt）：5–8，默认 6。
+字号（pt）：5–8，字段缺省 6；系统 40×30 模板为 6.5。
 
 ###### spec.fields.meta
 
@@ -1143,7 +1143,7 @@ footer 静态文本。
   `sizePt`: `number`;
 \} = `...`
 
-meta（container=件数默认开；item=家庭名默认关，由服务端按 kind 解析默认）。
+meta（container=颜色名、item=家庭名；字段缺省关闭，系统 container 模板开启）。
 
 ###### spec.fields.meta.enabled
 
@@ -1184,13 +1184,13 @@ meta（container=件数默认开；item=家庭名默认关，由服务端按 kin
 
 `number` = `...`
 
-最大行数：1–3，默认 3。
+最大行数：1–4，默认 3。
 
 ###### spec.fields.name.sizePt
 
 `number` = `...`
 
-字号（pt）：6–9，默认 7。
+字号（pt）：6–9，字段缺省 7；系统 40×30 模板为 8。
 
 ###### spec.fields.separator
 
@@ -1698,7 +1698,7 @@ footer 静态文本。
 
 `number` = `...`
 
-字号（pt）：5–8，默认 6。
+字号（pt）：5–8，字段缺省 6；系统 40×30 模板为 6.5。
 
 ###### spec.fields.meta
 
@@ -1707,7 +1707,7 @@ footer 静态文本。
   `sizePt`: `number`;
 \} = `...`
 
-meta（container=件数默认开；item=家庭名默认关，由服务端按 kind 解析默认）。
+meta（container=颜色名、item=家庭名；字段缺省关闭，系统 container 模板开启）。
 
 ###### spec.fields.meta.enabled
 
@@ -1748,13 +1748,13 @@ meta（container=件数默认开；item=家庭名默认关，由服务端按 kin
 
 `number` = `...`
 
-最大行数：1–3，默认 3。
+最大行数：1–4，默认 3。
 
 ###### spec.fields.name.sizePt
 
 `number` = `...`
 
-字号（pt）：6–9，默认 7。
+字号（pt）：6–9，字段缺省 7；系统 40×30 模板为 8。
 
 ###### spec.fields.separator
 

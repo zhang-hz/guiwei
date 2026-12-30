@@ -28,7 +28,7 @@ import { computePreviewKey, computeRenderKey } from '../render-key.js';
 import { LabelRenderError, type LabelGlyphCheckerPort, type LabelRenderInput, type LabelRenderResult, type LabelRendererPort, type LabelRenderWarning } from '../render-port.js';
 import { LabelRenderCache, DEFAULT_CACHE_MAX_BYTES, DEFAULT_CACHE_MAX_ENTRIES, type LabelCacheStats } from './cache.js';
 import { renderLabelCanvas } from './canvas-render.js';
-import { QR_BOX_DOTS, SHORT_CODE_SIZE_PT } from './constants.js';
+import { LABEL_RENDERER_VERSION, QR_BOX_DOTS, SHORT_CODE_SIZE_PT } from './constants.js';
 import {
   LabelRenderCanceledError,
   LabelRenderScheduler,
@@ -116,9 +116,9 @@ export interface LabelRenderer extends LabelRendererPort {
    */
   renderBatchPdf(inputs: readonly LabelRenderInput[], options?: LabelRenderTaskOptions): Promise<LabelRenderResult>;
   /**
-   * 渲染预览（`png_1x` + data URL；与正式输出同一渲染器/布局）。
+   * 渲染预览（`png_2x` + data URL；与正式输出同一渲染器/布局）。
    *
-   * @param input spec/fields/payload（variant 由实现固定为 png_1x）。
+   * @param input spec/fields/payload（variant 由实现固定为 png_2x，供浏览器平滑缩放）。
    * @param options 取消信号与超时覆盖。
    * @returns 预览响应（data URL/warnings/尺寸/qrBoxDots/previewKey）。
    */
@@ -203,9 +203,9 @@ class LabelRendererImpl implements LabelRenderer {
 
   /**
    * @param options 字体/缓存/并发配置；构造期校验字体资产（失败即启动失败）。
-   * @param version 渲染器版本（默认 `label-renderer/1`）。
+   * @param version 渲染器版本（默认取 {@link LABEL_RENDERER_VERSION}）。
    */
-  constructor(options: LabelRendererOptions = {}, version = 'label-renderer/1') {
+  constructor(options: LabelRendererOptions = {}, version = LABEL_RENDERER_VERSION) {
     this.fonts = createLabelFontContext(options);
     this.version = version;
     this.fontSha256 = this.fonts.fontSha256;
@@ -336,12 +336,12 @@ class LabelRendererImpl implements LabelRenderer {
     return promise;
   }
 
-  /** 预览渲染（固定 png_1x + data URL）。 */
+  /** 预览渲染（固定 png_2x + data URL，避免 1× 位图被放大成像素块）。 */
   async renderPreview(
     input: Omit<LabelRenderInput, 'variant'>,
     options: LabelRenderTaskOptions = {},
   ): Promise<LabelPreviewRenderResult> {
-    const result = await this.render({ ...input, variant: 'png_1x' }, options);
+    const result = await this.render({ ...input, variant: 'png_2x' }, options);
     const previewKey = this.computePreviewKey(input);
     return {
       previewDataUrl: `data:image/png;base64,${result.bytes.toString('base64')}`,
@@ -550,7 +550,7 @@ export function renderBatch(
 }
 
 /**
- * 预览渲染（默认渲染器；png_1x + data URL）。
+ * 预览渲染（默认渲染器；png_2x + data URL）。
  *
  * @param input spec/fields/payload。
  * @param options 取消/超时覆盖。

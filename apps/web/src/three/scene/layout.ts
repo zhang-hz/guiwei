@@ -29,6 +29,23 @@ export interface CabinetLayout {
   cellByKey: Map<string, LayoutCell>;
 }
 
+/**
+ * 抽屉抽出的深度比例（相对柜体总深）。
+ *
+ * 抽屉面板与抽屉内物品共用该比例：渲染位置与命中体积必须同源，避免两处各写 0.4。
+ */
+export const DRAWER_OPEN_DEPTH_RATIO = 0.4;
+
+/**
+ * 抽屉抽开后的前移距离（cm，沿 +Z 朝用户方向）。
+ *
+ * @param layout 当前柜体布局
+ * @returns 抽屉面板与抽屉内物品应叠加的 Z 偏移
+ */
+export function drawerOpenOffsetZ(layout: CabinetLayout): number {
+  return layout.D * DRAWER_OPEN_DEPTH_RATIO;
+}
+
 export function buildLayout(cabinet: Lib.Cabinet, sourceCells?: Lib.Cell[]): CabinetLayout {
   const W = cabinet.dimsCm[0] / UNIT;
   const H = cabinet.dimsCm[1] / UNIT;
@@ -60,4 +77,3 @@ export function buildLayout(cabinet: Lib.Cabinet, sourceCells?: Lib.Cell[]): Cab
 }
 
 /* ---------------- 基础几何 ---------------- */
-
