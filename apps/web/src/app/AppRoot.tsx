@@ -44,8 +44,9 @@ function ClientRenderDaemonHost() {
 
 export function AppRoot() {
   const device = useDeviceKind();
-  // 视口锚定是壳层几何的一部分：先于任何屏幕渲染把 --app-h 钉在可见视口高度上，
-  // 避免 iOS 主屏模式的首帧按偏大的 100vh 布局、把底部 chrome 裁出屏幕。
+  // 视口锚定是壳层几何的一部分：先于任何屏幕渲染把可见视口矩形（--app-w/--app-h/
+  // --app-top/--app-left）写到根节点，让生产壳层固定到用户真正能看到的区域，避免 iOS
+  // 主屏模式的首帧按偏大的 100vh 布局、把底部 chrome 裁出屏幕。
   useViewportHeightAnchor();
   return (
     <AppProviders device={device.kind}>

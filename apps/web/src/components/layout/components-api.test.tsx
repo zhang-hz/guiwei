@@ -73,6 +73,50 @@ describe("StatePanel", () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(redo).toHaveBeenCalledTimes(1);
   });
+
+  it("density 默认 regular、compact 输出 data-density 且保留状态语义与动作", () => {
+    const { rerender } = render(
+      <StatePanel kind="empty" icon="box" title="还没有收纳盒" testId="panel" />,
+    );
+    expect(screen.getByTestId("panel").getAttribute("data-density")).toBe("regular");
+
+    const onAction = vi.fn();
+    rerender(
+      <StatePanel
+        kind="empty"
+        icon="box"
+        title="这个收纳盒还是空的"
+        density="compact"
+        actionLabel="放入物品"
+        onAction={onAction}
+        testId="panel"
+      />,
+    );
+    const panel = screen.getByTestId("panel");
+    expect(panel.getAttribute("data-density")).toBe("compact");
+    expect(panel.getAttribute("data-state")).toBe("empty");
+    expect(panel.getAttribute("role")).toBe("alert");
+    fireEvent.click(screen.getByRole("button", { name: "放入物品" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("compact 静默 loading 仍只有读屏播报与骨架", () => {
+    render(
+      <StatePanel
+        kind="loading"
+        icon="clock"
+        title="正在加载"
+        silent
+        density="compact"
+        testId="panel"
+      />,
+    );
+    const panel = screen.getByTestId("panel");
+    expect(panel.getAttribute("data-density")).toBe("compact");
+    expect(panel.getAttribute("data-silent")).toBe("1");
+    expect(panel.querySelector(".sr-only")?.textContent).toBe("正在加载");
+    expect(screen.queryByText("正在加载", { selector: ".t-title-3" })).toBeNull();
+  });
 });
 
 describe("Banner", () => {

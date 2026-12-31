@@ -1,9 +1,9 @@
 /**
  * 标签渲染字体运行时：字体资产校验、canvas 注册一次、fontkit 字形覆盖与文本度量。
  *
- * 职责：加载并校验 `render/assets/` 下的 GB2312 CJK 静态子集与 mono TTF，按进程注册一次
- * （显式 `{weight:400}`，可变字体已在构建期钉到 400），提供：
- * - fontkit cmap 缺字预检（canvas 缺字会静默回退系统字体，绝不能用像素判断）；
+ * 职责：加载并校验 `render/assets/` 下的 GB2312 CJK 静态子集（含位置分隔符 U+00B7）与 mono TTF，
+ * 按进程注册一次（显式 `{weight:400}`，可变字体已在构建期钉到 400），提供：
+ * - fontkit cmap 缺字预检（只按 CJK 子集判定；canvas 缺字会静默回退系统字体，绝不能用像素判断）；
  * - 真实字体度量（文本宽度、CJK/mono 基线偏移）供布局换行与 canvas/PDF 绘制共用；
  * - PDF 需要的字体源字节（按文档字符集预子集）。
  *
@@ -16,6 +16,7 @@
  * - 同一进程同一 alias 只注册一次；字体缺失/注册失败是启动错误，不回退系统字体；
  * - 注册显式 400 字重（源可变字体默认命名实例是 Thin）；渲染文本字体串只写本模块 alias；
  * - 字形判定只用 fontkit cmap（`glyphForCodePoint().id !== 0`），结果按码位缓存；
+ * - 缺字预检只认 CJK 子集，不以 mono 或系统字体兜底；短码 ASCII 亦由 CJK 子集覆盖；
  * - 度量基于固定字体资产与 `setTextRenderer('portable')`，同输入跨平台像素稳定。
  */
 import { createHash } from 'node:crypto';
@@ -73,7 +74,18 @@ export interface LabelFontAssetEntry {
   /** SHA-256（小写十六进制）。 */
   readonly sha256: string;
   /** 覆盖统计。 */
-  readonly coverage: { readonly totalCodePoints?: number; readonly missing?: readonly string[] };
+  readonly coverage: {
+    /** GB2312 字符数（仅 CJK 子集声明）。 */
+    readonly gb2312?: number;
+    /** 可打印 ASCII 字符数。 */
+    readonly asciiPrintable?: number;
+    /** 标签位置分隔符 U+00B7 的字符数（仅 CJK 子集声明）。 */
+    readonly locationSeparator?: number;
+    /** 目标字符集码位总数。 */
+    readonly totalCodePoints?: number;
+    /** 缺失字符（构建期必须为空）。 */
+    readonly missing?: readonly string[];
+  };
 }
 
 /** 字体上下文选项。 */
@@ -199,19 +211,19 @@ export interface LabelFontContext {
   readonly fontSha256: string;
   /** CJK fontkit 字体对象（cmap/度量）。 */
   readonly cjkFont: fontkit.Font;
-  /** mono fontkit 字体对象。 */
+  /** mono fontkit 字体对象（短码度量；不参与缺字预检）。 */
   readonly monoFont: fontkit.Font;
   /** CJK 字体字节（PDF 按文档字符集预子集用；只读）。 */
   readonly cjkBytes: Buffer;
-  /** mono 字体字节。 */
+  /** mono 字体字节（短码绘制与 PDF 预子集）。 */
   readonly monoBytes: Buffer;
   /** 测量文本宽度（dots）。 */
   measureText(text: string, sizePt: number, family: 'cjk' | 'mono'): number;
   /** 行盒内基线偏移（dots）：baseline = lineTop + lineHeight/2 + 本偏移。 */
   baselineOffsetDots(family: 'cjk' | 'mono', sizePt: number): number;
-  /** 字形覆盖检查（码位级缓存）。 */
+  /** CJK 子集字形覆盖检查（码位级缓存；不含 mono/系统字体兜底）。 */
   hasGlyph(character: string): boolean;
-  /** 缺失字符列表（去重、按出现顺序）。 */
+  /** CJK 子集缺失字符列表（去重、按出现顺序；不回退 mono/系统字体）。 */
   missingGlyphs(text: string): readonly string[];
   /** 已注册的 canvas 字体族名（未注册时返回 null）。 */
   readonly canvasFamilies: { readonly cjk: string; readonly mono: string } | null;
@@ -312,7 +324,7 @@ export function createLabelFontContext(options: LabelFontContextOptions = {}): L
         if (codePoint === 0x0a || codePoint === 0x0d) continue;
         if (seen.has(codePoint)) continue;
         seen.add(codePoint);
-        if (!context.hasGlyph(character) && !monoHasGlyph(monoFont, codePoint)) missing.push(character);
+        if (!context.hasGlyph(character)) missing.push(character);
       }
       return missing;
     },
@@ -334,20 +346,11 @@ function registerFamily(alias: string, filePath: string): void {
   registeredFamilies.add(alias);
 }
 
-/** mono 字体对码位是否有字形（短码 ASCII 覆盖检查；不参与 CJK 覆盖）。 */
-function monoHasGlyph(font: fontkit.Font, codePoint: number): boolean {
-  try {
-    return font.glyphForCodePoint(codePoint).id !== 0;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * 创建字体覆盖检查端口（`LabelGlyphCheckerPort`）。
  *
  * @param options 字体目录/显式路径；缺省使用环境变量与模块资产目录。
- * @returns 端口实现：`missingGlyphs(text)` 返回缺失字符（空数组=全覆盖）。
+ * @returns 端口实现：`missingGlyphs(text)` 按 CJK 子集返回缺失字符（空数组=全覆盖，不回退 mono/系统字体）。
  * @throws Error 字体资产校验失败（启动期失败，不渲染缺字标签）。
  */
 export function createLabelGlyphChecker(options: LabelFontContextOptions = {}): LabelGlyphCheckerPort {

@@ -92,7 +92,7 @@
 | 通知 | Web Push 仅主屏 Web App、需用户手势、失败有权限回收风险 | 提醒不能依赖推送 | 首版站内提醒（FR-1003）；Web Push 列 P2 |
 | 存储配额 | 约磁盘 60%/origin；可能因压力被驱逐；`persist()` 不保证成功 | 缓存不是可靠存储 | 模型可重下；离线读自动失效（§13） |
 | 无 LiDAR/AR/WebXR/触觉 | 无深度与 ARKit 通道、无 Vibration API | 扫描、AR、马达反馈不属于 PWA 能力 | 扫描 = 第三方 App 导出 + 上传（P2）；AR 仅渐进增强；按压用形变动效补偿 |
-| 无边缘返回手势、视口与键盘 | 返回手势被浏览器接管；100vh 为大视口、键盘只缩 visual viewport、输入 <16px 自动放大 | 推入页必须显式返回；固定底部交互易被遮挡 | 显式返回按钮；`100dvh`、`visualViewport`、输入 ≥16px |
+| 无边缘返回手势、视口与键盘 | 返回手势被浏览器接管；100vh 为大视口、键盘只缩 visual viewport 并可平移其 offsetTop、键盘关闭后 visualViewport 可能残留缩小/偏移、输入 <16px 自动放大 | 推入页必须显式返回；固定底部交互与 Sheet 操作区易被键盘或偏移遮挡，壳层可能卡在缩小/偏移态 | 显式返回按钮；共享壳层锚定可见视口矩形（width/height，键盘确实压缩可见视口时采用 offsetTop/offsetLeft；布局高度/宽度独立取 inner 与 document client 的较大值，失焦恢复回落到该布局视口），捏合缩放不采信视觉视口、可编辑输入失焦后复位到布局视口；`dvh` 为无脚本回退；输入 ≥16px |
 | 渲染预算 | DPR 3、贴图/上下文/内存有限、`backdrop-filter` 昂贵 | 3D 与玻璃都必须预算化 | DPR 封顶、单交互 Canvas、按需渲染（NFR-105/504） |
 | 离线 | Service Worker 可缓存 shell 与资产，但业务数据必须另策略 | 「离线只读」需要显式实现与提示 | 只缓存静态、字体与模型；业务数据仅内存查询缓存 |
 | 域名/HTTPS | WebAuthn 绑定 RP ID；Secure Context 是安装与相机前提 | 部署形态的硬前提 | 自有域名 + 服务器 ops 的宿主 Caddy 自动 TLS（§9.5） |

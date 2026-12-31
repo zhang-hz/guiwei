@@ -535,10 +535,12 @@ interface RenderService {                                                       
 
 - 创建路径接入：`LabelsTxPort`（`labels/tx-port.ts`）暴露 `issueAndBind(tx, …)`/`ensureNamespace(tx, familyId)`；`items` 创建/拆分、`spaces` 容器创建、`authFamily` 建家庭在**自己的事务内**调用（发码失败整体回滚，禁止「成功但无码」）。
 - 只读端口：`entities`（`LabelEntityReadPort`，items/spaces 实现，含 `FOR KEY SHARE` 行锁）与 `family`（`LabelFamilyReadPort`，authFamily 实现）；labels 不写/不 JOIN 其它域业务表。
-- 渲染端口：`LabelRendererPort`（`labels/render-port.ts`）由 `labels/render/` 的 `createLabelRenderer()` 实现；`rendererVersion`/`fontSha256` 参与 renderKey，字体资产缺失在启动即失败；可选键 `LABEL_FONT_DIR`（默认模块 `render/assets`，镜像内 `/app/assets/fonts`）。
+- 渲染端口：`LabelRendererPort`（`labels/render-port.ts`）由 `labels/render/` 的 `createLabelRenderer()` 实现；`rendererVersion`（当前 `label-renderer/5`）/`fontSha256` 参与 renderKey，字体资产缺失在启动即失败；可选键 `LABEL_FONT_DIR`（默认模块 `render/assets`，镜像内 `/app/assets/fonts`）。
+- 标签共享字体：CJK 静态子集覆盖 GB2312 全量 7445 字、可打印 ASCII 95 字与位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312），mono 归档专用于短码度量与绘制；字形预检只按 CJK 子集 cmap 判定，短码 ASCII 亦由该子集覆盖，不回退 mono 或系统字体。
 - 渲染几何：`url-v1` 固定 v6-M、41×41 模块、每边 2 模块静区（6 dots）、3 dots/模块，QR 盒 135 dots、独立边距 12 dots、盒左上 `(12,12)`；文本安全边 16 dots。标准版式右列 `x=155`（宽 `W−171`，名称顶部 18），名称/meta 按实际 1–4 行紧凑排列，位置全宽在 QR 下方通栏（`y=max(QR 盒下沿+6, 右侧列底+4)`，两行止于 `H−37`），separator/footer 随后通栏间隔 4 dots（最多用到 `H−36`）；短码 5.5pt、槽高 19 dots、`y=H−35`，不与文本重叠。极简 QR 居中置 `y=12`，名称区在 QR 下方按实际 1–4 行居中，短码同上。预览固定 `png_2x`；导出 `png_2x` 与 1× 1-bit 203dpi 原生变体不变。
 - 系统模板两套 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 meta 开启并显示 `containerColorLabel(entity.color)` 的已知中文色名（缺失/未知隐藏且不告警，不显示件数），物品 meta 保持家庭名语义、默认关闭。
 - 实体投影的 `cellLabel` 由 items/spaces label-reader 按真实 `cabinet.structure` 生成；`locationShort` 在物品位于盒内时取盒名、位于格位时取该文案，待归位为 `null`，不输出 raw `cellKey`。
+- 标签字段快照只对 location 槽位把 U+00B7 两侧空格收紧为 `·`，`displayWidths` 与截断按收紧后的文本计算，仍最多 2 行自然换行；`locationShort` 与扫码路径保持 ` · ` 写法。`sameFieldContent` 比较 location 时把 ` · ` 与 `·` 视为相同，历史快照不因分隔空格差异被判为内容更新。
 - 记录写入口服务端按当前 spec/fields 重算 renderKey；`exported/shared` 逐码或批量 `codeIds+renderKey`，`stuck` 克隆最近导出记录；不一致 409 `LABEL_RENDER_KEY_STALE`。
 - 端点与错误码以共享 OpenAPI 与 `docs/architecture/implementation/data-and-api.md` §7.19 为准（18 端点：7 GET + 11 非 GET）。
 

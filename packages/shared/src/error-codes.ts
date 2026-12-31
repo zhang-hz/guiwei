@@ -213,7 +213,7 @@ const ERROR_DEFINITIONS: Readonly<Record<ErrorCodeValue, { httpStatus: number; s
   LABEL_TEMPLATE_INVALID: { httpStatus: 422, summary: '模板 spec/枚举/选项/minimal 槽位/介质档案校验失败；errors[] 聚合全部' },
   LABEL_SIZE_UNSUPPORTED: { httpStatus: 422, summary: '尺寸超打印头或版式不可排（预设外自定义须通过 layout 下限）' },
   LABEL_FIELD_MISSING: { httpStatus: 422, summary: '标签必填字段为空（名称为空）' },
-  LABEL_FONT_MISSING_GLYPH: { httpStatus: 422, summary: 'GB2312 子集缺字；不渲染 tofu，detail 列 ≤3 个字符' },
+  LABEL_FONT_MISSING_GLYPH: { httpStatus: 422, summary: '标签 CJK 字体子集缺字；不渲染 tofu，detail 列 ≤3 个字符' },
   LABEL_EXPORT_REQUIRED: { httpStatus: 422, summary: '未导出/分享过就确认“已贴好”；stuck 只克隆最近导出/分享记录' },
   LABEL_RENDER_KEY_STALE: { httpStatus: 409, summary: '记录写入时 renderKey 与当前 spec/fields 不一致；提示重新生成，不写记录' },
   LABEL_RENDER_FAILED: { httpStatus: 500, summary: '渲染/编码/载荷超限/读取失败；附 requestId，不返回占位图' },

@@ -65,7 +65,7 @@ readonly fontSha256: string;
 readonly monoBytes: Buffer;
 ```
 
-mono 字体字节。
+mono 字体字节（短码绘制与 PDF 预子集）。
 
 ***
 
@@ -75,7 +75,7 @@ mono 字体字节。
 readonly monoFont: Font;
 ```
 
-mono fontkit 字体对象。
+mono fontkit 字体对象（短码度量；不参与缺字预检）。
 
 ## Methods
 
@@ -109,7 +109,7 @@ baselineOffsetDots(family: "cjk" | "mono", sizePt: number): number;
 hasGlyph(character: string): boolean;
 ```
 
-字形覆盖检查（码位级缓存）。
+CJK 子集字形覆盖检查（码位级缓存；不含 mono/系统字体兜底）。
 
 #### Parameters
 
@@ -161,7 +161,7 @@ measureText(
 missingGlyphs(text: string): readonly string[];
 ```
 
-缺失字符列表（去重、按出现顺序）。
+CJK 子集缺失字符列表（去重、按出现顺序；不回退 mono/系统字体）。
 
 #### Parameters
 

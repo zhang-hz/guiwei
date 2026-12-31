@@ -180,7 +180,7 @@ export type LabelLayoutKind = 'standard' | 'minimal';
 export type LabelVariantKind = 'png_1x' | 'png_2x' | 'label_pdf' | 'batch_pdf';
 
 /** 渲染器版本（参与 renderKey；渲染行为变化必须升版）。 */
-export const LABEL_RENDERER_VERSION = 'label-renderer/4';
+export const LABEL_RENDERER_VERSION = 'label-renderer/5';
 
 /**
  * dots 转标称毫米（1 位小数，供 PDF 页面/文件名使用）。

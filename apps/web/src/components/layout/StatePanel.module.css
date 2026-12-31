@@ -93,6 +93,17 @@
   height: 14px;
 }
 
+/*
+ * 紧凑密度：用于 Sheet/卡片内嵌空态，去掉会占用近半屏的纵向最小高度，
+ * 并用语义间距 token 收紧内边距；放在 silent 规则之后，保证 compact silent
+ * 也只保留骨架而不继承静默态的大块高度。
+ */
+.root[data-density="compact"] {
+  min-height: 0;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+}
+
 /* 诊断编号：比说明低一档的等宽/表格数字文本，只在错误态出现，不参与主文案层级。 */
 .diagnostic {
   margin: 4px 0 0;

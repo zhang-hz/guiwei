@@ -474,7 +474,14 @@ export const DOMAIN_COMPOSITIONS = Object.freeze([
     visual: VISUAL_OWNERSHIP.DOMAIN,
     approvedBy: ADMISSION_APPROVER,
     reviewRef: `${MODEL_LIBRARY_REVIEW_REF}#modelbindingpanel`,
-    composes: Object.freeze(["Badge", "Button", "RowButton", "StatePanel"]),
+    composes: Object.freeze([
+      "Badge",
+      "Button",
+      "RowButton",
+      "SearchField",
+      "Stack",
+      "StatePanel",
+    ]),
     consumers: Object.freeze(["features/item/components/ModelEditSheet.tsx"]),
   }),
 

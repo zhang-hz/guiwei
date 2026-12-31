@@ -59,7 +59,7 @@
 | 失效机制 | 典型表现 | 对应约束 |
 |---|---|---|
 | 视口与安全区不一致 | 顶部被状态栏/刘海裁切、底部出现空白或被裁断 | 顶部安全区网格行 + 底部内容末端让位；页面不自行消费 safe-area |
-| 根底色与页面表面不一致 | 顶部一条固定色带；亮色页与页面渐变断层、暗色取景页「上白下黑」；底部 TabBar/FAB 被裁出屏幕 | 表面基调 `data-surface` + `--surface-underpage` + 顶部取色元素与页面顶部同色平铺（§2.5）+ theme-color 同步（旧系统兜底）；`--app-h` 视口锚定 |
+| 根底色与页面表面不一致 | 顶部一条固定色带；亮色页与页面渐变断层、暗色取景页「上白下黑」；底部 TabBar/FAB 被裁出屏幕 | 表面基调 `data-surface` + `--surface-underpage` + 顶部取色元素与页面顶部同色平铺（§2.5）+ theme-color 同步（旧系统兜底）；可见视口矩形锚定（§2.5） |
 | 滚动容器归属不清 | 页面与壳层各自滚动、返回后位置丢失 | 唯一滚动视口 `data-scroll-root` |
 | 浮动 chrome 不占位 | TabBar/FAB/操作条压住内容或被读作遮挡 | 内容末端让位（浮层本体 + 安全区 + 呼吸）+ 浮层根 |
 | 内容宽度与换行策略缺失 | 长标签竖排、分段控件溢出、表格截断 | 原语宽度策略 + 横向滚动容器 |
@@ -109,7 +109,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto; /* 顶部表面 / 主体 / 底部 chrome */
   width: 100%;
-  height: 100%;            /* 高度链：#root（= html 的 --app-h）→ .app */
+  height: 100%;            /* 高度链：#root（= html 的 --app-h）→ .app；生产壳层另按可见视口矩形锚定（§2.5） */
   min-height: 0;
   overflow: hidden;
   isolation: isolate;
@@ -126,9 +126,19 @@
   pointer-events: none;
 }
 
-/* 生产壳层：直接铺满 #root，不渲染设备外框 */
+/* 生产壳层：跟随 #root 铺满；无脚本时作为 dvh 回退，运行期由下方锚定规则固定到实测矩形 */
 .app.app--standalone {
   height: 100%;
+}
+
+/* 运行期锚定：根节点写入 --app-w/--app-h/--app-top/--app-left 后固定到可见视口矩形 */
+:root[data-app-viewport="anchored"] .app.app--standalone {
+  position: fixed;
+  top: var(--app-top, 0px);
+  left: var(--app-left, 0px);
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+  min-height: var(--app-h, 100%);
 }
 
 /* 主体：侧栏 + 内容两栏；手机只有内容一栏 */
@@ -428,10 +438,26 @@ chrome 容器内允许放三类表面：
 
 **规则**
 
-1. 应用高度 = 可见视口高度：`html { height: var(--app-h) }`，`body`/`#root` 100% 继承，
-   `.app--standalone { height: 100% }`。`--app-h` 定义为 `100dvh`；入口装配在首次渲染前调用
-   `applyViewportHeightAnchor()` 写入实测可见高度（`app/providers/viewport-anchor.ts`），
-   覆盖平台把 `100vh` 报大的实现。
+1. 应用壳层 = 可见视口矩形：`html { height: var(--app-h) }`，`body`/`#root` 100% 继承，
+   `.app--standalone { height: 100% }`；`--app-h` 定义为 `100dvh`。入口装配在首次渲染前调用
+   `applyViewportHeightAnchor()`，运行期由 `useViewportHeightAnchor` 监听 `visualViewport`
+   的 resize/scroll、窗口尺寸/方向/可见性与焦点事件，把可见视口的 width/height/offsetTop/offsetLeft
+   写入根节点 `--app-w` / `--app-h` / `--app-top` / `--app-left` 并标记
+   `data-app-viewport="anchored"`；生产 `.app.app--standalone` 在该标记下以 `position: fixed`
+   固定到该矩形（宽度、高度与偏移同时消费实测值，但偏移只在键盘确实压缩可见视口时采用），使键盘
+   缩小可见视口时 Sheet 底部操作区贴着键盘上沿、壳层顶部不随页面可视区平移。没有脚本或尚未完成
+   首次测量时标记不存在，壳层回退到
+   `width/height: 100%` 与 `--app-h` 的 dvh 定义；开发预览不使用 `.app--standalone`，设备框不受影响。
+   测量模型（`app/providers/viewport-anchor.ts`）把布局视口与可见视口分开：布局高度取
+   `innerHeight` 与 `documentElement.clientHeight` 的较大值，布局宽度取 `innerWidth` 与
+   `documentElement.clientWidth` 的较大值（iOS 26.2 键盘平移时 `innerHeight` 可能缩小到
+   `visualViewport.height`，`clientHeight` 仍保持完整布局视口，不能复用可见高度的取小结果）。
+   `idle`/`editing` 的可见高度仍取 `innerHeight`、`visualViewport.height`（缩放为 1 时）与
+   `documentElement.clientHeight` 的最小值（letterbox 规则），宽度同样纳入 visualViewport 取小；
+   只有 `editing` 且 `visualViewport.height` 相对布局高度按 1px 容差确实缩小时才采用
+   offsetTop/offsetLeft，idle 与 recovering 偏移归零。`recovering` 忽略 visualViewport 几何并
+   直接输出布局视口高度/宽度，直到缩放约为 1、偏移归零、visualHeight/visualWidth 都回到布局
+   视口才回到 `idle`；捏合缩放（`visualViewport.scale ≠ 1`）一律不采信 visualViewport 几何。
 2. 不采用 `max(100vh, 100dvh)`：iOS 主屏 Web App 的 `100vh` 可能大于真实可视高度，
    取大值会把壳层撑出屏幕、裁掉底部 TabBar/FAB（真机症状：底栏只露出上半截）。
 3. 页面外区域只由根节点绘制：`html { background-color: var(--surface-underpage) }`，
@@ -988,7 +1014,7 @@ return (
 );
 ```
 
-- `PageState` 保持在滚动视口内（状态面板也需要可滚动，避免小屏溢出）；其 `min-height: min(46vh, 360px)` 不需要修改。
+- `PageState` 保持在滚动视口内（状态面板也需要可滚动，避免小屏溢出）；页面级状态面板保留默认 `density="regular"` 与 `min-height: min(46vh, 360px)`。嵌入 Sheet/卡片的空态使用 `StatePanel` 的 `density="compact"`：去掉大块纵向最小高度并改用语义间距收紧内边距，避免空收纳盒等内嵌空态占去近半屏；六态角色、静默骨架与动作保持不变（§5.12）。
 - `PullToRefresh` 是内容容器：页面把它包在滚动内容外层，手势只从滚动容器顶部（`scrollTop <= 0`）开始识别；脚手架不提供刷新注册位，页面不写第二个滚动容器。
 - 路由滚动恢复按 §2.6 的选择器执行，唯一滚动视口仍是 `.screen__body[data-scroll-root]`；转场层按 `data-route-key` 定位当前层。
 - 首次加载的中性骨架在 `app/router/RouteView.tsx` 内由转场层渲染（`aria-hidden` 装饰块，不含加载文案）；页面不挂起，正常导航不出现骨架。
@@ -1105,6 +1131,7 @@ return (
 :root {
   /* 视口与安全区 */
   --app-h: 100vh;                     /* 不支持 dvh 时的回退；@supports(dvh) 覆盖为 100dvh */
+  /* 运行期由视口锚定写入：--app-w / --app-h / --app-top / --app-left；无脚本时不设置 */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -1149,9 +1176,11 @@ return (
 }
 
 /*
- * 视口高度：只认动态视口（dvh），不取 vh/dvh 较大值。
+ * 视口回退：只认动态视口（dvh），不取 vh/dvh 较大值。
  * iOS 主屏 Web App 的 100vh 可能大于真实可视高度；取大值会把壳层撑出屏幕、
- * 裁掉底部 chrome。运行期再由 applyViewportHeightAnchor() 写入实测像素值兜底。
+ * 裁掉底部 chrome。运行期再由 applyViewportHeightAnchor() 将可见视口矩形写入
+ * --app-w/--app-h/--app-top/--app-left 并锚定生产壳层；无脚本时宽度/偏移缺省、
+ * 高度回退到这里的 dvh 定义。
  */
 @supports (height: 100dvh) {
   :root { --app-h: 100dvh; }
@@ -1725,6 +1754,36 @@ export interface MediaStageProps {
 - `.list-row` 必须保证 `min-width: 0` 与文本省略策略（标题单行省略、副标题两行截断）；
 - `.section-header` 的 `margin: 28px 2px 12px`（`controls.css:135-141`）属于页面节奏，迁入 `CardSection` 后不再由页面直接使用；
 - `.chip` 的视觉高度 32px 不变，但命中区用 `::after` 扩展到 44px（§6.4）。
+
+### 5.12 StatePanel — 六态状态面板与密度
+
+**用于**：页面级七态中的非 ready 状态（由 `PageState` 包装）与 Sheet/卡片内嵌状态（`CardSection`、收纳盒详情等）。六态为 `loading`、`empty`、`error`、`offline-readonly`、`permission-denied`、`conflict`；`ready` 由内容自身承担。
+
+```tsx
+export interface StatePanelProps {
+  kind: StatePanelKind;
+  icon: IconName;
+  title: string;
+  description?: string;
+  diagnostic?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  /** 仅 loading 生效：静默骨架（只有呼吸块 + 读屏播报）。 */
+  silent?: boolean;
+  /** regular（默认）保留页面级纵向展开；compact 用于 Sheet/卡片内嵌状态。 */
+  density?: "regular" | "compact";
+  testId?: string;
+}
+```
+
+**规则**（实现以 `components/layout/StatePanel.tsx` 与 `StatePanel.module.css` 为准）：
+
+- 根节点始终输出 `data-state` 与 `data-density`；静默 loading 额外输出 `data-silent="1"`。loading 用 `role="status"` + `aria-busy`，其余状态用 `role="alert"`；静默 loading 不渲染大标题，只用 `.sr-only` 播报。
+- `density="regular"`（默认）保留页面级空态所需的 `min-height: min(46vh, 360px)`；`density="compact"` 去掉大块纵向最小高度，并以语义间距 token 收紧内边距，**不改变**六态图标色、骨架结构、动作按钮与读屏语义。
+- 紧凑密度同样覆盖静默态，避免紧凑静默骨架继承静默态的大块最小高度。
+- 页面级 `PageState` 保持 regular；嵌入 Sheet/卡片的空态（如收纳盒详情的「盒内物品」空态）传 `density="compact"`，不得在调用点写局部样式或另造空态组件。
 
 ---
 

@@ -28,90 +28,12 @@
 }
 
 /* ---------- 工具行 ---------- */
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2) var(--sp-3);
-  flex-wrap: wrap;
-  min-height: 40px;
-}
-
+/* 工具行布局与控件由共享 Stack/ChipButton/Button 承担；此处只保留标题排版。 */
 .toolbarLabel {
-  margin-right: auto;
   color: var(--label);
   font: var(--type-field-label);
   letter-spacing: var(--tracking-role-field-label);
   white-space: nowrap;
-}
-
-.toolbarMain {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.presets {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-}
-
-.preset {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-pill);
-  color: var(--label-2);
-  background: transparent;
-  font: var(--type-chip);
-  letter-spacing: var(--tracking-role-chip);
-  white-space: nowrap;
-}
-
-.preset[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, transparent);
-}
-
-.toolGroup {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  flex-wrap: wrap;
-}
-
-.tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-1);
-  height: 40px;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-pill);
-  color: var(--label-2);
-  background: var(--surface-2);
-  font: var(--type-field-label);
-  letter-spacing: var(--tracking-role-field-label);
-  white-space: nowrap;
-}
-
-.toolAccent {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.tool:disabled {
-  opacity: 0.4;
 }
 
 /* ---------- 分区头 ---------- */
@@ -692,19 +614,6 @@
 
 /* ---------- 容器宽度适配 ---------- */
 @container cabinet-designer (max-width: 560px) {
-  .toolbarLabel {
-    flex-basis: 100%;
-    margin-right: 0;
-  }
-
-  .toolbarMain {
-    width: 100%;
-  }
-
-  .toolGroup {
-    margin-left: auto;
-  }
-
   .columnTab {
     flex-direction: column;
     gap: 0;

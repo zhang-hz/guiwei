@@ -2,8 +2,8 @@
  * 标签渲染端口（labels 模块对外定义、渲染实现注入）。
  *
  * 职责：冻结「标签数据 → PNG/PDF 字节」的服务端接口与元数据结构。渲染实现（canvas + QR + PDF、
- * GB2312 字体、多预设布局、2× 原生重绘、LRU 缓存）由渲染侧实现并注入；labels 模块只负责
- * 解析模板、生成字段快照、计算 renderKey、写记录与拼装响应头。
+ * GB2312 子集字体（含位置分隔符）、多预设布局、2× 原生重绘、LRU 缓存）由渲染侧实现并注入；
+ * labels 模块只负责解析模板、生成字段快照、计算 renderKey、写记录与拼装响应头。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码）。
  *
@@ -87,7 +87,7 @@ export class LabelRenderError extends Error {
  * 不得依赖请求上下文（位置无关），不得写 DB。
  */
 export interface LabelRendererPort {
-  /** 渲染器版本（如 `label-renderer/3`）；参与 renderKey，行为变化必须升版。 */
+  /** 渲染器版本（如 `label-renderer/5`）；参与 renderKey，行为变化必须升版。 */
   readonly version: string;
 
   /** 字体资产 SHA-256（十六进制）；参与 renderKey，字体资产变化必须同步。 */
@@ -110,13 +110,17 @@ export interface LabelRendererPort {
   renderBatchPdf(inputs: readonly LabelRenderInput[]): Promise<LabelRenderResult>;
 }
 
-/** 字段校验端口：渲染实现可提供字体覆盖预检（无渲染时由布局实现注入）。 */
+/**
+ * 字段校验端口：渲染实现可提供字体覆盖预检（无渲染时由布局实现注入）。
+ *
+ * 预检按标签 CJK 静态子集判定；短码 ASCII 也由该子集覆盖，不回退 mono 或系统字体。
+ */
 export interface LabelGlyphCheckerPort {
   /**
-   * 检查文本是否全部被字体覆盖。
+   * 检查文本是否全部被标签 CJK 静态子集覆盖。
    *
    * @param text 待检查文本。
-   * @returns 缺失字符列表（空数组=全覆盖）。
+   * @returns 缺失字符列表（空数组=全覆盖）；不回退 mono 或系统字体。
    */
   missingGlyphs(text: string): readonly string[];
 }

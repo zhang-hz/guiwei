@@ -12,7 +12,8 @@
  *
  * 依赖方向：components/surfaces/cabinet 的 CSS Module（视觉）+ features/cabinet/model（数据）
  * + features/cabinet/layout-sizing（尺寸/比例约束）+ features/cabinet/structure-presets
- * （预设、行标签与分区 id）+ 共享 NumberStepper（直接输入字段）；不导入页面或数据层。
+ * （预设、行标签与分区 id）+ 共享 NumberStepper（直接输入字段）+ 共享 ChipButton/Button
+ * （工具行预设与分区操作）+ 共享 Stack（工具行自适应换行与语义间距）；不导入页面或数据层。
  *
  * 视觉：全部在 `components/surfaces/cabinet/CabinetLayoutDesigner.module.css`；状态用
  * `aria-pressed`/`data-dragging` 表达；尺寸数字按总量守恒分配，避免逐项四舍五入出现 1 cm
@@ -20,7 +21,8 @@
  */
 import { CABINET_STRUCTURE_LIMITS } from "@guiwei/shared";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { NumberStepper } from "../../components/layout";
+import { NumberStepper, Stack } from "../../components/layout";
+import { Button, ChipButton } from "../../components/ui";
 import { parseIntegerDraft, sanitizeIntegerDraft } from "../../components/layout/controls-math";
 import { Icon } from "../../lib/icons";
 import {
@@ -346,49 +348,59 @@ export function CabinetLayoutDesigner({
 
   return (
     <div className={`cabinet-designer ${styles.root}${variant === "desktop" ? ` ${styles.desktop}` : ""}`}>
-      <div className={styles.toolbar}>
+      <Stack gap="field">
         <span className={styles.toolbarLabel}>结构视觉编辑</span>
-        <div className={styles.toolbarMain}>
-          <div className={styles.presets} role="group" aria-label="结构预设">
+        {/*
+         * 标题独占一行，确保预设组与分区操作组在换行后共享同一容器左缘；两组各自用
+         * 共享 Stack 换行并排在同一横向 Stack 中，不设自动外边距、断点或固定宽度。
+         */}
+        <Stack direction="horizontal" gap="field" align="center" wrap>
+          <Stack
+            direction="horizontal"
+            gap="tight"
+            align="center"
+            wrap
+            role="group"
+            aria-label="结构预设"
+          >
             {STRUCTURE_PRESET_OPTIONS.map(({ value, label }) => (
-              <button
+              <ChipButton
                 key={value}
-                type="button"
-                className={`${styles.preset} tap-target`}
-                data-testid={`cabinet-preset-${value}`}
-                aria-pressed={preset === value}
+                tone="choice"
+                pressed={preset === value}
+                testId={`cabinet-preset-${value}`}
                 onClick={() => applyPreset(value)}
               >
                 {label}
-              </button>
+              </ChipButton>
             ))}
-          </div>
-          <div className={styles.toolGroup}>
-            <button
-              type="button"
-              className={`${styles.tool} ${styles.toolAccent} tap-target`}
-              data-testid="cabinet-add-section"
+          </Stack>
+          <Stack direction="horizontal" gap="tight" align="center" wrap>
+            <Button
+              variant="tint"
+              size="sm"
+              icon="plus"
+              testId="cabinet-add-section"
               onClick={addSection}
               disabled={!addSectionAllowed}
               title={addSectionTitle}
             >
-              <Icon name="plus" size={14} strokeWidth={2.2} />
               加分区
-            </button>
+            </Button>
             {sections.length > 1 && (
-              <button
-                type="button"
-                className={`${styles.tool} tap-target`}
-                data-testid="cabinet-remove-section"
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="trash"
+                testId="cabinet-remove-section"
                 onClick={removeSection}
               >
-                <Icon name="trash" size={14} strokeWidth={1.9} />
                 删当前分区
-              </button>
+              </Button>
             )}
-          </div>
-        </div>
-      </div>
+          </Stack>
+        </Stack>
+      </Stack>
 
       <div className={styles.columns} role="group" aria-label="分区选择">
         {sections.map((section, index) => (

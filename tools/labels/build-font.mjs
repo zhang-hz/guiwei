@@ -1,8 +1,8 @@
 /**
- * 标签服务端字体资产生成（GB2312 静态子集 + mono 归档）。
+ * 标签服务端字体资产生成（GB2312 静态子集 + 位置分隔符 + mono 归档）。
  *
  * 职责：从仓库 pinned 的可变源字体（`tools/fonts/source-font.json`）生成标签渲染使用的
- * GB2312+ASCII 静态 TTF（把可变轴显式钉在 wght=400），并归档 Noto Sans Mono Regular；
+ * GB2312+ASCII+位置分隔符静态 TTF（把可变轴显式钉在 wght=400），并归档 Noto Sans Mono Regular；
  * 输出 `packages/backend/src/modules/labels/render/assets/` 下的字体、字体许可与
  * `fonts.manifest.json`（字节数/SHA-256/覆盖统计/源 pin），供渲染器启动时校验与登记。
  *
@@ -14,7 +14,8 @@
  * 不经 `@guiwei/backend` 运行时依赖，避免生成资产依赖服务端构建产物。
  *
  * 关键不变量：
- * - 产物字符集 = GB2312 全量 7445 字（6763 汉字 + 682 符号）+ 可打印 ASCII 95 字；
+ * - 产物字符集 = GB2312 全量 7445 字（6763 汉字 + 682 符号）+ 可打印 ASCII 95 字 +
+ *   标签位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312，不混入该分隔符）；
  * - 可变源字体必须钉到 wght=400 生成静态实例，注册时仍显式传 `{weight:400}`；
  * - 缺字必须是 0（源字体对 GB2312 全覆盖）；缺字时构建失败而不是静默产出；
  * - manifest 与字体字节一一对应：渲染器启动时重算 SHA-256 不一致即拒绝渲染。
@@ -45,6 +46,12 @@ const CHARSET_PATH = path.join(TOOL_DIR, 'gb2312.txt');
 
 /** ASCII 可打印字符（0x20–0x7E）；短码/数字/域名/文件名都依赖它。 */
 const ASCII_PRINTABLE = Array.from({ length: 0x7e - 0x20 + 1 }, (_, index) => String.fromCharCode(0x20 + index)).join('');
+
+/**
+ * 标签位置分隔符（U+00B7）：位置短路径与格位文案的分隔符，随 CJK 字体分发；
+ * 不计入 GB2312 字符集，避免把标签排版符号混入 GB2312 的全量语义。
+ */
+const LABEL_LOCATION_SEPARATOR = '\u00b7';
 
 /** 计算 SHA-256（小写十六进制）。 */
 function sha256(bytes) {
@@ -152,9 +159,9 @@ function stableJson(value) {
  */
 async function buildAssets(config, cjkSource, charset) {
   mkdirSync(ASSET_DIR, { recursive: true });
-  const targetChars = [...new Set([...charset, ...ASCII_PRINTABLE])].join('');
+  const targetChars = [...new Set([...charset, ...ASCII_PRINTABLE, LABEL_LOCATION_SEPARATOR])].join('');
 
-  // 1) 生成 GB2312 静态子集：显式 variationAxes 把可变字体钉到 400，避免默认命名实例 Thin。
+  // 1) 生成标签 CJK 静态子集（GB2312+ASCII+位置分隔符）：显式 variationAxes 把可变字体钉到 400，避免默认命名实例 Thin。
   const cjkBytes = Buffer.from(
     await subsetFont(cjkSource.bytes, targetChars, {
       targetFormat: 'sfnt',
@@ -166,7 +173,7 @@ async function buildAssets(config, cjkSource, charset) {
   const cjkFont = fontkit.create(cjkBytes);
   const cjkCoverage = coverageOf(cjkFont, targetChars);
   if (cjkCoverage.missing.length > 0) {
-    throw new Error(`GB2312 子集缺字 ${cjkCoverage.missing.length} 个：${cjkCoverage.missing.slice(0, 20).join('')}`);
+    throw new Error(`标签 CJK 子集缺字 ${cjkCoverage.missing.length} 个：${cjkCoverage.missing.slice(0, 20).join('')}`);
   }
   const cjkFile = config.cjk.targetFile;
   writeFileSync(path.join(ASSET_DIR, cjkFile), cjkBytes);
@@ -208,6 +215,7 @@ async function buildAssets(config, cjkSource, charset) {
       coverage: {
         gb2312: charset.length,
         asciiPrintable: ASCII_PRINTABLE.length,
+        locationSeparator: LABEL_LOCATION_SEPARATOR.length,
         totalCodePoints: cjkCoverage.total,
         missing: cjkCoverage.missing,
       },
@@ -299,6 +307,9 @@ async function main() {
   const charset = readCharset(CHARSET_PATH);
   if (charset.length !== 7445) {
     throw new Error(`GB2312 字符集应为 7445 字，实际 ${charset.length}（检查 tools/labels/gb2312.txt）`);
+  }
+  if (charset.includes(LABEL_LOCATION_SEPARATOR)) {
+    throw new Error('GB2312 字符集不得包含标签位置分隔符 U+00B7（保持纯 GB2312，分隔符只由生成器额外加入）');
   }
   const manifest = await buildAssets(config, cjkSource, charset);
   console.log(

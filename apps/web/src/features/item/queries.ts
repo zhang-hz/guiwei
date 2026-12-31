@@ -1,5 +1,6 @@
 /**
- * 物品查询：详情（ETag/304）、历史分页、位置树、最近录入与待归位/回收站列表。
+ * 物品查询：详情（ETag/304）、历史分页、位置树、最近录入、待归位/回收站列表与
+ * 可绑定模型目录。
  *
  * 约束：页面只经本模块读取；ETag 由 `HttpClient` 与查询层处理，304 时沿用缓存数据。
  * 列表查询把筛选条件放进 `QK.items.list`，互不串缓存。
@@ -133,14 +134,20 @@ export interface BindableModelOption {
  * 读取可绑定的可见模型（系统目录 + 本家庭目录的当前发布版本）。
  *
  * 约束：只读；选择器打开时才请求；绑定必须由用户显式确认，不自动绑定。
+ * 关键词按名称/简介经服务端目录过滤，覆盖完整可见目录而不只过滤首屏；关键词进入
+ * 查询键，与无关键词的目录缓存互不覆盖。
  *
  * @param enabled 是否请求（选择器未打开时关闭）。
+ * @param keyword 目录搜索词；空白按无关键词处理，缺省时保持原有首屏查询行为。
  * @returns 模型候选查询；错误由选择器就地提示。
  */
-export function useBindableModelsQuery(enabled: boolean) {
+export function useBindableModelsQuery(enabled: boolean, keyword = "") {
+  const q = keyword.trim();
+  const scope = q === "" ? { purpose: "item-binding" } : { purpose: "item-binding", q };
+  const params = q === "" ? { limit: 100 } : { limit: 100, q };
   return useReadQuery<ModelCatalogListResponse>(
-    QK.models.list({ purpose: "item-binding" }),
-    (dataSource, options) => dataSource.modelLibrary.listCatalog({ limit: 100 }, options),
+    QK.models.list(scope),
+    (dataSource, options) => dataSource.modelLibrary.listCatalog(params, options),
     { staleTime: STALE_TIMES.models, enabled },
   );
 }

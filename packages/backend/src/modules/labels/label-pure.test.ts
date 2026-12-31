@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LabelTemplateSpec } from '@guiwei/shared';
 import type { LabelFieldsSnapshot } from '@guiwei/shared';
 
-import { buildLabelFields, displayWidth, slotGeometry, truncateToLines } from './fields.js';
+import { buildLabelFields, displayWidth, sameFieldContent, slotGeometry, truncateToLines } from './fields.js';
 import { locationShortOf, type LabelEntityRow } from './entity-port.js';
 import { buildLabelLayout } from './render/layout.js';
 import { entityFieldValues } from './snapshot.js';
@@ -21,9 +21,9 @@ import {
 /**
  * 标签域纯函数单元测试（无数据库/无渲染）。
  *
- * 覆盖：显示宽度与截断、字段快照警告、标签几何/紧凑版式与容器颜色 meta、展示状态优先级、
- * 内容更新判定、summary 分桶、renderKey/previewKey/batchKey 稳定性与介质剔除、spec 业务校验、
- * 家庭时区自然日边界。
+ * 覆盖：显示宽度与截断、字段快照警告、位置紧凑分隔与历史比较兼容、标签几何/紧凑版式与容器颜色 meta、
+ * 展示状态优先级、内容更新判定、summary 分桶、renderKey/previewKey/batchKey 稳定性与介质剔除、
+ * spec 业务校验、家庭时区自然日边界。
  *
  * 依据：`docs/architecture/implementation/data-and-api.md` §4.9、§7.19；
  * `docs/architecture/backend/database-invariants.md` I7；
@@ -315,7 +315,45 @@ describe('字段快照与警告', () => {
     expect(result.snapshot.name).toBe('示例物品');
     expect(result.snapshot.shortCode).toBe('GW-0123-1000123-0');
     expect(result.snapshot.displayWidths.name).toBe(8);
-    expect(result.snapshot.displayWidths.location).toBe(20);
+    expect(result.snapshot.location).toBe('书房·抽屉柜·左区');
+    expect(result.snapshot.displayWidths.location).toBe(16);
+  });
+
+  it('仅 location 收紧 U+00B7 两侧空格，名称/meta/footer 保持原文', () => {
+    const result = buildLabelFields(
+      itemSpec({
+        fields: {
+          ...itemSpec().fields,
+          meta: { enabled: true, sizePt: 5.5 },
+          footer: { enabled: true, text: '归位 · 标记', sizePt: 5.5 },
+        },
+      }),
+      {
+        name: '名称 · 保留',
+        location: '书房 · 收纳柜 · 左区 · 第 3 层 · 右',
+        meta: '家庭 · 名',
+        footer: '归位 · 标记',
+        shortCode: 'GW-0123-1000123-0',
+      },
+    );
+    expect(result.snapshot.location).toBe('书房·收纳柜·左区·第 3 层·右');
+    expect(result.snapshot.name).toBe('名称 · 保留');
+    expect(result.snapshot.meta).toBe('家庭 · 名');
+    expect(result.snapshot.footer).toBe('归位 · 标记');
+  });
+
+  it('历史位置快照的旧式分隔与紧凑分隔内容比较等价', () => {
+    const legacy = snapshot();
+    const current = buildLabelFields(itemSpec(), {
+      name: legacy.name,
+      location: legacy.location,
+      meta: legacy.meta,
+      footer: legacy.footer,
+      shortCode: legacy.shortCode,
+    }).snapshot;
+    expect(current.location).toBe('书房·抽屉柜·左区');
+    expect(sameFieldContent(legacy, current)).toBe(true);
+    expect(sameFieldContent(legacy, { ...current, location: '书房·抽屉柜·右区' })).toBe(false);
   });
 
   it('长名称截断告警；minimal 槽位隐藏允许；item 家庭名隐私告警', () => {
