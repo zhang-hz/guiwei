@@ -337,7 +337,10 @@ export type LabelCodeIdParams = z.infer<typeof LabelCodeIdParams>;
 export const LabelFieldsSnapshot = z.object({
   /** 名称（已按显示宽度截断）。 */
   name: z.string(),
-  /** 位置短路径（房间 · 柜体 · 格位/收纳盒；可空）。 */
+  /**
+   * 位置槽位文本（房间·柜体·格位/收纳盒；片段以无空格 `·` 连接，按模板截断且最多 2 行；可空）。
+   * 历史快照的 ` · ` 与 `·` 在「内容有更新」判定中等价。
+   */
   location: z.string().nullable(),
   /** meta 文本（container=颜色名；item=家庭名；关闭时为 null）。 */
   meta: z.string().nullable(),

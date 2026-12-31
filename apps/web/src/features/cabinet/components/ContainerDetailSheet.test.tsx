@@ -132,6 +132,10 @@ describe("收纳盒详情与容量", () => {
     expect(overview.querySelector('[style*="width"]')).toBeNull();
     expect(screen.getByTestId("container-path-row").querySelector(".u-wrap")).not.toBeNull();
     expect(screen.getByTestId("container-items-empty").getAttribute("data-state")).toBe("empty");
+    // Sheet 内嵌空态使用紧凑密度，不再由页面级空态的最小高度占去近半屏。
+    expect(screen.getByTestId("container-items-empty").getAttribute("data-density")).toBe(
+      "compact",
+    );
     // 概览只保留只读摘要与「调整」入口；输入框在容量 Sheet 内。
     fireEvent.click(screen.getByTestId("container-capacity-open"));
     const capacityControl = await screen.findByTestId("container-capacity-input");

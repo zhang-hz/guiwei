@@ -21,7 +21,7 @@
 | 模板 | 名称（家庭内唯一，1–60）、类型（只读）、版式（标准/极简） | `PATCH /label-templates/:id` |
 | 尺寸 | 5 预设 + 自定义 mm（落整 dots 并回显实际 mm） | `spec.size`；越界/下限由服务端 422 |
 | 介质与校准 | 介质预设、纸张 gap/continuous、材质 thermal/synthetic、打印宽高修正 permille、偏移记录、校准时间/备注；显示「在汉码 App 输入宽 {W}、高 {H}」 | `spec.media`（不进 renderKey，不影响像素） |
-| 字段 | 名称（必开 6–9pt，1–4 行）、位置（5–8pt，1–2 行）、meta（5–6pt；container=颜色名、item=家庭名）、footer 文本（≤24 显示列）、分隔线；minimal 下位置/meta/footer/分隔线禁用并解释 | `spec.fields` |
+| 字段 | 名称（必开 6–9pt，1–4 行）、位置（5–8pt，1–2 行；渲染时以紧凑 `·` 连接片段，如 `书房·收纳柜·左区·第 3 层·右`）、meta（5–6pt；container=颜色名、item=家庭名）、footer 文本（≤24 显示列）、分隔线；minimal 下位置/meta/footer/分隔线禁用并解释 | `spec.fields` |
 | 预览 | 300ms 防抖 + 单在途 + 550ms 最小间隔 + 100 次/分；警告条可读 | `POST /label-templates/preview`（0 写） |
 | 操作 | 保存、设为默认、复制、删除（危险确认） | 模板写端点（editor） |
 

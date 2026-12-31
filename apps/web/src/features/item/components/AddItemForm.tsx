@@ -26,7 +26,6 @@ import type { LotDTO } from "@guiwei/shared";
 
 import { Badge, FieldGroup, FormOutline, SettingsRow, Sheet } from "../../../components/layout";
 import { Button } from "../../../components/ui";
-import { useBindableModelsQuery } from "../queries";
 import { ModelBindingPanel } from "./ModelBindingSheet";
 import { usePrefersReducedMotion } from "../../../lib/use-reduced-motion";
 import { AddNote } from "../../../components/screens/AddFlowPanels";
@@ -85,7 +84,7 @@ const ERROR_FIELD_ORDER: readonly string[] = [
 /** 表单顶部反馈条：保存失败或校验提示。 */
 export type { AddItemFormFeedback } from "./AddItemActionDock";
 
-/** 预选模型目录 Sheet：复用共享目录选择器，选择只回传目录项，不产生写请求。 */
+/** 预选模型目录 Sheet：复用共享目录选择器，选择回传目录项元数据，不产生写请求。 */
 function ModelPreselectSheet({
   open,
   online,
@@ -101,17 +100,18 @@ function ModelPreselectSheet({
   onSelect: (value: AddItemPreselectedModel) => void;
   onClear: () => void;
 }) {
-  const query = useBindableModelsQuery(open);
   const currentModelId = selected?.modelId ?? null;
   const currentRevisionDigest = selected?.revisionDigest ?? null;
-  const choose = (modelId: string, revisionDigest: string) => {
-    const entry = query.data?.items.find((item) => item.id === modelId);
-    if (!entry) return;
+  const choose = (
+    modelId: string,
+    revisionDigest: string,
+    selectedEntry: { readonly name: string; readonly scope: "system" | "family" },
+  ) => {
     onSelect({
-      modelId: entry.id,
+      modelId,
       revisionDigest,
-      modelName: entry.name,
-      scope: entry.scope,
+      modelName: selectedEntry.name,
+      scope: selectedEntry.scope,
     });
     onClose();
   };

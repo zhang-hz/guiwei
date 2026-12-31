@@ -18,7 +18,7 @@ function createLabelGlyphChecker(options?: LabelFontContextOptions): LabelGlyphC
 
 [`LabelGlyphCheckerPort`](../interfaces/LabelGlyphCheckerPort.md)
 
-端口实现：`missingGlyphs(text)` 返回缺失字符（空数组=全覆盖）。
+端口实现：`missingGlyphs(text)` 按 CJK 子集返回缺失字符（空数组=全覆盖，不回退 mono/系统字体）。
 
 ## Throws
 

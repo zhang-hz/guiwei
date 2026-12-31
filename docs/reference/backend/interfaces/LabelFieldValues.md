@@ -20,7 +20,7 @@ footer 静态文本（未启用或空为 null）。
 readonly location: string | null;
 ```
 
-位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）。
+位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）；location 槽位快照会收紧分隔符两侧空格。
 
 ***
 

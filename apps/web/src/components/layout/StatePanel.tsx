@@ -13,6 +13,8 @@
  * - 变体只由六种 kind 决定，DOM 输出 `data-state`；不新增 `.is-active` 等全局状态类；
  * - loading 用 role="status" + aria-busy，其余状态用 role="alert"；
  * - 静默 loading 只渲染骨架，读屏文案由 `.sr-only` 播报，不出现「正在加载」大标题。
+ * - 密度只由 `density` 控制并输出 `data-density`；compact 只去掉大块纵向最小高度并收紧
+ *   内边距，不改变六态角色、图标色、静默骨架与动作结构。
  */
 import { Icon, type IconName } from "../../lib/icons";
 import { Button } from "../ui/Button";
@@ -27,6 +29,9 @@ export type StatePanelKind =
   | "offline-readonly"
   | "permission-denied"
   | "conflict";
+
+/** 状态面板密度：regular 用于页面级空态；compact 用于 Sheet/卡片内嵌状态，不占近半屏。 */
+export type StatePanelDensity = "regular" | "compact";
 
 export interface StatePanelProps {
   /** 状态种类；决定图标色语义与读屏角色。 */
@@ -53,6 +58,11 @@ export interface StatePanelProps {
   onSecondaryAction?: () => void;
   /** 仅 loading 生效：静默骨架（只有呼吸块 + 读屏播报）。 */
   silent?: boolean;
+  /**
+   * 密度档：regular（默认）保留页面级空态所需的纵向展开；compact 去掉大块纵向最小高度并
+   * 使用语义间距收紧内边距，用于 Sheet/卡片内嵌状态，不改变状态语义与动作。
+   */
+  density?: StatePanelDensity;
   /** 稳定选择器（测试与自动化用）。 */
   testId?: string;
 }
@@ -74,6 +84,7 @@ export function StatePanel({
   secondaryActionLabel,
   onSecondaryAction,
   silent = false,
+  density = "regular",
   testId,
 }: StatePanelProps) {
   // 静默 loading 不把整块面板作为 status（避免与 sr-only 的状态播报重复），只保留 aria-busy/live。
@@ -88,6 +99,7 @@ export function StatePanel({
       className={styles.root}
       data-state={kind}
       data-silent={silent ? "1" : undefined}
+      data-density={density}
       data-testid={testId}
       {...panelProps}
     >

@@ -13,7 +13,10 @@
  *
  * 关键不变量：
  * - 单位固定 dots（203dpi = 8 dots/mm）；显示列宽：CJK=2 列、ASCII=1 列，1 列 = 1.40972×pt dots；
+ * - 仅 location 槽位把位置分隔符 U+00B7 两侧空格收紧（` · ` → `·`）；name/meta/footer、
+ *   实体行 `locationShort` 与扫码路径保持原有写法；
  * - 截断只发生在「最后一行的可用列」，末行以 `…` 结束；不自动缩字号、不换用其它字号；
+ * - 历史快照的旧式 ` · ` 与紧凑 `·` 在内容比较中等价，分隔空格差异不产生「内容有更新」；
  * - 同一 spec + 同一实体数据 → 同快照（内容有更新判定与 renderKey 稳定的前提）。
  */
 import type { LabelFieldsSnapshot, LabelTemplateSpec } from '@guiwei/shared';
@@ -28,6 +31,12 @@ export const COLUMN_UNIT_PT = DOTS_PER_PT / 2;
 
 /** 省略号在显示宽度中的列数（GB2312 全角省略号）。 */
 const ELLIPSIS_COLUMNS = 2;
+
+/** 标签位置连接符（与实体短路径生成一致）。 */
+const LOCATION_SEPARATOR = '·';
+
+/** 旧式位置分隔写法（连接符两侧保留空格）；历史快照比较时按紧凑形态归一。 */
+const SPACED_LOCATION_SEPARATOR = ` ${LOCATION_SEPARATOR} `;
 
 /** 标准版式右列几何：QR 盒（12..147）→ 右列 x=155，宽 = W−171。 */
 const STANDARD_RIGHT_COLUMN_OFFSET = 171;
@@ -48,7 +57,7 @@ export type LabelFieldSlot = 'name' | 'location' | 'meta' | 'footer' | 'shortCod
 export interface LabelFieldValues {
   /** 实体名称（必填；空白由渲染前校验拦截）。 */
   readonly name: string;
-  /** 位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）。 */
+  /** 位置短路径（房间 · 柜体 · 格位/收纳盒；无位置为 null）；location 槽位快照会收紧分隔符两侧空格。 */
   readonly location: string | null;
   /** meta 文本（container=颜色名；item=家庭名；未启用或 container 颜色缺失/未知为 null）。 */
   readonly meta: string | null;
@@ -220,6 +229,17 @@ export function truncateToLines(
   return { text: `${output}…`, truncated: true };
 }
 
+/**
+ * 收紧标签位置分隔符两侧空格。
+ *
+ * @param location 位置文本（可含旧式 ` · ` 分隔）。
+ * @returns 分隔符两侧空格收紧为 `·` 的位置文本，其它字符与空格原样保留。
+ * @remarks 只用于标签 location 槽位；不改变实体行 `locationShort` 或扫码路径。
+ */
+function compactLocationSeparators(location: string): string {
+  return location.replaceAll(SPACED_LOCATION_SEPARATOR, LOCATION_SEPARATOR);
+}
+
 /** 字号可读阈值（§8.2：name/location <6pt 警告；meta/footer <5pt 警告；短码 <5.5pt 警告）。 */
 const FONT_TOO_SMALL_THRESHOLD = Object.freeze({ name: 6, location: 6, meta: 5, footer: 5, shortCode: 5.5 } as const);
 
@@ -230,7 +250,8 @@ const FONT_TOO_SMALL_THRESHOLD = Object.freeze({ name: 6, location: 6, meta: 5, 
  * @param values 实体字段值（未截断）。
  * @returns 快照与不阻断警告。
  * @remarks 名称空白不在此判定（渲染前校验返回 422 `LABEL_FIELD_MISSING`），
- * 本函数保持纯函数语义，供列表/记录/预览共用。
+ * 本函数保持纯函数语义，供列表/记录/预览共用；location 槽位在截断与计宽前把
+ * U+00B7 两侧空格收紧为 `·`，其它槽位保持原文。
  */
 export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValues): LabelFieldsResult {
   const warnings: LabelRenderWarning[] = [];
@@ -270,7 +291,7 @@ export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValu
   };
 
   const name = fit('name', values.name) ?? '';
-  const location = fit('location', values.location);
+  const location = fit('location', values.location === null ? null : compactLocationSeparators(values.location));
   const meta = fit('meta', values.meta);
   const footer = fit('footer', values.footer);
 
@@ -344,11 +365,15 @@ export function fieldsSnapshotOf(spec: LabelTemplateSpec, values: LabelFieldValu
  * @param previous 历史记录 `fields_snapshot`。
  * @param current 当前字段快照。
  * @returns 内容一致返回 true；比较名称/位置/meta/footer/短码，不比较显示宽度派生值。
+ * @remarks location 比较前把旧式 ` · ` 与紧凑 `·` 归一到同一形态，历史快照不会仅因
+ * 分隔符两侧空格差异被判为内容有更新；name/meta/footer/短码按字面比较。
  */
 export function sameFieldContent(previous: LabelFieldsSnapshot, current: LabelFieldsSnapshot): boolean {
+  const previousLocation = previous.location === null ? null : compactLocationSeparators(previous.location);
+  const currentLocation = current.location === null ? null : compactLocationSeparators(current.location);
   return (
     previous.name === current.name &&
-    previous.location === current.location &&
+    previousLocation === currentLocation &&
     previous.meta === current.meta &&
     previous.footer === current.footer &&
     previous.shortCode === current.shortCode

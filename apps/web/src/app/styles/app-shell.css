@@ -11,7 +11,8 @@
 /*
  * 生产运行：不渲染设备外框，应用直接铺满视口。
  * 开发预览仍由 .stage/.device 提供外框与模拟状态栏，两者共用 .app 内部结构。
- * 高度统一走 --app-h（tokens.css 定义为 dvh，运行期写入实测可视高度），不再混用 100vh/100dvh。
+ * 几何统一走可见视口矩形（tokens.css 的 --app-h 为 dvh 回退，运行期写入
+ * --app-w/--app-h/--app-top/--app-left 实测值），不再混用 100vh/100dvh。
  */
 .app--standalone {
   width: 100%;
@@ -91,8 +92,9 @@
 }
 
 /*
- * 生产壳层（无设备外框）：跟随 #root 的可见视口高度铺满（#root 高度 = html 的 --app-h，
- * 由视口锚定写入实测值）。宽度 100% 避免 100vw 引起横向溢出。
+ * 生产壳层（无设备外框）的基础铺满：跟随 #root 的可见视口高度铺满（#root 高度 = html 的
+ * --app-h，由视口锚定写入实测值）。宽度 100% 避免 100vw 引起横向溢出；运行期实测矩形由
+ * 下方锚定规则覆盖，这里继续作为无脚本时的 dvh 回退。
  */
 .app.app--standalone {
   width: 100%;
@@ -100,5 +102,25 @@
   min-height: 100%;
   /* 背景只由 `.app-bg` 画一次；壳层容器保持透明，避免同一渐变被重复绘制。 */
   background: transparent;
+}
+
+/*
+ * 运行期把生产壳层钉到可见视口矩形。
+ *
+ * 根节点由视口锚定写入 --app-w / --app-h / --app-top / --app-left，并标记
+ * data-app-viewport="anchored"。没有脚本（或尚未完成首次测量）时标记不存在，上面的
+ * 100% 与 --app-h 的 dvh 定义继续作为回退；开发预览没有 .app--standalone，不受此规则影响。
+ *
+ * 固定定位让键盘缩小 visualViewport 时，壳层高度与底边（Sheet 底部操作区）跟随可见区底边，
+ * 而不是留在被键盘覆盖的布局视口底边；top/left 跟随 visualViewport 偏移，避免壳层顶部
+ * 随页面可视区平移。宽度同时消费实测值，避免缩放或横向偏移时溢出布局视口。
+ */
+:root[data-app-viewport="anchored"] .app.app--standalone {
+  position: fixed;
+  top: var(--app-top, 0px);
+  left: var(--app-left, 0px);
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+  min-height: var(--app-h, 100%);
 }
 }

@@ -181,7 +181,7 @@ token 文件内提供同档增强覆盖。
 | 字段（Input/Select/Switch/Checkbox/Slider） | default / hover / focus-visible / invalid / readOnly / disabled / loading | 错误文案与字段关联；受控值不回退 |
 | 容器（CardSection/ListRow/SettingsRow/EntryCard/MediaCard） | default / 可点击时 hover+focus / empty / overflow | 行数上限由组件 token 控制 |
 | 浮层（Sheet/Dialog/Inspector/CommandPalette） | open / closing / nested / submitting / inline-error | 所有模态浮层共同消费 `components/overlay/use-modal-overlay`：焦点陷阱、Esc 只关栈顶、滚动锁计数、关闭后焦点归还；确认层默认焦点在「取消」；reduced-motion 由 `MotionConfig` 统一降级 |
-| 状态面板（PageState） | loading / empty / error / offline-readonly / permission-denied / conflict | 文案来自 §5 单一来源 |
+| 状态面板（PageState / StatePanel） | loading / empty / error / offline-readonly / permission-denied / conflict；StatePanel density regular / compact | 文案来自 §5 单一来源；compact 只用于 Sheet/卡片内嵌状态，不改变状态角色与动作 |
 | 数据展示（DataTable/FilterBar/StatBlock/Badge） | loading / empty / error / selected / overflow | 管理台密度只改行高与间距，不改字号角色 |
 
 ### 6.3 组件清单与保留契约
@@ -204,12 +204,15 @@ token 文件内提供同档增强覆盖。
 | 内容字典 | `copy/describe.ts` | `describeLoginMethod`/`describeDevice*`/`describeModel*`/`describeJob*`/`describeRevision`/`describeSiteVersion`/`describeUserAgent`/`describeEndpoint` | 行为契约：用户可见原始值映射的唯一出口 |
 | 时间/数字工具 | `lib/datetime.ts`、`lib/format.ts`、`lib/motion.ts` | 时间格式化、数字/单位格式化、JS 动效常量 | 行为契约：共享组件与页面只消费这些出口 |
 
+**状态面板密度契约**：`StatePanel` 的 `density?: "regular" | "compact"`（默认 `regular`）输出 `data-density`。`compact` 只去掉大块纵向最小高度并按语义间距收紧内边距，供 Sheet/卡片内嵌空态使用；六态图标色、静默骨架、动作与读屏语义不变，页面级 `PageState` 保持 regular。见[布局系统](./ui-layout-system.md) §5.12。
+
 **输入与单位槽位契约**：
 
 - `Input` 的 `unit` 使用 `.field-affix` 外壳与 `.field-affix__suffix`，单位后缀经 `aria-describedby` 关联；`.field-affix` 同时承担边框、焦点环与 `data-invalid`/`data-disabled` 状态，后缀取 `--label-2`，货币等前缀保留 `--label-3`。
 - `Input` 在 `type="number"` 时把 `min`/`max` 透传到原生 input；范围只作浏览器提示，业务校验仍在 feature/服务端。
 - `NumberStepper` 的 `unit` 是框内可见后缀（`appearance="stepper"` 与 `"field"` 一致），单位同时进入 `aria-valuetext`；`QuantityStepper` 把单位透传给 `NumberStepper`，库存型只读态以「值 单位」文本呈现。
 - `NumberStepper` 在聚焦编辑期间保留本地草稿（可暂空、仅负号或越界中间态），只有 `[min, max]` 内整数即时 `onChange` 且不吸附 `step`；失焦/Enter 提交时空串回落受控值、有限整数按区间收敛回显，非法字符丢弃、负号仅在 `min < 0` 时允许。−/+ 与 ↑/↓、Home/End 继续按 step 网格提交；外部 `value` 变化仅在非编辑态同步草稿。
+- `SelectField` 的展开态只由 `data-open` 驱动箭头旋转与面板展开，触发器不再叠加第二层强调色外圈；整条搜索行容器（含搜索图标）以 `:focus-within` 承担唯一焦点环（与共享输入、`NumberStepper` 相同的 inset accent + accent-soft），内部搜索输入不画独立 outline，避免双重描边。
 - 整数草稿的清洗、解析与提交规则集中在 `components/layout/controls-math.ts`（`sanitizeIntegerDraft`/`parseIntegerDraft`/`resolveIntegerDraft`）；柜体结构容量、叠放坐标、标签打印校准、拆分数量与邀请参数等即时整数字段复用同一套规则，不在各自输入事件里 clamp 键击。小数输入（`DimensionGroup`、标签自定义尺寸）保留小数字符串草稿，禁止改用整数 stepper。
 - `DimensionGroup` 的长/宽/高各自使用 `.field-affix` 并在框内显示 `cm`，支持 1 位小数输入。
 - `SettingsRow` 的 `label` 不带单位；单位属于右侧控件，dependent `inline` 为标签与控件两列，说明占整行。

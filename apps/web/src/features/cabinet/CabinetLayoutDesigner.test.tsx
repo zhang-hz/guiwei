@@ -84,6 +84,44 @@ function ratioSum(entries: CabinetSectionConfig[]): number {
 }
 
 describe("柜体结构视觉编辑器", () => {
+  it("预设使用共享选择胶囊，分区操作保留按钮行为，两组经共享 Stack 同左缘排布", () => {
+    render(<Harness initial={[makeSection("s1", rows(1), 1)]} />);
+    expect(screen.getByText("结构视觉编辑")).toBeTruthy();
+    const presets = screen.getByRole("group", { name: "结构预设" });
+    expect(within(presets).getAllByRole("button")).toHaveLength(4);
+    expect(
+      within(presets).getByRole("button", { name: "对称" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(screen.queryByTestId("cabinet-remove-section")).toBeNull();
+    const add = screen.getByRole("button", { name: "加分区" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    expect(add.getAttribute("data-variant")).toBe("tint");
+
+    // 预设组与操作组是同一外层 Stack 的直接子项，均可换行且都由左缘起排。
+    const actionGroup = add.parentElement;
+    const outer = presets.parentElement;
+    expect(outer).not.toBeNull();
+    expect(actionGroup?.parentElement).toBe(outer);
+    for (const node of [presets, actionGroup, outer]) {
+      expect(node?.getAttribute("data-direction")).toBe("horizontal");
+      expect(node?.getAttribute("data-wrap")).toBe("1");
+    }
+
+    fireEvent.click(within(presets).getByRole("button", { name: "左宽右窄" }));
+    expect(
+      within(presets).getByRole("button", { name: "左宽右窄" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      within(presets).getByRole("button", { name: "对称" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+    const remove = screen.getByRole("button", { name: "删当前分区" });
+    expect(remove.getAttribute("data-variant")).toBe("secondary");
+    fireEvent.click(remove);
+    expect(screen.queryByTestId("cabinet-remove-section")).toBeNull();
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: "删当前分区" })).toBeTruthy();
+  });
+
   it("四种预设可切换且分区宽度/层结构随之重建", () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);

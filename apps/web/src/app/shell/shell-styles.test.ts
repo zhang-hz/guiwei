@@ -51,7 +51,7 @@ describe("壳层样式契约", () => {
     expect(shell).toContain("--screen-top-gap: var(--sp-4)");
   });
 
-  it("视口高度：--app-h 只认动态视口（dvh + 运行期实测），不采用最大视口", () => {
+  it("视口矩形：--app-h 渐进到 dvh，运行期锚定可见视口矩形且不采用最大视口", () => {
     const tokens = readTokenCss();
     // 不支持 dvh 的浏览器回退 vh；支持时切到 dvh。
     expect(tokenValue("--app-h")).toBe("100vh");
@@ -69,13 +69,34 @@ describe("壳层样式契约", () => {
 
     expect(readCss("app/styles/app-shell.css")).toContain("height: var(--app-h)");
 
-    // 运行期兜底：dvh 仍与真实可视高度不一致时，用 innerHeight/visualViewport 实测值覆盖。
+    // 运行期兜底：dvh 仍与真实可视区域不一致时，用 innerHeight/visualViewport 实测矩形覆盖。
     const anchor = readFileSync(resolve(import.meta.dirname, "../providers/viewport-anchor.ts"), "utf8");
     expect(anchor).toContain("visualViewport");
     expect(anchor).toContain("innerHeight");
     expect(anchor).toContain('setProperty("--app-h"');
+    expect(anchor).toContain('setProperty("--app-w"');
+    expect(anchor).toContain("dataset.appViewport");
+    expect(anchor).toContain("visualOffsetTop");
+    expect(anchor).toContain("resolveViewportKeyboardPhase");
+    // 键盘打开/拖动与失焦恢复都来自 visualViewport 事件与焦点事件，不在页面或 Sheet 内各自修补。
+    expect(anchor).toContain('addEventListener("resize"');
+    expect(anchor).toContain('addEventListener("scroll"');
+    expect(anchor).toContain('addEventListener("focusout"');
     // 首次渲染前就锚定（入口装配调用），避免首帧按偏大的 vh 画到底部裁切。
     expect(readCss("app/main.tsx")).toContain("applyViewportHeightAnchor()");
+
+    // 生产壳层固定到实测矩形；无脚本时属性不存在，仍回退到 width/height 100% 与 --app-h 的 dvh。
+    const shell = readCss("app/styles/app-shell.css");
+    expect(shell).toContain(':root[data-app-viewport="anchored"] .app.app--standalone');
+    const anchored = ruleBody(
+      shell,
+      ':root[data-app-viewport="anchored"] .app.app--standalone',
+    );
+    expect(anchored).toContain("position: fixed");
+    expect(anchored).toContain("top: var(--app-top, 0px)");
+    expect(anchored).toContain("left: var(--app-left, 0px)");
+    expect(anchored).toContain("width: var(--app-w, 100%)");
+    expect(anchored).toContain("height: var(--app-h, 100%)");
   });
 
   it("表面体系：路由/页面声明一种表面基调，根节点与系统 chrome 单点同步", () => {

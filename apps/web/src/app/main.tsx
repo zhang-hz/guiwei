@@ -19,8 +19,9 @@ import { applyViewportHeightAnchor } from "./providers/viewport-anchor";
 /** 挂载应用；入口文件负责传入根节点。 */
 export function mountApp(container: HTMLElement): void {
   applyLaunchAppearance(new URLSearchParams(window.location.search));
-  // 首次渲染前锚定可见视口高度：iOS 主屏 Web App 的 100vh 可能大于真实可视高度，
-  // 若等到 effect 再修正，首帧会把底部 TabBar/FAB 画到屏幕外。
+  // 首次渲染前锚定可见视口矩形：iOS 主屏 Web App 的 100vh 可能大于真实可视高度，
+  // 若等到 effect 再修正，首帧会把底部 TabBar/FAB 画到屏幕外；宽度、偏移与壳层固定
+  // 由同一视口提供者写入。
   applyViewportHeightAnchor();
   installDevStoreConsole();
   // `import.meta.env.PROD` 由 Vite 静态替换：DEV 构建不包含注册调用。

@@ -42,12 +42,6 @@
   cursor: not-allowed;
 }
 
-.root[data-open="1"] .trigger {
-  box-shadow:
-    inset 0 0 0 1px var(--accent),
-    0 0 0 3px var(--accent-soft);
-}
-
 .root[data-invalid="1"] .trigger {
   box-shadow: inset 0 0 0 1px var(--danger);
 }
@@ -97,6 +91,19 @@
   border-radius: var(--r-sm);
   background: var(--surface-2);
   color: var(--label-3);
+  transition: box-shadow var(--dur-fast) ease;
+}
+
+/*
+ * 整条搜索行承担唯一焦点环（与共享输入/NumberStepper 相同的 inset accent + accent-soft），
+ * 搜索行沿用面板内容盒的左右缘与内圆角（面板圆角减内边距即 --r-sm），图标与输入在同一个
+ * 圆角容器内；内部输入框聚焦时不画独立 outline，避免双层描边。
+ * 触发器展开后只旋转箭头、展开面板，不再叠加第二层强调色外圈。
+ */
+.search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-soft);
 }
 
 .root .searchInput {
@@ -109,6 +116,12 @@
   color: var(--label);
   font: var(--t-control);
   letter-spacing: var(--tracking-control);
+}
+
+.root .searchInput:focus,
+.root .searchInput:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .root .searchInput::placeholder {

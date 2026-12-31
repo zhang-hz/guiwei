@@ -12,7 +12,8 @@
  *    与保存按钮；不再显示容量占用条；
  * 3. 盒内小盒（有嵌套时）与盒内物品：各自独立区块，标题右侧给数量；行内点击走共享
  *    `RowButton`，空态走共享 `StatePanel`；物品行首用服务端主图缩略 URL 懒加载，
- *    无主图时回退共享列表行的盒形图标，不逐行创建 WebGL 预览；
+ *    无主图时回退共享列表行的盒形图标，不逐行创建 WebGL 预览；盒内物品空态使用
+ *    `StatePanel` 的 compact 密度，避免空收纳盒在 Sheet 内被空态占去近半屏；
  * 4. 标签与编码：码行（复制）+「打印/分享标签」文字动作；
  * 5. 管理：每行一个动作的共享列表行，不再用一排同形按钮；
  * 6. 危险区：删除收纳盒单独一行，二次确认与内容物去向由 ConfirmFlow 承担。
@@ -402,6 +403,7 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                   kind="empty"
                   icon="box"
                   title={`这个${kindLabel}还是空的`}
+                  density="compact"
                   testId="container-items-empty"
                 />
               ) : (
