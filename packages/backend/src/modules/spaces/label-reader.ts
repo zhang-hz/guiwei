@@ -15,6 +15,7 @@
  * - 嵌套容器（depth=1）的格位键取父容器所在格位；
  * - 位置路径不输出 raw cellKey：格位文案由共享 `formatCellLabel` 按真实 `cabinet.structure`
  *   生成，全部 JOIN 一次完成，不产生 N+1。
+ * - 标签位置另需父盒名称（一层嵌套）：仅父容器名进入祖先链，子盒自身名称由名称槽显示。
  */
 import { formatCellLabel, type CellKind } from '@guiwei/shared';
 
@@ -33,6 +34,7 @@ interface ContainerLabelRow {
   readonly cabinet_name: string | null;
   readonly room_id: string | null;
   readonly room_name: string | null;
+  readonly parent_container_name: string | null;
   readonly cell_key: string | null;
   readonly structure: unknown;
   readonly cell_section_index: number | null;
@@ -52,6 +54,7 @@ const CONTAINER_SELECT = `SELECT c.id,
          b.name AS cabinet_name,
          b.room_id,
          r.name AS room_name,
+         parent.name AS parent_container_name,
          COALESCE(cell.cell_key, parent_cell.cell_key) AS cell_key,
          COALESCE(cell.section_index, parent_cell.section_index) AS cell_section_index,
          COALESCE(cell.row_index, parent_cell.row_index) AS cell_row_index,
@@ -105,6 +108,10 @@ function readableCellLabel(row: ContainerLabelRow): string | null {
 
 /** 行 → 标签实体投影。 */
 function toEntityRow(row: ContainerLabelRow): LabelEntityRow {
+  const containerChain =
+    row.parent_container_name !== null && row.parent_container_name.length > 0
+      ? [row.parent_container_name]
+      : [];
   return {
     entityType: 'container',
     entityId: row.id,
@@ -120,6 +127,7 @@ function toEntityRow(row: ContainerLabelRow): LabelEntityRow {
     cellLabel: readableCellLabel(row),
     containerId: null,
     containerName: null,
+    containerChain,
     itemCount: Number(row.item_count),
     color: row.color,
   };

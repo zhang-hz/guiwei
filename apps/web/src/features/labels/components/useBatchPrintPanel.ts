@@ -9,6 +9,8 @@
  *
  * 关键不变量：
  * - 选中集合、模板、预检与已准备产物收敛到同一快照；切换筛选/模板/选择会清空旧产物；
+ * - 位置打印模式参与预检缓存键与全部生成/记录请求；切换模式清空预检与已准备产物但保留选择，
+ *   已准备 PDF/照片与待补写记录携带生成时模式快照；
  * - 渲染/生成纯读 0 写；记录只在真实下载/分享成功后写；记录失败保留重试出口，不伪造成功；
  * - 429 按 Retry-After 暂停，到期自动恢复；生成中离开页面由 hook 内的 beforeunload 保护。
  */
@@ -16,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   BatchPreflightResponse,
   LabelEntityView,
+  LabelLocationPrint,
   LabelTemplateKind,
   LocationTreeResponse,
 } from "@guiwei/shared";
@@ -32,6 +35,7 @@ import { useCreateLabelPrintMutation } from "../mutations";
 import { useLabelTemplatesQuery } from "../queries";
 import {
   BATCH_MAX_SELECTION,
+  LABEL_LOCATION_PRINT_DEFAULT,
   batchRowTemplateMismatch,
   isSelectableEntity,
   photoBatches,
@@ -75,6 +79,8 @@ export function useBatchPrintPanel(canWrite: boolean) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [selectedRows, setSelectedRows] = useState<ReadonlyMap<string, LabelEntityView>>(new Map());
   const [templateId, setTemplateId] = useState<string | null>(null);
+  /** 位置打印模式：只影响本次预检/预览/生成/记录，不写入模板或实体。 */
+  const [locationPrint, setLocationPrint] = useState<LabelLocationPrint>(LABEL_LOCATION_PRINT_DEFAULT);
   const [preflight, setPreflight] = useState<BatchPreflightResponse | null>(null);
   const [busy, setBusy] = useState<BatchPrintBusy>(null);
   /** 已准备的多页 PDF：携带生成时的 codeIds/templateId 快照，分享与记录同源。 */
@@ -236,6 +242,20 @@ export function useBatchPrintPanel(canWrite: boolean) {
     if (next) pruneSelectionForKind(next.kind);
   };
 
+  /**
+   * 切换位置打印选项：清空预检缓存/结果与已准备产物，保留当前选择。
+   * 预检与生成必须使用同一模式，重新生成前需要按新模式重新预检。
+   */
+  const chooseLocationPrint = (next: LabelLocationPrint) => {
+    if (next === locationPrint) return;
+    setLocationPrint(next);
+    preflightCache.current = null;
+    setPreflight(null);
+    resetPrepared();
+    setErrorText(null);
+    setInfoText("位置显示方式已切换，预检结果已清除；当前选择保留，请重新预检。");
+  };
+
   /** 切换类型筛选：清空选择与已准备产物（默认模板随类型重新解析）。 */
   const chooseEntityFilter = (next: BatchEntityFilter) => {
     setEntityFilter(next);
@@ -329,7 +349,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
       setErrorText("模板还没有加载好，稍后再试。");
       return;
     }
-    const key = `${codeIds.join(",")}|${template.id}`;
+    const key = `${codeIds.join(",")}|${template.id}|${locationPrint}`;
     const cached = preflightCache.current;
     if (cached && cached.key === key && Date.now() - cached.at < 60_000) {
       setPreflight(cached.result);
@@ -343,6 +363,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
         codeIds,
         templateId: template.id,
         dryRun: true,
+        locationPrint,
       });
       const preflightData = result.data as BatchPreflightResponse;
       setPreflight(preflightData);
@@ -378,7 +399,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
     abortRef.current = controller;
     try {
       const download = await dataSource.labelRenders.batchPdf(
-        { codeIds, templateId: template.id, dryRun: false },
+        { codeIds, templateId: template.id, dryRun: false, locationPrint },
         { signal: controller.signal },
       );
       // 已取消：异步结果不得再写回准备态。
@@ -388,6 +409,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
         renderKey: download.renderKey,
         codeIds,
         templateId: template.id,
+        locationPrint,
       };
       if (!apple) {
         saveBlob(download.blob, download.filename);
@@ -404,6 +426,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
           renderKey: download.renderKey,
           codeIds,
           templateId: template.id,
+          locationPrint,
         });
       }
     } catch (error) {
@@ -416,7 +439,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
     }
   };
 
-  /** 分享已准备的多页 PDF：记录使用生成时快照的 codeIds/templateId。 */
+  /** 分享已准备的多页 PDF：记录使用生成时快照的 codeIds/templateId/locationPrint。 */
   const sharePdf = async () => {
     if (!preparedPdf) return;
     setBusy("pdf");
@@ -430,6 +453,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
           renderKey: preparedPdf.renderKey ?? "",
           codeIds: preparedPdf.codeIds,
           ...(preparedPdf.templateId ? { templateId: preparedPdf.templateId } : {}),
+          locationPrint: preparedPdf.locationPrint,
         };
         const recorded = await writeBatchRecord(payload, "已分享 PDF");
         setPreparedPdf(null);
@@ -479,10 +503,11 @@ export function useBatchPrintPanel(canWrite: boolean) {
         if (generation !== generationRef.current) return;
         const previewRow = selectedRows.get(codeId);
         const rowCodeId = previewRow?.code?.id ?? codeId;
-        // 渲染与记录必须使用同一模板：否则服务端重算 renderKey 不一致会 409 且记录不写入。
+        // 渲染与记录必须使用同一模板与位置模式：否则服务端重算 renderKey 不一致会 409。
         const download = await dataSource.labelRenders.png(rowCodeId, {
           scale: 2,
           templateId: template.id,
+          locationPrint,
         });
         if (generation !== generationRef.current) return;
         photos.push({
@@ -492,6 +517,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
           renderKey: download.renderKey,
           contentType: download.contentType,
           templateId: template.id,
+          locationPrint,
         });
         setPhotoProgress((current) => ({ ...current, done: current.done + 1 }));
       }
@@ -505,7 +531,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
     }
   };
 
-  /** 分享已准备的照片批次；批次号与模板来自准备时快照，记录与分享同源。 */
+  /** 分享已准备的照片批次；批次号、模板与位置模式来自准备时快照，记录与分享同源。 */
   const sharePhotos = async () => {
     if (preparedPhotos.length === 0) return;
     if (pendingPhotoRecord) {
@@ -526,6 +552,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
             renderKey: photo.renderKey ?? "",
           })),
           ...(preparedPhotos[0]?.templateId ? { templateId: preparedPhotos[0].templateId } : {}),
+          locationPrint: preparedPhotos[0]!.locationPrint,
         };
         const recorded = await writePhotoRecord(payload, "已分享这一批照片");
         if (!recorded) {
@@ -559,6 +586,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
         action: payload.action,
         variant: "batch_pdf",
         ...(payload.templateId ? { templateId: payload.templateId } : {}),
+        locationPrint: payload.locationPrint,
         codeIds: payload.codeIds,
         renderKey: payload.renderKey,
       });
@@ -580,6 +608,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
         action: "shared",
         variant: "png_2x",
         ...(payload.templateId ? { templateId: payload.templateId } : {}),
+        locationPrint: payload.locationPrint,
         items: payload.items,
       });
       return true;
@@ -688,6 +717,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
     query,
     rows,
     template,
+    locationPrint,
     templates,
     tree,
     list,
@@ -712,6 +742,7 @@ export function useBatchPrintPanel(canWrite: boolean) {
     goBack,
     chooseEntityFilter,
     chooseTemplate,
+    chooseLocationPrint,
     onScopeChange,
     onRoomChange,
     onCabinetChange,

@@ -1,11 +1,13 @@
 /**
- * 物品/低库存视图的纯逻辑：URL 状态、服务端查询参数、位置投影与展示格式化。
+ * 物品/低库存视图的纯逻辑：URL 状态、服务端查询参数与展示格式化；位置投影由
+ * `./location-index.ts` 提供并在此再导出。
  *
  * 边界：
  * - URL 是视图状态的唯一来源（筛选/排序/密度/游标栈/Inspector 选中/回收站视图），
  *   刷新与分享可还原；筛选包含房间/分类/标签/状态/收藏/借出/低库存/临期；
  * - 服务端未提供的排序方向、统计字段不在客户端伪造；排序只提交 `AdminItemsQuery.sort` 白名单字段；
- * - 位置名称由 `GET /locations/tree` 投影，不在客户端拼柜体结构；缺失位置显式标注而不是空白；
+ * - 位置名称由 `GET /locations/tree` 投影（实现见 `./location-index.ts`），不在客户端拼柜体结构；
+ *   缺失位置显式标注而不是空白；
  * - 本模块不依赖 React/网络/时钟（时间格式化接受 `now` 参数），便于单元测试。
  */
 import type {
@@ -13,11 +15,17 @@ import type {
   CreateItemRequest,
   ItemStatus,
   ItemSummaryDTO,
-  LocationTreeResponse,
 } from "@guiwei/shared";
 
 import { formatRecordDateTime } from "../../../lib/datetime";
 import { ITEM_STATUS_LABELS } from "../../../features/item/model";
+
+export {
+  buildLocationIndex,
+  resolveItemLocation,
+  type ItemLocationView,
+  type LocationIndex,
+} from "./location-index";
 
 /** 视图作用域：物品页可自由筛选，低库存页固定 `filter=low`。 */
 export type ItemsScope = "items" | "low-stock";
@@ -564,113 +572,6 @@ export function itemStockView(item: Pick<ItemSummaryDTO, "inventory" | "quantity
   };
 }
 
-/** 位置投影：主行「房间 · 柜子」，副行「格位 · 收纳盒」。 */
-export interface ItemLocationView {
-  primary: string;
-  secondary: string;
-  /** 位置树里找不到（柜子/格位已删除）。 */
-  missing: boolean;
-  /** 物品待归位（无格位且无容器）。 */
-  inbox: boolean;
-  roomName: string | null;
-  cabinetName: string | null;
-  cellLabel: string | null;
-  containerName: string | null;
-}
-
-/** 位置树索引：避免每行重复遍历整棵树。 */
-export interface LocationIndex {
-  cells: ReadonlyMap<
-    string,
-    { roomName: string; cabinetName: string; cellLabel: string; containers: ReadonlyMap<string, string> }
-  >;
-}
-
-/** 构建位置索引。 */
-export function buildLocationIndex(tree: LocationTreeResponse | undefined): LocationIndex {
-  const cells = new Map<string, { roomName: string; cabinetName: string; cellLabel: string; containers: Map<string, string> }>();
-  for (const room of tree?.rooms ?? []) {
-    for (const cabinet of room.cabinets) {
-      for (const cell of cabinet.cells) {
-        const containers = new Map<string, string>();
-        for (const container of cell.containers) containers.set(container.id, container.name);
-        cells.set(cell.key, {
-          roomName: room.name,
-          cabinetName: cabinet.name,
-          cellLabel: cell.label,
-          containers,
-        });
-      }
-    }
-  }
-  return { cells };
-}
-
-const PENDING_LOCATION: ItemLocationView = {
-  primary: "待归位",
-  secondary: "尚未分配柜子与格位",
-  missing: false,
-  inbox: true,
-  roomName: null,
-  cabinetName: null,
-  cellLabel: null,
-  containerName: null,
-};
-
-/** 把物品摘要的位置字段投影为可读位置；位置树缺失时显式标注。 */
-export function resolveItemLocation(
-  item: Pick<ItemSummaryDTO, "cellKey" | "containerId">,
-  index: LocationIndex | undefined,
-): ItemLocationView {
-  if (!item.cellKey && !item.containerId) return PENDING_LOCATION;
-  if (!index) {
-    return {
-      primary: "位置解析中…",
-      secondary: "正在读取位置树",
-      missing: false,
-      inbox: false,
-      roomName: null,
-      cabinetName: null,
-      cellLabel: null,
-      containerName: null,
-    };
-  }
-  const cell = item.cellKey ? index.cells.get(item.cellKey) : findCellOfContainer(index, item.containerId);
-  if (!cell) {
-    return {
-      primary: "位置已删除",
-      secondary: "柜子或格位已被移除",
-      missing: true,
-      inbox: false,
-      roomName: null,
-      cabinetName: null,
-      cellLabel: null,
-      containerName: null,
-    };
-  }
-  const containerName = item.containerId ? cell.containers.get(item.containerId) ?? null : null;
-  const secondaryParts = [cell.cellLabel];
-  if (item.containerId) secondaryParts.push(containerName ?? "收纳盒已删除");
-  return {
-    primary: `${cell.roomName} · ${cell.cabinetName}`,
-    secondary: secondaryParts.join(" · "),
-    missing: false,
-    inbox: false,
-    roomName: cell.roomName,
-    cabinetName: cell.cabinetName,
-    cellLabel: cell.cellLabel,
-    containerName,
-  };
-}
-
-function findCellOfContainer(index: LocationIndex, containerId: string | null) {
-  if (!containerId) return undefined;
-  for (const cell of index.cells.values()) {
-    if (cell.containers.has(containerId)) return cell;
-  }
-  return undefined;
-}
-
 /**
  * 更新时间展示：7 天内相对时间，更早显示家庭时区日期。
  *
@@ -822,4 +723,3 @@ export function itemCreateRequestFromDraft(draft: ItemCreateDraft): ItemCreateVa
     },
   };
 }
-

@@ -43,7 +43,15 @@ const tree = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "box-1", name: "收纳盒", depth: 0, itemCount: 1 }],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "收纳盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "box-child", name: "分隔盒", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
           ],
         },
@@ -304,6 +312,13 @@ describe("物品 → 柜体 3D 深链", () => {
     const item = makeItem({ id: "item-2", cabinetId: "cab-1", cellKey: null, containerId: "box-1" });
     expect(itemSceneDeepLink(item, tree)).toBe(
       "/cabinets/cab-1?focus=item-2&cell=cab-1%3As0%3Ar0%3Ac0",
+    );
+  });
+
+  it("子盒内物品也从位置树补出父盒所在格位", () => {
+    const item = makeItem({ id: "item-3", cabinetId: "cab-1", cellKey: null, containerId: "box-child" });
+    expect(itemSceneDeepLink(item, tree)).toBe(
+      "/cabinets/cab-1?focus=item-3&cell=cab-1%3As0%3Ar0%3Ac0",
     );
   });
 

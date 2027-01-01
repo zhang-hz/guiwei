@@ -4,7 +4,7 @@
  * 与共享数值控件（宽/高修正的草稿、提交、范围与框内单位，自定义尺寸单位仍在框内）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type {
@@ -127,6 +127,28 @@ describe("模板编辑器字段", () => {
       expect(screen.queryByText(forbidden)).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe("模板编辑器：位置打印选项", () => {
+  it("示例预览不接入位置选项，预览请求不携带位置模式", async () => {
+    const template = { ...templateFixture("item"), name: "我的物品模板", system: false };
+    const preview = vi.fn(async () => readResult(previewFixture()));
+    const dataSource = createMemoryDataSource({
+      labelTemplates: {
+        list: vi.fn(async () => readResult<LabelTemplateListResponse>({ items: [template] })),
+        preview,
+      },
+    });
+
+    renderInApp(<LabelTemplateEditor templateId={template.id} />, dataSource);
+    await screen.findByTestId("template-editor-form");
+    expect(screen.queryByRole("group", { name: "位置打印方式" })).toBeNull();
+    await waitFor(() => expect(preview).toHaveBeenCalled(), { timeout: 3000 });
+    const request = vi.mocked(dataSource.labelTemplates.preview).mock.calls[0]![0] as {
+      locationPrint?: unknown;
+    };
+    expect(request.locationPrint).toBeUndefined();
   });
 });
 

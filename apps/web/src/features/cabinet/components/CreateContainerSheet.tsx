@@ -32,8 +32,8 @@ import {
 import { columnsFromContainer } from "../../container/layout";
 import {
   ContainerEditorFields,
-  type ContainerEditorValues,
 } from "./ContainerEditorFields";
+import type { ContainerEditorValues } from "../container-draft";
 
 /** 顶层新建收纳盒可选的格位。 */
 export interface ContainerCellChoice {

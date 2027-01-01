@@ -51,10 +51,27 @@ export interface CabinetActionOptions {
   onToast: (text: string) => void;
 }
 
-/** 收纳盒可编辑字段；`capacityPoints` 对应 PATCH 契约，`null` 表示恢复类型默认。 */
-export interface ContainerUpdatePatch extends Partial<Container> {
+/**
+ * 收纳盒可编辑字段；`capacityPoints` 对应 PATCH 契约，`null` 表示恢复类型默认。
+ * `compartments` 同时接受视图列模型与共享 PATCH 的普通对象，内部统一序列化为 PATCH 载荷。
+ */
+export interface ContainerUpdatePatch extends Omit<Partial<Container>, "compartments"> {
+  /** 隔板整体结构；展示层可传列模型，编辑表单可传共享 PATCH 载荷。 */
+  compartments?: Container["compartments"] | Record<string, unknown>;
+  /** 容量覆盖；`null` 表示恢复类型默认。 */
   capacityPoints?: number | null;
 }
+
+/** 收纳盒更新结果；错误文案用于编辑表单给出内联原因。 */
+export interface ContainerUpdateResult {
+  /** 是否保存成功。 */
+  ok: boolean;
+  /** 失败时的可读原因；成功时为 `null`。 */
+  error: string | null;
+}
+
+/** 只读成员写操作被拒绝时的统一文案。 */
+const READ_ONLY_MESSAGE = "只读成员不能修改柜体，先请编辑成员操作";
 
 /** 柜体页写操作集合。 */
 export function useCabinetActions(options: CabinetActionOptions) {
@@ -84,15 +101,16 @@ export function useCabinetActions(options: CabinetActionOptions) {
   );
 
   const refuse = (): false => {
-    setFeedback({ tone: "error", text: "只读成员不能修改柜体，先请编辑成员操作" });
+    setFeedback({ tone: "error", text: READ_ONLY_MESSAGE });
     return false;
   };
 
-  const report = (error: unknown): void => {
+  const report = (error: unknown): string => {
     const text = describeCabinetWriteError(error);
     const conflict = isAppError(error) && (error.status === 409 || error.code === "CONFLICT");
     setFeedback({ tone: conflict ? "notice" : "error", text });
     if (conflict) void sceneQuery.refetch();
+    return text;
   };
 
   const refreshScene = async (): Promise<void> => {
@@ -125,17 +143,18 @@ export function useCabinetActions(options: CabinetActionOptions) {
     containerId: string,
     patch: ContainerUpdatePatch,
     options: { refresh?: boolean } = {},
-  ): Promise<boolean> => {
+  ): Promise<ContainerUpdateResult> => {
     if (!canWrite) {
       refuse();
-      return false;
+      return { ok: false, error: READ_ONLY_MESSAGE };
     }
     const target: SceneContainer | undefined = model?.containers.find(
       (container) => container.id === containerId,
     );
     if (!target) {
-      setFeedback({ tone: "error", text: "收纳盒已经不在场景里，刷新后再试" });
-      return false;
+      const error = "收纳盒已经不在场景里，刷新后再试";
+      setFeedback({ tone: "error", text: error });
+      return { ok: false, error };
     }
     try {
       let response: ContainerResponse | null = null;
@@ -147,6 +166,7 @@ export function useCabinetActions(options: CabinetActionOptions) {
         });
       }
       const attributePatch: PatchContainerRequest = {};
+      if (patch.kind !== undefined) attributePatch.kind = patch.kind;
       if (patch.name !== undefined) attributePatch.name = patch.name;
       if (patch.color !== undefined) attributePatch.color = patch.color;
       if (patch.capacityPoints !== undefined) attributePatch.capacityPoints = patch.capacityPoints;
@@ -162,10 +182,9 @@ export function useCabinetActions(options: CabinetActionOptions) {
       }
       if (options.refresh !== false) await refreshScene();
       setFeedback(null);
-      return true;
+      return { ok: true, error: null };
     } catch (error) {
-      report(error);
-      return false;
+      return { ok: false, error: report(error) };
     }
   };
 

@@ -15,6 +15,7 @@
  * - `lock` 只加行锁（`FOR KEY SHARE`），不更新任何列。
  * - 位置路径不输出 raw cellKey：格位文案由共享 `formatCellLabel` 按真实 `cabinet.structure` 生成，
  *   物品在盒内时同时读取盒所在格位作为有效放置锚点；全部 JOIN 一次完成，不产生 N+1。
+ * - 标签位置另需盒子祖先链：直接容器 + 父盒（一层嵌套），由外层到内层收集；实体自身名称不入链。
  */
 import { formatCellLabel, type CellKind } from '@guiwei/shared';
 
@@ -39,6 +40,7 @@ interface ItemLabelRow {
   readonly cell_slot_index: number | null;
   readonly container_id: string | null;
   readonly container_name: string | null;
+  readonly parent_container_name: string | null;
   readonly category_path: string | null;
   readonly photo_file_id: string | null;
   readonly status: string;
@@ -63,6 +65,7 @@ const ITEM_SELECT = `SELECT i.id,
          b.structure,
          i.container_id,
          ctn.name AS container_name,
+         ctn_parent.name AS parent_container_name,
          CASE WHEN cat.id IS NULL THEN NULL
               WHEN parent.id IS NULL THEN cat.name
               ELSE parent.name || ' / ' || cat.name END AS category_path,
@@ -120,6 +123,13 @@ function readableCellLabel(row: ItemLabelRow): string | null {
 
 /** 行 → 标签实体投影。 */
 function toEntityRow(row: ItemLabelRow): LabelEntityRow {
+  const containerChain: string[] = [];
+  if (row.container_name !== null && row.container_name.length > 0) {
+    if (row.parent_container_name !== null && row.parent_container_name.length > 0) {
+      containerChain.push(row.parent_container_name);
+    }
+    containerChain.push(row.container_name);
+  }
   return {
     entityType: 'item',
     entityId: row.id,
@@ -135,6 +145,7 @@ function toEntityRow(row: ItemLabelRow): LabelEntityRow {
     cellLabel: readableCellLabel(row),
     containerId: row.container_id,
     containerName: row.container_name,
+    containerChain,
     itemCount: null,
     categoryPath: row.category_path,
     photoFileId: row.photo_file_id,

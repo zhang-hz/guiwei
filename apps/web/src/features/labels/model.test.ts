@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import type { CodesSummaryView, LabelEntityView, LabelTemplateSpec } from "@guiwei/shared";
 
 import {
+  LABEL_LOCATION_PRINT_DEFAULT,
+  LABEL_LOCATION_PRINT_OPTIONS,
   LABEL_RECORD_DEFAULT_RANGE,
   LABEL_RECORD_RANGE_OPTIONS,
   applyCustomSize,
@@ -17,6 +19,7 @@ import {
   createLabelRecordFilterState,
   dotsToMm,
   localSpecIssues,
+  locationPrintHint,
   mediaHints,
   mediaPresetMismatchText,
   mediaPresetsForSize,
@@ -33,6 +36,22 @@ import {
   updatePrintCalibration,
   warningTexts,
 } from "./model";
+
+describe("位置打印选项", () => {
+  it("默认 auto；文案与顺序固定；模板关闭位置字段时说明禁用原因", () => {
+    expect(LABEL_LOCATION_PRINT_DEFAULT).toBe("auto");
+    expect(LABEL_LOCATION_PRINT_OPTIONS.map((option) => [option.value, option.label])).toEqual([
+      ["auto", "默认"],
+      ["off", "不打印位置"],
+      ["full", "完整位置"],
+      ["relative", "相对位置"],
+    ]);
+    expect(locationPrintHint(true)).toContain("物品在收纳盒内打印相对位置");
+    expect(locationPrintHint(true)).not.toContain("当前模板关闭了位置字段");
+    expect(locationPrintHint(false)).toContain("当前模板关闭了位置字段");
+    expect(locationPrintHint(undefined)).not.toContain("当前模板关闭了位置字段");
+  });
+});
 
 describe("标签打印记录默认时间范围", () => {
   it("默认最近 7 天（不再默认展示全部历史）；「全部」保留为显式切换项", () => {

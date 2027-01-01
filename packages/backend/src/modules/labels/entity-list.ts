@@ -36,8 +36,8 @@ import {
   printStatsOf,
   type FamilyLabelState,
 } from './family-label-state.js';
-import { deriveContentUpdated, deriveEntityLabelState, printSummaryOf, summarizeLabelEntities } from './state.js';
-import { entityFieldsSnapshot } from './snapshot.js';
+import { deriveEntityLabelState, printSummaryOf, summarizeLabelEntities } from './state.js';
+import { entityContentMatchesAnyLocationPrint } from './snapshot.js';
 import { decodeLabelCursor, encodeLabelCursor, isAfterLabelCursorText } from './pagination.js';
 import { toCodeSummary } from './dto.js';
 
@@ -306,13 +306,23 @@ function deriveRow(
  * @param state 家庭标签状态（提供最近导出快照）。
  * @returns 需要补打提示时 true。
  * @remarks 用最近导出记录的模板 spec 重新生成当前快照，隔离「模板尺寸变化」误判。
+ * 打印记录不保存位置打印模式；按所有可选模式（auto/off/full/relative）重算当前快照，
+ * 任一模式与最近记录内容一致即视为未更新，避免用户以覆盖模式打印后被误报。
+ * 边界：历史记录若使用位置打印模式引入前的旧位置文本（例如盒内物品的“房间·柜体·收纳盒”），
+ * 当前没有任何模式会再生成该文本，因此会显示“内容有更新”，直到重新打印。
  */
 function computeContentUpdated(row: DerivedRow, familyName: string, state: FamilyLabelState): boolean {
-  if (row.activeCode === null) return false;
-  const latest = state.latestExports.get(row.activeCode.id);
+  const activeCode = row.activeCode;
+  if (activeCode === null) return false;
+  const latest = state.latestExports.get(activeCode.id);
   if (latest === undefined) return false;
-  const current = entityFieldsSnapshot(row.entity, familyName, latest.template_snapshot, row.activeCode.code);
-  return deriveContentUpdated({ fieldsSnapshot: latest.fields_snapshot }, current, true);
+  return !entityContentMatchesAnyLocationPrint(
+    row.entity,
+    familyName,
+    latest.template_snapshot,
+    activeCode.code,
+    latest.fields_snapshot,
+  );
 }
 
 /** 派生行 → 实体视图。 */
@@ -334,4 +344,3 @@ function toEntityView(row: DerivedRow): LabelEntityView {
     entityDeleted: row.entity.deletedAt !== null,
   };
 }
-

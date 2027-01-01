@@ -492,6 +492,26 @@ describe('18 端点端到端契约', () => {
     expect(pdf.statusCode).toBe(200);
     expect(pdf.headers['content-type']).toContain('application/pdf');
 
+    // 位置打印查询参数透传与校验；非法取值按共享 schema 422。
+    const pngFull = await injectBinary(
+      context,
+      'GET',
+      `/api/v1/label-renders/${codeId}/png?scale=2&locationPrint=full`,
+    );
+    expect(pngFull.statusCode).toBe(200);
+    const pdfOff = await injectBinary(
+      context,
+      'GET',
+      `/api/v1/label-renders/${codeId}/pdf?locationPrint=off`,
+    );
+    expect(pdfOff.statusCode).toBe(200);
+    await expectProblem(
+      context,
+      { method: 'GET', url: `/api/v1/label-renders/${codeId}/png?locationPrint=legacy` },
+      422,
+      'VALIDATION_FAILED',
+    );
+
     const dryRun = await injectJson<{ counts: Record<string, number> }>(asInjectable(context.app), {
       method: 'POST',
       url: '/api/v1/label-renders/batch-pdf',
@@ -502,6 +522,34 @@ describe('18 端点端到端契约', () => {
     const batch = await injectBinary(context, 'POST', '/api/v1/label-renders/batch-pdf', { codeIds: [codeId], dryRun: false });
     expect(batch.statusCode).toBe(200);
     expect(batch.headers['content-type']).toContain('application/pdf');
+
+    // 待归位实体：显式完整位置留下“位置为空”警告；不打印位置抑制该警告。
+    const dryRunFull = await injectJson<{
+      items: Array<{ warnings: Array<{ code: string; field?: string }> }>;
+    }>(asInjectable(context.app), {
+      method: 'POST',
+      url: '/api/v1/label-renders/batch-pdf',
+      payload: { codeIds: [codeId], dryRun: true, locationPrint: 'full' },
+    });
+    expect(dryRunFull.statusCode).toBe(200);
+    expect(
+      dryRunFull.body.items[0]?.warnings.some(
+        (warning) => warning.code === 'LABEL_TEXT_HIDDEN' && warning.field === 'location',
+      ),
+    ).toBe(true);
+    const dryRunOff = await injectJson<{
+      items: Array<{ warnings: Array<{ code: string; field?: string }> }>;
+    }>(asInjectable(context.app), {
+      method: 'POST',
+      url: '/api/v1/label-renders/batch-pdf',
+      payload: { codeIds: [codeId], dryRun: true, locationPrint: 'off' },
+    });
+    expect(dryRunOff.statusCode).toBe(200);
+    expect(
+      dryRunOff.body.items[0]?.warnings.some(
+        (warning) => warning.code === 'LABEL_TEXT_HIDDEN' && warning.field === 'location',
+      ),
+    ).toBe(false);
 
     // 未知码整请求 404 CODE_NOT_FOUND。
     await expectProblem(

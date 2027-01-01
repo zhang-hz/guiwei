@@ -2,7 +2,7 @@
  * LabelsSheet：单件标签核心界面（物品/收纳盒详情与扫码结果共用）。
  *
  * 职责：预览 → 选择模板 → 平台化分享/导出 → 成功后写打印记录 → 贴好确认；
- * 更多入口：模板管理、打印记录、转移标签、停用并换新码、打印指引。
+ * 更多入口：模板管理、打印记录、转移标签、停用并换新码、打印指引；位置打印选项只作用于本次预览/打印。
  *
  * 反馈：写/复制结果用 Sheet 内行内说明（成功 notice / 失败 error），不弹全局 Toast 压浮层。
  * 边界：
@@ -10,6 +10,7 @@
  * - 分享取消（AbortError）不写记录、不弹错误；`NotAllowedError` 给可见降级与重试；
  * - 离线不请求预览、不伪造纸面，禁用分享/导出并解释；
  * - viewer 不打开本 Sheet（入口处已按角色禁用），本组件仍对 !canWrite 给出说明。
+ * - 切换模板或位置模式时旧已准备字节作废；分享/记录沿用生成字节时的模板与位置模式快照。
  *
  * 依赖方向：features/labels → features/codes（读实体行/错误映射）+ DataSource（经 mutations）。
  */
@@ -28,17 +29,19 @@ import { useIssueCodeMutation } from "../../codes/mutations";
 import { describeLabelError, entityLabelCaption, labelErrorText } from "../../codes/model";
 import { TransferSheet } from "../../codes/components/TransferSheet";
 import { RetireCodeDialog } from "../../codes/components/RetireCodeDialog";
-import type { LabelVariant } from "@guiwei/shared";
+import type { LabelLocationPrint, LabelVariant } from "@guiwei/shared";
 import { isAppleMobile, saveBlob, shareFiles } from "../file-actions";
 import { useLabelPreview, useLabelTemplatesQuery } from "../queries";
 import { useCreateLabelPrintMutation } from "../mutations";
 import {
+  LABEL_LOCATION_PRINT_DEFAULT,
   mediaHints,
   printGuideSize,
   resolveDefaultTemplate,
   templateSourceText,
   templateSummary,
 } from "../model";
+import { LabelLocationPrintControl } from "./LabelLocationPrintControl";
 import { LabelPaperPreview } from "./LabelPaperPreview";
 import { PrintCheckList } from "./PrintCheckList";
 import { PrintGuideSheet } from "./PrintGuideSheet";
@@ -75,14 +78,18 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const issue = useIssueCodeMutation();
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  /** 位置打印模式：只影响本次预览/打印，不写入模板与实体。 */
+  const [locationPrint, setLocationPrint] = useState<LabelLocationPrint>(LABEL_LOCATION_PRINT_DEFAULT);
   const [busy, setBusy] = useState<"png" | "pdf" | "share" | "record" | "issue" | null>(null);
   /**
-   * 已生成待分享的文件 + 渲染时的模板快照：分享与记录必须使用同一 renderKey/templateId，
-   * 否则切换模板后会把旧模板字节分享出去。
+   * 已生成待分享的文件 + 渲染时的模板与位置模式快照：分享与记录必须使用同一
+   * renderKey/templateId/locationPrint，否则切换后会把旧字节分享出去。
    */
   const [prepared, setPrepared] = useState<{
     download: LabelRenderDownload;
     templateId?: string;
+    /** 生成字节时的位置打印模式：分享与记录必须与字节同源。 */
+    locationPrint: LabelLocationPrint;
   } | null>(null);
   /** 切换模板后的可见提示（旧字节已作废，需要重新生成）。 */
   const [noticeText, setNoticeText] = useState<string | null>(null);
@@ -121,6 +128,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
         templateId: template?.id,
         kind: context?.entityType ?? ("item" as LabelEntityType),
         sampleCodeId: activeCode?.id,
+        locationPrint,
       }
     : null;
   const preview = useLabelPreview(previewInput, canPreview);
@@ -159,10 +167,24 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   };
 
   /**
+   * 切换位置打印选项：旧字节立即作废（预览请求由 hook 按新输入刷新），
+   * 分享/记录必须使用重新生成后的字节与模式快照。
+   */
+  const chooseLocationPrint = (next: LabelLocationPrint) => {
+    if (next === locationPrint) return;
+    setLocationPrint(next);
+    setPrepared(null);
+    setStaleAction(null);
+    setErrorText(null);
+    setNoticeText("已切换位置显示方式，请重新生成图片或 PDF 后再分享。");
+  };
+
+  /**
    * 记录写入：仅在真实动作成功后调用。
    *
-   * 使用**渲染时**的模板快照（`renderTemplateId`），不取可变的当前模板：两步分享中换模板后
-   * 旧字节已作废，但记录仍必须与生成字节同源；服务端按模板重算 renderKey 不一致会 409。
+   * 使用**渲染时**的模板与位置模式快照（`renderTemplateId`/`renderLocationPrint`），不取可变的
+   * 当前选择：两步分享中切换后旧字节已作废，但记录仍必须与生成字节同源；服务端按模板与模式
+   * 重算 renderKey 不一致会 409。
    * 409 `LABEL_RENDER_KEY_STALE` 时清掉旧字节并留下「重新生成」出口。
    */
   const writeRecord = async (
@@ -170,6 +192,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     variant: LabelVariant | null,
     download: LabelRenderDownload | null,
     renderTemplateId: string | undefined,
+    renderLocationPrint: LabelLocationPrint | undefined,
     staleRetry: "share" | "pdf" | "png" | null,
   ): Promise<boolean> => {
     if (!activeCode) return false;
@@ -183,6 +206,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
         action,
         ...(variant ? { variant } : {}),
         ...(action !== "stuck" && renderTemplateId ? { templateId: renderTemplateId } : {}),
+        ...(action !== "stuck" && renderLocationPrint ? { locationPrint: renderLocationPrint } : {}),
         ...(action === "stuck"
           ? { items: [{ codeId: activeCode.id }] }
           : { items: [{ codeId: activeCode.id, renderKey: download?.renderKey ?? "" }] }),
@@ -207,20 +231,29 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     }
   };
 
-  /** 数据源取渲染字节（0 写；记录只在下载/分享成功后写；渲染与记录同模板）。 */
+  /** 数据源取渲染字节（0 写；记录只在下载/分享成功后写；渲染与记录同模板、同位置模式）。 */
   const fetchRender = async (
     kind: "png" | "pdf",
-  ): Promise<{ download: LabelRenderDownload; templateId?: string }> => {
+  ): Promise<{
+    download: LabelRenderDownload;
+    templateId?: string;
+    locationPrint: LabelLocationPrint;
+  }> => {
     if (!activeCode) throw new Error("标签码不可用");
     const templateId = template?.id;
+    const renderLocationPrint = locationPrint;
     const download =
       kind === "png"
         ? await dataSource.labelRenders.png(activeCode.id, {
             scale: 2,
             ...(templateId ? { templateId } : {}),
+            locationPrint: renderLocationPrint,
           })
-        : await dataSource.labelRenders.pdf(activeCode.id, templateId ? { templateId } : undefined);
-    return { download, templateId };
+        : await dataSource.labelRenders.pdf(activeCode.id, {
+            ...(templateId ? { templateId } : {}),
+            locationPrint: renderLocationPrint,
+          });
+    return { download, templateId, locationPrint: renderLocationPrint };
   };
 
   /** 下载 PDF（桌面主路径）：字节返回并触发下载后写 exported+label_pdf。 */
@@ -231,9 +264,20 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     setNoticeText(null);
     setStaleAction(null);
     try {
-      const { download, templateId: renderTemplateId } = await fetchRender("pdf");
+      const {
+        download,
+        templateId: renderTemplateId,
+        locationPrint: renderLocationPrint,
+      } = await fetchRender("pdf");
       saveBlob(download.blob, download.filename);
-      const recorded = await writeRecord("exported", "label_pdf", download, renderTemplateId, "pdf");
+      const recorded = await writeRecord(
+        "exported",
+        "label_pdf",
+        download,
+        renderTemplateId,
+        renderLocationPrint,
+        "pdf",
+      );
       if (recorded) setNoticeText("已导出 PDF，可以打印了");
     } catch (error) {
       setErrorText(labelErrorText(error));
@@ -250,9 +294,20 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     setNoticeText(null);
     setStaleAction(null);
     try {
-      const { download, templateId: renderTemplateId } = await fetchRender("png");
+      const {
+        download,
+        templateId: renderTemplateId,
+        locationPrint: renderLocationPrint,
+      } = await fetchRender("png");
       saveBlob(download.blob, download.filename);
-      const recorded = await writeRecord("exported", "png_2x", download, renderTemplateId, "png");
+      const recorded = await writeRecord(
+        "exported",
+        "png_2x",
+        download,
+        renderTemplateId,
+        renderLocationPrint,
+        "png",
+      );
       if (recorded) setNoticeText("标签图片已保存");
     } catch (error) {
       setErrorText(labelErrorText(error));
@@ -293,6 +348,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
           "png_2x",
           prepared.download,
           prepared.templateId,
+          prepared.locationPrint,
           "share",
         );
         if (recorded) {
@@ -319,7 +375,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   };
 
   const confirmStuck = async () => {
-    const recorded = await writeRecord("stuck", null, null, undefined, null);
+    const recorded = await writeRecord("stuck", null, null, undefined, undefined, null);
     if (recorded) {
       setStuckOpen(false);
       setNoticeText("已记录为已贴好");
@@ -349,6 +405,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const close = () => {
     setPrepared(null);
     setStaleAction(null);
+    setLocationPrint(LABEL_LOCATION_PRINT_DEFAULT);
     setNoticeText(null);
     setErrorText(null);
     setMoreOpen(false);
@@ -463,6 +520,17 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
             <Button variant="ghost" size="sm" onClick={() => void templates.refetch()}>
               重试
             </Button>
+          </div>
+        )}
+        {canWrite && online && (
+          <div className={styles.sheetSection}>
+            <LabelLocationPrintControl
+              value={locationPrint}
+              onChange={chooseLocationPrint}
+              locationEnabled={template ? template.spec.fields.location.enabled : undefined}
+              disabled={busy !== null}
+              testIdPrefix="labels-location-print"
+            />
           </div>
         )}
         {noticeText && (

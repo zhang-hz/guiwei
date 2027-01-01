@@ -1,7 +1,7 @@
 /**
  * BatchFilters：批量打印页的筛选区（类型/范围/房间/柜体/搜索/模板）。
  *
- * 职责：渲染筛选控件与批量模板口径提示；所有状态与请求由 BatchPrintPanel 持有。
+ * 职责：渲染筛选控件、位置打印选项与批量模板口径提示；所有状态与请求由 BatchPrintPanel 持有。
  *
  * 边界：
  * - 不做查询、不写记录、不缓存选择；只上报用户选择（父级切换筛选时清空选择）；
@@ -10,9 +10,10 @@
  * 依赖方向：本模块 → 共享 DTO、labels/model（选项文案）、labels/components 样式与共享 ui；
  * 禁止依赖数据层实现（父级注入回调）。
  */
-import type { LabelTemplateView, LocationTreeResponse } from "@guiwei/shared";
+import type { LabelLocationPrint, LabelTemplateView, LocationTreeResponse } from "@guiwei/shared";
 
 import { templateSummary, type BatchEntityFilter, type BatchScope } from "../model";
+import { LabelLocationPrintControl } from "./LabelLocationPrintControl";
 import styles from "./labels-batch.module.css";
 import controlStyles from "./labels-controls.module.css";
 import feedbackStyles from "./labels-feedback.module.css";
@@ -42,6 +43,8 @@ export interface BatchFiltersProps {
   query: string;
   /** 当前解析出的模板（决定整批类型；缺省时禁用模板选择）。 */
   template: LabelTemplateView | undefined;
+  /** 位置打印模式（批量页当前选择）。 */
+  locationPrint: LabelLocationPrint;
   templateItems: readonly LabelTemplateView[];
   templatesError: boolean;
   rooms: LocationTreeResponse["rooms"];
@@ -52,6 +55,7 @@ export interface BatchFiltersProps {
   onCabinet: (value: string) => void;
   onQuery: (value: string) => void;
   onTemplate: (templateId: string | null) => void;
+  onLocationPrint: (value: LabelLocationPrint) => void;
 }
 
 /** 渲染批量筛选区。 */
@@ -64,6 +68,7 @@ export function BatchFilters({
   cabinetId,
   query,
   template,
+  locationPrint,
   templateItems,
   templatesError,
   rooms,
@@ -74,6 +79,7 @@ export function BatchFilters({
   onCabinet,
   onQuery,
   onTemplate,
+  onLocationPrint,
 }: BatchFiltersProps) {
   return (
     <>
@@ -172,6 +178,13 @@ export function BatchFilters({
             ))}
           </select>
         </label>
+        <LabelLocationPrintControl
+          value={locationPrint}
+          onChange={onLocationPrint}
+          locationEnabled={template ? template.spec.fields.location.enabled : undefined}
+          disabled={busy}
+          testIdPrefix="batch-location-print"
+        />
       </div>
 
       {!online && (

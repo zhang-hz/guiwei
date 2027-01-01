@@ -47,7 +47,15 @@ const tree = LocationTreeResponse.parse({
               containerCount: 0,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [],
+              containers: [
+                {
+                  id: "box-parent",
+                  name: "文件盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "box-child", name: "分隔盒", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
           ],
         },
@@ -261,6 +269,16 @@ describe("物品详情页", () => {
     expect(html).toContain('data-testid="item-location-text">书房 / 抽屉柜 / 第 1 层</span>');
     // 位置结论不再附带「位置记录仍保留」这类解释句。
     expect(html).not.toContain("位置记录仍保留");
+  });
+
+  it("子盒内物品的位置文案包含父盒与子盒名称", () => {
+    const item = makeItemDTO({ cellKey: "s0:r0:c0", containerId: "box-child" });
+    const html = renderDetail({ item });
+
+    expect(html).toContain(
+      'data-testid="item-location-text">书房 / 抽屉柜 / 第 1 层 / 文件盒 / 分隔盒</span>',
+    );
+    expect(html).toContain('data-placement="placed"');
   });
 
   it("已归位页面不再解释已归位，也不出现开发文档语言", () => {

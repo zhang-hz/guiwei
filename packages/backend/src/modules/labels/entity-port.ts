@@ -14,6 +14,8 @@
  * - 软删实体仍返回（`deletedAt` 非空），由调用方决定 `target_deleted` 语义；
  * - 位置短路径统一「房间 · 柜体 · 可读位置」：物品在盒内取盒名，物品/容器在格位取共享
  *   `formatCellLabel` 生成的格位文案；无有效放置（待归位）返回 null，不输出 raw cellKey。
+ * - 同时提供收纳盒祖先链（外层→内层）：物品为直接容器 + 父盒（一层嵌套），容器为父盒，
+ *   供标签完整/相对位置派生；实体自身名称不进入链。
  */
 import type { SqlExecutor } from '../../db/query.js';
 import type { LabelEntityType } from '@guiwei/shared';
@@ -52,6 +54,11 @@ export interface LabelEntityRow {
   readonly containerId: string | null;
   /** 物品所在收纳盒名称。 */
   readonly containerName: string | null;
+  /**
+   * 收纳盒祖先名称链（由外到内，不含实体自身名称）：物品为直接容器 + 父盒（存在时），
+   * 收纳盒为父盒（存在时）；不在盒内为空数组。供标签完整/相对位置派生，不改变 `locationShort`。
+   */
+  readonly containerChain: readonly string[];
   /** 收纳盒内物品件数（仅收纳盒；其他为 null）。 */
   readonly itemCount: number | null;
   /** 物品分类路径（仅物品 resolve 用；可空）。 */

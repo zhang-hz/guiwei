@@ -2,20 +2,20 @@
   "schema": 1,
   "exporter": "public-export.sh",
   "exporterVersion": 1,
-  "sourceRef": "HEAD",
-  "sourceCommit": "088a919757a5c084aa2284e8ab24f4b438948d84",
-  "exportedAt": "2027-01-01T09:25:09Z",
+  "sourceRef": "bec2f7498943fb6b5d358688c7d11565beb3dab6",
+  "sourceCommit": "bec2f7498943fb6b5d358688c7d11565beb3dab6",
+  "exportedAt": "2027-01-01T14:52:19Z",
   "history": {
     "plannedCommits": 1,
     "branch": "master"
   },
-  "files": 6290,
+  "files": 6314,
   "excludeFileSha256": "5405baf0b8d4a0861bd10e896d43d18d952798f59893eab5753db11323d2cfe5",
   "redactionMapSha256": "4997c522ccdcce1fa464614f6b491e4b85e68b9e25bcd4a2e4f7659afcf0996f",
   "literalFileSha256": "80cf3186ab5ee75f2b9e1ed66d5d53c7dc4e808d91c5656815c1bd47f31f6798",
   "redactionFiles": 17,
   "redactionReplacements": 51,
-  "privateLinkRewrites": 28,
+  "privateLinkRewrites": 29,
   "policy": {
     "privateProgressExcluded": true,
     "artifactsExcluded": true,
@@ -38,5 +38,5 @@
       "personal_email_placeholder": 2
     }
   },
-  "scanFiles": 6291
+  "scanFiles": 6315
 }

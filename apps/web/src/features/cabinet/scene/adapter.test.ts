@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SceneResponse, SceneSummaryResponse } from "@guiwei/shared";
+import { containerCapacity } from "@guiwei/shared/pure";
 
 import { createDevPreviewDataSource } from "../../../data/datasource/dev-preview";
 import {
@@ -67,6 +68,43 @@ describe("场景适配：容器与物品", () => {
     const box = model.containers.find((entry) => entry.childCount > 0);
     expect(box).toBeTruthy();
     expect(box!.displayCapacity.usedPoints).toBeGreaterThan(0);
+  });
+
+  it("修改容器类型后，未配置覆盖按新类型默认容量展示，覆盖值保持", async () => {
+    const { scene } = await previewScene();
+    const base = scene.containers.find((entry) => entry.cellKey !== null) ?? scene.containers[0]!;
+    const changed = {
+      ...base,
+      kind: "basket" as const,
+      capacity: null,
+    };
+    const model = adaptScene({
+      scene: {
+        ...scene,
+        containers: scene.containers.map((entry) => (entry.id === base.id ? changed : entry)),
+      },
+    });
+    const adapted = model.containers.find((entry) => entry.id === base.id);
+    expect(adapted?.kind).toBe("basket");
+    expect(adapted?.capacity).toBeUndefined();
+    expect(adapted?.displayCapacity.capacityPoints).toBe(containerCapacity("basket", null));
+
+    const overridden = {
+      ...changed,
+      capacity: { usedPoints: 1, capacityPoints: 12, over: 0, displayOnly: true },
+    };
+    const withOverride = adaptScene({
+      scene: {
+        ...scene,
+        containers: scene.containers.map((entry) =>
+          entry.id === base.id ? overridden : entry,
+        ),
+      },
+    });
+    expect(
+      withOverride.containers.find((entry) => entry.id === base.id)?.displayCapacity
+        .capacityPoints,
+    ).toBe(12);
   });
 
   it("物品按容器链解析有效格位，并合并分类/库存/主图摘要", async () => {

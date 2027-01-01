@@ -194,17 +194,29 @@ export function cellEmptyHint(hasContainers: boolean): string {
 /** 收纳盒删除策略：内容物上移父级或进入待归位（共享契约只支持这两种）。 */
 export type ContainerDeleteStrategy = "move_to_parent" | "inbox";
 
-/** 删除策略的界面文案（只决定内容物去向，物品永不级联删除）。 */
-export function containerDeleteStrategyOptions(): readonly {
+/** 判断目标是否为嵌套在父盒内的子盒。 */
+function isChildContainer(parentContainerId: string | null | undefined): boolean {
+  return typeof parentContainerId === "string" && parentContainerId.length > 0;
+}
+
+/**
+ * 删除策略的界面文案（只决定内容物去向，物品永不级联删除）。
+ *
+ * @param parentContainerId 被删容器的父盒 id；非空表示子盒，物品回到父盒而不是当前格位。
+ */
+export function containerDeleteStrategyOptions(parentContainerId?: string | null): readonly {
   value: ContainerDeleteStrategy;
   label: string;
   description: string;
 }[] {
+  const child = isChildContainer(parentContainerId);
   return [
     {
       value: "move_to_parent",
-      label: "上移到父级",
-      description: "盒内物品与子盒移到当前格位；物品仍在柜子里。",
+      label: child ? "回到父盒" : "上移到父级",
+      description: child
+        ? "盒内物品回到父盒；物品仍在柜子里。"
+        : "盒内物品与子盒移到当前格位；物品仍在柜子里。",
     },
     {
       value: "inbox",
@@ -219,11 +231,15 @@ export function containerDeleteConfirmText(input: {
   name: string;
   itemCount: number;
   strategy: ContainerDeleteStrategy;
+  /** 被删容器的父盒 id；非空表示子盒。 */
+  parentContainerId?: string | null;
 }): string {
   const destination =
     input.strategy === "inbox"
       ? "盒内物品与子盒会进入待归位"
-      : "盒内物品与子盒会上移到当前格位";
+      : isChildContainer(input.parentContainerId)
+        ? "盒内物品回到父盒"
+        : "盒内物品与子盒会上移到当前格位";
   const count = input.itemCount > 0 ? `（${input.itemCount} 件物品）` : "";
   return `删除收纳盒「${input.name}」${count}？${destination}，收纳盒进入回收站保留 30 天。`;
 }
@@ -234,6 +250,8 @@ export function containerDeleteResultText(input: {
   strategy: ContainerDeleteStrategy;
   movedItems: number;
   movedContainers: number;
+  /** 被删容器的父盒 id；非空表示子盒。 */
+  parentContainerId?: string | null;
 }): string {
   if (input.movedItems === 0 && input.movedContainers === 0) {
     return `已删除收纳盒「${input.name}」`;
@@ -244,6 +262,11 @@ export function containerDeleteResultText(input: {
   ]
     .filter(Boolean)
     .join("、");
-  const destination = input.strategy === "inbox" ? "已进入待归位" : "已上移到当前格位";
+  const destination =
+    input.strategy === "inbox"
+      ? "已进入待归位"
+      : isChildContainer(input.parentContainerId)
+        ? "已回到父盒"
+        : "已上移到当前格位";
   return `已删除收纳盒「${input.name}」，${moved}${destination}`;
 }

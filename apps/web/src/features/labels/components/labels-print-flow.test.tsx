@@ -285,6 +285,7 @@ describe("单件标签 Sheet：换模板贯通渲染与记录", () => {
     await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(1));
     expect(dataSource.labelRenders.pdf).toHaveBeenCalledWith("code-item", {
       templateId: "tpl-item-alt",
+      locationPrint: "auto",
     });
 
     await waitFor(() => expect(dataSource.labelPrints.create).toHaveBeenCalledTimes(1));
@@ -442,6 +443,7 @@ describe("批量打印：模板同一性与记录", () => {
     expect(vi.mocked(dataSource.labelRenders.png)).toHaveBeenCalledWith("code-item", {
       scale: 2,
       templateId: "tpl-item",
+      locationPrint: "auto",
     });
   });
 });
@@ -559,6 +561,7 @@ describe("单件两步分享：准备后切换模板", () => {
     expect(vi.mocked(dataSource.labelRenders.png).mock.calls[0]![1]).toEqual({
       scale: 2,
       templateId: "tpl-default",
+      locationPrint: "auto",
     });
     await waitFor(() =>
       expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),
@@ -577,6 +580,7 @@ describe("单件两步分享：准备后切换模板", () => {
     expect(vi.mocked(dataSource.labelRenders.png).mock.calls[1]![1]).toEqual({
       scale: 2,
       templateId: "tpl-alt",
+      locationPrint: "auto",
     });
     await waitFor(() =>
       expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),

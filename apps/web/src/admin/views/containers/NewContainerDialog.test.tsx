@@ -155,6 +155,10 @@ describe("管理台新建收纳盒对话框", () => {
       target: { value: "cab-1-s0:r0:c0" },
     });
     expect(screen.getByTestId("admin-new-container-name")).toBeTruthy();
+    expect(screen.getByTestId("admin-new-container-color-current").textContent).toContain("浅咖");
+    expect(screen.getByTestId("admin-new-container-color-more").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
     const capacityInput = screen.getByTestId(
       "admin-new-container-capacity",
     ) as HTMLInputElement;

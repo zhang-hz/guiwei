@@ -29,7 +29,7 @@ describe("管理台同行内联控件", () => {
     );
   });
 
-  it("模型工作室使用共享 Segmented，商品目录、柜体布局的页签行使用统一容器", () => {
+  it("模型工作室使用共享 Segmented，商品目录的页签行使用统一容器", () => {
     const modelsView = readFileSync(resolve(VIEWS_ROOT, "models/ModelsView.tsx"), "utf8");
     // 管理台契约要求复用共享 Segmented；模型工作室不再手拼 adm 页签容器。
     expect(modelsView).toContain('from "../../../components/layout"');
@@ -37,8 +37,9 @@ describe("管理台同行内联控件", () => {
     expect(readFileSync(resolve(VIEWS_ROOT, "catalog/CatalogView.tsx"), "utf8")).toContain(
       'className="adm-inline-controls adm-tabs cat-tabs"',
     );
+    // 收纳盒叠放布局对话框只有单一叠放面板，不再使用页签行。
     expect(
       readFileSync(resolve(VIEWS_ROOT, "containers/ContainerLayoutDialog.tsx"), "utf8"),
-    ).toContain('className="adm-inline-controls con-layout__tabs"');
+    ).not.toContain("adm-inline-controls");
   });
 });

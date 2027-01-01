@@ -15,6 +15,8 @@
  * - 单位固定 dots（203dpi = 8 dots/mm）；显示列宽：CJK=2 列、ASCII=1 列，1 列 = 1.40972×pt dots；
  * - 仅 location 槽位把位置分隔符 U+00B7 两侧空格收紧（` · ` → `·`）；name/meta/footer、
  *   实体行 `locationShort` 与扫码路径保持原有写法；
+ * - 位置模式为 `off`（显式选择或 `auto` 解析为不打印）时 location 为空且不产生
+ *   `LABEL_TEXT_HIDDEN` 警告；其它模式下的无有效放置仍沿用“位置为空，已隐藏该行”；
  * - 截断只发生在「最后一行的可用列」，末行以 `…` 结束；不自动缩字号、不换用其它字号；
  * - 历史快照的旧式 ` · ` 与紧凑 `·` 在内容比较中等价，分隔空格差异不产生「内容有更新」；
  * - 同一 spec + 同一实体数据 → 同快照（内容有更新判定与 renderKey 稳定的前提）。
@@ -65,6 +67,15 @@ export interface LabelFieldValues {
   readonly footer: string | null;
   /** 17 字符 canonical 短码。 */
   readonly shortCode: string;
+}
+
+/** 字段快照生成选项。 */
+export interface LabelFieldsBuildOptions {
+  /**
+   * 位置被选择（`off`）或按默认规则解析为不打印：空 location 不产生
+   * `LABEL_TEXT_HIDDEN` 警告，其它槽位规则不变。
+   */
+  readonly suppressEmptyLocationWarning?: boolean;
 }
 
 /** 字段快照结果：快照 + 不阻断警告。 */
@@ -248,12 +259,17 @@ const FONT_TOO_SMALL_THRESHOLD = Object.freeze({ name: 6, location: 6, meta: 5, 
  *
  * @param spec 规范化模板 spec（已通过结构校验）。
  * @param values 实体字段值（未截断）。
+ * @param options 空位置警告抑制选项。
  * @returns 快照与不阻断警告。
  * @remarks 名称空白不在此判定（渲染前校验返回 422 `LABEL_FIELD_MISSING`），
  * 本函数保持纯函数语义，供列表/记录/预览共用；location 槽位在截断与计宽前把
  * U+00B7 两侧空格收紧为 `·`，其它槽位保持原文。
  */
-export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValues): LabelFieldsResult {
+export function buildLabelFields(
+  spec: LabelTemplateSpec,
+  values: LabelFieldValues,
+  options: LabelFieldsBuildOptions = {},
+): LabelFieldsResult {
   const warnings: LabelRenderWarning[] = [];
   const widths: { name: number; location: number; meta: number; footer: number } = {
     name: 0,
@@ -265,7 +281,9 @@ export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValu
   const fit = (slot: Exclude<LabelFieldSlot, 'shortCode'>, raw: string | null): string | null => {
     if (raw === null || raw.length === 0) {
       const containerColorMissing = slot === 'meta' && spec.kind === 'container';
-      if (slot !== 'name' && slotEnabled(spec, slot) && !containerColorMissing) {
+      const suppressLocationHidden =
+        slot === 'location' && options.suppressEmptyLocationWarning === true;
+      if (slot !== 'name' && slotEnabled(spec, slot) && !containerColorMissing && !suppressLocationHidden) {
         warnings.push({
           code: 'LABEL_TEXT_HIDDEN',
           field: slot,
@@ -332,6 +350,20 @@ export function buildLabelFields(spec: LabelTemplateSpec, values: LabelFieldValu
     },
     warnings,
   };
+}
+
+/**
+ * 汇总字段快照中需要做字形覆盖预检的文本。
+ *
+ * @param snapshot 字段快照。
+ * @returns 名称/位置/meta/footer/短码中非空文本按固定顺序拼接的字符串。
+ * @remarks 空位置（`off` 或待归位）不进入缺字预检；调用方不得自行拼接槽位文本，
+ * 否则“不打印位置”仍可能被位置里的生僻字阻断。
+ */
+export function labelGlyphTextOf(snapshot: LabelFieldsSnapshot): string {
+  return [snapshot.name, snapshot.location, snapshot.meta, snapshot.footer, snapshot.shortCode]
+    .filter((text): text is string => typeof text === 'string' && text.length > 0)
+    .join('');
 }
 
 /** 槽位中文名（用于警告文案与字段定位）。 */

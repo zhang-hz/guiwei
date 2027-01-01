@@ -30,6 +30,7 @@ new RenderService(options: RenderServiceOptions): RenderService;
 batchPdf(scope: LabelsScope, input: {
   codeIds: string[];
   dryRun: boolean;
+  locationPrint?: "off" | "full" | "auto" | "relative";
   templateId?: string;
 }): Promise<BatchRenderResult>;
 ```
@@ -60,6 +61,12 @@ batchPdf(scope: LabelsScope, input: {
 
 预检模式：只读、不产出 PDF、不写记录。
 
+###### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"` = `...`
+
+位置打印模式（缺省 `auto`）；预检与生成为同一模式。
+
 ###### templateId?
 
 `string` = `...`
@@ -85,6 +92,7 @@ renderPdf(
    scope: LabelsScope, 
    codeId: string, 
    query: {
+  locationPrint?: "off" | "full" | "auto" | "relative";
   templateId?: string;
 }
 ): Promise<SingleRenderResult>;
@@ -108,7 +116,11 @@ renderPdf(
 
 ##### query
 
-模板 id。
+模板 id 与位置打印模式。
+
+###### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"`
 
 ###### templateId?
 
@@ -129,6 +141,7 @@ renderPng(
    scope: LabelsScope, 
    codeId: string, 
    query: {
+  locationPrint?: "off" | "full" | "auto" | "relative";
   scale: number;
   templateId?: string;
 }
@@ -153,7 +166,11 @@ renderPng(
 
 ##### query
 
-模板 id 与缩放。
+模板 id、缩放与位置打印模式。
+
+###### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"`
 
 ###### scale
 

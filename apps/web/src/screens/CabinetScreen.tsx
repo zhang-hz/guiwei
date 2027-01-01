@@ -23,7 +23,6 @@ import { SceneStage } from "../features/cabinet/components/SceneStage";
 import { FocusOverlay } from "../features/cabinet/components/FocusOverlay";
 import { CellDetailSheet } from "../features/cabinet/components/CellDetailSheet";
 import { ContainerDetailSheet } from "../features/cabinet/components/ContainerDetailSheet";
-import { ContainerLayoutSheet } from "../features/cabinet/components/ContainerLayoutSheet";
 import { ItemGroupSheet } from "../features/cabinet/components/ItemGroupSheet";
 import { CabinetActionsSheet } from "../features/cabinet/components/CabinetActionsSheet";
 import { NewContainerSheet } from "../features/cabinet/components/NewContainerSheet";
@@ -181,7 +180,6 @@ export function CabinetScreen() {
         <FocusOverlay state={state} />
         <CellDetailSheet state={state} />
         <ContainerDetailSheet state={state} />
-        <ContainerLayoutSheet state={state} />
         <ItemGroupSheet state={state} />
         <CabinetActionsSheet state={state} />
         <NewContainerSheet state={state} />

@@ -106,8 +106,6 @@ export function useCabinetSceneData(input: CabinetSceneDataInput) {
   const [editorStack, setEditorStack] = useState(1);
   const [editorCapacity, setEditorCapacity] = useState("");
   const [editorColumns, setEditorColumns] = useState(() => defaultContainerColumns());
-  const [layoutEditorContainerId, setLayoutEditorContainerId] = useState<string | null>(null);
-  const [layoutColumns, setLayoutColumns] = useState(() => defaultContainerColumns());
   const [dragContainerId, setDragContainerId] = useState<string | null>(null);
   const [moveContainerId, setMoveContainerId] = useState<string | null>(null);
   const [listQuery, setListQuery] = useState("");
@@ -319,10 +317,6 @@ export function useCabinetSceneData(input: CabinetSceneDataInput) {
     setEditorCapacity,
     editorColumns,
     setEditorColumns,
-    layoutEditorContainerId,
-    setLayoutEditorContainerId,
-    layoutColumns,
-    setLayoutColumns,
     dragContainerId,
     setDragContainerId,
     moveContainerId,

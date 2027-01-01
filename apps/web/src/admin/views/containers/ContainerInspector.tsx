@@ -1,8 +1,9 @@
 /**
  * 收纳盒 Inspector：选中收纳盒的摘要、位置路径、容量展示与动作入口。
  *
- * 数据与文案复用 `container-view-model` / `features/admin/adapters`；容量只展示。
- * 动作只是入口（编辑布局 / 移动 / 删除 / 在 3D 中查看所属柜子），真正的写操作在对话框内完成。
+ * 数据与文案复用 `container-view-model` / `features/admin/adapters`；容量只展示、不裁决。
+ * 动作只是入口（编辑收纳盒 / 叠放 / 移动 / 删除 / 在 3D 中查看所属柜子），真正的写操作在
+ * 对话框内完成；子盒与待归位容器仍可编辑基本信息与内部隔板，只是不参与格位叠放。
  */
 import type { ContainerDTO } from "@guiwei/shared";
 
@@ -13,6 +14,7 @@ import {
   containerLocationLabel,
   containerPlacementLabel,
 } from "../../../features/admin/adapters";
+import { canEditPlacement } from "./container-view-model";
 import styles from "../../../components/screens/AdminContainers.module.css";
 
 /** Inspector 属性。 */
@@ -22,7 +24,8 @@ export interface ContainerInspectorProps {
   /** 所属柜体名称（列表接口可能不带 cabinetName 时补充）。 */
   cabinetName: string;
   onClose: () => void;
-  onEditLayout: (container: ContainerDTO) => void;
+  onEdit: (container: ContainerDTO) => void;
+  onEditStack: (container: ContainerDTO) => void;
   onMove: (container: ContainerDTO) => void;
   onDelete: (container: ContainerDTO) => void;
   onView3D: (container: ContainerDTO) => void;
@@ -35,7 +38,8 @@ export function ContainerInspector({
   container,
   cabinetName,
   onClose,
-  onEditLayout,
+  onEdit,
+  onEditStack,
   onMove,
   onDelete,
   onView3D,
@@ -58,6 +62,26 @@ export function ContainerInspector({
           <>
             <button
               type="button"
+              className="btn btn--primary btn--sm"
+              disabled={!online}
+              onClick={() => onEdit(container)}
+              data-testid="admin-inspector-action-edit"
+            >
+              编辑收纳盒
+            </button>
+            {canEditPlacement(container) && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={!online}
+                onClick={() => onEditStack(container)}
+                data-testid="admin-inspector-action-stack"
+              >
+                叠放
+              </button>
+            )}
+            <button
+              type="button"
               className="btn btn--ghost btn--sm"
               onClick={() => onView3D(container)}
               data-testid="admin-inspector-action-3d"
@@ -72,14 +96,6 @@ export function ContainerInspector({
               data-testid="admin-inspector-action-move"
             >
               移动
-            </button>
-            <button
-              type="button"
-              className="btn btn--primary btn--sm"
-              onClick={() => onEditLayout(container)}
-              data-testid="admin-inspector-action-edit"
-            >
-              编辑布局
             </button>
             <button
               type="button"
@@ -108,7 +124,7 @@ export function ContainerInspector({
             <MetaRow label="内容物">{container.itemCount} 件 · {container.childCount} 子盒</MetaRow>
           </DesktopInspectorSection>
 
-          <DesktopInspectorSection id="capacity" title="容量（只展示）">
+          <DesktopInspectorSection id="capacity" title="容量">
             {container.capacity ? (
               <>
                 <MetaRow label="已用 / 配置">
@@ -117,9 +133,14 @@ export function ContainerInspector({
                 <MetaRow label="超出">
                   {container.capacity.over > 0 ? `${container.capacity.over} 件位` : "未超出"}
                 </MetaRow>
+                <p className={styles.inspectorNote}>
+                  容量只提示，不阻止保存或移动；可在「编辑收纳盒」中修改。
+                </p>
               </>
             ) : (
-              <p className={styles.inspectorNote}>未配置容量；容量只展示，不阻止任何写入。</p>
+              <p className={styles.inspectorNote}>
+                未配置容量；可在「编辑收纳盒」中填写覆盖值，留空按类型默认。容量只提示，不阻止任何写入。
+              </p>
             )}
           </DesktopInspectorSection>
 
@@ -133,15 +154,16 @@ export function ContainerInspector({
               </>
             ) : (
               <p className={styles.inspectorNote}>
-                子容器跟随父容器移动，不参与格位叠放；在这里只能编辑内部隔板。
+                子容器跟随父容器移动，不参与格位叠放；可编辑基本信息与内部隔板，叠放坐标不可用。
               </p>
             )}
           </DesktopInspectorSection>
 
           <DesktopInspectorSection id="actions-hint" title="说明">
             <p className={styles.inspectorNote}>
-              移动会携带子盒与内部物品；删除是软删到 30 天回收站，策略只决定内容物上移父级还是进入待归位。
-              容量只提示，不阻止保存或移动。
+              编辑收纳盒可修改名称、类型、颜色、容量与内部隔板；移动会携带子盒与内部物品；
+              删除是软删到 30 天回收站，策略只决定内容物上移父级还是进入待归位。容量只提示，
+              不阻止保存或移动。
             </p>
           </DesktopInspectorSection>
         </>

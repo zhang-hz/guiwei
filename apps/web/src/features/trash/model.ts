@@ -16,7 +16,7 @@ import type {
 } from "@guiwei/shared";
 
 import { isAppError } from "../../data/http/app-error";
-import { formatDay } from "../item/model";
+import { findLocationContainer, formatDay } from "../item/model";
 
 /** 回收站保留期（天）：与共享/后端策略一致，用于补齐缺失的 `purgeAt`。 */
 export const TRASH_RETENTION_DAYS = 30;
@@ -128,16 +128,10 @@ export function itemOriginalLocation(
 ): string {
   if (!tree) return "原位置解析中…";
   if (item.containerId) {
-    for (const room of tree.rooms) {
-      for (const cabinet of room.cabinets) {
-        for (const cell of cabinet.cells) {
-          if (cell.containers.some((container) => container.id === item.containerId)) {
-            return `${room.name} / ${cabinet.name} / ${cell.label}`;
-          }
-        }
-      }
-    }
-    return "原位置已不存在";
+    const container = findLocationContainer(tree, item.containerId);
+    return container === null
+      ? "原位置已不存在"
+      : `${container.roomName} / ${container.cabinetName} / ${container.cellLabel}`;
   }
   if (item.cellKey) {
     for (const room of tree.rooms) {

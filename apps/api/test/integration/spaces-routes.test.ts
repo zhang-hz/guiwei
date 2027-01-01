@@ -1,9 +1,14 @@
 import {
   CabinetResponse,
   CellDetailResponse,
+  ContainerDetailResponse,
+  ContainerListResponse,
+  ContainerResponse,
+  CreateContainerResponse,
   Problem,
   RoomListResponse,
   RoomResponse,
+  SceneResponse,
   SceneSummaryResponse,
   StructureApplyResponse,
   StructureValidateResponse,
@@ -233,6 +238,301 @@ describe('空间域端点：授权与校验', () => {
       },
       409,
       'CONFLICT',
+    );
+  });
+
+  it('容器嵌套：子盒经真实 API 创建并按父盒派生位置，子盒不能再作为父盒', async () => {
+    const context = await createContext();
+    const roomId = await createRoom(context, '嵌套房间');
+    const cabinet = await createCabinet(context, roomId);
+    const structure = cabinet.structure as {
+      sections: Array<{ id: string; rows: Array<{ id: string }> }>;
+    };
+    const section = structure.sections[0]!;
+    const row = section.rows[0]!;
+    const shortId = cabinet.id.replaceAll('-', '').slice(0, 8).toLowerCase();
+    const cellKey = `cab-${shortId}-s${section.id}:r${row.id}:c0`;
+
+    const parentResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: `/api/v1/cells/${encodeURIComponent(cellKey)}/containers`,
+      payload: { kind: 'box', name: '接口父盒' },
+      headers: { 'idempotency-key': `nest-parent-${crypto.randomUUID()}` },
+    });
+    expect(parentResponse.statusCode).toBe(201);
+    const parent = CreateContainerResponse.parse(parentResponse.body);
+    expect(parent.cell.containerCount).toBe(1);
+
+    const childResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: `/api/v1/cells/${encodeURIComponent(cellKey)}/containers`,
+      payload: {
+        kind: 'divider',
+        name: '接口子盒',
+        parentContainerId: parent.container.id,
+      },
+      headers: { 'idempotency-key': `nest-child-${crypto.randomUUID()}` },
+    });
+    expect(childResponse.statusCode).toBe(201);
+    const child = CreateContainerResponse.parse(childResponse.body);
+    expect(child.container).toMatchObject({
+      cellKey,
+      parentContainerId: parent.container.id,
+      depth: 1,
+    });
+    expect(child.cell.containerCount).toBe(1);
+
+    const childRow = await context.pool.query<{
+      cell_id: string | null;
+      parent_container_id: string | null;
+      depth: number;
+    }>('SELECT cell_id, parent_container_id, depth FROM containers WHERE id = $1', [child.container.id]);
+    expect(childRow.rows[0]).toEqual({
+      cell_id: null,
+      parent_container_id: parent.container.id,
+      depth: 1,
+    });
+
+    const cellDetailResponse = await injectJson<Record<string, unknown>>(
+      asInjectable(context.app),
+      { method: 'GET', url: `/api/v1/cells/${encodeURIComponent(cellKey)}` },
+    );
+    expect(cellDetailResponse.statusCode).toBe(200);
+    const cellDetail = CellDetailResponse.parse(cellDetailResponse.body);
+    expect(cellDetail.cell.containerCount).toBe(1);
+    expect(cellDetail.containers.map((container) => container.id)).toEqual([parent.container.id]);
+
+    const containerDetailResponse = await injectJson<Record<string, unknown>>(
+      asInjectable(context.app),
+      { method: 'GET', url: `/api/v1/containers/${child.container.id}` },
+    );
+    expect(containerDetailResponse.statusCode).toBe(200);
+    const containerDetail = ContainerDetailResponse.parse(containerDetailResponse.body);
+    expect(containerDetail.container).toMatchObject({
+      cellKey,
+      parentContainerId: parent.container.id,
+      depth: 1,
+    });
+
+    const sceneResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'GET',
+      url: `/api/v1/cabinets/${cabinet.id}/scene?detail=full`,
+    });
+    expect(sceneResponse.statusCode).toBe(200);
+    const scene = SceneResponse.parse(sceneResponse.body);
+    expect(scene.containers.find((container) => container.id === child.container.id)).toMatchObject({
+      cellKey,
+      parentContainerId: parent.container.id,
+      depth: 1,
+    });
+
+    const binding = await context.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM code_bindings
+        WHERE family_id = $1 AND entity_type = 'container' AND entity_id = $2 AND unbound_at IS NULL`,
+      [context.family.familyId, child.container.id],
+    );
+    expect(binding.rows[0]?.count).toBe('1');
+
+    const countBefore = await context.pool.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM containers WHERE family_id = $1 AND cabinet_id = $2',
+      [context.family.familyId, cabinet.id],
+    );
+    await expectProblem(
+      context,
+      {
+        method: 'POST',
+        url: `/api/v1/cells/${encodeURIComponent(cellKey)}/containers`,
+        payload: { kind: 'divider', name: '接口孙盒', parentContainerId: child.container.id },
+        headers: { 'idempotency-key': `nest-grandchild-${crypto.randomUUID()}` },
+      },
+      404,
+      'NOT_FOUND',
+    );
+    const countAfter = await context.pool.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM containers WHERE family_id = $1 AND cabinet_id = $2',
+      [context.family.familyId, cabinet.id],
+    );
+    expect(countAfter.rows[0]?.count).toBe(countBefore.rows[0]?.count);
+  });
+
+  it('容器编辑：kind/名称/颜色/容量/隔板一次更新，子盒同样可改，非法类型与版本冲突被拒绝', async () => {
+    const context = await createContext();
+    const roomId = await createRoom(context, '编辑房间');
+    const cabinet = await createCabinet(context, roomId);
+    const structure = cabinet.structure as {
+      sections: Array<{ id: string; rows: Array<{ id: string }> }>;
+    };
+    const section = structure.sections[0]!;
+    const row = section.rows[0]!;
+    const shortId = cabinet.id.replaceAll('-', '').slice(0, 8).toLowerCase();
+    const cellKey = `cab-${shortId}-s${section.id}:r${row.id}:c0`;
+
+    const parentResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: `/api/v1/cells/${encodeURIComponent(cellKey)}/containers`,
+      payload: { kind: 'box', name: '编辑前父盒' },
+      headers: { 'idempotency-key': `edit-parent-${crypto.randomUUID()}` },
+    });
+    expect(parentResponse.statusCode).toBe(201);
+    const parent = CreateContainerResponse.parse(parentResponse.body);
+    expect(parent.container.capacity).toBeNull();
+
+    const containerUrl = `/api/v1/containers/${parent.container.id}`;
+    const patches = { kind: 'basket', name: '编辑后父盒' };
+    await expectProblem(context, { method: 'PATCH', url: containerUrl, payload: patches }, 422, 'VALIDATION_FAILED');
+    await expectProblem(
+      context,
+      {
+        method: 'PATCH',
+        url: containerUrl,
+        payload: { kind: 'crate' },
+        headers: { 'if-match': String(parent.container.version) },
+      },
+      422,
+      'VALIDATION_FAILED',
+    );
+    await expectProblem(
+      context,
+      {
+        method: 'PATCH',
+        url: containerUrl,
+        payload: { kind: 'basket' },
+        headers: { 'if-match': '999' },
+      },
+      409,
+      'CONFLICT',
+    );
+
+    const compartments = {
+      columns: [
+        {
+          id: 'c1',
+          widthRatio: 0.6,
+          rows: [{ id: 'r1', heightRatio: 1 }],
+        },
+        {
+          id: 'c2',
+          widthRatio: 0.4,
+          rows: [{ id: 'r2', heightRatio: 1 }],
+        },
+      ],
+    };
+    const edited = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'PATCH',
+      url: containerUrl,
+      payload: {
+        kind: 'basket',
+        name: '编辑后父盒',
+        color: '#C08479',
+        capacityPoints: 6,
+        compartments,
+      },
+      headers: { 'if-match': String(parent.container.version) },
+    });
+    expect(edited.statusCode).toBe(200);
+    const editedContainer = ContainerResponse.parse(edited.body).container;
+    expect(editedContainer).toMatchObject({
+      id: parent.container.id,
+      kind: 'basket',
+      name: '编辑后父盒',
+      color: '#C08479',
+      compartments,
+      cellKey,
+      parentContainerId: null,
+      depth: 0,
+      version: parent.container.version + 1,
+    });
+    expect(editedContainer.capacity?.capacityPoints).toBe(6);
+
+    const restored = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'PATCH',
+      url: containerUrl,
+      payload: { kind: 'divider', capacityPoints: null },
+      headers: { 'if-match': String(editedContainer.version) },
+    });
+    expect(restored.statusCode).toBe(200);
+    const restoredContainer = ContainerResponse.parse(restored.body).container;
+    expect(restoredContainer.kind).toBe('divider');
+    expect(restoredContainer.capacity).toBeNull();
+
+    const childResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: `/api/v1/cells/${encodeURIComponent(cellKey)}/containers`,
+      payload: { kind: 'box', name: '编辑前子盒', parentContainerId: parent.container.id },
+      headers: { 'idempotency-key': `edit-child-${crypto.randomUUID()}` },
+    });
+    expect(childResponse.statusCode).toBe(201);
+    const child = CreateContainerResponse.parse(childResponse.body);
+    const childEdited = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'PATCH',
+      url: `/api/v1/containers/${child.container.id}`,
+      payload: {
+        kind: 'stack',
+        name: '编辑后子盒',
+        color: null,
+        capacityPoints: 4,
+        compartments: {
+          columns: [{ id: 'only', widthRatio: 1, rows: [{ id: 'row', heightRatio: 1 }] }],
+        },
+      },
+      headers: { 'if-match': String(child.container.version) },
+    });
+    expect(childEdited.statusCode).toBe(200);
+    const editedChild = ContainerResponse.parse(childEdited.body).container;
+    expect(editedChild).toMatchObject({
+      id: child.container.id,
+      kind: 'stack',
+      name: '编辑后子盒',
+      color: null,
+      cellKey,
+      parentContainerId: parent.container.id,
+      depth: 1,
+    });
+    expect(editedChild.capacity?.capacityPoints).toBe(4);
+
+    const childRow = await context.pool.query<{
+      kind: string;
+      cell_id: string | null;
+      parent_container_id: string | null;
+      depth: number;
+    }>('SELECT kind, cell_id, parent_container_id, depth FROM containers WHERE id = $1', [
+      child.container.id,
+    ]);
+    expect(childRow.rows[0]).toEqual({
+      kind: 'stack',
+      cell_id: null,
+      parent_container_id: parent.container.id,
+      depth: 1,
+    });
+
+    const detailResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'GET',
+      url: `/api/v1/containers/${child.container.id}`,
+    });
+    expect(detailResponse.statusCode).toBe(200);
+    const detail = ContainerDetailResponse.parse(detailResponse.body);
+    expect(detail.container).toMatchObject({ kind: 'stack', name: '编辑后子盒', depth: 1 });
+
+    const listResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'GET',
+      url: `/api/v1/containers?cabinetId=${cabinet.id}`,
+    });
+    expect(listResponse.statusCode).toBe(200);
+    const list = ContainerListResponse.parse(listResponse.body);
+    expect(list.items.find((container) => container.id === parent.container.id)?.kind).toBe('divider');
+    expect(list.items.find((container) => container.id === child.container.id)?.kind).toBe('stack');
+
+    const sceneResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'GET',
+      url: `/api/v1/cabinets/${cabinet.id}/scene?detail=full`,
+    });
+    expect(sceneResponse.statusCode).toBe(200);
+    const scene = SceneResponse.parse(sceneResponse.body);
+    expect(scene.containers.find((container) => container.id === parent.container.id)?.kind).toBe(
+      'divider',
+    );
+    expect(scene.containers.find((container) => container.id === child.container.id)?.kind).toBe(
+      'stack',
     );
   });
 

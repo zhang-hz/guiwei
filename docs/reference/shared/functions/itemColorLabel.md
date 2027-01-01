@@ -6,8 +6,9 @@ function itemColorLabel(value: string | null | undefined): string;
 
 颜色值 → 中文展示名。
 
-规则：hex 命中颜色表 → 表内中文 label；颜色名命中（含大小写/单字/英文别名）→
-规范 label；未知非空文本 → 原样 trim 返回；空值 → 空串。
+规则：hex 命中物品命名色表视图（含旧数据兼容标签）→ 中文 label；颜色名命中
+（含大小写/单字/英文别名）→ 规范 label；未知非空文本（含非物品命名颜色）→ 原样 trim 返回；
+空值 → 空串。
 
 ## Parameters
 

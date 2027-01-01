@@ -35,7 +35,15 @@ const TREE = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "box-1", name: "证件盒", depth: 0, itemCount: 1 }],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "证件盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "box-child", name: "分隔层", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
           ],
         },
@@ -58,6 +66,15 @@ describe("位置状态派生", () => {
       label: "已归位",
     });
     expect(itemPlacementView(makeItemDTO({ cellKey: null, containerId: "box-1" }), TREE)).toMatchObject({
+      kind: "placed",
+      label: "已归位",
+    });
+  });
+
+  it("子盒内物品按位置树判定为已归位", () => {
+    expect(
+      itemPlacementView(makeItemDTO({ cellKey: null, containerId: "box-child" }), TREE),
+    ).toMatchObject({
       kind: "placed",
       label: "已归位",
     });

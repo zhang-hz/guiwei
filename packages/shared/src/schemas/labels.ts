@@ -16,6 +16,8 @@
  *   不参与渲染像素与 renderKey；
  * - 系统模板 `familyId=null` 且只读；`minimal` 版式只允许名称 + 短码 + QR（其余槽位必须关闭）；
  * - 打印记录只追加；`templateSnapshot`/`fieldsSnapshot` 是历史冻结副本，模板删除后仍可展示。
+ * - 请求中的 `locationPrint`（缺省 `auto`）只驱动字段快照的位置文本，不写入模板 spec/实体位置，
+ *   也不改变 `LabelFieldsSnapshot` 结构；模板示例预览（无真实 `sampleCodeId`）忽略该参数。
  */
 import { z } from 'zod';
 
@@ -24,6 +26,7 @@ import '../zod-config.js';
 import {
   LabelEntityType,
   LabelLayout,
+  LabelLocationPrint,
   LabelMaterial,
   LabelPaper,
   LabelPrintAction,
@@ -390,6 +393,11 @@ export const LabelPreviewRequest = z.strictObject({
   kind: LabelTemplateKind.optional(),
   /** 真实码 id；缺省使用 golden 示例码与示例字段。 */
   sampleCodeId: Id.optional(),
+  /**
+   * 位置打印模式（缺省 `auto`）。带真实 `sampleCodeId` 时按此模式解析实体位置；
+   * 无真实样本实体（模板编辑器示例预览）时沿用旧示例字段，不受此值影响。
+   */
+  locationPrint: LabelLocationPrint.optional(),
 });
 /** {@link LabelPreviewRequest} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type LabelPreviewRequest = z.infer<typeof LabelPreviewRequest>;
@@ -421,6 +429,8 @@ export const LabelPngRenderQuery = z.strictObject({
     .union([z.literal('1'), z.literal('2')])
     .default('2')
     .transform((value) => Number(value)),
+  /** 位置打印模式（缺省 `auto`）。 */
+  locationPrint: LabelLocationPrint.optional(),
 });
 /** {@link LabelPngRenderQuery} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type LabelPngRenderQuery = z.infer<typeof LabelPngRenderQuery>;
@@ -429,6 +439,8 @@ export type LabelPngRenderQuery = z.infer<typeof LabelPngRenderQuery>;
 export const LabelPdfRenderQuery = z.strictObject({
   /** 模板 id（缺省走默认解析链）。 */
   templateId: Id.optional(),
+  /** 位置打印模式（缺省 `auto`）。 */
+  locationPrint: LabelLocationPrint.optional(),
 });
 /** {@link LabelPdfRenderQuery} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type LabelPdfRenderQuery = z.infer<typeof LabelPdfRenderQuery>;
@@ -504,6 +516,8 @@ export const BatchRenderRequest = z.strictObject({
   templateId: Id.optional(),
   /** 预检模式：只读、不产出 PDF、不写记录。 */
   dryRun: z.boolean().default(false),
+  /** 位置打印模式（缺省 `auto`）；预检与生成为同一模式。 */
+  locationPrint: LabelLocationPrint.optional(),
 });
 /** {@link BatchRenderRequest} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type BatchRenderRequest = z.infer<typeof BatchRenderRequest>;
@@ -613,6 +627,11 @@ export const CreateLabelPrintRequest = z
       .string()
       .regex(/^[0-9a-f]{64}$/u)
       .optional(),
+    /**
+     * 位置打印模式（缺省 `auto`）；写记录时按同一模式重算 renderKey 校验。
+     * `stuck` 不使用（克隆最近导出/分享记录）。
+     */
+    locationPrint: LabelLocationPrint.optional(),
   })
   .refine((value) => (value.items === undefined) !== (value.codeIds === undefined), {
     message: 'items 与 codeIds 必须且只能提供一个',

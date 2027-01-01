@@ -89,7 +89,7 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 | 借还 | `features/borrow`（`useBorrowRecordsQuery`、归还 mutation、到期/逾期文案）、物品 Inspector 内 `BorrowPanel` |
 | 库存操作 | `features/inventory`（`InventoryPanel` 的 hooks/mutations）、`core/stock` 文案口径 |
 | 柜子 | `useCabinetsQuery`/`useCabinetSceneQuery`、`useCreateCabinetMutation`/`usePatchCabinetMutation`/`useRemoveCabinetMutation`、`CabinetLayoutDesigner`、`features/cabinet/definition`、共享 3D 检视 |
-| 收纳盒 | `features/admin/queries.useAdminContainersQuery`、`usePatchContainerMutation`/`usePatchContainerPlacementMutation`/`useMoveContainerMutation`、`ContainerLayoutDesigner`/`ContainerStackDesigner`、`adapters.containerColumns/compartmentsPayload` |
+| 收纳盒 | `features/admin/queries.useAdminContainersQuery`、`usePatchContainerMutation`/`usePlaceContainerMutation`/`useMoveContainerMutation`、`ContainerEditorFields` + `features/cabinet/container-draft`（名称/类型/颜色/容量/内部隔板）、`ContainerStackDesigner`（叠放坐标）、`ContainerLayoutDesigner`（共享字段组件内的隔板编辑）、`adapters.containerColumns/compartmentsPayload` |
 | 商品目录 | `useAdminCatalogProductsQuery`、`useCreateFamilyProductMutation`/`usePatchFamilyProductMutation`/`useDeprecateFamilyProductMutation`、`useDeleteThirdPartyProductMutation`、`adapters.catalog*`、`features/catalog/model` |
 | 模型工作室 | `features/model-library` 的目录/详情查询、工作台 target/batch/run、revision 预览与审核、发布、家庭预览确认、提升与删除 mutations，以及 `ModelPreviewPanel`、五视图证据与工作台行组件；系统模型与家庭模型共用同一端点、同一组件与同一状态，差异只在权限与作用域；客户端 `/models` 推入页复用同一 feature 与组件 |
 | 系统集发行物 / 运行时 | `features/model-library` 的发行物导出/导入预演与应用、RuntimeProfile preflight/cutover、库状态与健康查询；`ReleasePlanPanel`、`ProfilePlanPanel` 与冲突/缺口文案；分别由「导入导出 · 系统集」页签与「运维中心 · 运行时状态」区承载；仅管理员 |
@@ -111,7 +111,7 @@ apps/web/src/styles/**            设计 token、基础类与共享组件样式�
 | items | `/items` | 物品 | 库存 | `g i` | 服务端筛选（房间/分类/标签/状态/收藏/借出/低库存/临期）、排序/分页、回收站视图与批量恢复、固定 28px 操作列、行选择、批量、Inspector |
 | low-stock | `/low-stock` | 低库存 | 库存 | `g l` | 固定 `filter=low` 的物品视图 + 补货快捷 |
 | cabinets | `/cabinets` | 柜子 | 库存 | `g c` | 柜体列表、新建/编辑、柜内 3D 检视、删除（物品进待归位） |
-| containers | `/containers` | 收纳盒 | 库存 | `g b` | 收纳盒列表、隔板/叠放、整体移动 |
+| containers | `/containers` | 收纳盒 | 库存 | `g b` | 收纳盒列表、编辑收纳盒（基本信息/容量/内部隔板）、叠放、整体移动 |
 | taxonomy | `/taxonomy` | 分类与标签 | 库存 | `g n` | 分类层级（系统只读、家庭分类可新建子类/改名/删除上移）与标签 CRUD；删除后果在确认层说明 |
 | borrows | `/borrows` | 借还 | 库存 | `g r` | 借出中/已逾期/已归还/全部筛选、约定归还与逾期、行内归还确认 |
 | catalog | `/catalog` | 商品目录 | 数据与团队 | `g p` | 系统只读 + 家庭编辑/停用 + 第三方只读/删除（If-Match/审计/失效 catalog）；不提供第三方编辑 |
@@ -264,7 +264,7 @@ E2E 必须覆盖“点击 → 输入 → 看到结果”的完整链路：导航
 - 跨端边界（管理台不渲染假入口，给出明确文案）：
   - 回收站恢复/彻底删除：客户端回收站页面负责；管理台只做软删除并提示 30 天可恢复。
   - 照片上传/编辑、扫码录入、物品级 3D 预览与拆包：客户端添加/详情页负责。
-  - 收纳盒在格位内新建、家庭设置（家庭名/时区/提醒阈值）：客户端负责；管理台负责布局/移动/删除与只读展示。
+  - 家庭设置（家庭名/时区/提醒阈值）：客户端负责；管理台不渲染假入口。收纳盒在格位内新建由客户端与管理台的新建对话框提供；收纳盒属性（名称/类型/颜色/容量/内部隔板）编辑、叠放、移动与删除在客户端与管理台都可用，两端共用 `ContainerEditorFields`、容器草稿映射与 `PATCH /containers/:id` 契约；标签打印只在客户端提供，管理台不渲染标签 UI。
   - 管理台新建物品为快速登记（照片/批次/库存初始值在客户端补齐）。
 - 客户端与管理台共享同一家庭数据与会话；管理台写操作后客户端对应查询按失效矩阵自然更新。
 - 第三方目录只在管理台「商品目录」中只读展示与删除；客户端不渲染第三方目录管理入口，也不提供编辑。删除是硬删除，已创建物品与家庭商品不受影响。

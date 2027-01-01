@@ -15,11 +15,14 @@
  * - 家庭内名称唯一；每家庭每 kind 至多一个默认；系统模板不设默认且不可改删；
  * - 预览 `previewKey` 不含介质档案；`spec` 优先于 `templateId`；预览与正式渲染共用同一端口，
  *   预览以 png_2x 生成 data URL，避免 1× 位图在浏览器中被放大成像素块。
+ * - 真实样本预览按请求的 `locationPrint`（缺省 auto）生成字段；无 `sampleCodeId` 的模板示例
+ *   预览忽略该参数并沿用示例字段，保证模板编辑器预览不因默认解析而失去位置示例。
  */
 import {
   formatCodeQrPayload,
   QR_BOX_DOTS,
   type LabelFieldsSnapshot,
+  type LabelLocationPrint,
   type LabelPreviewRequest,
   type LabelPreviewResponse,
   type LabelTemplateKind,
@@ -48,10 +51,11 @@ import {
   type LabelFieldIssue,
 } from './errors.js';
 import type { LabelEntityReadPort, LabelEntityRow, LabelFamilyReadPort } from './entity-port.js';
-import { buildLabelFields } from './fields.js';
+import { locationShortOf } from './entity-port.js';
+import { buildLabelFields, labelGlyphTextOf, type LabelFieldsResult } from './fields.js';
 import { computePreviewKey } from './render-key.js';
 import type { LabelRendererPort, LabelGlyphCheckerPort, LabelRenderWarning } from './render-port.js';
-import { entityFieldValues } from './snapshot.js';
+import { entityFields, entityFieldValues } from './snapshot.js';
 import { specIssues } from './spec-policy.js';
 import type { LabelsMeta, LabelsScope, LabelTemplateResolver } from './service-types.js';
 import {
@@ -378,11 +382,17 @@ export class TemplateService implements LabelTemplateResolver {
     const issues = specIssues(spec, kind);
     if (issues.length > 0) throw labelValidationFailed(issues);
 
-    const sample = await this.previewSample(scope.familyId, kind, spec, input.sampleCodeId);
-    const built = buildLabelFields(spec, sample.values);
+    const sample = await this.previewSample(
+      scope.familyId,
+      kind,
+      spec,
+      input.sampleCodeId,
+      input.locationPrint ?? 'auto',
+    );
+    const built = sample.fields;
     const glyphIssues = this.glyphIssues(built.snapshot);
     if (glyphIssues.length > 0) throw labelValidationFailed(glyphIssues);
-    if (sample.values.name.trim().length === 0) {
+    if (built.snapshot.name.trim().length === 0) {
       throw labelValidationFailed([{ code: 'LABEL_FIELD_MISSING', field: 'name', message: '标签名称为空' }]);
     }
     const payload = formatCodeQrPayload(this.publicOrigin, sample.code);
@@ -414,7 +424,8 @@ export class TemplateService implements LabelTemplateResolver {
    * @param familyId 家庭 id。
    * @param kind 模板种类。
    * @param sampleCodeId 可选真实码 id。
-   * @returns 样例码串与槽位字段值。
+   * @param locationPrint 位置打印模式；真实样本按此模式解析，示例样本忽略。
+   * @returns 样例码串与字段快照结果（含警告）。
    * @throws LabelDomainError 404 `CODE_NOT_FOUND`/`NOT_FOUND`；422 `CODE_TYPE_MISMATCH`。
    */
   private async previewSample(
@@ -422,7 +433,8 @@ export class TemplateService implements LabelTemplateResolver {
     kind: LabelTemplateKind,
     spec: LabelTemplateSpec,
     sampleCodeId: string | undefined,
-  ): Promise<{ code: string; values: ReturnType<typeof entityFieldValues> }> {
+    locationPrint: LabelLocationPrint,
+  ): Promise<{ code: string; fields: LabelFieldsResult }> {
     const executor = this.executor();
     const familyName = await this.family.name(familyId);
     if (sampleCodeId !== undefined) {
@@ -436,20 +448,24 @@ export class TemplateService implements LabelTemplateResolver {
       if (binding === null) throw codeInconsistent();
       const row = await this.entities.get(familyId, binding.entity_type, binding.entity_id);
       if (row === null) throw labelTargetNotFound('样例实体不存在');
-      return { code: code.code, values: entityFieldValues(row, familyName, spec, code.code) };
+      return { code: code.code, fields: entityFields(row, familyName, spec, code.code, locationPrint) };
     }
     const example = PREVIEW_SAMPLES[kind];
     const row = exampleRow(kind);
-    return { code: example.code, values: entityFieldValues(row, familyName, spec, example.code) };
+    // 无真实样本实体：模板示例沿用既有位置示例文本，不按位置打印模式解析（否则“默认”会把盒内
+    // 示例变成相对位置、或直接格位变成不打印，模板编辑器预览将失去示例含义）。
+    const values = entityFieldValues(row, familyName, spec, example.code, locationPrint);
+    return {
+      code: example.code,
+      fields: buildLabelFields(spec, { ...values, location: locationShortOf(row) }),
+    };
   }
 
   /** 字体覆盖预检（可选端口）。 */
   private glyphIssues(snapshot: LabelFieldsSnapshot): LabelFieldIssue[] {
     const checker = this.glyphs;
     if (checker === undefined) return [];
-    const texts = [snapshot.name, snapshot.location, snapshot.meta, snapshot.footer, snapshot.shortCode]
-      .filter((text): text is string => typeof text === 'string' && text.length > 0)
-      .join('');
+    const texts = labelGlyphTextOf(snapshot);
     const missing = checker.missingGlyphs(texts);
     if (missing.length === 0) return [];
     return [
@@ -544,13 +560,20 @@ function exampleRow(kind: LabelTemplateKind): LabelEntityRow {
     cellLabel: '第 1 层',
     containerId: null,
     containerName: kind === 'item' ? '左区' : null,
+    containerChain: kind === 'item' ? ['左区'] : [],
     itemCount: null,
     color: kind === 'container' ? PREVIEW_SAMPLES.container.color : null,
   };
 }
 
-/** 合并本地字段警告与渲染实现警告（按 code+field 去重，保持稳定顺序）。 */
+/**
+ * 合并本地字段警告与渲染实现警告（按 code+field 去重，保持稳定顺序）。
+ * 本地没有 location 隐藏警告时（off/auto→off 有意抑制或槽位关闭），过滤渲染层的同项警告。
+ */
 function mergeWarnings(local: readonly LabelRenderWarning[], rendered: readonly LabelRenderWarning[]): LabelWarning[] {
+  const localHasLocationHidden = local.some(
+    (warning) => warning.code === 'LABEL_TEXT_HIDDEN' && warning.field === 'location',
+  );
   const seen = new Set<string>();
   const result: LabelWarning[] = [];
   for (const warning of [...local, ...rendered]) {
@@ -563,7 +586,12 @@ function mergeWarnings(local: readonly LabelRenderWarning[], rendered: readonly 
       ...(warning.field === undefined ? {} : { field: warning.field }),
     });
   }
-  return result;
+  // 渲染布局层在 location 为空且槽位开启时也会产出隐藏警告；当字段快照入口已因
+  // off/auto→off 有意抑制（本地没有该警告）时，不能把渲染层的这条警告带回来。
+  // 显式 full/relative 无有效落位时本地已包含该警告，保留；其它槽位警告与截断警告不受影响。
+  return localHasLocationHidden
+    ? result
+    : result.filter((warning) => !(warning.code === 'LABEL_TEXT_HIDDEN' && warning.field === 'location'));
 }
 
 /** 导出系统模板名常量（测试/文档复用）。 */

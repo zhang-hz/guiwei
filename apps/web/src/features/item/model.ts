@@ -3,6 +3,7 @@
  *
  * 权威依据：`04-interaction-spec.md` §2.7、`05-system-flows.md` §7/§13、`frontend.md` §9。
  * 约束：位置文案由 `GET /locations` 的位置树解析（服务端为唯一位置来源），
+ * 位置树只在顶层容器摘要下携带子盒摘要；子盒内物品的路径包含父盒与子盒名称；
  * 容量/库存只展示服务端值，不在客户端结算。
  */
 import type {
@@ -71,8 +72,103 @@ export function isLowStock(item: Pick<ItemDTO, "inventory">): boolean {
   return Boolean(item.inventory?.low);
 }
 
+/** 位置树中查找容器所需的结构子集（完整 DTO 与测试夹具均可传入）。 */
+export interface LocationTreeLookup {
+  readonly rooms: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly cabinets: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly cells: readonly {
+        readonly key: string;
+        readonly label: string;
+        readonly containers: readonly {
+          readonly id: string;
+          readonly name: string;
+          /** 顶层盒的直接子盒摘要；缺省按无子盒处理。 */
+          readonly children?: readonly { readonly id: string; readonly name: string }[] | undefined;
+        }[];
+      }[];
+    }[];
+  }[];
+}
+
+/** 位置树中解析出的容器位置（顶层容器或子盒）。 */
+export interface LocationContainerMatch {
+  /** 房间 id。 */
+  readonly roomId: string;
+  /** 房间名称。 */
+  readonly roomName: string;
+  /** 柜体 id。 */
+  readonly cabinetId: string;
+  /** 柜体名称。 */
+  readonly cabinetName: string;
+  /** 容器所在格位 key（子盒取父盒所在格位）。 */
+  readonly cellKey: string;
+  /** 格位中文标签。 */
+  readonly cellLabel: string;
+  /** 子盒的父容器名称；顶层容器为 null。 */
+  readonly parentName: string | null;
+  /** 命中的直接容器 id。 */
+  readonly containerId: string;
+  /** 命中的直接容器名称。 */
+  readonly containerName: string;
+}
+
 /**
- * 位置文案：房间 / 柜体 / 格位 / 收纳盒；没有有效放置祖先时固定「待归位」。
+ * 在位置树中查找容器（顶层容器或顶层容器的直接子盒）。
+ *
+ * @param tree 位置树；未加载时为 undefined。
+ * @param containerId 物品所在容器 id。
+ * @returns 命中的容器与位置上下文；树未加载或容器不在任何格位中（含待归位）时返回 null。
+ */
+export function findLocationContainer(
+  tree: LocationTreeLookup | undefined,
+  containerId: string,
+): LocationContainerMatch | null {
+  if (!tree) return null;
+  for (const room of tree.rooms) {
+    for (const cabinet of room.cabinets) {
+      for (const cell of cabinet.cells) {
+        for (const container of cell.containers) {
+          if (container.id === containerId) {
+            return {
+              roomId: room.id,
+              roomName: room.name,
+              cabinetId: cabinet.id,
+              cabinetName: cabinet.name,
+              cellKey: cell.key,
+              cellLabel: cell.label,
+              parentName: null,
+              containerId: container.id,
+              containerName: container.name,
+            };
+          }
+          for (const child of container.children ?? []) {
+            if (child.id === containerId) {
+              return {
+                roomId: room.id,
+                roomName: room.name,
+                cabinetId: cabinet.id,
+                cabinetName: cabinet.name,
+                cellKey: cell.key,
+                cellLabel: cell.label,
+                parentName: container.name,
+                containerId: child.id,
+                containerName: child.name,
+              };
+            }
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 位置文案：房间 / 柜体 / 格位 / 收纳盒（/ 子盒）；没有有效放置祖先时固定「待归位」。
  *
  * 只有 `cellKey`/`containerId` 能证明物品已归位；`roomId` 只是位置上下文，
  * 仅凭房间不能把物品说成已归位（待归位物品也可能保留录入时的房间）。
@@ -84,13 +180,12 @@ export function itemLocationText(
   if (!item.containerId && !item.cellKey) return "待归位";
   if (!tree) return "位置解析中…";
   if (item.containerId) {
-    for (const room of tree.rooms) {
-      for (const cabinet of room.cabinets) {
-        for (const cell of cabinet.cells) {
-          const container = cell.containers.find((entry) => entry.id === item.containerId);
-          if (container) return `${room.name} / ${cabinet.name} / ${cell.label} / ${container.name}`;
-        }
-      }
+    const container = findLocationContainer(tree, item.containerId);
+    if (container) {
+      const segments = [container.roomName, container.cabinetName, container.cellLabel];
+      if (container.parentName !== null) segments.push(container.parentName);
+      segments.push(container.containerName);
+      return segments.join(" / ");
     }
   }
   if (item.cellKey) {

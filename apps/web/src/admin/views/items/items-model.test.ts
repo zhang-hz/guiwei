@@ -431,7 +431,15 @@ describe("位置投影", () => {
                 key: "cell-1",
                 label: "中区 · 抽屉 3",
                 containers: [
-                  { id: "container-1", name: "电池盒", depth: 1, itemCount: 2 },
+                  {
+                    id: "container-1",
+                    name: "电池盒",
+                    depth: 0,
+                    itemCount: 2,
+                    children: [
+                      { id: "container-2", name: "分隔层", depth: 1, itemCount: 1 },
+                    ],
+                  },
                 ],
               },
             ],
@@ -456,6 +464,14 @@ describe("位置投影", () => {
     const view = resolveItemLocation({ cellKey: "cell-1", containerId: "container-1" }, index);
     expect(view.secondary).toBe("中区 · 抽屉 3 · 电池盒");
     expect(view.containerName).toBe("电池盒");
+  });
+
+  it("子盒内物品补充父盒与子盒名称", () => {
+    const index = buildLocationIndex(tree);
+    const view = resolveItemLocation({ cellKey: null, containerId: "container-2" }, index);
+    expect(view.secondary).toBe("中区 · 抽屉 3 · 电池盒 / 分隔层");
+    expect(view.containerName).toBe("电池盒 / 分隔层");
+    expect(view.missing).toBe(false);
   });
 
   it("无位置的物品显式标记待归位", () => {

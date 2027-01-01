@@ -2,6 +2,12 @@
 
 ```ts
 const LabelPdfRenderQuery: ZodObject<{
+  locationPrint: ZodOptional<ZodEnum<{
+     auto: "auto";
+     full: "full";
+     off: "off";
+     relative: "relative";
+  }>>;
   templateId: ZodOptional<ZodUUID>;
 }, $strict>;
 ```

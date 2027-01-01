@@ -6,6 +6,12 @@ const LabelPreviewRequest: ZodObject<{
      container: "container";
      item: "item";
   }>>;
+  locationPrint: ZodOptional<ZodEnum<{
+     auto: "auto";
+     full: "full";
+     off: "off";
+     relative: "relative";
+  }>>;
   sampleCodeId: ZodOptional<ZodUUID>;
   spec: ZodOptional<ZodObject<{
      dpi: ZodLiteral<203>;

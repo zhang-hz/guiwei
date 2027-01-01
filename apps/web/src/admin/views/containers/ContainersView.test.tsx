@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { ContainerDTO, type ContainerDTO as Container } from "@guiwei/shared";
@@ -82,9 +82,11 @@ function renderView(containers: Container[]) {
     } as unknown as Partial<CabinetsApi>,
     containers: {
       list: async () => ({ data: { items: containers }, etag: null }),
+      remove: async () => ({ data: undefined, etag: null, replayed: false }),
     } as unknown as Partial<ContainersApi>,
   });
-  const queryClient = createAppQueryClient();
+  // 测试注入内存数据源：关闭跨文件查询缓存恢复，避免其他用例的持久化查询快照串入。
+  const queryClient = createAppQueryClient({ persistence: false });
   render(
     <QueryClientProvider client={queryClient}>
       <DataSourceProvider dataSource={dataSource}>
@@ -116,27 +118,49 @@ describe("收纳盒视图", () => {
     const inspector = await screen.findByTestId("admin-inspector");
     expect(inspector.textContent).toContain("证件盒");
     expect(screen.getByTestId("admin-inspector-capacity").textContent).toContain("3/4 件位");
+    expect(screen.getByTestId("admin-inspector-capacity").textContent).toContain("编辑收纳盒");
     expect(screen.getByTestId("admin-inspector-placement").textContent).toContain("第 1 层");
     expect(screen.getByTestId("admin-inspector-action-edit")).toBeTruthy();
+    expect(screen.getByTestId("admin-inspector-action-stack")).toBeTruthy();
     expect(screen.getByTestId("admin-inspector-action-move")).toBeTruthy();
     expect(screen.getByTestId("admin-inspector-action-delete")).toBeTruthy();
     expect(screen.getByTestId("admin-inspector-action-3d")).toBeTruthy();
     expect(screen.queryByTestId("admin-container-layout-dialog")).toBeNull();
   });
 
-  it("点「布局」打开布局对话框与内部隔板编辑器", async () => {
+  it("点「编辑」打开编辑收纳盒对话框并预填当前字段", async () => {
     renderView([container()]);
 
-    fireEvent.click(await screen.findByTestId("admin-container-layout-con-1"));
-    expect(await screen.findByTestId("admin-container-layout-dialog")).toBeTruthy();
-    expect(screen.getByTestId("admin-container-layout-tab-inner")).toBeTruthy();
+    fireEvent.click(await screen.findByTestId("admin-container-edit-con-1"));
+    const dialog = await screen.findByTestId("admin-container-edit-dialog");
+    expect(
+      (within(dialog).getByTestId("admin-edit-container-name") as HTMLInputElement).value,
+    ).toBe("证件盒");
   });
 
-  it("布局对话框的叠放坐标保留草稿，失焦后收敛到整数范围", async () => {
+  it("子盒行提供编辑入口但不提供叠放入口", async () => {
+    renderView([container({ parentContainerId: "con-parent", depth: 1 })]);
+
+    const row = await screen.findByTestId("admin-row-con-1");
+    expect(within(row).getByTestId("admin-container-edit-con-1")).toBeTruthy();
+    expect(within(row).queryByTestId("admin-container-stack-con-1")).toBeNull();
+  });
+
+  it("点「叠放」打开叠放布局对话框（只编辑叠放坐标，不含隔板编辑器）", async () => {
     renderView([container()]);
-    fireEvent.click(await screen.findByTestId("admin-container-layout-con-1"));
+
+    fireEvent.click(await screen.findByTestId("admin-container-stack-con-1"));
+    expect(await screen.findByTestId("admin-container-layout-dialog")).toBeTruthy();
+    expect(screen.queryByTestId("admin-container-layout-tab-inner")).toBeNull();
+    expect(screen.queryByTestId("admin-container-layout-tab-stack")).toBeNull();
+    expect(screen.queryByRole("button", { name: "加一列" })).toBeNull();
+    expect(screen.getByTestId("admin-container-layer")).toBeTruthy();
+  });
+
+  it("叠放布局对话框的坐标保留草稿，失焦后收敛到整数范围", async () => {
+    renderView([container()]);
+    fireEvent.click(await screen.findByTestId("admin-container-stack-con-1"));
     await screen.findByTestId("admin-container-layout-dialog");
-    fireEvent.click(screen.getByTestId("admin-container-layout-tab-stack"));
 
     const layer = screen.getByTestId("admin-container-layer") as HTMLInputElement;
     fireEvent.focus(layer);
@@ -161,9 +185,33 @@ describe("收纳盒视图", () => {
     fireEvent.click(await screen.findByTestId("admin-container-delete-con-1"));
     const dialog = await screen.findByTestId("admin-container-delete-dialog");
     expect(dialog.textContent).toContain("内容物去向");
+    expect(dialog.textContent).toContain("上移到所在格位/父级");
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radios).toHaveLength(2);
     expect(radios[0]?.checked).toBe(true);
+  });
+
+  it("子盒删除对话框说明盒内物品回到父盒", async () => {
+    renderView([container({ id: "con-child", name: "子盒", parentContainerId: "parent-1" })]);
+
+    fireEvent.click(await screen.findByTestId("admin-container-delete-con-child"));
+    const dialog = await screen.findByTestId("admin-container-delete-dialog");
+    expect(dialog.textContent).toContain("回到父盒");
+    expect(dialog.textContent).toContain("盒内物品回到父盒");
+    expect(dialog.textContent).not.toContain("所在格位/父级");
+    expect(dialog.textContent).not.toContain("当前格位");
+    expect(screen.getByTestId("admin-dialog").textContent).toContain("30 天");
+  });
+
+  it("子盒删除成功提示说明内容物已回到父盒", async () => {
+    renderView([container({ id: "con-child", name: "子盒", parentContainerId: "parent-1" })]);
+
+    fireEvent.click(await screen.findByTestId("admin-container-delete-con-child"));
+    await screen.findByTestId("admin-container-delete-dialog");
+    fireEvent.click(screen.getByTestId("admin-container-delete-confirm"));
+    expect((await screen.findByTestId("admin-feedback")).textContent).toContain(
+      "内容物已回到父盒",
+    );
   });
 
   it("页头「新建收纳盒」主按钮打开新建对话框", async () => {

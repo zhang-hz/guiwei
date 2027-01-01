@@ -11,7 +11,7 @@ import { normalizeItemColorForStorage } from './item-mutations.js';
 describe('normalizeItemColorForStorage', () => {
   it('已知中文色名归一为规范 hex', () => {
     expect(normalizeItemColorForStorage('黑色')).toBe('#2B2B2B');
-    expect(normalizeItemColorForStorage(' 米色 ')).toBe('#D8C7A4');
+    expect(normalizeItemColorForStorage(' 米色 ')).toBe('#D9C6A6');
   });
 
   it('已知英文/单字别名归一为规范 hex', () => {
@@ -23,6 +23,7 @@ describe('normalizeItemColorForStorage', () => {
     expect(normalizeItemColorForStorage('#2B2B2B')).toBe('#2B2B2B');
     expect(normalizeItemColorForStorage('#c9805c')).toBe('#C9805C');
     expect(normalizeItemColorForStorage(' #abc ')).toBe('#AABBCC');
+    expect(normalizeItemColorForStorage('#d8c7a4')).toBe('#D8C7A4');
   });
 
   it('未知颜色文本保留 trim 原值', () => {

@@ -36,6 +36,7 @@ create(
      codeId: string;
      renderKey?: string;
   }[];
+  locationPrint?: "off" | "full" | "auto" | "relative";
   renderKey?: string;
   templateId?: string;
   variant?: "png_1x" | "png_2x" | "label_pdf" | "batch_pdf";
@@ -78,6 +79,13 @@ create(
 \}[] = `...`
 
 逐码条目（1..100）。
+
+###### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"` = `...`
+
+位置打印模式（缺省 `auto`）；写记录时按同一模式重算 renderKey 校验。
+`stuck` 不使用（克隆最近导出/分享记录）。
 
 ###### renderKey?
 

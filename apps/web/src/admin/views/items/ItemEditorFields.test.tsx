@@ -109,6 +109,13 @@ describe("管理台物品编辑字段", () => {
     );
     expect(html).toContain('data-testid="admin-item-editor-color"');
     expect(html).toContain('data-testid="admin-item-editor-color-option-');
+    expect(html).toContain('data-testid="admin-item-editor-color-more"');
+    expect(html).toContain('data-testid="admin-item-editor-color-option-f5f0e6"');
+    expect(html).toContain('data-testid="admin-item-editor-color-option-d9c6a6"');
+    expect(html).toContain("陶土");
+    expect(html).not.toContain('type="color"');
+    expect(html).not.toContain('data-testid="admin-item-editor-color-custom"');
+    expect(html).not.toContain('data-testid="admin-item-editor-color-more-panel"');
   });
 
   it("尺寸三边 cm 各自在输入框内，标签不带单位且无行尾单位", () => {

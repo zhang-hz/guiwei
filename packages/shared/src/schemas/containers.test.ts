@@ -37,7 +37,14 @@ describe('容器域字段对照', () => {
       'compartments',
     ]);
     expectShapeKeys(CreateContainerResponse, ['container', 'cell']);
-    expectShapeKeys(PatchContainerRequest, ['name', 'color', 'capacityPoints', 'compartments', 'sortOrder']);
+    expectShapeKeys(PatchContainerRequest, [
+      'kind',
+      'name',
+      'color',
+      'capacityPoints',
+      'compartments',
+      'sortOrder',
+    ]);
     expectShapeKeys(ReorderContainersRequest, ['ids']);
     expectShapeKeys(PlacementRequest, ['layer', 'column', 'units']);
     expectShapeKeys(MoveContainerRequest, ['to']);
@@ -61,7 +68,7 @@ describe('容器域样例与边界', () => {
       capacityPoints: 8,
     });
     parseSample(CreateContainerResponse, { container: containerSample, cell: cellSample });
-    parseSample(PatchContainerRequest, { name: '新名字', capacityPoints: null });
+    parseSample(PatchContainerRequest, { kind: 'basket', name: '新名字', capacityPoints: null });
     parseSample(ContainerResponse, { container: containerSample });
     parseSample(ContainerListResponse, { items: [containerSample] });
     parseSample(CellDetailResponse, { cell: cellSample, containers: [containerSample] });
@@ -78,6 +85,14 @@ describe('容器域样例与边界', () => {
       { kind: 'box', name: '盒', capacityPoints: 1000 },
       { kind: 'box', name: '盒', placement: { layer: 0, column: 0, units: 5 } },
       { kind: 'crate', name: '盒' },
+    ]);
+  });
+
+  it('修改边界：类型必须是共享枚举，名称/容量越界被拒绝', () => {
+    expectRejects(PatchContainerRequest, [
+      { kind: 'crate' },
+      { name: '' },
+      { capacityPoints: 1000 },
     ]);
   });
 

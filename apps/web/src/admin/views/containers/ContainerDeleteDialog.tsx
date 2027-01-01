@@ -3,7 +3,8 @@
  *
  * 写路径来自 canonical `features/cabinet/mutations.useDeleteContainerMutation`（cabinetId 绑定 +
  * If-Match version）；删除总是软删到 30 天回收站，`strategy` 只决定内容物去向：
- * `move_to_parent`（默认，上移父级/格位）或 `inbox`（进入待归位），永不级联删除物品。
+ * `move_to_parent`（默认，顶层盒回到当前格位、子盒回到父盒）或 `inbox`（进入待归位），
+ * 永不级联删除物品。
  */
 import type { ContainerDTO } from "@guiwei/shared";
 import { useState } from "react";
@@ -36,6 +37,8 @@ export function ContainerDeleteDialog({
 }: ContainerDeleteDialogProps) {
   const remove = useDeleteContainerMutation(container.cabinetId);
   const [strategy, setStrategy] = useState<DeleteStrategy>("move_to_parent");
+  const isChildContainer =
+    typeof container.parentContainerId === "string" && container.parentContainerId.length > 0;
 
   return (
     <DesktopDialog
@@ -74,7 +77,11 @@ export function ContainerDeleteDialog({
             checked={strategy === "move_to_parent"}
             onChange={() => setStrategy("move_to_parent")}
           />
-          <span>上移到所在格位/父级（默认）：物品数量不变，仍可直接看到。</span>
+          <span>
+            {isChildContainer
+              ? "回到父盒（默认）：盒内物品回到父盒，仍可直接看到。"
+              : "上移到所在格位/父级（默认）：物品数量不变，仍可直接看到。"}
+          </span>
         </label>
         <label className={`con-delete__option ${styles.deleteOption}`}>
           <input

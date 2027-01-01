@@ -19,7 +19,7 @@
  */
 import type { ItemDTO, ItemStatus, LocationTreeResponse } from "@guiwei/shared";
 
-import { ITEM_STATUS_LABELS } from "./model";
+import { ITEM_STATUS_LABELS, findLocationContainer } from "./model";
 
 /** 位置派生的三种结果；`resolving` 只出现在位置树缺失且物品在容器内时。 */
 export type ItemPlacementKind = "inbox" | "placed" | "resolving";
@@ -83,16 +83,9 @@ function treeHasCell(cellKey: string, tree: LocationTreeResponse): boolean {
   return false;
 }
 
-/** 判断位置树中是否存在该容器（顶层容器即可归属到格位）。 */
+/** 判断位置树中是否存在该容器（顶层容器或顶层盒的直接子盒即可归属到格位）。 */
 function treeHasContainer(containerId: string, tree: LocationTreeResponse): boolean {
-  for (const room of tree.rooms) {
-    for (const cabinet of room.cabinets) {
-      for (const cell of cabinet.cells) {
-        if (cell.containers.some((container) => container.id === containerId)) return true;
-      }
-    }
-  }
-  return false;
+  return findLocationContainer(tree, containerId) !== null;
 }
 
 /**

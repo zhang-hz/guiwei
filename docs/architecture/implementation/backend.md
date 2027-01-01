@@ -538,10 +538,12 @@ interface RenderService {                                                       
 - 渲染端口：`LabelRendererPort`（`labels/render-port.ts`）由 `labels/render/` 的 `createLabelRenderer()` 实现；`rendererVersion`（当前 `label-renderer/5`）/`fontSha256` 参与 renderKey，字体资产缺失在启动即失败；可选键 `LABEL_FONT_DIR`（默认模块 `render/assets`，镜像内 `/app/assets/fonts`）。
 - 标签共享字体：CJK 静态子集覆盖 GB2312 全量 7445 字、可打印 ASCII 95 字与位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312），mono 归档专用于短码度量与绘制；字形预检只按 CJK 子集 cmap 判定，短码 ASCII 亦由该子集覆盖，不回退 mono 或系统字体。
 - 渲染几何：`url-v1` 固定 v6-M、41×41 模块、每边 2 模块静区（6 dots）、3 dots/模块，QR 盒 135 dots、独立边距 12 dots、盒左上 `(12,12)`；文本安全边 16 dots。标准版式右列 `x=155`（宽 `W−171`，名称顶部 18），名称/meta 按实际 1–4 行紧凑排列，位置全宽在 QR 下方通栏（`y=max(QR 盒下沿+6, 右侧列底+4)`，两行止于 `H−37`），separator/footer 随后通栏间隔 4 dots（最多用到 `H−36`）；短码 5.5pt、槽高 19 dots、`y=H−35`，不与文本重叠。极简 QR 居中置 `y=12`，名称区在 QR 下方按实际 1–4 行居中，短码同上。预览固定 `png_2x`；导出 `png_2x` 与 1× 1-bit 203dpi 原生变体不变。
-- 系统模板两套 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 meta 开启并显示 `containerColorLabel(entity.color)` 的已知中文色名（缺失/未知隐藏且不告警，不显示件数），物品 meta 保持家庭名语义、默认关闭。
-- 实体投影的 `cellLabel` 由 items/spaces label-reader 按真实 `cabinet.structure` 生成；`locationShort` 在物品位于盒内时取盒名、位于格位时取该文案，待归位为 `null`，不输出 raw `cellKey`。
+- 系统模板两套 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 meta 开启并显示 `containerColorLabel(entity.color)` 从共享命名色板的收纳盒视图识别出的中文色名（缺失/未知隐藏且不告警，不显示件数），物品 meta 保持家庭名语义、默认关闭。
+- 实体投影的 `cellLabel` 由 items/spaces label-reader 按真实 `cabinet.structure` 生成；同时读取 `containerChain`（物品为直接容器 + 父盒，收纳盒为父盒，由外到内、不含自身名称，一次 JOIN 无 N+1）。`locationShort` 在物品位于盒内时取盒名、位于格位时取该文案，待归位为 `null`，不输出 raw `cellKey`；其口径不随位置打印模式变化。
 - 标签字段快照只对 location 槽位把 U+00B7 两侧空格收紧为 `·`，`displayWidths` 与截断按收紧后的文本计算，仍最多 2 行自然换行；`locationShort` 与扫码路径保持 ` · ` 写法。`sameFieldContent` 比较 location 时把 ` · ` 与 `·` 视为相同，历史快照不因分隔空格差异被判为内容更新。
-- 记录写入口服务端按当前 spec/fields 重算 renderKey；`exported/shared` 逐码或批量 `codeIds+renderKey`，`stuck` 克隆最近导出记录；不一致 409 `LABEL_RENDER_KEY_STALE`。
+- 位置打印（`LabelLocationPrint`）由 `snapshot.ts` 的 `resolveLabelLocationPrint`/`entityLocationText` 统一解析：`auto` 对盒内物品/收纳盒为 relative、对不在盒内的物品为 off；full 为「房间·柜体·格位·容器链」，relative 有容器祖先时从最外层盒开始（子盒仅作片段），无容器祖先时同 full；无有效放置（无格位或父链未落位）时为空。`entityFields` 在 off 时不发 `LABEL_TEXT_HIDDEN`，并只把非空槽位交给 `labelGlyphTextOf` 做缺字预检；真实样本预览沿用该入口，模板示例预览保留既有示例字段。预览合并渲染层警告时只保留本地已存在的 location 隐藏警告，避免有意不打印的位置被渲染布局层重新带回提示。
+- 渲染/打印记录服务把请求中的 `locationPrint`（缺省 auto）传给字段快照；单件 PNG/PDF、批量预检/PDF 与记录写入口的 renderKey 重算同源。打印记录不保存位置模式，`contentUpdated` 通过 `entityContentMatchesAnyLocationPrint` 遍历全部可选模式重算比较。
+- 记录写入口服务端按当前 spec/fields 重算 renderKey；`exported/shared` 逐码或批量 `codeIds+renderKey`，`stuck` 克隆最近导出记录；非 stuck 请求携带的 `locationPrint` 参与重算，缺省 auto；不一致 409 `LABEL_RENDER_KEY_STALE`。
 - 端点与错误码以共享 OpenAPI 与 `docs/architecture/implementation/data-and-api.md` §7.19 为准（18 端点：7 GET + 11 非 GET）。
 
 ---

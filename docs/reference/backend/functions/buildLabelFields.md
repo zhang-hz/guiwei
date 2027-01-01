@@ -1,7 +1,8 @@
 # Function: buildLabelFields()
 
 ```ts
-function buildLabelFields(spec: {
+function buildLabelFields(
+   spec: {
   dpi: 203;
   fields: {
      footer: {
@@ -56,7 +57,10 @@ function buildLabelFields(spec: {
      heightDots: number;
      widthDots: number;
   };
-}, values: LabelFieldValues): LabelFieldsResult;
+}, 
+   values: LabelFieldValues, 
+   options?: LabelFieldsBuildOptions
+): LabelFieldsResult;
 ```
 
 生成字段快照与警告（服务端唯一入口）。
@@ -385,6 +389,12 @@ spec 格式版本，固定 1。
 [`LabelFieldValues`](../interfaces/LabelFieldValues.md)
 
 实体字段值（未截断）。
+
+### options?
+
+`LabelFieldsBuildOptions` = `{}`
+
+空位置警告抑制选项。
 
 ## Returns
 

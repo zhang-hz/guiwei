@@ -444,6 +444,14 @@ export const LabelPrintAction = z.enum(['exported', 'shared', 'stuck']);
 /** {@link LabelPrintAction} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type LabelPrintAction = z.infer<typeof LabelPrintAction>;
 
+/**
+ * 位置打印模式（仅影响打印/预览内容，不写入模板 spec 或实体位置）：
+ * `auto` 按当前位置自动解析；`off` 不打印位置；`full` 完整位置；`relative` 相对位置。
+ */
+export const LabelLocationPrint = z.enum(['auto', 'off', 'full', 'relative']);
+/** {@link LabelLocationPrint} 的 TypeScript 类型（由 Zod 枚举推导）。 */
+export type LabelLocationPrint = z.infer<typeof LabelLocationPrint>;
+
 /** 实体标签展示状态（互斥，优先级 `retired > stuck > exported > unprinted > noCode`）。 */
 export const EntityLabelState = z.enum(['noCode', 'unprinted', 'exported', 'stuck', 'retired']);
 /** {@link EntityLabelState} 的 TypeScript 类型（由 Zod 枚举推导）。 */

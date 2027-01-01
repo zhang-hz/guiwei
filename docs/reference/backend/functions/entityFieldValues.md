@@ -60,7 +60,8 @@ function entityFieldValues(
      widthDots: number;
   };
 }, 
-   code: string
+   code: string, 
+   locationPrint?: "off" | "full" | "auto" | "relative"
 ): LabelFieldValues;
 ```
 
@@ -402,6 +403,12 @@ spec 格式版本，固定 1。
 `string`
 
 该实体当前/历史码串（短码）。
+
+### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"` = `'auto'`
+
+位置打印模式；缺省 `auto`。
 
 ## Returns
 

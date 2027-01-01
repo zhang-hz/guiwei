@@ -18,7 +18,8 @@ import { cellLabel, cellLabelScale, parseStructure, sceneContentEtag } from './d
  * 空间域场景服务（柜体场景 full/summary + ETag、位置树、柜内物品分组）。
  *
  * 职责：聚合柜体结构、格位、容器与物品为客户端渲染唯一输入；场景 ETag 为内容哈希，
- * 支持 If-None-Match 304；位置树按房间→柜体→格位→容器展开并含待归位计数。
+ * 支持 If-None-Match 304；位置树按房间→柜体→格位→容器展开并含待归位计数，格位的
+ * `containers` 只含顶层容器摘要，顶层摘要的 `children` 携带一层子盒摘要。
  *
  * 边界：物品明细字段仅提供渲染必需最小集（照片/模型按占位/空返回，待 items 域接入后补全）。
  */
@@ -234,8 +235,24 @@ export class SceneService {
           : [];
         const cellDtos = cells.map((cell) => {
           const cellContainers = containers
-            .filter((row) => row.cell_id !== null && row.cell_key === cell.cell_key)
-            .map((row) => ({ id: row.id, name: row.name, depth: row.depth, itemCount: row.item_count }));
+            .filter(
+              (row) =>
+                row.parent_container_id === null && row.cell_id !== null && row.cell_key === cell.cell_key,
+            )
+            .map((row) => ({
+              id: row.id,
+              name: row.name,
+              depth: row.depth,
+              itemCount: row.item_count,
+              children: containers
+                .filter((child) => child.parent_container_id === row.id)
+                .map((child) => ({
+                  id: child.id,
+                  name: child.name,
+                  depth: child.depth,
+                  itemCount: child.item_count,
+                })),
+            }));
           return {
             ...cellDto(cell, { itemCount: 0, containerCount: cellContainers.length, usedPoints: 0 }),
             label: `${cabinet.name} · ${cellLabel(

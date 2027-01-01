@@ -190,11 +190,23 @@ export function stackDesignerContainers(
     }));
 }
 
-/** 待归位 / 子盒检查：不能进入布局、叠放与移动流程的原因（可用时返回 null）。 */
+/**
+ * 收纳盒基本信息与内部隔板编辑的阻塞原因（可用时返回 null）。
+ *
+ * 子盒与待归位容器都可以编辑名称/类型/颜色/容量/内部隔板；格位叠放限制只作用于
+ * `containerStackEditBlockedReason`，不在这里整体阻断编辑。
+ */
 export function containerEditBlockedReason(container: ContainerDTO | null): string | null {
   if (!container) return "还没有选中收纳盒";
   if (container.deletedAt !== null) return "收纳盒已在回收站，先恢复后再编辑";
-  if (container.parentContainerId !== null) return "子盒不参与格位叠放，只能编辑内部隔板";
-  if (container.cellKey === null) return "收纳盒在待归位，先落位后再编辑布局";
+  return null;
+}
+
+/** 叠放坐标编辑的阻塞原因：子盒不参与格位叠放，待归位容器先落位（可用时返回 null）。 */
+export function containerStackEditBlockedReason(container: ContainerDTO | null): string | null {
+  if (!container) return "还没有选中收纳盒";
+  if (container.deletedAt !== null) return "收纳盒已在回收站，先恢复后再编辑";
+  if (container.parentContainerId !== null) return "子盒不参与格位叠放，不能调整叠放坐标";
+  if (container.cellKey === null) return "收纳盒在待归位，先落位后再调整叠放坐标";
   return null;
 }

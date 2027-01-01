@@ -31,7 +31,7 @@
 | 行 `row` | 分区内的层，kind ∈ shelf/drawer/hanging | 有稳定 `id` |
 | 容器 `Container` | 收纳盒/篮/分隔盒/堆叠箱；可放格位或嵌套一层 | 顶层参与叠放布局 |
 | 顶层容器 | 无 `parentContainerId`，直接位于格位内 | 参与 layer/column/units |
-| 子容器 | `parentContainerId` 指向顶层容器 | 不参与格位叠放，受父容器容量约束 |
+| 子容器 | `parentContainerId` 指向顶层容器 | 持久化层 `cell_id` 为空，位置由父盒派生；不参与格位叠放，受父容器容量约束 |
 | 叠放坐标 `placement` | `{layer, column, units}` | 见 §5 |
 | 层 `layer` | 0 = 落格位底面，向上递增 | 层号连续 |
 | 列序 `column` | 同层内的稳定排序键 | 只决定先后，不决定像素 |
@@ -78,6 +78,9 @@ Space（家庭）
 
 - 物品与容器同属**同一家庭、同一柜子**才能形成位置关系；跨柜移动是显式操作，不是直接改外键。
 - 没有格位也没有容器的物品/容器 = 待归位（inbox）；`cabinet_id` 可保留用于上下文，但位置选择器以 inbox 呈现。
+- 顶层容器以 `cell_id` 绑定格位、`parent_container_id` 为空；子容器 `cell_id = NULL`、`parent_container_id` 指向顶层容器，位置由父盒派生。容器嵌套深度上限为 1：创建子容器时父容器必须是同一格位的顶层容器，子容器不能继续作为父容器。
+- 读取路径的 `ContainerDTO.cellKey` 对子容器取直接父容器所在格位；按格位查询容器只返回顶层容器，待归位筛选只包含 `cell_id` 与 `parent_container_id` 都为空的容器。
+- 位置树格位的 `containers` 只列顶层容器摘要，顶层摘要的 `children` 承载直接子盒摘要；客户端据此把子盒内物品解析为 `房间 / 柜体 / 格位 / 父盒 / 子盒`，位置选择器等顶层消费者仍只读取 `containers`。
 
 ### 4.2 结构 JSON
 
@@ -232,7 +235,7 @@ capacityPoints = 用户/模板配置值；usedPoints/capacityPoints 只用于展
 ```
 
 - 占用计算由共享纯函数 `cellCapacity(kind, override)`、`containerCapacity(kind, override)`、`itemUnits(item)`、`containerUnits(container)`、`usedUnitsOf(target, items, containers)` 统一实现；服务端与客户端共用同一来源，但只做展示。
-- 容量值可配置：柜体/行/收纳盒可由用户或模板填写实际容量；未配置时使用默认展示值。
+- 容量值可配置：柜体/行/收纳盒可由用户或模板填写实际容量；未配置时使用默认展示值。容器类型决定未配置覆盖时的默认容量；通过 `PATCH /containers/{id}` 修改类型后，未配置覆盖的展示容量随新类型默认值计算，已配置的覆盖值保持显式配置。
 - 物品在容器内时只计容器内部估算，不重复计入格位；顶层容器本身计入格位估算。
 - 库存数量不影响容量展示：一条库存记录就是一条记录。
 - 渲染上限（格位直显 4 件、集合叠 3 个副本、盒内直显 4 件）是纯客户端呈现常量，与容量展示无关。
@@ -298,10 +301,11 @@ COMMIT → 返回 {cabinet:{id, structureRevision, version}, cells, migration:{k
 | 操作 | 语义 | 事务/不变量 | 失败 |
 |------|------|-------------|------|
 | 移动物品 | `POST /items/{id}/move`（头：`If-Match: W/"<item.version>"`、`Idempotency-Key`；体：`{ "to": { cellKey?, containerId?, inbox? } }`） | 校验目标家庭/柜子、容器深度、位置合法性；服务端派生 cabinet/cell/container；容量只返回展示值 | 409 `CONFLICT`；422 `LOCATION_INVALID` |
-| 移动容器 | `POST /containers/{id}/move {cellKey?, parentContainerId?, placement?, version}` | 容器 + 子容器 + 内部物品整体迁移；跨柜时同步派生物品 cabinet；不因容量拒绝 | 422 `CONTAINER_DEPTH_EXCEEDED`/`LOCATION_INVALID`；版本冲突 409 |
+| 移动容器 | `POST /containers/{id}/move`（头：`If-Match: W/"<container.version>"`、`Idempotency-Key`；体：`{ "to": { cellKey } \| { inbox: true } }`） | 顶层盒连同直接子盒与全部内部物品整体迁移；跨柜时同步子盒与活动物品的 `cabinet_id`，容器内物品 `cell_id` 保持为空；子盒自身移动到格位时脱离父盒成为目标格位顶层盒；移动到待归位时清空格位引用、保留子盒嵌套与柜体上下文；响应计随行活动物品（含子盒内）与直接子盒；不因容量拒绝 | 404 `NOT_FOUND`（目标不存在）；409 `CONFLICT`（版本） |
+| 编辑容器属性 | `PATCH /containers/{id} { kind?, name?, color?, capacityPoints?, compartments?, sortOrder? }`（`If-Match`） | 只更新传入字段；顶层盒与子盒同样适用；不改变父子关系、位置与叠放；容量覆盖清空（`null`）恢复类型默认 | 422 校验失败；409 版本冲突 |
 | 调整容器叠放坐标 | `PATCH /containers/{id}/placement {layer, column, units}` | 只改单个容器的叠放坐标，重新归一化同格位；不做容量裁决 | 422 `PLACEMENT_INVALID` |
 | 整组重排 | `PATCH /cells/{cellKey}/containers/order {ids:[…]}` | 同格位全部顶层容器一次性重排 `column`；事务；ids 不完整或与当前集合不一致 → 409 `STACK_CONFLICT` | 409/422 |
-| 删除容器 | `DELETE /containers/{id}?strategy=move_to_parent\|inbox` | 默认 `move_to_parent`：子容器/物品上移到父级；**永不级联删物品**；容量只提示 | 422 位置非法 |
+| 删除容器 | `DELETE /containers/{id}?strategy=move_to_parent\|inbox` | 默认 `move_to_parent`：顶层盒的直达物品回到原格位，直接子盒提升为同格位顶层盒并分配不冲突槽位（保留被删盒原槽位供回收站恢复，其余取该层空闲列）；子盒删除时直达物品回到父盒。`inbox`：直达物品与直接子盒进入待归位，子盒内物品随子盒保留；**永不级联删物品**；响应计数只计直接内容物；容量只提示 | 404 `NOT_FOUND`；409 `CONFLICT` |
 | 删除柜子 | `DELETE /cabinets/{id}?strategy=inbox` | 软删柜子；先将其物品与容器一次性置为待归位（无位置）；不删除物品；30 天回收站 | 409 若存在进行中的结构编辑/任务 |
 | 恢复柜子 | `POST /cabinets/{id}/restore` | 恢复柜子与格位；**不自动重放物品位置**，返回「需重新归位 N 件」清单 | — |
 | 复制柜子 | `POST /cabinets/{id}/copy` | 深拷贝结构（新 id 重生成 cell_key）+ 容器 + 物品（新 id，共享图片/模型引用）；容量重新校验；名称加后缀 | 大柜走异步任务，幂等键 = 源柜 id + version |

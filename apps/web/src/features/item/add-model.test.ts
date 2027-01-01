@@ -47,7 +47,7 @@ const tree: LocationTreeLike = {
             {
               key: "s0:r0:c0",
               label: "第 1 层",
-              containers: [{ id: "cont-1", name: "零件盒" }],
+              containers: [{ id: "cont-1", name: "零件盒", children: [{ id: "cont-child", name: "分隔格" }] }],
             },
           ],
         },
@@ -134,6 +134,17 @@ describe("位置选择单一路径", () => {
     expect(locationLabel(location, tree)).toBe("书房 / 抽屉柜 / 第 1 层 / 零件盒");
     expect(cabinetIdForLocation(location, tree)).toBe("cab-1");
     expect(locationLabel({ kind: "inbox" }, tree)).toBe("待归位");
+  });
+
+  it("子盒位置解析出父盒与子盒名称", () => {
+    const location = { kind: "container" as const, containerId: "cont-child" };
+    expect(resolveLocation(location, tree)).toMatchObject({
+      cellKey: "s0:r0:c0",
+      cellLabel: "第 1 层",
+      containerId: "cont-child",
+      containerName: "零件盒 / 分隔格",
+    });
+    expect(locationLabel(location, tree)).toBe("书房 / 抽屉柜 / 第 1 层 / 零件盒 / 分隔格");
   });
 
   it("从查询参数恢复位置：容器优先于格位", () => {

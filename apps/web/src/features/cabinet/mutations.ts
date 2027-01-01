@@ -161,7 +161,7 @@ export function useCreateContainerMutation(
   });
 }
 
-/** 修改收纳盒（名称/颜色/隔板；If-Match 必填）。 */
+/** 修改收纳盒（名称/类型/颜色/容量/隔板；If-Match 必填）。 */
 export function usePatchContainerMutation(
   cabinetId: string,
 ): UseMutationResult<

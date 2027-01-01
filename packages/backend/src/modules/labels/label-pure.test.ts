@@ -85,6 +85,7 @@ function entityRow(overrides: Partial<LabelEntityRow> = {}): LabelEntityRow {
     cellLabel: '第 1 层',
     containerId: null,
     containerName: null,
+    containerChain: [],
     itemCount: null,
     color: null,
     ...overrides,
@@ -418,6 +419,17 @@ describe('字段快照与警告', () => {
     expect(
       entityFieldValues(entityRow({ entityType: 'container', color: null }), '测试家庭', spec, code).meta,
     ).toBeNull();
+    for (const [color, expected] of [
+      ['#D9C6A6', '米色'],
+      ['#C7712F', '橙色'],
+      ['#B9C3B4', '灰绿'],
+      ['#D8C7A4', '米色'],
+    ] as const) {
+      expect(
+        entityFieldValues(entityRow({ entityType: 'container', color }), '测试家庭', spec, code).meta,
+        color,
+      ).toBe(expected);
+    }
 
     const itemMetaSpec = itemSpec({ fields: { ...itemSpec().fields, meta: { enabled: true, sizePt: 5.5 } } });
     expect(

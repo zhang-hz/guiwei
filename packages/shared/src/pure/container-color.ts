@@ -1,53 +1,76 @@
 /**
- * 收纳盒颜色契约：六色容器色板与中文展示名（shared/pure）。
+ * 收纳盒颜色契约：收纳盒命名色表视图与中文展示名（shared/pure）。
  *
- * 职责：维护收纳盒专属的六个色值及其唯一中文色名，供收纳盒编辑器色板、标签颜色行与
- * 其它收纳盒展示共用同一份映射；`containerColorLabel` 把已知 hex 或中文名映射为色名。
+ * 职责：
+ * - 给出收纳盒颜色选择器与旧数据兼容所用的命名色表视图：常驻 8 色、共用常用 6 色、
+ *   收纳盒柔和更多色与旧数据兼容的「米色」标签；
+ * - 提供 `containerColorLabel` 把颜色 hex 或颜色名映射为收纳盒色表视图中的中文色名，
+ *   供收纳盒编辑器、标签颜色行与其它展示共用。
  *
  * 边界：
- * - 只返回六个已知色名；未知、空值与非色板内的 hex 一律返回 `null`，绝不回显 hex；
- * - 不修改持久化颜色、不做颜色归一、不计算对比度，也不替代物品的 `ITEM_COLOR_TABLE`；
+ * - 颜色值、分组与别名索引的唯一来源是 `named-color.ts`；本模块只筛选收纳盒视图并包装标签语义；
+ * - 未知、空值与非命名颜色一律返回 `null`，绝不回显 hex；不修改持久化颜色、不做写归一；
  * - 不依赖 React、DOM、数据库或任何应用包。
  *
- * 依赖方向：只依赖标准库；禁止反向依赖 `apps/*` 或 `packages/backend`。
+ * 依赖方向：只依赖标准库与 `./named-color.js`；禁止反向依赖 `apps/*` 或 `packages/backend`。
  *
  * 关键不变量：
- * - 色板顺序与六项 hex→中文名映射固定；hex 与色名分别唯一；
- * - 标签与编辑器色板的可读名称只来自本表，未知颜色在标签上隐藏而不是显示 hex。
+ * - 收纳盒历史六色（浅咖、米色、灰绿、豆沙、灰蓝、卡其）全部保留在可选视图中：米色为常驻色，
+ *   其余在收纳盒柔和色分组；
+ * - `#D8C7A4` 只作为旧数据兼容标签，展示「米色」但不进入可选分组；
+ * - 色表 hex 唯一；标签名唯一性只豁免旧数据兼容的米色；未知颜色标签隐藏而不是显示 hex。
  */
+import {
+  CONTAINER_SOFT_COLOR_MORE,
+  NAMED_COLOR_COMMON_MORE,
+  NAMED_COLOR_LEGACY,
+  NAMED_COLOR_PINNED,
+  createNamedColorLookup,
+  type NamedColorEntry,
+} from "./named-color.js";
 
-/** 收纳盒色板中的一项颜色。 */
+/** 收纳盒色表中的一项颜色。 */
 export interface ContainerColorEntry {
   /** 规范色值：大写 `#RRGGBB`。 */
   readonly hex: string;
   /** 中文色名（标签与色板 aria-label 唯一展示名）。 */
   readonly label: string;
+  /** 别名（中文单字、英文名等）；查找时大小写不敏感。 */
+  readonly aliases: readonly string[];
+  /** 是否仅用于旧数据兼容：保留标签，但不能作为可选颜色。 */
+  readonly legacy: boolean;
 }
 
-/** 收纳盒六色色板（顺序即编辑器色板顺序）。 */
+/** 把共享命名颜色项映射为收纳盒色表项。 */
+function toContainerEntry(entry: NamedColorEntry): ContainerColorEntry {
+  return Object.freeze({ ...entry });
+}
+
+/**
+ * 收纳盒命名色表（常驻 8 色 → 共用常用 6 色 → 收纳盒柔和色 → 旧数据兼容标签）。
+ *
+ * 豆沙同时属于物品设计色与收纳盒柔和色，在共享色表中只有一项。
+ */
 export const CONTAINER_COLOR_TABLE: readonly ContainerColorEntry[] = Object.freeze([
-  { hex: "#C9B6A0", label: "浅咖" },
-  { hex: "#D9C6A6", label: "米色" },
-  { hex: "#B9C3B4", label: "灰绿" },
-  { hex: "#C08479", label: "豆沙" },
-  { hex: "#8FA2B8", label: "灰蓝" },
-  { hex: "#C2B49A", label: "卡其" },
+  ...NAMED_COLOR_PINNED.map(toContainerEntry),
+  ...NAMED_COLOR_COMMON_MORE.map(toContainerEntry),
+  ...CONTAINER_SOFT_COLOR_MORE.map(toContainerEntry),
+  ...NAMED_COLOR_LEGACY.map(toContainerEntry),
 ]);
+
+/** 收纳盒色表视图的命名颜色解析器（名称索引只使用可选色，hex 索引包含旧数据标签）。 */
+const CONTAINER_COLOR_LOOKUP = createNamedColorLookup(CONTAINER_COLOR_TABLE);
 
 /**
  * 把收纳盒颜色值映射为中文名。
  *
- * @param value 颜色值：六色色板的 hex（大小写不敏感，可带首尾空白）或已知中文色名。
- * @returns 已知中文色名；未知、空值或非色板 hex 返回 `null`（不回显 hex）。
- * @remarks 只查本模块六色表；不读取物品色表，不把未知颜色原名当展示名。
+ * 规则：hex 命中收纳盒命名色表视图（含旧数据兼容标签）→ 中文色名；颜色名/别名大小写不敏感
+ * 命中 → 规范色名；未知、空值或非收纳盒命名颜色 → `null`。绝不回显 hex。
+ *
+ * @param value 颜色值：共享命名色板的 hex（大小写不敏感，可带首尾空白）或已知中文色名/别名。
+ * @returns 已知中文色名；未知、空值或非色板颜色返回 `null`。
+ * @remarks 只解析收纳盒色表视图；物品设计色等非收纳盒可选颜色返回 `null`，保持颜色标签的实体边界。
  */
 export function containerColorLabel(value: string | null | undefined): string | null {
-  if (value === null || value === undefined) return null;
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return null;
-  const normalized = trimmed.toUpperCase();
-  const entry = CONTAINER_COLOR_TABLE.find(
-    (color) => color.hex.toUpperCase() === normalized || color.label === trimmed,
-  );
-  return entry === undefined ? null : entry.label;
+  return CONTAINER_COLOR_LOOKUP.label(value);
 }
