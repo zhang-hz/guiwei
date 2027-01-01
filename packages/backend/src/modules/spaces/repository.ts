@@ -512,17 +512,50 @@ export async function insertCell(
   );
 }
 
-/** 更新保留格位的物化坐标/容量/修订号。 */
+/**
+ * 更新保留格位的全部物化字段（分区/行/格序号、类型、坐标、容量与结构修订号）。
+ *
+ * @param db 查询执行器（结构 apply 事务句柄）。
+ * @param cellKey 保留格位的 `cell_key`。
+ * @param input 与共享 `generateCells` 一致的物化字段；坐标/容量按 `cells` 列精度写入。
+ * @returns 无返回值；无匹配活动格位时不报错（由 apply 后的事务内不变量校验兜底）。
+ */
 export async function updateCellMaterialized(
   db: Queryable,
   cellKey: string,
-  input: { x: number; y: number; w: number; h: number; capacityPoints: number; structureRevision: number; now: Date },
+  input: {
+    sectionIndex: number;
+    rowIndex: number;
+    slotIndex: number;
+    kind: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    capacityPoints: number;
+    structureRevision: number;
+    now: Date;
+  },
 ): Promise<void> {
   await db.query(
-    `UPDATE cells SET x = $2, y = $3, w = $4, h = $5, capacity_points = $6,
-            structure_revision = $7, updated_at = $8
+    `UPDATE cells SET section_index = $2, row_index = $3, slot_index = $4, kind = $5,
+            x = $6, y = $7, w = $8, h = $9, capacity_points = $10,
+            structure_revision = $11, updated_at = $12
       WHERE cell_key = $1 AND deleted_at IS NULL`,
-    [cellKey, input.x, input.y, input.w, input.h, input.capacityPoints, input.structureRevision, input.now],
+    [
+      cellKey,
+      input.sectionIndex,
+      input.rowIndex,
+      input.slotIndex,
+      input.kind,
+      input.x,
+      input.y,
+      input.w,
+      input.h,
+      input.capacityPoints,
+      input.structureRevision,
+      input.now,
+    ],
   );
 }
 

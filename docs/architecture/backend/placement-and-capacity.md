@@ -1,4 +1,4 @@
-﻿# 摆放结构与容量（Placement & Capacity）
+# 摆放结构与容量（Placement & Capacity）
 
 > 定位：空间层级、柜体结构 JSON、稳定格位、叠放布局与件位容量的**服务端权威设计**，以及结构编辑迁移、移动/复制/删除、并发与幂等。前端只消费共享纯函数与场景 DTO，不自行定义结构语义。数据表见 [persistence.md](./persistence.md)；HTTP 端点总表见 [api.md](./api.md)。
 >
@@ -142,7 +142,7 @@ kind = row.kind；capacityPoints = row.capacity ?? DEFAULT[kind]
 - **id 与示例约定**：`section.id`/`row.id` 使用无前缀的稳定 id（如 `"0"`、`"2"`，白名单同 §4.2）；公式中的 `s`/`r`/`c` 只是拼接标记，不属于 id，避免生成 `ss0:rr0` 这类双前缀 key。前端把 `cellKey` 当作不透明字符串，不解析、不拼接。
 - **坐标约定**：x 向右、y 自上而下，均为 0–1 归一化；3D 映射 `worldX = (x + w/2 - 0.5) × W`、`worldY = (0.5 - y - h/2) × H`。
 - **稳定性来源**：key 依赖柜体短 id、分区 id、行 id、该行内格序号；插入/删除/重排行不改变既有 key，因此物品停留在原格位语义上。**列数变化会改变格序号**（`slots` 从 2 变 3 时 `c:2` 才出现，`c:0/c:1` 不变）；缩列时被移除 key 上的物品进入待归位。
-- **历史 key 兼容**：早期以位置序号生成、且不含柜体前缀的历史 key 在**迁移事务内**由 `parseCellKey` 映射到当前生成集合并写入迁移报告；读路径不解析旧 key，无法映射的物品进待归位。`parseCellKey` 契约：`cab-` 前缀 + 三组冒号分隔（`s<sectionId>`、`r<rowId>`、`c<slot>`）；`section.id`/`row.id` 白名单 `[A-Za-z0-9_-]{1,16}`；`slot` 非负整数；解析失败返回 `null`。
+- **`cellKey` 解析契约**：`parseCellKey` 只接受 `cab-` 前缀 + 8 位小写十六进制短 id + 三组冒号分隔（`s<sectionId>`、`r<rowId>`、`c<slot>`）；`section.id`/`row.id` 白名单 `[A-Za-z0-9_-]{1,16}`；`slot` 为非负整数。前缀、分隔符或段格式不符时返回 `null`，读路径不按位置序号猜测或回退解析；活动格位与共享 `generateCells` 生成集合不一致时，由结构 apply 在同一事务内按 INV-CELL-2 拒绝（422 `MIGRATION_FAILED`，整体回滚）。
 - **唯一性**：`cell_key` 全局唯一（含柜体短 id，B-08）；分区 id 在柜体内唯一、行 id 在所属分区内唯一，加上行内 slot 序号后组合 key 不会重复，因此不要求行 id 跨分区唯一。`cells` 索引为 `UNIQUE (cell_key) WHERE deleted_at IS NULL`；同柜内重复生成即视为结构非法（id 重复），返回 422。服务端按 key 前缀解析柜体并校验家庭作用域，URL 仍只携带单个 `cellKey`。
 - **Golden 测试**：至少锁定衣柜/抽屉柜/吊柜/书架/鞋柜五种模板的「结构 → 格位 key 集合 + 坐标 + 容量」快照；算法变更必须显式更新快照并评估影响。
 - **物化策略**：服务端在 apply 时把格位写入 `cells` 表（作为物品/容器外键目标与查询索引），客户端只使用共享生成器做预览；场景 DTO 同时携带服务端物化的 key/坐标，二者不一致视为缺陷。
@@ -280,10 +280,10 @@ BEGIN（单事务，显式 UoW）
  5. removed 格位上的直接物品 → cell_id=NULL、container_id=NULL（进待归位，保留 cabinet 上下文）
     removed 格位上的顶层容器 → cell_id=NULL、parent_container_id=NULL（容器整体进待归位，子容器与内容物不动）
     写 item_moves(reason=structure_migration) 供历史追溯（同一事务）
- 6. removed 格位软删；added 格位若存在同 key 软删行则恢复，否则插入；kept 格位更新坐标/kind/capacity/structure_revision
+ 6. removed 格位软删；added 格位若存在同 key 软删行则恢复，否则插入；kept 格位更新分区/行/格序号（section_index/row_index/slot_index）、kind、坐标、容量与 structure_revision
  7. 更新 cabinets.structure、structure_revision+1、version+1
  8. 写 cabinet_structure_revisions（`structure_before/structure_after/migration_report/created_by`）；写 jobs 通知场景失效与搜索重索引
- 9. 事务内断言：物品总数不变、每个物品位置合法、格位 key 唯一、容量只计算展示值，不作为断言或拒绝条件
+ 9. 事务内断言：物品总数不变、每个物品位置合法、格位 key 唯一、活动格位与 `generateCells` 逐项一致（INV-CELL-2：key、分区/行/格序号、kind、坐标、容量、结构修订号；坐标/容量按 `cells` 的 numeric 列精度比较），不一致以 422 `MIGRATION_FAILED` 回滚；容量只计算展示值，不作为断言或拒绝条件
 COMMIT → 返回 {cabinet:{id, structureRevision, version}, cells, migration:{kept, added, removed, movedToInbox, containersMovedToInbox, reportRevision, warnings}}
 ```
 
@@ -393,7 +393,7 @@ COMMIT → 返回 {cabinet:{id, structureRevision, version}, cells, migration:{k
 9. 结构 JSON 的 `schema` 标识与迁移路径如何维护（新增字段是否必须向后兼容）？
 10. 多家庭扩展后，容器/物品跨家庭复制（模板分享）是否需要独立契约？
 11. 待归位容器在持久化层的约束：containers 的 CHECK 允许 `cell_id` 与 `parent_container_id` 同时为空，表示未删除的待归位容器；该状态只能由结构迁移、删除/恢复路径产生，应用层校验并写入迁移报告。
-12. `parseCellKey` 的分隔符契约：已定义为「冒号分隔 + id 白名单 `[A-Za-z0-9_-]{1,16}` + slot 非负整数」；id 由结构编辑器生成且永不包含冒号，解析失败由调用方按迁移策略处理（见 §4.3）。
+12. `parseCellKey` 的分隔符契约：`cab-` 前缀 + 8 位小写十六进制短 id + 冒号分隔的 `s<sectionId>`/`r<rowId>`/`c<slot>`；id 白名单 `[A-Za-z0-9_-]{1,16}` 且由结构编辑器生成、永不包含冒号，slot 为非负整数；任何不符返回 `null`。读路径不按位置序号猜测；活动格位与共享 `generateCells` 不一致由结构 apply 的 INV-CELL-2 断言拒绝（见 §4.3）。
 
 ## 12. 交叉引用
 
