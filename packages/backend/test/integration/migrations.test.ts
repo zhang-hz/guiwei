@@ -24,7 +24,7 @@ import {
 /**
  * 空库全量迁移验收（L4 迁移层）。
  *
- * 覆盖：0001→0044 在空库顺序执行（embedding 开/关两套）、迁移版本/校验和记录、重复执行幂等、
+ * 覆盖：0001→0046 在空库顺序执行（embedding 开/关两套）、迁移版本/校验和记录、重复执行幂等、
  * 校验和漂移显式失败、并发执行由 advisory lock 串行化、以及迁移状态检查对 `/readyz` 的语义。
  *
  * 隔离：使用 `guiwei_test` 库并在每个用例前重建 `public` schema（见 test/support/test-database.ts）；
@@ -76,6 +76,8 @@ const EXPECTED_VERSIONS_OFF = [
   '0042',
   '0043',
   '0044',
+  '0045',
+  '0046',
 ];
 
 /** embedding=on 时应当执行的版本（在 0010 与 0012 之间插入条件迁移 0011）。 */
@@ -124,7 +126,7 @@ async function countForeignKeys(): Promise<number> {
 }
 
 describe('迁移运行器（空库全量迁移）', () => {
-  it('embedding=off：执行 0001→0044 且跳过 0011', async () => {
+  it('embedding=off：执行 0001→0046 且跳过 0011', async () => {
     await freshDatabase();
 
     const result = await applyMigrations(pool, { embeddingEnabled: false });
@@ -171,7 +173,8 @@ describe('迁移运行器（空库全量迁移）', () => {
     expect(legacyColumns.rowCount).toBe(0);
 
     // 0040：第三方缓存公共字段、源图信息与 scope 部分唯一索引；0041 为纯数据迁移，不改变表/外键数量。
-    // 0042/0043/0044 只更新系统标签模板的默认字段、meta 与名称行数，不改变表/外键数量。
+    // 0042/0043/0044 只更新系统标签模板的默认字段、meta 与名称行数；0045 只修复 cells 派生列；
+    // 0046 只软删含无法唯一映射活动格位的空柜；五者均不改变表/外键数量。
     const thirdPartyColumns = await pool.query(
       `SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'catalog_products'
@@ -188,7 +191,7 @@ describe('迁移运行器（空库全量迁移）', () => {
     const status = await getMigrationStatus(pool, { embeddingEnabled: false });
     expect(status.ok).toBe(true);
     expect(status.issues).toEqual([]);
-    expect(status.currentVersion).toBe(44);
+    expect(status.currentVersion).toBe(46);
     expect(status.pending).toHaveLength(0);
 
     // 全量迁移后：审计口径（外键首列无任何索引）应为 0 个缺口。
@@ -322,15 +325,18 @@ describe('迁移运行器（空库全量迁移）', () => {
     // 0039 删除旧目录/发布/发行/审查表与系统库稳定键；0040 增加第三方缓存公共字段、源图信息
     // 与 third_party_cache 的来源唯一索引；0041 把历史颜色名归一为规范 hex；0042 调整系统
     // 标签模板的默认可读字段；0043 开启系统收纳盒模板的颜色 meta；0044 放宽系统模板名称
-    // 行数（四者均为纯数据迁移，不改变表与外键数量）。
-    expect(migrations.slice(-5).map((migration) => migration.version)).toEqual([
+    // 行数；0045 修复活动格位的分区/行/格序号与类型；0046 一次性软删含无法唯一映射活动格位的空柜
+    // （六者均为纯数据迁移，不改变表与外键数量）。
+    expect(migrations.slice(-7).map((migration) => migration.version)).toEqual([
       '0040',
       '0041',
       '0042',
       '0043',
       '0044',
+      '0045',
+      '0046',
     ]);
-    expect(migrations.at(-1)?.fileName).toBe('0044_label_template_name_max_lines.sql');
+    expect(migrations.at(-1)?.fileName).toBe('0046_unmappable_cell_cabinet_cleanup.sql');
   }, 60_000);
 
   it("0030 重定义标签函数：函数体 schema 限定 + SET search_path（dump/restore search_path=''）", async () => {

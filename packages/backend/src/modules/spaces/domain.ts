@@ -156,6 +156,142 @@ export function capacityWarnings(
   return warnings;
 }
 
+/** 与共享 `generateCells` 对照的物化格位投影（来自 `cells` 活动行）。 */
+export interface MaterializedCellProjection {
+  /** 格位 key。 */
+  readonly key: string;
+  /** 分区序号（结构数组下标，从 0 开始）。 */
+  readonly sectionIndex: number;
+  /** 分区内行序号（从 0 开始）。 */
+  readonly rowIndex: number;
+  /** 行内格位序号（从 0 开始）。 */
+  readonly slotIndex: number;
+  /** 格位类型。 */
+  readonly kind: string;
+  /** 归一化 x（0–1，数据库 `numeric(6,4)` 值）。 */
+  readonly x: number;
+  /** 归一化 y（0–1，数据库 `numeric(6,4)` 值）。 */
+  readonly y: number;
+  /** 归一化宽（0–1，数据库 `numeric(6,4)` 值）。 */
+  readonly w: number;
+  /** 归一化高（0–1，数据库 `numeric(6,4)` 值）。 */
+  readonly h: number;
+  /** 展示件位容量（数据库 `numeric(5,1)` 值）。 */
+  readonly capacityPoints: number;
+  /** 结构修订号。 */
+  readonly structureRevision: number;
+}
+
+/** 物化格位与生成器输出的一处不一致（用于 INV-CELL-2 的错误诊断）。 */
+export interface CellMaterializationMismatch {
+  /** 相关格位 key；集合差也以 key 标识。 */
+  readonly key: string;
+  /** 不一致的字段名；集合差为 `missing` 或 `unexpected`。 */
+  readonly field: string;
+  /** 生成器期望值或集合差文案。 */
+  readonly expected: string;
+  /** 数据库实际值或集合差文案。 */
+  readonly actual: string;
+}
+
+/** 格位坐标列 `numeric(6,4)` 的舍入比较容差：半个最小单位加浮点余量。 */
+const CELL_COORDINATE_TOLERANCE = 0.5 / 10 ** 4 + 1e-9;
+
+/** 格位容量列 `numeric(5,1)` 的舍入比较容差：半个最小单位加浮点余量。 */
+const CELL_CAPACITY_TOLERANCE = 0.5 / 10 ** 1 + 1e-9;
+
+/** 判断数据库数值是否落在期望值按列精度舍入后的误差范围内（NaN 一律判为不一致）。 */
+function withinColumnTolerance(actual: number, expected: number, tolerance: number): boolean {
+  return Math.abs(actual - expected) <= tolerance;
+}
+
+/**
+ * 比较物化格位与共享 `generateCells` 输出，定位 INV-CELL-2 的差异。
+ *
+ * @param expected 共享生成器按当前结构与修订号生成的格位集合。
+ * @param actual 当前活动格位的物化投影（`cells.deleted_at IS NULL`）。
+ * @returns 逐项差异；空数组表示 key 集合、序号、类型、坐标、容量与结构修订号全部一致。
+ * @remarks 坐标按 `numeric(6,4)`、容量按 `numeric(5,1)` 的列精度比较，避免直接使用浮点等值；
+ * 集合缺失/多余格位分别记为 `missing`/`unexpected`，不按顺序猜测配对。
+ */
+export function diffMaterializedCells(
+  expected: ReadonlyArray<CabinetCell>,
+  actual: ReadonlyArray<MaterializedCellProjection>,
+): CellMaterializationMismatch[] {
+  const actualByKey = new Map(actual.map((cell) => [cell.key, cell]));
+  const expectedKeys = new Set(expected.map((cell) => cell.key));
+  const mismatches: CellMaterializationMismatch[] = [];
+
+  for (const cell of expected) {
+    const row = actualByKey.get(cell.key);
+    if (row === undefined) {
+      mismatches.push({ key: cell.key, field: 'missing', expected: '存在', actual: '缺失' });
+      continue;
+    }
+    if (cell.sectionIndex !== row.sectionIndex) {
+      mismatches.push({
+        key: cell.key,
+        field: 'section_index',
+        expected: String(cell.sectionIndex),
+        actual: String(row.sectionIndex),
+      });
+    }
+    if (cell.rowIndex !== row.rowIndex) {
+      mismatches.push({
+        key: cell.key,
+        field: 'row_index',
+        expected: String(cell.rowIndex),
+        actual: String(row.rowIndex),
+      });
+    }
+    if (cell.slotIndex !== row.slotIndex) {
+      mismatches.push({
+        key: cell.key,
+        field: 'slot_index',
+        expected: String(cell.slotIndex),
+        actual: String(row.slotIndex),
+      });
+    }
+    if (cell.kind !== row.kind) {
+      mismatches.push({ key: cell.key, field: 'kind', expected: cell.kind, actual: row.kind });
+    }
+    for (const field of ['x', 'y', 'w', 'h'] as const) {
+      if (!withinColumnTolerance(row[field], cell[field], CELL_COORDINATE_TOLERANCE)) {
+        mismatches.push({
+          key: cell.key,
+          field,
+          expected: String(cell[field]),
+          actual: String(row[field]),
+        });
+      }
+    }
+    if (!withinColumnTolerance(row.capacityPoints, cell.capacityPoints, CELL_CAPACITY_TOLERANCE)) {
+      mismatches.push({
+        key: cell.key,
+        field: 'capacity_points',
+        expected: String(cell.capacityPoints),
+        actual: String(row.capacityPoints),
+      });
+    }
+    if (cell.structureRevision !== row.structureRevision) {
+      mismatches.push({
+        key: cell.key,
+        field: 'structure_revision',
+        expected: String(cell.structureRevision),
+        actual: String(row.structureRevision),
+      });
+    }
+  }
+
+  for (const row of actual) {
+    if (!expectedKeys.has(row.key)) {
+      mismatches.push({ key: row.key, field: 'unexpected', expected: '缺失', actual: '存在' });
+    }
+  }
+
+  return mismatches;
+}
+
 /** 容量展示值（只展示不裁决）。 */
 export function displayCapacity(
   capacityPoints: number,

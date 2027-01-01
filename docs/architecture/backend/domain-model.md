@@ -207,7 +207,7 @@ wishlist（想买）→ stored（购入后录入）
 | INV-SESS-1 | 会话 token 只存哈希；吊销/轮换后旧 token 立即失效 | 会话测试 |
 | INV-SPACE-1 | 柜子与房间同家庭；结构 JSON 满足 §5.1 校验边界 | schema 测试 |
 | INV-CELL-1 | `cell_key` **全局唯一**（软删不占位）：`cab-{cabinetShortId}-s{sectionId}:r{rowId}:c{slot}`；含柜体短 id，与位置序号无关；服务端按前缀解析柜体并校验家庭 | 属性测试 + 唯一索引 |
-| INV-CELL-2 | 物化格位集合、坐标、容量与共享 `generateCells` 输出逐项一致 | golden 测试 |
+| INV-CELL-2 | 活动格位的 key、分区/行/格序号、kind、坐标、容量与结构修订号均与共享 `generateCells` 输出逐项一致 | 结构 apply 事务内断言 + golden 测试 |
 | INV-STRUCT-1 | 结构变更前后物品总数不变；丢失格位的物品进待归位；不静默删物品 | 迁移用例矩阵 |
 | INV-STRUCT-2 | A→B→A 往返后物品可回到原格（软删格位复用）；结构变更整体回滚不留半成品 | 属性/集成测试 |
 | INV-CONT-1 | 容器嵌套深度 ≤1；`cell_id` 与 `parent_container_id` 不可同时非空 | CHECK + 测试 |

@@ -1,9 +1,18 @@
+import type { CabinetCell } from '@guiwei/shared';
 import { describe, expect, it } from 'vitest';
 
-import { cellLabel, cellLabelScale, defaultStructure, sceneContentEtag } from './domain.js';
+import {
+  cellLabel,
+  cellLabelScale,
+  defaultStructure,
+  diffMaterializedCells,
+  sceneContentEtag,
+  type MaterializedCellProjection,
+} from './domain.js';
 
 /**
- * 格位中文标签单测：确保展示文案可读且**不包含 raw cell_key 片段**（rc0 / rr0:c0 / cab-）。
+ * 空间域纯函数单测：格位中文标签可读性、场景内容 ETag 稳定性，以及 INV-CELL-2
+ * 物化格位与生成器输出的逐项比较（含 numeric 列精度、缺失/多余与 NaN 异常值）。
  */
 describe('cellLabel', () => {
   it('层板按分区/行列生成可读标签（多分区、多格行）', () => {
@@ -130,5 +139,139 @@ describe('sceneContentEtag', () => {
       ],
     });
     expect(bound).not.toBe(base);
+  });
+});
+
+/** 生成器输出的基准格位；用于构造差异样本。 */
+function generatedCell(overrides: Partial<CabinetCell> = {}): CabinetCell {
+  return {
+    key: 'cab-0193a1f2-s0:r0:c0',
+    sectionIndex: 0,
+    rowIndex: 0,
+    slotIndex: 0,
+    kind: 'shelf',
+    x: 0.1,
+    y: 0.2,
+    w: 0.5,
+    h: 0.3,
+    capacityPoints: 6,
+    structureRevision: 1,
+    ...overrides,
+  };
+}
+
+/** 数据库物化投影的基准格位；与 {@link generatedCell} 默认逐项一致。 */
+function materializedCell(
+  overrides: Partial<MaterializedCellProjection> = {},
+): MaterializedCellProjection {
+  return {
+    key: 'cab-0193a1f2-s0:r0:c0',
+    sectionIndex: 0,
+    rowIndex: 0,
+    slotIndex: 0,
+    kind: 'shelf',
+    x: 0.1,
+    y: 0.2,
+    w: 0.5,
+    h: 0.3,
+    capacityPoints: 6,
+    structureRevision: 1,
+    ...overrides,
+  };
+}
+
+describe('diffMaterializedCells', () => {
+  it('活动格位与生成器完全一致时返回空差异', () => {
+    expect(diffMaterializedCells([generatedCell()], [materializedCell()])).toEqual([]);
+  });
+
+  it('分区/行/格序号、kind 与结构修订号逐项报告，并携带期望/实际值', () => {
+    const cases: ReadonlyArray<[Partial<MaterializedCellProjection>, string]> = [
+      [{ sectionIndex: 1 }, 'section_index'],
+      [{ rowIndex: 1 }, 'row_index'],
+      [{ slotIndex: 1 }, 'slot_index'],
+      [{ kind: 'drawer' }, 'kind'],
+      [{ structureRevision: 2 }, 'structure_revision'],
+    ];
+    for (const [override, field] of cases) {
+      const mismatches = diffMaterializedCells([generatedCell()], [materializedCell(override)]);
+      expect(mismatches.map((mismatch) => mismatch.field), field).toEqual([field]);
+      expect(mismatches[0]?.key).toBe(generatedCell().key);
+    }
+    expect(diffMaterializedCells([generatedCell({ rowIndex: 2 })], [materializedCell({ rowIndex: 5 })])).toEqual([
+      {
+        key: generatedCell().key,
+        field: 'row_index',
+        expected: '2',
+        actual: '5',
+      },
+    ]);
+  });
+
+  it('坐标按 numeric(6,4) 的半个最小单位容差比较，超出容差逐字段报告', () => {
+    // 0.00005 恰为 numeric(6,4) 的半个最小单位；浮点误差由比较器余量吸收。
+    expect(
+      diffMaterializedCells([generatedCell({ x: 0.5 })], [materializedCell({ x: 0.50005 })]),
+    ).toEqual([]);
+    expect(
+      diffMaterializedCells([generatedCell({ x: 0.5 })], [materializedCell({ x: 0.50006 })])[0]?.field,
+    ).toBe('x');
+
+    for (const field of ['x', 'y', 'w', 'h'] as const) {
+      const row = materializedCell();
+      const mismatches = diffMaterializedCells(
+        [generatedCell()],
+        [{ ...row, [field]: row[field] + 0.001 }],
+      );
+      expect(mismatches.map((mismatch) => mismatch.field), field).toEqual([field]);
+    }
+  });
+
+  it('容量按 numeric(5,1) 的半个最小单位容差比较，超出容差报告 capacity_points', () => {
+    expect(
+      diffMaterializedCells(
+        [generatedCell({ capacityPoints: 8 })],
+        [materializedCell({ capacityPoints: 8.05 })],
+      ),
+    ).toEqual([]);
+    expect(
+      diffMaterializedCells(
+        [generatedCell({ capacityPoints: 8 })],
+        [materializedCell({ capacityPoints: 8.06 })],
+      )[0]?.field,
+    ).toBe('capacity_points');
+  });
+
+  it('坐标或容量为 NaN 时一律判为不一致', () => {
+    for (const field of ['x', 'y', 'w', 'h', 'capacityPoints'] as const) {
+      const row = materializedCell();
+      const mismatches = diffMaterializedCells(
+        [generatedCell()],
+        [{ ...row, [field]: Number.NaN }],
+      );
+      const expectedField = field === 'capacityPoints' ? 'capacity_points' : field;
+      expect(mismatches.map((mismatch) => mismatch.field), field).toEqual([expectedField]);
+    }
+  });
+
+  it('按 key 报告缺失与多余的物化格位', () => {
+    const missing = diffMaterializedCells(
+      [generatedCell(), generatedCell({ key: 'cab-0193a1f2-s0:r1:c0', rowIndex: 1 })],
+      [materializedCell()],
+    );
+    expect(missing).toEqual([
+      { key: 'cab-0193a1f2-s0:r1:c0', field: 'missing', expected: '存在', actual: '缺失' },
+    ]);
+
+    const unexpected = diffMaterializedCells(
+      [generatedCell()],
+      [
+        materializedCell(),
+        materializedCell({ key: 'cab-0193a1f2-s0:r9:c0', rowIndex: 9 }),
+      ],
+    );
+    expect(unexpected).toEqual([
+      { key: 'cab-0193a1f2-s0:r9:c0', field: 'unexpected', expected: '缺失', actual: '存在' },
+    ]);
   });
 });

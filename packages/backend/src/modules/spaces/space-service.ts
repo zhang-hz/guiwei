@@ -1,3 +1,19 @@
+/**
+ * 空间域服务（房间/柜体/结构 validate 与 apply 迁移/结构修订）。
+ *
+ * 职责：在家庭作用域事务内完成房间与柜体 CRUD、结构 apply 的格位/物品/容器迁移、
+ * 修订记录与恢复/复制；保留格位的物化字段由共享 `generateCells` 计算并在同一事务内校验。
+ *
+ * 边界：容量只计算展示值，不阻断任何写入；删除柜体只把内容物移入待归位，绝不级联删除物品；
+ * 不负责标签渲染、场景 ETag 聚合与 3D/前端投影（分别在 label/scene 模块与客户端）。
+ *
+ * 依赖方向：依赖 `repository` 的 SQL、`domain` 的纯函数与 DTO 构造、`UnitOfWork` 事务边界与共享
+ * `@guiwei/shared`；被 API、场景与容器服务调用；不得反向依赖 API/前端层。
+ *
+ * 关键不变量：结构 apply 单事务内保持物品总数；活动格位的 key、分区/行/格序号、类型、坐标、
+ * 容量与结构修订号必须与共享 `generateCells` 逐项一致（INV-CELL-2），不一致以 `MIGRATION_FAILED`
+ * 回滚，不返回部分迁移结果。
+ */
 import { randomUUID } from 'node:crypto';
 
 import { ERROR_CATALOG, type ErrorCode } from '@guiwei/shared';
@@ -15,6 +31,7 @@ import type { Queryable } from './repository.js';
 import {
   capacityWarnings,
   defaultStructure,
+  diffMaterializedCells,
   evaluateMigration,
   generateStructureCells,
   parseStructure,
@@ -51,15 +68,6 @@ import {
   type CellRow,
   type RoomRow,
 } from './repository.js';
-
-/**
- * 空间域服务（房间/柜体/结构迁移/结构修订）。
- *
- * 职责：家庭作用域事务内的房间与柜体 CRUD、结构 validate/apply 迁移（复用共享格位生成与差集）、
- * 回收站软删/恢复与复制；所有写操作带版本 CAS 与行锁，冲突返回 `CONFLICT` 并附当前版本。
- *
- * 边界：容量只计算展示值，不阻断任何写入；删除柜体只把内容物移入待归位，绝不级联删除物品。
- */
 
 /** 空间域错误（结构上可直接映射为 Problem+JSON）。 */
 export class SpaceDomainError extends Error {
@@ -503,6 +511,10 @@ export class SpaceService {
           });
         } else {
           await updateCellMaterialized(tx, cell.key, {
+            sectionIndex: cell.sectionIndex,
+            rowIndex: cell.rowIndex,
+            slotIndex: cell.slotIndex,
+            kind: cell.kind,
             x: cell.x,
             y: cell.y,
             w: cell.w,
@@ -512,6 +524,33 @@ export class SpaceService {
             now,
           });
         }
+      }
+      const activeCells = await listActiveCells(tx, cabinetId);
+      const mismatches = diffMaterializedCells(
+        newCells,
+        activeCells.map((cell) => ({
+          key: cell.cell_key,
+          sectionIndex: cell.section_index,
+          rowIndex: cell.row_index,
+          slotIndex: cell.slot_index,
+          kind: cell.kind,
+          x: Number(cell.x),
+          y: Number(cell.y),
+          w: Number(cell.w),
+          h: Number(cell.h),
+          capacityPoints: Number(cell.capacity_points),
+          structureRevision: cell.structure_revision,
+        })),
+      );
+      if (mismatches.length > 0) {
+        const preview = mismatches
+          .slice(0, 5)
+          .map((mismatch) => `${mismatch.key}.${mismatch.field}: 期望 ${mismatch.expected}，实际 ${mismatch.actual}`)
+          .join('; ');
+        throw new SpaceDomainError(
+          'MIGRATION_FAILED',
+          `格位物化与结构生成不一致（共 ${mismatches.length} 项）：${preview}`,
+        );
       }
       const updated = await applyCabinetStructure(tx, {
         familyId: scope.familyId,
@@ -540,7 +579,6 @@ export class SpaceService {
         createdBy: scope.userId,
         now,
       });
-      const activeCells = await listActiveCells(tx, cabinetId);
       return {
         cabinet: { id: cabinetId, structureRevision: newRevision, version: updated.version },
         cells: activeCells.map((cell) =>

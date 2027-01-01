@@ -19,6 +19,11 @@ import { SessionProvider } from "../app/providers/SessionProvider";
 import { ToastProvider } from "../app/providers/ToastProvider";
 import { AccountScreen } from "./Account";
 
+// 固定账号页的时间参照，避免跨年日期文案随真实时钟年份漂移。
+vi.mock("../lib/use-now", () => ({
+  useNow: () => Date.parse("2026-11-26T12:30:00Z"),
+}));
+
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
