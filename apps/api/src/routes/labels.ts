@@ -14,6 +14,7 @@ import {
   type BatchRenderRequest as BatchRenderRequestType,
   type CreateLabelPrintRequest as CreateLabelPrintRequestType,
   type CreateLabelTemplateRequest as CreateLabelTemplateRequestType,
+  type LabelLocationPrint,
   type LabelPreviewRequest as LabelPreviewRequestType,
   type PatchLabelTemplateRequest as PatchLabelTemplateRequestType,
 } from '@guiwei/shared';
@@ -225,7 +226,11 @@ export function registerLabelsRoutes(app: FastifyInstance): void {
     rateLimit: LIMITS.singleRender,
     handler: async (context) => {
       const { codeId } = context.input.params as { codeId: string };
-      const query = context.input.query as { templateId?: string; scale: number };
+      const query = context.input.query as {
+        templateId?: string;
+        scale: number;
+        locationPrint?: LabelLocationPrint;
+      };
       const result = await context.deps.labels.renders.renderPng(labelsScope(context), codeId, query);
       sendSingleRender(context.reply, result);
     },
@@ -241,7 +246,7 @@ export function registerLabelsRoutes(app: FastifyInstance): void {
     rateLimit: LIMITS.singleRender,
     handler: async (context) => {
       const { codeId } = context.input.params as { codeId: string };
-      const query = context.input.query as { templateId?: string };
+      const query = context.input.query as { templateId?: string; locationPrint?: LabelLocationPrint };
       const result = await context.deps.labels.renders.renderPdf(labelsScope(context), codeId, query);
       sendSingleRender(context.reply, result);
     },

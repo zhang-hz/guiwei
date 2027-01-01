@@ -15,7 +15,7 @@ import type { ItemDTO } from "@guiwei/shared";
 
 import { ColorPicker } from "../../../components/fields/ColorPicker";
 import { PackagingEditor } from "../../../components/fields/PackagingEditor";
-import { ITEM_COLOR_PRESETS } from "../../../features/item/options";
+import { ITEM_COLOR_PALETTE } from "../../../features/item/options";
 import { FormField } from "../../../components/layout";
 import {
   ITEM_EDITOR_LIMITS,
@@ -175,11 +175,11 @@ export function ItemEditorFields({
       </div>
 
       <div className="adm-form__row">
-        <FormField label="颜色" htmlFor={`${id}-color`} error={fieldErrors.color}>
+        <FormField label="颜色" error={fieldErrors.color}>
           <ColorPicker
-            id={`${id}-color`}
             value={draft.color.trim() ? draft.color : null}
-            presets={ITEM_COLOR_PRESETS}
+            pinned={ITEM_COLOR_PALETTE.pinned}
+            moreGroups={ITEM_COLOR_PALETTE.moreGroups}
             disabled={disabled}
             testId="admin-item-editor-color"
             onChange={(color) => onChange({ color: color ?? "" })}

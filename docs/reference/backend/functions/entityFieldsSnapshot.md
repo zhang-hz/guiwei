@@ -60,7 +60,8 @@ function entityFieldsSnapshot(
      widthDots: number;
   };
 }, 
-   code: string
+   code: string, 
+   locationPrint?: "off" | "full" | "auto" | "relative"
 ): {
   displayWidths: {
      footer: number;
@@ -414,6 +415,12 @@ spec 格式版本，固定 1。
 `string`
 
 码串。
+
+### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"` = `'auto'`
+
+位置打印模式；缺省 `auto`。
 
 ## Returns
 

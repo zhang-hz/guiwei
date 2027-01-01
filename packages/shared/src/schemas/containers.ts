@@ -66,6 +66,8 @@ export type CreateContainerResponse = z.infer<typeof CreateContainerResponse>;
 
 /** PATCH 收纳盒请求（`If-Match` 必填）。 */
 export const PatchContainerRequest = z.strictObject({
+  /** 容器类型（可选；顶层盒与子盒均可修改）。 */
+  kind: ContainerKind.optional(),
   /** 名称（可选）。 */
   name: z.string().trim().min(1).max(40).optional(),
   /** 颜色（可空）。 */
@@ -136,9 +138,9 @@ export type ContainerDeleteQuery = z.infer<typeof ContainerDeleteQuery>;
 export const ContainerDeleteResponse = z.object({
   /** 被删除的容器 id。 */
   deletedContainerId: z.string(),
-  /** 内容物中上移/进入待归位的物品数量。 */
+  /** 从被删盒移出的直接物品数量（回到格位/父盒或进入待归位）；子盒内物品随子盒保留、不计入。 */
   movedItems: z.number().int(),
-  /** 内容物中上移/进入待归位的容器数量。 */
+  /** 从被删盒移出或提升的直接子盒数量。 */
   movedContainers: z.number().int(),
 });
 /** {@link ContainerDeleteResponse} 的 TypeScript 类型（由 Zod schema 推导）。 */
@@ -148,9 +150,9 @@ export type ContainerDeleteResponse = z.infer<typeof ContainerDeleteResponse>;
 export const ContainerMoveResponse = z.object({
   /** 移动后的容器。 */
   container: ContainerDTO,
-  /** 随之迁移的物品数量。 */
+  /** 随行迁移的活动物品数量（含子盒内物品）。 */
   movedItems: z.number().int(),
-  /** 随之迁移的子容器数量。 */
+  /** 随行迁移的直接子盒数量。 */
   movedContainers: z.number().int(),
   /** 目标格位（容量为展示值）；移动到待归位时为 null。 */
   cell: CellDTO.nullable(),

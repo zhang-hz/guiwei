@@ -1,16 +1,24 @@
 /**
  * 商品分类、颜色、标签与单位的唯一选项来源，手机添加表单与 PC 编辑器共用。
  *
- * 颜色列表从共享规范色表派生：取色器只消费 curated 8 色（顺序与既有设计色板一致），
- * 其余常用色只用于颜色名归一与中文展示，不扩展取色器预设。
+ * 颜色选项直接消费 `@guiwei/shared` 的命名色板：常驻 8 色始终可见，更多颜色分为
+ * 常用色与物品设计色两组；颜色值、中文名与别名不在本模块复制。
  *
  * 边界：只提供选项与展示名，不负责颜色归一/校验（由 `@guiwei/shared` 的 item-color 负责）。
  *
  * 依赖方向：features/item → `@guiwei/shared`；不依赖页面或组件。
  *
- * 关键不变量：取色器预设集合恰好为 curated 8 色，顺序、label 与大小写 hex 保持设计色板契约。
+ * 关键不变量：
+ * - `ITEM_COLORS` 仍是既有 curated 8 设计色顺序，用物品默认颜色维持不变；
+ * - 取色器命名色板 = 常驻 8 色 + 共用常用 6 色 + 物品设计色 8 色，不含收纳盒柔和色；
+ * - 每个取色器选项都有中文名，不提供任意 hex/自定义取色。
  */
-import { ITEM_COLOR_TABLE } from "@guiwei/shared";
+import {
+  ITEM_COLOR_TABLE,
+  ITEM_DESIGN_COLOR_MORE,
+  NAMED_COLOR_COMMON_MORE,
+  NAMED_COLOR_PINNED,
+} from "@guiwei/shared";
 
 export const ITEM_CATEGORIES = [
   "厨房",
@@ -24,20 +32,24 @@ export const ITEM_CATEGORIES = [
   "鞋包",
 ];
 
-/** 取色器色值列表（curated 8 色，大写 hex，顺序与设计色板一致）。 */
+/** 既有设计色值列表（curated 8 色，大写 hex，顺序与设计色板一致；维持新建物品默认色）。 */
 export const ITEM_COLORS: string[] = ITEM_COLOR_TABLE.filter((entry) => entry.curated).map(
   (entry) => entry.hex,
 );
 
 /**
- * 命名颜色预设（与 {@link ITEM_COLORS} 同值同序）。
+ * 物品颜色选择器的命名色板：常驻 8 色 + 常用色与物品设计色两个更多分组。
  *
- * 颜色是单值字符串契约，色板只负责把值展示成可读名称；名称是展示层语义，
- * 不参与提交（提交仍是 hex），因此改名不影响已有数据。
+ * 颜色条目直接引用共享命名色板的只读定义，颜色是单值字符串契约，名称只用于展示，
+ * 不参与提交（提交仍是 hex）。
  */
-export const ITEM_COLOR_PRESETS: { value: string; label: string }[] = ITEM_COLOR_TABLE.filter(
-  (entry) => entry.curated,
-).map((entry) => ({ value: entry.hex, label: entry.label }));
+export const ITEM_COLOR_PALETTE = {
+  pinned: NAMED_COLOR_PINNED,
+  moreGroups: [
+    { id: "common", label: "常用色", entries: NAMED_COLOR_COMMON_MORE },
+    { id: "item-design", label: "物品设计色", entries: ITEM_DESIGN_COLOR_MORE },
+  ],
+};
 
 /**
  * 常用计量单位：给自由文本单位提供可选项，减少「瓶装/瓶」这类同义漂移。

@@ -1440,6 +1440,7 @@ LabelDomainError 404 `NOT_FOUND`；403 `FORBIDDEN`（系统模板）；
 ```ts
 preview(scope: LabelsScope, input: {
   kind?: "item" | "container";
+  locationPrint?: "off" | "full" | "auto" | "relative";
   sampleCodeId?: string;
   spec?: {
      dpi: 203;
@@ -1534,6 +1535,13 @@ spec/templateId/kind/sampleCodeId。
 `"item"` \| `"container"` = `...`
 
 无模板时的 kind（决定示例字段）。
+
+###### locationPrint?
+
+`"off"` \| `"full"` \| `"auto"` \| `"relative"` = `...`
+
+位置打印模式（缺省 `auto`）。带真实 `sampleCodeId` 时按此模式解析实体位置；
+无真实样本实体（模板编辑器示例预览）时沿用旧示例字段，不受此值影响。
 
 ###### sampleCodeId?
 

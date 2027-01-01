@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  containerEditPatchFromValues,
+  containerEditorValuesFromSource,
   containerDraftFromEditor,
   createContainerRequestFromDraft,
   parseCapacityPoints,
+  type ContainerEditorSource,
+  type ContainerEditorValues,
 } from "./container-draft";
 import type { ContainerCompartmentColumn } from "../../data/model";
 
@@ -74,5 +78,95 @@ describe("收纳盒创建草稿", () => {
     expect(
       (request.compartments as { columns?: unknown[] } | undefined)?.columns,
     ).toHaveLength(1);
+  });
+});
+
+describe("收纳盒编辑表单", () => {
+  const source: ContainerEditorSource = {
+    name: "证件盒",
+    kind: "box",
+    color: null,
+    capacityPoints: null,
+    columns,
+  };
+
+  const values: ContainerEditorValues = {
+    name: "证件盒",
+    kind: "box",
+    color: "",
+    stack: 1,
+    capacity: "",
+    columns,
+  };
+
+  it("按当前字段预填；容量覆盖为空时不预填", () => {
+    const prefilled = containerEditorValuesFromSource({
+      ...source,
+      color: "#C9B6A0",
+      capacityPoints: 8,
+    });
+    expect(prefilled).toMatchObject({
+      name: "证件盒",
+      kind: "box",
+      color: "#C9B6A0",
+      capacity: "8",
+    });
+    expect(prefilled.columns).toEqual(columns);
+    expect(containerEditorValuesFromSource(source)).toMatchObject({
+      color: "",
+      capacity: "",
+    });
+  });
+
+  it("只提交相对打开时基线的变更字段，容量清空/0 恢复默认（null）", () => {
+    const built = containerEditPatchFromValues(
+      { ...source, capacityPoints: 8 },
+      { ...values, name: " 新证件盒 ", kind: "basket", color: "#C08479", capacity: "" },
+    );
+    expect(built.error).toBeNull();
+    expect(built.patch).toEqual({
+      name: "新证件盒",
+      kind: "basket",
+      color: "#C08479",
+      capacityPoints: null,
+    });
+
+    const zero = containerEditPatchFromValues(
+      { ...source, capacityPoints: 8 },
+      { ...values, capacity: "0" },
+    );
+    expect(zero.patch).toEqual({ capacityPoints: null });
+
+    const changedToNumber = containerEditPatchFromValues(source, { ...values, capacity: "12" });
+    expect(changedToNumber.patch).toEqual({ capacityPoints: 12 });
+  });
+
+  it("内部隔板变化整体替换，未变化时无补丁", () => {
+    const nextColumns: ContainerCompartmentColumn[] = [
+      { id: "c1", widthRatio: 0.6, rows: [{ id: "r1", heightRatio: 1 }] },
+      { id: "c2", widthRatio: 0.4, rows: [{ id: "r2", heightRatio: 1 }] },
+    ];
+    const built = containerEditPatchFromValues(source, { ...values, columns: nextColumns });
+    expect(built.error).toBeNull();
+    expect(
+      (built.patch?.compartments as { columns: ContainerCompartmentColumn[] }).columns,
+    ).toHaveLength(2);
+
+    const unchanged = containerEditPatchFromValues(source, values);
+    expect(unchanged.patch).toBeNull();
+    expect(unchanged.error).toBe("没有需要保存的修改。");
+  });
+
+  it("名称为空/超长时拒绝提交并说明原因", () => {
+    expect(containerEditPatchFromValues(source, { ...values, name: "   " })).toEqual({
+      patch: null,
+      error: "名称不能为空。",
+    });
+    expect(
+      containerEditPatchFromValues(source, { ...values, name: "盒".repeat(41) }),
+    ).toEqual({
+      patch: null,
+      error: "名称最多 40 个字符。",
+    });
   });
 });

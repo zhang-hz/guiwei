@@ -4680,13 +4680,15 @@ export interface components {
          * @enum {string}
          */
         BatchPreflightStatus: "printable" | "needsAdjust" | "skipped";
-        /** @description 批量渲染/预检请求（触发码 1..100） */
+        /** @description 批量渲染/预检请求（触发码 1..100 + 位置打印模式） */
         BatchRenderRequest: {
             codeIds: string[];
             /** Format: uuid */
             templateId?: string;
             /** @default false */
             dryRun: boolean;
+            /** @enum {string} */
+            locationPrint?: "auto" | "off" | "full" | "relative";
         };
         /**
          * @description 批量跳过原因
@@ -6978,7 +6980,7 @@ export interface components {
             }[];
             splitFromItemId?: string | null;
         };
-        /** @description 写记录请求（三类动作与载荷矩阵） */
+        /** @description 写记录请求（三类动作与载荷矩阵；非 stuck 带位置打印模式） */
         CreateLabelPrintRequest: {
             /** @enum {string} */
             action: "exported" | "shared" | "stuck";
@@ -6993,6 +6995,8 @@ export interface components {
             }[];
             codeIds?: string[];
             renderKey?: string;
+            /** @enum {string} */
+            locationPrint?: "auto" | "off" | "full" | "relative";
         };
         /** @description 写记录响应（每码一行） */
         CreateLabelPrintResponse: {
@@ -9256,19 +9260,23 @@ export interface components {
              */
             align: "left" | "center";
         };
-        /** @description 单件 PDF 渲染查询（模板） */
+        /** @description 单件 PDF 渲染查询（模板 + 位置打印模式） */
         LabelPdfRenderQuery: {
             /** Format: uuid */
             templateId?: string;
+            /** @enum {string} */
+            locationPrint?: "auto" | "off" | "full" | "relative";
         };
-        /** @description 单件 PNG 渲染查询（模板 + scale） */
+        /** @description 单件 PNG 渲染查询（模板 + scale + 位置打印模式） */
         LabelPngRenderQuery: {
             /** Format: uuid */
             templateId?: string;
             /** @default 2 */
             scale: "1" | "2";
+            /** @enum {string} */
+            locationPrint?: "auto" | "off" | "full" | "relative";
         };
-        /** @description 预览请求（spec 优先） */
+        /** @description 预览请求（spec 优先；真实样本可带位置打印模式） */
         LabelPreviewRequest: {
             spec?: {
                 /** @constant */
@@ -9404,6 +9412,8 @@ export interface components {
             kind?: "item" | "container";
             /** Format: uuid */
             sampleCodeId?: string;
+            /** @enum {string} */
+            locationPrint?: "auto" | "off" | "full" | "relative";
         };
         /** @description 预览响应（data URL + warnings + previewKey） */
         LabelPreviewResponse: {
@@ -10271,6 +10281,13 @@ export interface components {
                             name: string;
                             depth: number;
                             itemCount: number;
+                            /** @default [] */
+                            children: {
+                                id: string;
+                                name: string;
+                                depth: number;
+                                itemCount: number;
+                            }[];
                         }[];
                     }[];
                 }[];
@@ -11470,6 +11487,8 @@ export interface components {
         };
         /** @description PATCH 收纳盒请求 */
         PatchContainerRequest: {
+            /** @enum {string} */
+            kind?: "box" | "basket" | "divider" | "stack";
             name?: string;
             color?: string | null;
             capacityPoints?: number | null;
@@ -20774,6 +20793,7 @@ export interface operations {
         parameters: {
             query?: {
                 templateId?: string;
+                locationPrint?: "auto" | "off" | "full" | "relative";
             };
             header?: never;
             path: {
@@ -20835,6 +20855,7 @@ export interface operations {
             query?: {
                 templateId?: string;
                 scale?: "1" | "2";
+                locationPrint?: "auto" | "off" | "full" | "relative";
             };
             header?: never;
             path: {

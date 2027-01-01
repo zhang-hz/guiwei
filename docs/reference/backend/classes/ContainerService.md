@@ -353,6 +353,7 @@ patch(
   capacityPoints?: number | null;
   color?: string | null;
   compartments?: Record<string, unknown>;
+  kind?: "box" | "basket" | "divider" | "stack";
   name?: string;
   sortOrder?: number;
 }, 
@@ -392,6 +393,12 @@ patch(
 `Record`\<`string`, `unknown`\> = `...`
 
 内部隔板视觉结构（整体替换）。
+
+###### kind?
+
+`"box"` \| `"basket"` \| `"divider"` \| `"stack"` = `...`
+
+容器类型（可选；顶层盒与子盒均可修改）。
 
 ###### name?
 

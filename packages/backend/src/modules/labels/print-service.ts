@@ -13,6 +13,8 @@
  * 关键不变量：
  * - 服务端按**当前**模板/字段快照重算 renderKey，与请求不一致 → 409 `LABEL_RENDER_KEY_STALE`，
  *   本事务不写任何记录；批量 codeIds 模式按冻结公式重算批量键；
+ * - 非 stuck 请求的 `locationPrint`（缺省 auto）与渲染/预览同一解析；记录不保存位置模式，
+ *   实际位置文本冻结在 `fields_snapshot`；
  * - `stuck` 只克隆该码最近一条 exported/shared 记录（变体/键/模板/字段/尺寸），无导出记录 →
  *   422 `LABEL_EXPORT_REQUIRED`；最近记录已是 stuck → 200 返回现有（幂等）；
  * - 逐码/批量去重后 1..100；单事务写入，任一失败整体回滚。
@@ -23,6 +25,7 @@ import {
   type LabelPrintListQuery,
   type LabelPrintListResponse,
   type LabelPrintView,
+  type LabelLocationPrint,
   type LabelTemplateKind,
   type LabelTemplateSpec,
   type LabelVariant,
@@ -141,6 +144,7 @@ export class PrintService {
     }
     const variant = this.requireVariant(input);
     const mode = this.printMode(input, variant);
+    const locationPrint = input.locationPrint ?? 'auto';
     return this.uow.run(this.familyScope(scope), { requestId: meta.requestId }, async (tx) => {
       const items: PreparedPrint[] = [];
       if (mode === 'items') {
@@ -149,7 +153,15 @@ export class PrintService {
           if (item.renderKey === undefined) {
             throw labelValidationFailed([{ code: 'VALIDATION_FAILED', field: 'items.renderKey', message: '缺少渲染键' }]);
           }
-          const prepared = await this.prepareOne(tx, scope.familyId, item.codeId, variant, renderer, input.templateId);
+          const prepared = await this.prepareOne(
+            tx,
+            scope.familyId,
+            item.codeId,
+            variant,
+            locationPrint,
+            renderer,
+            input.templateId,
+          );
           if (prepared.renderKey !== item.renderKey) throw renderKeyStale();
           items.push(prepared);
         }
@@ -157,13 +169,29 @@ export class PrintService {
         const codeIds = dedupeCodeIds(input.codeIds ?? []);
         // 批量键公式里的逐码键与批量渲染端点的逐页键同口径（png_1x）；记录变体仍为 batch_pdf。
         const keyVariant: LabelVariant = 'png_1x';
-        const first = await this.prepareOne(tx, scope.familyId, codeIds[0]!, keyVariant, renderer, input.templateId);
+        const first = await this.prepareOne(
+          tx,
+          scope.familyId,
+          codeIds[0]!,
+          keyVariant,
+          locationPrint,
+          renderer,
+          input.templateId,
+        );
         const perCodeKeys: Array<{ codeId: string; renderKey: string }> = [];
         for (const codeId of codeIds) {
           const prepared =
             codeId === first.codeId
               ? first
-              : await this.prepareOne(tx, scope.familyId, codeId, keyVariant, renderer, input.templateId);
+              : await this.prepareOne(
+                  tx,
+                  scope.familyId,
+                  codeId,
+                  keyVariant,
+                  locationPrint,
+                  renderer,
+                  input.templateId,
+                );
           if (prepared.template.id !== first.template.id) throw codeTypeMismatch();
           perCodeKeys.push({ codeId: prepared.codeId, renderKey: prepared.renderKey });
           items.push(prepared);
@@ -354,6 +382,7 @@ export class PrintService {
    * @param familyId 家庭 id。
    * @param codeId 码 id。
    * @param variant 输出变体（参与键）。
+   * @param locationPrint 位置打印模式（参与字段快照与 renderKey 重算）。
    * @param renderer 渲染端口（提供版本/字体 SHA）。
    * @param templateId 显式模板 id（打印时临时选择的模板；缺省走默认解析链）。
    * @returns 待写记录准备数据。
@@ -363,6 +392,7 @@ export class PrintService {
     familyId: string,
     codeId: string,
     variant: LabelVariant,
+    locationPrint: LabelLocationPrint,
     renderer: LabelRendererPort,
     templateId?: string | undefined,
   ): Promise<PreparedPrint> {
@@ -377,7 +407,7 @@ export class PrintService {
     // 打印时临时选择的模板参与键重算；跨家庭/不存在 404、kind 不符 422 CODE_TYPE_MISMATCH。
     const template = await this.templates.resolve(familyId, kind, templateId);
     const familyName = await this.family.name(familyId);
-    const snapshot = entityFieldsSnapshot(entity, familyName, template.spec, code.code);
+    const snapshot = entityFieldsSnapshot(entity, familyName, template.spec, code.code, locationPrint);
     const payload = formatCodeQrPayload(this.publicOrigin, code.code);
     const renderKey = computeRenderKey({
       spec: template.spec,

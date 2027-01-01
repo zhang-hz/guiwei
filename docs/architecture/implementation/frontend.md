@@ -102,6 +102,7 @@ apps/web/src/
 | `rooms` / `cabinets` / `containers` | 房间、柜子定义与结构编辑、分区宽/层高比例与尺寸约束（`features/cabinet/layout-sizing.ts`）、格位与容器布局、迁移摘要展示 | 服务端结构校验与格位物化（服务端权威）；共享尺寸与结构规模上限（`@guiwei/shared` 的 `CABINET_STRUCTURE_LIMITS`） |
 | `items` / `lots` / `inventory` / `photos` | 物品表单与详情、物品中心浏览/结构化筛选、批次维护、库存操作、照片挂接与排序 | 库存原子性与流水写入（服务端） |
 | `taxonomy` | 分类/标签目录读写、层级投影与家庭内治理 | 系统分类种子与归属校验（服务端） |
+| `labels` | 标签中心、模板列表与编辑器、单件标签 Sheet、批量打印（预检/多页 PDF/分批照片）、打印记录与扫码结果展示；位置打印模式的唯一共享控件 | 发码/转移/退役与 renderKey 重算（服务端）；标签模板 spec 与实体位置的持久化 |
 | `borrow` | 借出/归还 MVP：借出表单、到期/逾期文案、借还记录读取 | 借还状态机与并发校验（服务端） |
 | `catalog` / `search` / `ai` | 商品条码查询与「条码商品」弹窗、商品图准备、关键词/NL 找物、识别建议、模型建议 | 第三方目录缓存写入与 ShowAPI 外呼（服务端）、AI 审核（模型模块） |
 | `model-library` | 系统/家庭同构的模型库页面与工作台：目录、模型详情、revision 预览、target/batch/run、审核/发布/预览确认、提升与删除、发行链与 RuntimeProfile 管理页、物品模型选择与不可用态 | Clay Source/IR v2 生产、编译与评价执行（服务端/Worker）；发布历史、快照、回滚与下架（不存在） |
@@ -155,7 +156,9 @@ apps/web/src/
 - **柜子定义**：模板、尺寸、结构生成、校验与迁移只在 `features/cabinet/` 实现；手机/平板 `/new-cabinet` 渲染移动表单与 3D 预览，PC 管理台 `CabinetEditorDialog` 用同一 hook 渲染桌面双栏对话框、键盘 Esc 与焦点管理；保存后两端行为一致（PC 留在管理台，手机进入柜体 3D）。
 - **柜体尺寸与结构约束**：`features/cabinet/layout-sizing.ts` 负责尺寸（cm）与比例（0–1）互算、分区宽/层高可调范围、重分配、整数厘米分配（`allocateIntegerCm`）、结构规模判定及分区增删；`features/cabinet/structure-presets.ts` 负责预设结构、分区 id 与层显示文案。分区最小比例 0.1、层高最小比例 0.08，拖拽/键盘/数值输入与归一化兜底共用同一常量。`CabinetLayoutDesigner` 接收柜体 `widthCm`/`heightCm`，检查器的分区宽/层高直接尺寸字段使用共享 `NumberStepper` 的 `field` 外观（整数 cm，单位在框内）；`definition.ts` 用 `cabinetDimensionErrors` 校验原始宽/高/深（共享范围 30–300 / 30–300 / 15–100 与 1 位小数），并与共享 `validateStructure` 共同校验候选结构。候选结构保留超限分区/层交共享校验报错，不静默截断。手机页面与管理台 `CabinetFormDialog` 使用同一校验、尺寸控件与结构规模限制。
 - **物品编辑**：分类与标签写服务端实体关联（`categoryId`/`tagIds`，目录选项来自 `features/taxonomy/` 查询，手机与 PC 共用 `TaxonomyFields`/`AdminTaxonomyFields`）；颜色仍来自共享 options；编辑状态、校验与 Item 构造来自 `features/item/`；手机添加页与 PC `ItemEditorDialog` 共用，PC 只改布局与字段控件。借出/归还表单与到期文案来自 `features/borrow/`，客户端详情与管理台借还视图共用同一套规则。
-- **容器与叠放布局**：布局数据、归一化、边界调整、预设与叠放排序属于 feature 模块；`CabinetLayoutDesigner`、`ContainerLayoutDesigner`、`ContainerStackDesigner` 被手机页面、平板页面与管理台对话框共用，平台只传 `variant` 与尺寸。柜体结构编辑器的比例/尺寸规则来自 `features/cabinet/layout-sizing.ts`，平台不另写边界。
+- **标签位置打印**：位置模式（默认/不打印位置/完整位置/相对位置）的唯一控件在 `features/labels`，由单件 Sheet 与批量打印页共用；切换时作废旧已准备字节并以新输入刷新预览，批量页同时清空预检缓存/结果（保留当前选择）。位置模式随预览、单件 PNG/PDF、批量预检/生成、照片与打印记录请求传递，已准备 PDF/照片与待补写记录保存生成时模式快照；模板编辑器的示例预览不接入该选项。
+- **容器与叠放布局**：布局数据、归一化、边界调整、预设与叠放排序属于 feature 模块；`CabinetLayoutDesigner`、`ContainerLayoutDesigner`、`ContainerStackDesigner` 被手机页面、平板页面与管理台对话框共用，平台只传 `variant` 与尺寸。收纳盒表单（名称/类型/颜色/容量/内部隔板）唯一实现为 `ContainerEditorFields` 与 `features/cabinet/container-draft` 的预填/PATCH 映射，客户端 `ContainerDetailSheet` 与管理台 `ContainerEditDialog` 共用；位置与叠放仍走既有移动/叠放入口。柜体结构编辑器的比例/尺寸规则来自 `features/cabinet/layout-sizing.ts`，平台不另写边界。
+- **位置路径**：位置树只把顶层容器放入 `cells[].containers`，其 `children` 携带直接子盒；`features/item/model.ts` 的 `findLocationContainer` 与 `itemLocationText` 统一解析 `房间 / 柜体 / 格位 / 父盒 / 子盒`，物品详情、物品中心与回收站共用这一查找；管理台物品位置索引（`admin/views/items/location-index.ts`，由 `items-model.ts` 再导出）按同一子盒摘要生成容器名称链；位置选择器与叠放消费者仍只读取顶层容器集合，不把子盒当作可选目标。
 - **管理台原生能力**：管理台是同一 SPA 内的独立入口路由（`/admin`，设备壳之外），复用客户端 Provider、数据层、设计 token、基础组件与领域组件；桌面通用组件放 `components/desktop/`（视觉在组件私有 Module，跨组件共用的遮罩/键帽/命令面板浮层在 `styles/desktop.css`），管理台只拥有 `adm-*` 壳层布局（`src/admin/styles/`）与 `--adm-*` token（`src/admin/app/tokens.css`）。柜内 3D 复用共享 `CabinetScene`（只换 HUD/关闭/键盘行为）；CSV 导出与家庭导出复用同一下载/任务组件；邀请、批量移动、模型库与发行链视图只编排已有 DataSource 命令。
 - **跨端任务**：必须依赖手机摄像头等端能力的任务，入口文案明确标注目标端；不允许隐式跳转到另一端的页面完成任务。
 
@@ -479,7 +482,7 @@ interface DataSource {
 
 - 版本来源：资源 DTO 的 `version`（写）与 `ETag`（读缓存）；客户端在写请求带 `If-Match: W/"<version>"`。
 - **聚合读的 ETag 必须是内容哈希，且覆盖全部内容来源**：
-  - 柜体场景（`GET /cabinets/:id/scene`）：对响应正文（排除每次请求生成的 `generatedAt`）做 SHA-256 内容哈希。覆盖柜体属性/版本、房间名、格位容量、容器（名称/叠放/位置）与物品（名称/位置/状态/数量/模型绑定）——这些内容变化大多不更新 `cabinets` 行，若 ETag 只取柜体版本会误判 304；
+  - 柜体场景（`GET /cabinets/:id/scene`）：对响应正文（排除每次请求生成的 `generatedAt`）做 SHA-256 内容哈希。覆盖柜体属性/版本、房间名、格位容量、容器（名称/类型/颜色/容量/隔板/叠放/位置）与物品（名称/位置/状态/数量/模型绑定）——这些内容变化大多不更新 `cabinets` 行，若 ETag 只取柜体版本会误判 304；
   - 位置树（`GET /locations/tree`）：对响应正文做内容哈希；禁止用 JSON 长度做 ETag 输入（等长改名会碰撞成 304 旧树）；
   - 模型目录（`GET /models`）：`W/"catalog-<catalogVersion>-<predicateHash>"`，其中谓词包含作用域、搜索、分类、标签与家庭身份；发布、元数据修改、提升、删除、导入与 Profile 变化都会推进目录版本号；
   - 模型详情：`W/"model-<version>-<currentRevisionDigest>"`；revision manifest：`W/"rev-<contentDigest>"`；模型资产：`W/"<sha256>"` 且 `immutable`；

@@ -65,8 +65,8 @@ import { toBindingView, toPrintView, isoOrNull } from './dto.js';
 import { issueAndBindInTx } from './issue.js';
 import { listLabelEntities, summarizeLabelEntitiesView, type LabelEntityListQuery, type LabelSummaryQuery } from './entity-list.js';
 import { getLatestExportRecord, getPrintAggregate, listRecentExportsByCode, type PrintRow } from './print-repository.js';
-import { entityFieldsSnapshot } from './snapshot.js';
-import { deriveCodePrintState, deriveContentUpdated, printSummaryOf } from './state.js';
+import { entityContentMatchesAnyLocationPrint } from './snapshot.js';
+import { deriveCodePrintState, printSummaryOf } from './state.js';
 import type { LabelsMeta, LabelsScope, LabelTemplateResolver } from './service-types.js';
 
 /** 码服务选项。 */
@@ -114,14 +114,17 @@ async function assembleCodeView(input: CodeViewInput): Promise<CodeView> {
   const stats = await getPrintAggregate(input.executor, code.family_id, code.id);
   const latest = await getLatestExportRecord(input.executor, code.family_id, code.id);
   const familyName = await input.family.name(code.family_id);
-  const current = latest !== null && entity !== null
-    ? entityFieldsSnapshot(entity, familyName, latest.template_snapshot, code.code)
-    : null;
-  const contentUpdated = deriveContentUpdated(
-    latest === null ? null : { fieldsSnapshot: latest.fields_snapshot },
-    current,
-    code.state === 'active',
-  );
+  const contentUpdated =
+    code.state === 'active' &&
+    latest !== null &&
+    entity !== null &&
+    !entityContentMatchesAnyLocationPrint(
+      entity,
+      familyName,
+      latest.template_snapshot,
+      code.code,
+      latest.fields_snapshot,
+    );
   const printState = deriveCodePrintState({
     retired: code.state === 'retired',
     hasActiveCode: code.state === 'active',

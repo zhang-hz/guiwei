@@ -8,12 +8,16 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { LabelLocationPrint } from '../enums.js';
 import {
   BatchPreflightResponse,
   BatchRenderRequest,
+  CreateLabelPrintRequest,
   CreateLabelTemplateRequest,
   LABEL_PRINT_GUIDE_MM_LIMITS,
   LABEL_SIZE_PRESETS,
+  LabelPdfRenderQuery,
+  LabelPngRenderQuery,
   LabelPreviewRequest,
   LabelPrintView,
   LabelTemplateSpec,
@@ -156,6 +160,33 @@ describe('模板/预览/批量/记录请求', () => {
     };
     expect(LabelTemplateView.safeParse(view).success).toBe(true);
     expect(LabelTemplateView.safeParse({ ...view, system: true, familyId: null }).success).toBe(true);
+  });
+
+  it('位置打印模式：四种取值，缺省按 auto，非法值被拒绝', () => {
+    expect(LabelLocationPrint.options).toEqual(['auto', 'off', 'full', 'relative']);
+    for (const locationPrint of ['auto', 'off', 'full', 'relative'] as const) {
+      expect(LabelPreviewRequest.safeParse({ kind: 'item', locationPrint }).success).toBe(true);
+      expect(LabelPngRenderQuery.safeParse({ locationPrint }).success).toBe(true);
+      expect(LabelPdfRenderQuery.safeParse({ locationPrint }).success).toBe(true);
+      expect(BatchRenderRequest.safeParse({ codeIds: [ID], locationPrint }).success).toBe(true);
+      expect(
+        CreateLabelPrintRequest.safeParse({
+          action: 'exported',
+          variant: 'png_2x',
+          locationPrint,
+          items: [{ codeId: ID, renderKey: 'a'.repeat(64) }],
+        }).success,
+      ).toBe(true);
+    }
+    expect(LabelPreviewRequest.safeParse({ kind: 'item', locationPrint: 'legacy' }).success).toBe(false);
+    expect(LabelPngRenderQuery.safeParse({ locationPrint: 'legacy' }).success).toBe(false);
+    expect(BatchRenderRequest.safeParse({ codeIds: [ID], locationPrint: 'legacy' }).success).toBe(false);
+    // 缺省不写入 locationPrint；服务端按 auto 解析。
+    const preview = LabelPreviewRequest.safeParse({ kind: 'item' });
+    expect(preview.success).toBe(true);
+    if (preview.success) expect(preview.data.locationPrint).toBeUndefined();
+    const batch = BatchRenderRequest.safeParse({ codeIds: [ID] });
+    if (batch.success) expect(batch.data.locationPrint).toBeUndefined();
   });
 
   it('批量请求 codeIds 去重前 1..100，dryRun 默认 false', () => {

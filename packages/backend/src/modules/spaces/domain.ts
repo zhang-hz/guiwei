@@ -15,7 +15,7 @@ import {
  * 空间域纯函数与 DTO 构造。
  *
  * 职责：复用共享 `generateCells`/`diffStructureCells` 生成与比对格位；模板默认结构、
- * 迁移影响评估、容量展示值、中文格位标签、场景 ETag 与行类型到 DTO 的映射。
+ * 迁移影响评估、容量展示值、中文格位标签、场景 ETag、提升子盒的叠放槽位分配与行类型到 DTO 的映射。
  *
  * 边界：本文件不做 IO、不含事务；容量只计算展示值（`displayOnly: true`），永不阻断写入。
  */
@@ -51,6 +51,44 @@ export function cellLabelScale(
     sectionCount: structure.sections.length,
     slotCount: section?.rows[cell.rowIndex]?.slots ?? 1,
   };
+}
+
+/** 顶层容器叠放槽位（唯一索引只看 `layer` + `column`；`units` 不参与槽位唯一性）。 */
+export interface StackSlot {
+  /** 层号（0 = 落在格位底面）。 */
+  readonly layer: number;
+  /** 同层列序。 */
+  readonly column: number;
+}
+
+/**
+ * 为删除顶层收纳盒后提升为顶层盒的子容器分配同层空闲叠放槽位。
+ *
+ * 规则：在指定层按 `column` 升序取未占用槽位；调用方应把被删盒原槽位也列入 `occupied`，
+ * 使其保留给回收站恢复，避免恢复时与提升后的子盒冲突。只使用指定层，不新增层，
+ * 也不改动目标格位其它顶层盒的槽位。
+ *
+ * @param input `occupied` 为不可用槽位（含其它活动顶层盒与被删盒原槽位）；`layer` 为被删盒所在层；`count` 为待提升子盒数。
+ * @returns 按子盒顺序排列的唯一槽位；`count` 非正整数时为空数组。
+ */
+export function allocatePromotedContainerSlots(input: {
+  readonly occupied: readonly StackSlot[];
+  readonly layer: number;
+  readonly count: number;
+}): StackSlot[] {
+  if (!Number.isInteger(input.count) || input.count <= 0) return [];
+  const used = new Set(input.occupied.map((slot) => `${slot.layer}:${slot.column}`));
+  const result: StackSlot[] = [];
+  let column = 0;
+  while (result.length < input.count) {
+    const key = `${input.layer}:${column}`;
+    if (!used.has(key)) {
+      result.push({ layer: input.layer, column });
+      used.add(key);
+    }
+    column += 1;
+  }
+  return result;
 }
 
 /** 把行数据转为共享 `CabinetStructure` 值对象（DB JSONB 读回时用）。 */

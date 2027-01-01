@@ -1,10 +1,10 @@
 /**
- * 管理台「收纳盒」视图：列表 + 柜子筛选 + Inspector + 布局/移动/删除 + 所属柜体 3D。
+ * 管理台「收纳盒」视图：列表 + 柜子筛选 + Inspector + 编辑/叠放/移动/删除 + 所属柜体 3D。
  *
  * 数据：`GET /containers`（可按柜体筛选）。
- * 写：canonical `features/cabinet/mutations`（id 绑定 + If-Match）：内部隔板、叠放坐标、
- * 整体移动、软删除。容量只展示，不参与裁决。
- * 交互：点击行打开右侧 Inspector；Enter/双击打开布局对话框；J/K 只移动 active 行。
+ * 写：canonical `features/cabinet/mutations`（id 绑定 + If-Match）：名称/类型/颜色/容量/内部隔板、
+ * 叠放坐标、整体移动、软删除。容量只展示，不参与裁决。
+ * 交互：点击行打开右侧 Inspector；Enter/双击打开编辑收纳盒对话框；J/K 只移动 active 行。
  */
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -28,6 +28,7 @@ import { useCabinetListQuery } from "../../../features/rooms/queries";
 import { useAdminContainersQuery } from "../../../features/admin/queries";
 import { TableRowAction } from "../../../components/ui";
 import { ContainerInspector } from "./ContainerInspector";
+import { ContainerEditDialog } from "./ContainerEditDialog";
 import { ContainerLayoutDialog } from "./ContainerLayoutDialog";
 import { ContainerMoveDialog } from "./ContainerMoveDialog";
 import { ContainerDeleteDialog } from "./ContainerDeleteDialog";
@@ -38,6 +39,7 @@ import {
   containerContentText,
   containerCountLabel,
   containerKindLabel,
+  canEditPlacement,
   containerLocationText,
   containerPlacementText,
   filterContainers,
@@ -62,6 +64,7 @@ export default function ContainersView() {
 
   const [searchInput, setSearchInput] = useState(state.q);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [moveTarget, setMoveTarget] = useState<ContainerDTO | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ContainerDTO | null>(null);
   const [view3DTarget, setView3DTarget] = useState<ContainerDTO | null>(null);
@@ -84,6 +87,9 @@ export default function ContainersView() {
     ? (allContainers.find((container) => container.id === state.detailId) ?? null)
     : null;
   const activeRow = activeId ? (rows.find((container) => container.id === activeId) ?? null) : null;
+  const editTarget = editId
+    ? (allContainers.find((container) => container.id === editId) ?? null)
+    : null;
   const layoutTarget = state.layoutId
     ? (allContainers.find((container) => container.id === state.layoutId) ?? null)
     : null;
@@ -105,10 +111,24 @@ export default function ContainersView() {
   );
 
   const openLayout = (container: ContainerDTO) => {
+    if (!online) {
+      setFeedback({ tone: "error", text: "离线时只能查看，联网后才能调整叠放布局。" });
+      return;
+    }
     setFeedback(null);
     // 一次 URL 更新同时写 Inspector 选中与对话框目标，避免同一次点击里两次
     // setSearchParams 互相覆盖（函数式更新在 react-router 中仍以同一份 location 起算）。
     update({ layoutId: container.id, detailId: container.id });
+  };
+
+  const openEdit = (container: ContainerDTO) => {
+    if (!online) {
+      setFeedback({ tone: "error", text: "离线时只能查看，联网后才能编辑收纳盒。" });
+      return;
+    }
+    setFeedback(null);
+    setEditId(container.id);
+    update({ detailId: container.id });
   };
 
   const openMove = (container: ContainerDTO) => {
@@ -160,12 +180,25 @@ export default function ContainersView() {
       list.push(
         {
           id: "edit",
-          label: `编辑布局「${selected.name}」`,
+          label: `编辑收纳盒「${selected.name}」`,
           group: "操作",
-          icon: "grid",
+          icon: "pencil",
           keys: ["E"],
-          run: () => openLayout(selected),
+          disabled: !online,
+          run: () => openEdit(selected),
         },
+        ...(canEditPlacement(selected)
+          ? [
+              {
+                id: "stack",
+                label: `叠放布局「${selected.name}」`,
+                group: "操作",
+                icon: "grid",
+                disabled: !online,
+                run: () => openLayout(selected),
+              } satisfies AdminCommand,
+            ]
+          : []),
         {
           id: "move",
           label: `移动「${selected.name}」`,
@@ -197,16 +230,16 @@ export default function ContainersView() {
         if (row) setActiveId(row.id);
       },
       toggleSelection: () => undefined,
-      // Enter 才打开布局对话框。
+      // Enter 打开编辑收纳盒对话框；叠放与移动仍需显式选择对应动作。
       openActive: () => {
-        if (activeRow) openLayout(activeRow);
+        if (activeRow) openEdit(activeRow);
       },
       clearSelection: () => {
         setActiveId(null);
         update({ detailId: null });
       },
     }),
-    [rows, activeIndex, activeRow],
+    [rows, activeIndex, activeRow, online],
   );
 
   useRegisterAdminRows(controller);
@@ -286,21 +319,36 @@ export default function ContainersView() {
       {
         id: "actions",
         header: "操作",
-        width: 196,
+        width: 244,
         pin: "right",
         render: (container) => (
           <span className="adm-row-actions">
             <TableRowAction
+              tone="primary"
               onClick={(event) => {
-                // 行内动作与行点击分开：阻止冒泡，避免同一事件里两次 URL 更新互相覆盖。
                 event.stopPropagation();
                 setActiveId(container.id);
-                openLayout(container);
+                openEdit(container);
               }}
-              testId={`admin-container-layout-${container.id}`}
+              disabled={!online}
+              testId={`admin-container-edit-${container.id}`}
             >
-              布局
+              编辑
             </TableRowAction>
+            {canEditPlacement(container) && (
+              <TableRowAction
+                onClick={(event) => {
+                  // 行内动作与行点击分开：阻止冒泡，避免同一事件里两次 URL 更新互相覆盖。
+                  event.stopPropagation();
+                  setActiveId(container.id);
+                  openLayout(container);
+                }}
+                disabled={!online}
+                testId={`admin-container-stack-${container.id}`}
+              >
+                叠放
+              </TableRowAction>
+            )}
             <TableRowAction
               disabled={!online}
               onClick={(event) => {
@@ -462,13 +510,13 @@ export default function ContainersView() {
           rowKey={(container) => container.id}
           activeId={activeRow?.id ?? state.detailId}
           onRowClick={(container) => {
-            // 点击行先打开 Inspector；布局/移动/删除仍由 Inspector 动作或行内按钮触发。
+            // 点击行先打开 Inspector；编辑/叠放/移动/删除仍由 Inspector 动作或行内按钮触发。
             setActiveId(container.id);
             update({ detailId: container.id });
           }}
           onRowOpen={(container) => {
             setActiveId(container.id);
-            openLayout(container);
+            openEdit(container);
           }}
           empty={
             <EmptyState
@@ -487,7 +535,8 @@ export default function ContainersView() {
           minWidth={1020}
           footer={
             <span className="adm-table__footnote">
-              容量是服务端派生的展示值（件位），只提示不阻止保存；内部隔板只影响视觉分区。
+              容量是服务端派生的展示值（件位），只提示不阻止保存；名称、类型、颜色、容量与内部隔板在
+              「编辑收纳盒」中修改。
             </span>
           }
         />
@@ -498,7 +547,8 @@ export default function ContainersView() {
         container={selected}
         cabinetName={selected ? (cabinetNames.get(selected.cabinetId) ?? "") : ""}
         onClose={() => update({ detailId: null })}
-        onEditLayout={openLayout}
+        onEdit={openEdit}
+        onEditStack={openLayout}
         onMove={openMove}
         onDelete={openDelete}
         onView3D={openView3D}
@@ -508,8 +558,28 @@ export default function ContainersView() {
       {layoutTarget && (
         <ContainerLayoutDialog
           container={layoutTarget}
+          online={online}
           onClose={() => update({ layoutId: null })}
           onSaved={(message) => setFeedback({ tone: "notice", text: message })}
+        />
+      )}
+
+      {editTarget && (
+        <ContainerEditDialog
+          key={editTarget.id}
+          container={editTarget}
+          online={online}
+          onClose={() => setEditId(null)}
+          onStale={() => void containersQuery.refetch()}
+          onSaved={(saved) => {
+            setEditId(null);
+            update({ detailId: saved.id });
+            void containersQuery.refetch();
+            setFeedback({
+              tone: "notice",
+              text: `已保存「${saved.name}」的名称、类型、颜色、容量与内部隔板。`,
+            });
+          }}
         />
       )}
 
@@ -528,6 +598,7 @@ export default function ContainersView() {
           online={online}
           onClose={() => setDeleteTarget(null)}
           onDeleted={(strategy, name) => {
+            const isChildContainer = deleteTarget?.parentContainerId != null;
             setDeleteTarget(null);
             update({ detailId: null });
             setFeedback({
@@ -535,7 +606,9 @@ export default function ContainersView() {
               text:
                 strategy === "inbox"
                   ? `已删除「${name}」并软删到回收站：内容物已进入待归位，30 天内可恢复。`
-                  : `已删除「${name}」并软删到回收站：内容物已上移到所在格位/父级，30 天内可恢复。`,
+                  : isChildContainer
+                    ? `已删除「${name}」并软删到回收站：内容物已回到父盒，30 天内可恢复。`
+                    : `已删除「${name}」并软删到回收站：内容物已上移到所在格位/父级，30 天内可恢复。`,
             });
           }}
           onError={(message) => setFeedback({ tone: "error", text: message })}

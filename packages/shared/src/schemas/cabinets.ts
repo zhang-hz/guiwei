@@ -8,7 +8,8 @@
  * §7.17（幂等与 If-Match 必填表）；`docs/architecture/backend/placement-and-capacity.md` §7–§8。
  *
  * 约束：结构 apply 必须携带 `If-Match` 与 `Idempotency-Key`；删除柜体只接受 `strategy=inbox`（物品进待归位，
- * 绝不级联删除）；容量只展示、不阻止任何写入；场景 ETag 为内容哈希，支持 `If-None-Match` 304。
+ * 绝不级联删除）；容量只展示、不阻止任何写入；场景 ETag 为内容哈希，支持 `If-None-Match` 304；
+ * 位置树的 `cells[].containers` 只含顶层容器摘要，子盒在顶层摘要的 `children` 中。
  */
 import { z } from 'zod';
 
@@ -465,6 +466,18 @@ export const LocationsQuery = z.strictObject({
 /** {@link LocationsQuery} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type LocationsQuery = z.infer<typeof LocationsQuery>;
 
+/** 位置树容器摘要（顶层容器与子盒共用；顶层摘要额外携带 `children`）。 */
+const LocationTreeContainerSummary = z.object({
+  /** 容器 id。 */
+  id: z.string(),
+  /** 容器名称。 */
+  name: z.string(),
+  /** 嵌套深度：0 = 顶层容器，1 = 子容器。 */
+  depth: z.number().int(),
+  /** 容器内直接物品数。 */
+  itemCount: z.number().int(),
+});
+
 /** 位置树响应（房间 → 柜体 → 格位 → 容器；含待归位计数；容量只含展示值）。 */
 export const LocationTreeResponse = z.object({  /** 房间列表。 */
   rooms: z.array(
@@ -491,17 +504,15 @@ export const LocationTreeResponse = z.object({  /** 房间列表。 */
             CellDTO.extend({
               /** 格位中文标签（如「第 2 层 · 左」）。 */
               label: z.string(),
-              /** 格位内顶层容器摘要。 */
+              /** 格位内顶层容器摘要；子盒只在顶层摘要的 `children` 中出现。 */
               containers: z.array(
-                z.object({
-                  /** 容器 id。 */
-                  id: z.string(),
-                  /** 容器名称。 */
-                  name: z.string(),
-                  /** 嵌套深度。 */
-                  depth: z.number().int(),
-                  /** 容器内物品数。 */
-                  itemCount: z.number().int(),
+                LocationTreeContainerSummary.extend({
+                  /**
+                   * 顶层容器的直接子盒摘要（最多一层）。
+                   *
+                   * 缺省按空集合解析以兼容未携带该字段的响应；服务端位置树对每个顶层容器输出数组。
+                   */
+                  children: z.array(LocationTreeContainerSummary).default([]),
                 }),
               ),
             }),

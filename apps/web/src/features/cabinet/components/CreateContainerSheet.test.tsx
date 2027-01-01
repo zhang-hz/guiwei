@@ -114,6 +114,7 @@ describe("新建收纳盒快捷入口", () => {
       target: { value: "药品盒" },
     });
     fireEvent.click(screen.getByTestId("new-container-kind-basket"));
+    fireEvent.click(screen.getByTestId("new-container-color-more"));
     fireEvent.click(screen.getByTestId("new-container-color-option-c08479"));
     expect(screen.getByTestId("new-container-color-option-c08479").getAttribute("aria-pressed")).toBe(
       "true",

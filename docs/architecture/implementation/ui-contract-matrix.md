@@ -151,10 +151,10 @@
 | 点击格位 Sheet（容量只读/物品/收纳盒） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个格子还是空的」+放入 | 容量只展示；容量文本用共享列表行，超出用共享提示条 |
 | 点击物品打开详情 | — | — | — | — | 成员 | 纯客户端导航 | 物品缩略/模型引用来自场景 DTO（`photos≤1`、`model.resolvedStatus`）；数量 >1 时仅显示数量与拆分入口，3D 叠放由场景渲染（无逐件集合 Sheet） |
 | 新建收纳盒 | — | `POST /cells/:cellKey/containers`（含 `capacityPoints` 可选） | — | 失效 `QK.cabinet.scene(id,"full")`、`QK.locations.tree` | 编辑 | 表单错误内联；**容量不阻止** | 幂等键；容量字段只影响展示；客户端顶部「新建收纳盒」只有这一个位置感知 Sheet：共享 `FormField` + `SelectField` 选择本柜格位，默认当前选中/唯一格位；格位详情入口关闭格位 Sheet 后带入当前格位 |
-| 容量配置（层/收纳盒） | 场景/结构 DTO 的 `capacity` | `PUT /cabinets/:id/structure`（行 capacity）、`PATCH /containers/:id {capacityPoints}` | — | 失效 `QK.cabinet.scene`、`QK.locations.tree` | 编辑 | 保存失败保留草稿 | 容量只展示、不裁决；不产生容量错误 |
+| 容量配置（层/收纳盒） | 场景/结构 DTO 的 `capacity` | `PUT /cabinets/:id/structure`（行 capacity）；收纳盒容量在「编辑收纳盒」经 `PATCH /containers/:id {capacityPoints}` 修改 | — | 失效 `QK.cabinet.scene`、`QK.locations.tree` | 编辑 | 保存失败保留草稿 | 容量只展示、不裁决；不产生容量错误；容量清空或 0 恢复类型默认（`null`） |
 | 打开/合上收纳盒 | — | — | — | — | 成员 | 纯客户端 | 3D 可见性状态 |
-| 收纳盒详情（容量/子盒/物品/路径） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个收纳盒/收纳篮/分隔盒/堆叠箱还是空的」 | 路径由服务端路径文本或共享函数；概览使用共享列表分组，不显示容量条；只读与超出用共享提示条 |
-| 编辑内部分隔 | — | `PATCH /containers/:id`（compartments） | — | 失效 `QK.cabinet.scene`、`QK.container.detail` | 编辑 | 保存失败提示并保留草稿 | If-Match |
+| 收纳盒详情（容量/子盒/物品/路径） | 场景数据 | — | — | `QK.cabinet.scene` | 成员 | 空态「这个收纳盒/收纳篮/分隔盒/堆叠箱还是空的」 | 路径由服务端路径文本或共享函数；概览使用共享列表分组，不显示容量条；只读与超出用共享提示条；管理区提供顶层盒与子盒共用的「编辑收纳盒」入口 |
+| 编辑收纳盒（顶层与子盒） | 场景数据 | `PATCH /containers/:id`（kind/name/color/capacityPoints/compartments） | — | 失效 `QK.cabinet.scene`、`QK.container.detail` | 编辑 | 保存失败在表单内提示并保留草稿；版本冲突时刷新当前内容 | 共用 `ContainerEditorFields` 与容器草稿映射；位置/叠放层不在表单内；子盒同样可编辑；容量清空/0 → `capacityPoints: null` |
 | 叠放编辑/预设/拖拽排序 | — | `PATCH /containers/:id/placement`、`PATCH /cells/:cellKey/containers/order` | — | 失效 `QK.cabinet.scene` | 编辑 | pending 态；409 STACK_CONFLICT → 重排后重做 | 整组事务 |
 | 上/下一层 | 同上 | `PATCH /containers/:id/placement` | — | 同上 | 编辑 | 边界禁用 | 层号范围由契约 |
 | 移动收纳盒到其他格位 | `GET /locations/tree` | `POST /containers/:id/move` | — | 失效源/目标 `QK.cabinet.scene`、`QK.locations.tree`、`QK.containers.list` | 编辑 | 位置选择器错误内联；**容量不阻止** | 含子盒与物品 |
@@ -353,7 +353,7 @@
 | 在 3D 查看 | `GET /cabinets/:id/scene` | — | — | `QK.cabinet.scene` | 管理 | loading/error；精确绑定模型不可用时明确显示不可用 | 打开管理台内 3D 对话框，不跳移动端 |
 | 柜子列表/新建/编辑定义 | `GET /cabinets`、`GET /rooms` | `POST/PATCH /cabinets`、结构 validate/apply | — | 失效 cabinets、admin.stats、home、locations | 管理 | 表单错误/迁移摘要 | 复用共享表单与布局编辑器 |
 | 柜内 3D 检视 | `GET /cabinets/:id/scene` | — | — | `QK.cabinet.scene` | 管理 | loading/error | 复用 CabinetScene |
-| 收纳盒列表/布局 | `GET /containers?cabinetId=`（或场景） | `PATCH /containers/:id`、placement/order、删除 | — | 失效容器、场景、items | 管理 | 冲突重载 | 隔板与叠放复用共享编辑器 |
+| 收纳盒列表/编辑/叠放 | `GET /containers?cabinetId=`（或场景） | `PATCH /containers/:id`（名称/类型/颜色/容量/内部隔板）、placement/order、删除 | — | 失效容器、场景、items | 管理 | 冲突重载 | 编辑收纳盒对话框复用 `ContainerEditorFields`/草稿映射；叠放布局对话框只改坐标；子盒可编辑但不参与叠放；容量只展示不裁决 |
 | 成员列表/邀请 | `GET /family/members`、`GET /family/invitations` | `POST /family/invitations`、`PATCH/DELETE /family/members/:id` | — | 失效 family.members、invitations、admin.stats | 管理 | 表单错误；邀请链接展示 | 邀请字段仅 `role/ttlDays/maxUses`（无邮箱），可邀请角色为 editor/viewer（admin 不能经邀请授予）；成员 DTO 无「最近活跃」字段；角色变更/移除二次确认；邀请可撤销（链接立即失效） |
 | 商品目录列表 | `GET /catalog/products?scope=` | — | — | `QK.catalog.products` | 管理 | loading/empty/error | 系统目录只读 + 家庭商品编辑/停用 + 第三方目录只读/删除；不提供第三方编辑 |
 | 商品新增/编辑（家庭目录） | — | `POST /catalog/family-products`、`PATCH /catalog/family-products/:id` | — | 失效 catalog.products、admin | 编辑 | 表单校验；`PRODUCT_BARCODE_EXISTS` 提示 | 创建/编辑=编辑+；管理台入口仅 owner/admin |

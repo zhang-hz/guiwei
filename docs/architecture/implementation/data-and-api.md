@@ -221,7 +221,9 @@ Run:    queued → running → succeeded / failed / cancelled
 
 建表与变更：`0004_items_inventory.sql`、`0013_items_quantity_allow_zero.sql`、`0014_items_manufacturer_model.sql`、`0027_categories_tags_borrow_import.sql`、`0041_item_color_hex.sql`。库存不变量与流水语义见[持久化](../backend/persistence.md) §4 与[库存与商品](../backend/inventory-and-catalog.md)。
 
-`items.color` 的持久化契约是大写 `#RRGGBB`。创建、PATCH、CSV 导入（经同一创建事务）与集合拆分继承都用共享色表 `ITEM_COLOR_TABLE` 把已知中文 label、单字中文与英文别名归一为表内 hex；未知非空文本原样保留，不清空、不拒绝。`0041_item_color_hex.sql` 是纯数据迁移：只把历史色名与 hex 大小写归一到规范值，不修改 `version`、`updated_at` 或其它列/表，未知颜色保持不变；重复执行结果一致。展示层把色值与色名映射为中文 label，3D 预览只把合法 hex 作为实例主色覆盖（见[Clay 生成器](clay-model-generator-design.md) §5.4）。
+`items.color` 的持久化契约是大写 `#RRGGBB`。颜色名称、别名与分组以共享 `pure/named-color.ts` 为唯一来源：创建、PATCH、CSV 导入（经同一创建事务）与集合拆分继承都按物品命名色表视图 `ITEM_COLOR_TABLE` 把已知中文 label、单字中文与英文别名归一为规范 hex；`米色` 归一到常驻 `#D9C6A6`，旧数据 `#D8C7A4` 保留原值并同样显示为米色；未知非空文本原样保留，不清空、不拒绝。`0041_item_color_hex.sql` 是纯数据迁移：只把历史色名与 hex 大小写归一到规范值（历史米色映射为兼容标签 `#D8C7A4`），不修改 `version`、`updated_at` 或其它列/表，未知颜色保持不变；重复执行结果一致。`ITEM_COLOR_TABLE` 是命名色板的物品视图（curated 8 设计色、常驻 8 色、共用常用 6 色与旧数据米色标签），收纳盒柔和色等非物品命名颜色不进入该视图。
+
+物品与收纳盒共用同一命名色板定义：常驻 8 色为白色 `#F5F0E6`、米色 `#D9C6A6`、灰色 `#9A958C`、黑色 `#2B2B2B`、棕色 `#7A5233`、红色 `#B24C43`、蓝色 `#4F7090`、绿色 `#5E7A5A`；两端共用的常用色为橙色 `#C7712F`、黄色 `#C9A227`、紫色 `#7E6A96`、粉色 `#C98F96`、金色 `#B08A3E`、银色 `#B9BEC2`；物品设计色为鼠尾草 `#7D8F72`、陶土 `#C9805C`、赭黄 `#D2A24C`、雾蓝 `#6F8199`、紫藤 `#9786A8`、豆沙 `#C08479`、暖白 `#EFE8DA`、炭灰 `#5C6068`；收纳盒柔和色为浅咖 `#C9B6A0`、灰绿 `#B9C3B4`、豆沙 `#C08479`、灰蓝 `#8FA2B8`、卡其 `#C2B49A`；`#D8C7A4` 只作为旧数据米色标签保留。常驻 8 色与共用常用色两端相同，物品设计色与收纳盒柔和色分别属于对应实体的更多分组。颜色选择器常驻 8 色始终可见，更多颜色按「常用色 / 物品设计色 / 收纳盒柔和色」分组展开，默认不全部平铺；不提供任意 HEX/自定义取色。旧自定义值不改写、不清空，在选择器当前槽显示「自定义颜色」且不回显 hex；物品详情等既有标签读取按各自色表视图把已知色值与色名映射为中文 label，对未知自定义文本保持原值回退（收纳盒标签对未知颜色隐藏）。3D 预览只把合法 hex 作为实例主色覆盖（见[Clay 生成器](clay-model-generator-design.md) §5.4）。
 
 ### 4.4 检索索引（`search` 模块拥有）
 
@@ -281,14 +283,17 @@ Run:    queued → running → succeeded / failed / cancelled
 - `codes`：码实例，码串=`gw_label_format(namespace,type,serial)` 由 CHECK 与共享纯函数同语义；状态 `active→retired` 终态；码行永不删除。
 - `code_bindings`：绑定历史只关闭不删除（`transferred|retired|entity_purged`），两个部分唯一索引保证每码/每实体至多一个开放绑定；实体硬删由 `AFTER DELETE` 触发器退役码并关闭绑定，软删不触发。
 - `label_templates`：系统模板 `family_id IS NULL` 只读（2 套内置名）；家庭模板原地编辑、每家庭每 kind 至多一个默认；历史 `label_prints.template_id` 删除时 SET NULL、快照保留。
-- 系统模板两套均为 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示共享 `CONTAINER_COLOR_TABLE` 中的已知中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。
-- 收纳盒颜色契约：共享 `pure/container-color.ts` 的六色表为 `#C9B6A0 浅咖`、`#D9C6A6 米色`、`#B9C3B4 灰绿`、`#C08479 豆沙`、`#8FA2B8 灰蓝`、`#C2B49A 卡其`；`containerColorLabel` 只返回已知中文名，未知/空返回 `null`，绝不回显 hex。
+- 系统模板两套均为 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示 `containerColorLabel` 从收纳盒命名色表识别出的中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。
+- 收纳盒颜色契约：共享 `pure/named-color.ts` 是命名颜色与分组的唯一来源，`CONTAINER_COLOR_TABLE` 是收纳盒视图（常驻 8 色 + 共用常用 6 色 + 收纳盒柔和色 浅咖/灰绿/豆沙/灰蓝/卡其 + 旧数据米色标签 `#D8C7A4`）；收纳盒历史六色继续可选（米色为常驻 `#D9C6A6`）。`containerColorLabel` 只识别收纳盒视图中的命名颜色（含别名）与旧数据标签，物品设计色等非收纳盒颜色返回 `null`，未知/空也返回 `null`，绝不回显 hex；颜色选择器不提供任意 HEX/自定义取色，旧自定义值在选择器当前槽显示「自定义颜色」。
 - 渲染几何固定：`url-v1` 二维码为 v6-M、41×41 模块、每边 2 模块静区（6 dots），单模块 3 dots（0.375mm）、QR 盒 135 dots（16.875mm），独立边距 12 dots、左上角 `(12,12)`，可见符号自 18 dots 起；文本安全边保持 16 dots。标准版式名称/meta 在右列（`x=155`、宽 `W−171`，名称顶部 18），名称按实际 1–4 行计高、meta 紧随其后间隔 4 dots；位置全宽在 QR 下方（`y=max(QR 盒下沿+6, 右列底+4)`、宽 `W−32`、按实际行高最多 2 行）；位置两行止于 `H−37`，separator/footer 在位置之后通栏间隔 4 dots（最多用到 `H−36`）；短码通栏居中、字号 5.5pt、槽高 19 dots、`y=H−35`，不与文本重叠；极简版式 QR 居中（`y=12`）、名称区在 QR 下方按实际 1–4 行居中、短码同上。空余高度不再均分为行距。
 - 标签位置短路径（实体行 `locationShort` 与扫码结果 `location.path`）由服务端生成「房间 · 柜体 · 可读位置」：物品在盒内取盒名，物品/容器在格位取共享 `formatCellLabel` 按真实 `cabinet.structure` 的分区数、行格数与行类型生成的可读格位；无有效放置时 `locationShort` 为 `null`、扫码路径显示「待归位」；不输出 raw `cellKey`。标签读取端一次 JOIN 取格位元数据与柜体结构，不产生 N+1。
 - 标签位置槽位：字段快照只对 location 把位置分隔符 U+00B7 两侧空格收紧为紧凑形态（`书房 · 收纳柜 · 左区 · 第 3 层 · 右` → `书房·收纳柜·左区·第 3 层·右`），`truncateToLines` 与 `displayWidths` 按收紧后的文本计算，仍可自然换行至最多 2 行；`locationShort` 与扫码路径保持 ` · ` 原样。`sameFieldContent` 比较 location 时把 ` · ` 与 `·` 视为相同，历史快照不因分隔空格差异被判为「内容有更新」。
+- 位置打印模式（`LabelLocationPrint`：`auto`/`off`/`full`/`relative`，请求缺省 `auto`）只影响预览、渲染、批量预检/生成与打印记录内容，不写入模板 `spec` 或实体位置，不新增表/列/迁移。`auto` 按放置解析：物品在任一收纳盒（顶层盒或子盒）为 `relative`，不在盒内（直接格位或待归位）为 `off`；收纳盒恒为 `relative`。完整位置为「房间 · 柜体 · 可读格位 · 容器链（由外到内）」，只包含祖先收纳盒；相对位置有容器祖先时从最外层收纳盒开始，子盒只作路径片段、不能作根，无容器祖先时与完整位置相同；任何模式在无有效放置时位置为空。位置文本不包含实体自身名称，格位文案与实体行共用 `formatCellLabel`。
+- 位置打印的空值语义由字段快照入口统一：选择 `off` 或 `auto` 解析为 `off` 时 location 置空且不产生 `LABEL_TEXT_HIDDEN`，也不进入缺字预检；显式 `full`/`relative` 在无有效放置时沿用「位置为空，已隐藏该行」警告。位置槽位仍按模板 `spec.fields.location` 启用与排版，不删除字段、不重排字段顺序；不打印时位置文案留空。标签模板编辑器的示例预览不绑定真实实体，忽略 `locationPrint`，保持既有示例字段。
+- 标签实体投影（`LabelEntityRow`）在格位/盒名之外携带 `containerChain`：物品为直接容器 + 父盒，收纳盒为父盒（一层嵌套，由外到内，不含实体自身）。该链只供位置打印路径派生；实体行 `locationShort`、码列表与扫码路径的生成口径不变。
 - 标签共享字体：CJK 静态子集覆盖 GB2312 全量 7445 字、可打印 ASCII 95 字与位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312）；mono 归档专用于短码度量与绘制。字形预检只按 CJK 子集 cmap 判定，短码 ASCII 亦由该子集覆盖，不回退 mono 或系统字体；缺字以 `LABEL_FONT_MISSING_GLYPH` 阻断预览与渲染。
-- `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；`code_id` 复合外键 RESTRICT 保护历史；无 UPDATE/DELETE 代码路径。
-- 实体展示状态由服务端派生（互斥 `retired > stuck > exported > unprinted > noCode`）并叠加 `contentUpdated`；码/标签数据永久保留，产品不提供家庭硬删（唯一硬删路径是两个 e2e 清理脚本，按码域→业务→家庭→用户固定顺序）。
+- `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；实际打印的位置文本已冻结在 `fields_snapshot` 中，记录不保存位置打印模式。`code_id` 复合外键 RESTRICT 保护历史；无 UPDATE/DELETE 代码路径。
+- 实体展示状态由服务端派生（互斥 `retired > stuck > exported > unprinted > noCode`）并叠加 `contentUpdated`；`contentUpdated` 按全部可选位置模式重算当前字段快照，任一模式与最近导出/分享记录一致即视为未更新，不以默认模式作唯一比较口径（记录中不属于任一当前模式的位置文本按内容变化处理）。码/标签数据永久保留，产品不提供家庭硬删（唯一硬删路径是两个 e2e 清理脚本，按码域→业务→家庭→用户固定顺序）。
 - **补码执行面**：`scripts/db/repair/backfill_label_codes.sql`（纯 SQL，参数经 GUC `guiwei.backfill_apply`/`guiwei.backfill_source`/`guiwei.backfill_batch_limit` 注入）只为**没有任何绑定历史**的实体补码（切换窗口旧镜像创建；与 07c 同口径）；有绑定历史但当前无开放绑定的 retired/转移源实体是合法状态，不自动补码、只在输出 `skipped_needs_code` 计数。序列从命名空间计数器续号（`max(serial)+1` 兜底），不再按无码行从 1 重排，因此老码家庭窗口补码不会撞唯一约束；单批上限默认 5000（`--batch-limit` 可调），`ops labels-backfill --apply` 按 `remaining_candidates` 循环到 0；缺 `code_namespaces` 行时 apply 前 `RAISE` 拒绝（fail-closed），dry-run 输出 `missing_namespaces`。迁移 0028 的回填同样只处理缺绑定实体并推进计数器。
 - **锁序与并发**：写路径与硬删触发器统一 `codes`（按 id 升序 `FOR UPDATE`）→ `code_bindings`；转移先锁目标实体 `FOR KEY SHARE`、再按 id 升序锁码行，锁后重读来源/目标绑定；并发抢绑同一目标时由部分唯一索引兜底并映射 409 `CODE_INCONSISTENT`（不冒泡 500）。自转移与重复提交在服务端不可区分，统一按幂等 200（不写不审计），UI 不提供当前实体为转移目标。
 - **列表/汇总口径**：`GET /codes` 为实体口径（含无码/软删行，DTO 带 `entityDeleted` 标记回收站），无关键词/展示态过滤时按 `(created_at,id)` keyset 把分页下推到 DB（每类型 limit+1 归并），单实体标签行按主键直取；`GET /codes/summary` 的 `codes.active/retired` 是**家庭级码行计数**（SQL `GROUP BY state` 真值，含换新码历史与硬删历史码），与实体 scope 筛选无关。
@@ -728,7 +733,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - `CabinetStructure { schema:'guiwei.cabinet/2', generatorVersion, template, dimsCm:{w,h,d}, sections[], doors, material, options }`；`dimsCm` 的 `w/h` 为 30–300 cm、`d` 为 15–100 cm；`sections[{ id, widthRatio, rows[{ id, heightRatio, kind:'shelf'|'drawer'|'hanging', slots:1–4, capacity?:1–20 }] }]`；`doors { type:'none'|'hinged'|'sliding', count:1–4, handle:'edge'|'bar'|'knob'|'none', openAngleDeg?:60–120 }`；`material { carcass, front: 'cream'|'oak'|'walnut'|'ash', handle:'metal'|'wood'|'none' }`；`options { showBackPanel, skirtingCm:0–20 }`。
 - 校验：分区宽度比例和、行高度比例和均为 1±0.001；分区 1–4 个、每分区行 1–12 个、行总数 ≤20、格位总数 ≤200；`hanging` 行 `slots=1`；`sections[].id`/`rows[].id` 匹配 `^[a-z0-9_-]{1,16}$` 且不可复用已删除 id。
 - `StructureValidateResponse { ok, errors[], cells:{ kept, added, removed }, impact:{ itemsMovedToInbox, containersMovedToInbox, itemsUnaffected }, warnings[], previewCells[] }`；`StructureApplyResponse { cabinet:{ id, structureRevision, version }, cells[], migration:{ kept, added, removed, movedToInbox, containersMovedToInbox, reportRevision, warnings } }`。
-- `LocationTreeResponse { rooms[{ id, name, sortOrder, cabinets[{ id, name, template, structureRevision, cells[{ ..., label, containers[{ id, name, depth, itemCount }] }] }] }], inbox:{ itemCount, containerCount } }`；`CabinetDeleteResponse { deletedCabinetId, version, movedItems, movedContainers }`；`CabinetRestoreResponse { cabinet, itemsToReposition }`。
+- `LocationTreeResponse { rooms[{ id, name, sortOrder, cabinets[{ id, name, template, structureRevision, cells[{ ..., label, containers[{ id, name, depth, itemCount, children[{ id, name, depth, itemCount }] }] }] }] }], inbox:{ itemCount, containerCount } }`；`cells[].containers` 只列顶层容器摘要，`children` 只列直接子盒摘要并以空数组兜底；`CabinetDeleteResponse { deletedCabinetId, version, movedItems, movedContainers }`；`CabinetRestoreResponse { cabinet, itemsToReposition }`。
 - `CabinetDTO { id, roomId, name, template, structure, structureRevision, generatorVersion, version, coverFileId, sortOrder, note, deletedAt, createdAt, updatedAt }`。
 - `SceneResponse { cabinet, cells[], containers[], items[], counts, generatedAt }`；`detail=summary` 只返回骨架与计数；`detail=full` 才包含容器与物品。`cells[].capacity` 是展示值，不是写入裁决。
 - 场景 ETag = 柜体 `version` + `structureRevision` + 物品/容器最大 `updatedAt` + counts 的内容哈希；`If-None-Match` 命中返回 304。
@@ -755,11 +760,15 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | POST | `/containers/:id/restore` | 管理（回收站恢复） | `ContainerIdParams` | `ContainerResponse` |
 
 - `ContainerDTO { id, cabinetId, cabinetName?, cellKey, cellLabel?, parentContainerId, kind, name, color, capacity, compartments, placement:{layer,column,units}, depth, version, itemCount, childCount, deletedAt }`。
-- `CreateContainerRequest { kind, name, color?, parentContainerId?, placement?, capacityPoints?, compartments? }`；`PatchContainerRequest { name?, color?, capacityPoints?, compartments?, sortOrder? }`；`ReorderContainersRequest { ids[] }`；`PlacementRequest { layer, column, units }`；`MoveContainerRequest { to:{ cellKey } | { inbox:true } }`。
+- `CreateContainerRequest { kind, name, color?, parentContainerId?, placement?, capacityPoints?, compartments? }`；`PatchContainerRequest { kind?, name?, color?, capacityPoints?, compartments?, sortOrder? }`；`ReorderContainersRequest { ids[] }`；`PlacementRequest { layer, column, units }`；`MoveContainerRequest { to:{ cellKey } | { inbox:true } }`。
 - `CreateContainerResponse { container, cell }`；`ContainerMoveResponse { container, movedItems, movedContainers, cell }`；`ContainerDeleteResponse { deletedContainerId, movedItems, movedContainers }`；`ContainerDetailResponse { container, children[], items[] }`；`CellDetailResponse { cell, containers[] }`。
+- 容器位置契约：顶层容器写入 `cell_id`、`parent_container_id = NULL`；子盒写入 `cell_id = NULL`、`parent_container_id = 父容器`、`depth = 1`。子盒不保存格位引用，`ContainerDTO.cellKey` 取直接父容器所在格位；按格位查询容器只返回顶层容器，待归位筛选只包含无格位且无父盒的容器。
+- 创建子盒通过 `CreateContainerRequest.parentContainerId` 指定父盒；父盒必须是请求格位上的顶层容器，父盒不存在、位于其他格位或自身是子盒时返回 404 `NOT_FOUND` 且不写入。`CreateContainerResponse.cell.containerCount` 只统计该格位顶层容器，创建子盒不增加该计数。
 - `CreateContainerRequest` 的 `placement` 可省略，缺省由服务端按叠放规则分配；`capacityPoints` 只影响展示。
-- 容器删除总是软删进入 30 天回收站；`strategy` 只决定内容物去向：`move_to_parent`（默认）把子容器/物品上移父级，`inbox` 把内容物送入待归位。`purge` 不可逆，存在子容器或物品引用时返回 409 `CONFLICT`。
-- 容器嵌套最多一层：`parentContainerId != null` 即 `depth=1`；不存在三层。
+- 容器整体移动：顶层盒连同直接子盒与全部内部物品迁移；跨柜时同步子盒与活动物品的 `cabinet_id`，容器内物品 `cell_id` 保持为空；子盒自身移动到格位时脱离父盒成为目标格位顶层盒；移动到待归位时被移动容器清空 `cell_id`、子盒保持嵌套（子盒自身移动时脱离父盒），内部物品保留 `container_id` 与 `cabinet_id` 上下文。`ContainerMoveResponse.movedItems` 计全部随行活动物品（含子盒内），`movedContainers` 计直接子盒。
+- 容器删除总是软删进入 30 天回收站；`strategy` 只决定内容物去向：`move_to_parent`（默认）下，顶层盒的直达物品回到原格位成为格位物品，直接子盒提升为同格位顶层盒并分配不冲突的叠放槽位（保留被删盒原槽位供回收站恢复，其余取该层空闲列，其它顶层盒槽位不变）；子盒删除时直达物品回到父盒。`inbox` 下，直达物品进入待归位，直接子盒提升为待归位顶层盒，子盒内物品随子盒保留。`ContainerDeleteResponse.movedItems/movedContainers` 只计被删盒直接持有的物品与直接子盒；`purge` 不可逆，存在子容器或物品引用时返回 409 `CONFLICT`。
+- 容器嵌套最多一层：`parentContainerId != null` 即 `depth=1`；子容器不能继续作为父容器，不存在三层。
+- `PATCH /containers/:id` 只更新传入的容器属性（名称/类型/颜色/容量覆盖/内部隔板/排序）；顶层盒与子盒均可修改，子盒继续通过父盒派生位置。父盒、深度、格位与叠放坐标不在该请求内，位置调整分别走 `placement` 与 `move`。`kind` 只接受共享 `ContainerKind`（`box`/`basket`/`divider`/`stack`），非法值按请求校验失败（422 `VALIDATION_FAILED`）；`capacityPoints: null` 表示恢复类型默认；版本不匹配为 409 `CONFLICT`。
 - `PATCH /containers/:id/placement` 只改单个容器的叠放坐标，不校验容量；`PATCH /cells/:cellKey/containers/order` 做整组顺序重排，`ids` 必须与当前顶层集合一致，否则 409 `STACK_CONFLICT`。
 - `GET /cells/:cellKey` 的格位详情由场景 DTO 派生，不新增独立存储。
 
@@ -813,7 +822,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 关键请求与边界：
 
 - `CreateItemRequest` 的必填只有 `name`；位置三选一 `cellKey`/`containerId`/`inbox`，缺省 `inbox`；照片、批次、库存初值可在创建时一起提交；`photoFileIds` 第一张为主图。数量 `quantity` 为 1–9999 的整数，`unit` 默认“件”；`attributes` 是扩展对象的整体读写；`specs[]` 每项 `{label,value}`。
-- 颜色：`color` 持久化为大写 `#RRGGBB`。服务端在创建、PATCH、导入与拆分写路径把已知颜色名（共享色表 label、单字中文与英文别名）归一为表内 hex；未知非空文本原样保存。展示层输出中文 label 而不是裸露 hex；3D 预览只把合法 hex 作为实例主色覆盖，非法覆盖被忽略并保留模型自带配色。
+- 颜色：`color` 持久化为大写 `#RRGGBB`。服务端在创建、PATCH、导入与拆分写路径按物品命名色表视图把已知颜色名（label、单字中文与英文别名）归一为规范 hex，`米色` 归一到常驻 `#D9C6A6`；未知非空文本原样保存。展示层按物品命名色表视图把已知色输出中文 label；颜色选择器不提供任意 HEX/自定义取色，旧自定义值保留并在选择器当前槽显示「自定义颜色」且不回显 hex；物品详情等既有标签读取对未知自定义文本保持原值回退；3D 预览只把合法 hex 作为实例主色覆盖，非法覆盖被忽略并保留模型自带配色。
 - `PatchItemRequest` 不负责位置、照片、库存与批次；这些走各自端点，避免 DTO 漂移。`quantity` 只允许无库存语义的物品修改；库存型物品返回 422 `QUANTITY_MANAGED_BY_INVENTORY`。
 - `POST /items/:id/move` 必须带 `If-Match: W/"<item.version>"`；`{to:{inbox:true}}` 清空位置并派生为待归位；响应中的 `capacity` 只是展示值。
 - `POST /items/:id/split` 拆分集合物品；请求 `{splitCount:1–999}`，响应 `{sourceItem, newItems[]}`；库存型物品或数量不足返回 422 `ITEM_NOT_SPLITTABLE`；拆出的物品继承位置、分类、照片引用与模型绑定，历史通过 `split_from_item_id` 关联。
@@ -1420,14 +1429,15 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | PATCH | `/label-templates/:id` | 编辑 | `{name?,spec?}` | 200；原地编辑、`kind` 不可改；系统模板 403 |
 | DELETE | `/label-templates/:id` | 编辑 | — | 204；默认模板删除后该 kind 回退系统内置；重复删除 404 |
 | POST | `/label-templates/:id/default` | 编辑 | — | 200；同事务清旧默认；系统模板 403；幂等 |
-| POST | `/label-templates/preview` | 编辑 | `{spec?,templateId?,kind?,sampleCodeId?}` | 200 `LabelPreviewResponse`（dataURL+warnings+previewKey，`previewKey` 不含 media）；422 聚合阻断；**0 写**；120/分 |
-| GET | `/label-renders/:codeId/png` | 编辑 | `templateId? scale=1\|2`（默认 2） | 200 `image/png` + `X-Label-*`/no-store；2× 原生重绘；纯读；60/分 |
-| GET | `/label-renders/:codeId/pdf` | 编辑 | `templateId?` | 200 `application/pdf`（页面=模板物理尺寸）；纯读；60/分 |
-| POST | `/label-renders/batch-pdf` | 编辑 | `{codeIds[1..100],templateId?,dryRun?}` | dryRun：200 `BatchPreflightResponse`（`printable/needsAdjust/skipped`，优先级 skipped>needsAdjust>printable，counts 和=去重数）；非 dryRun：200 多页 PDF（按请求顺序）+ 批量 `X-Label-Render-Key`；任一不可打印 422 聚合不产出；**0 写**；10/分 |
+| POST | `/label-templates/preview` | 编辑 | `{spec?,templateId?,kind?,sampleCodeId?,locationPrint?}` | 200 `LabelPreviewResponse`（dataURL+warnings+previewKey，`previewKey` 不含 media）；`sampleCodeId` 缺省时忽略 `locationPrint` 并沿用示例字段；422 聚合阻断；**0 写**；120/分 |
+| GET | `/label-renders/:codeId/png` | 编辑 | `templateId? scale=1\|2`（默认 2）`locationPrint?` | 200 `image/png` + `X-Label-*`/no-store；2× 原生重绘；纯读；60/分 |
+| GET | `/label-renders/:codeId/pdf` | 编辑 | `templateId? locationPrint?` | 200 `application/pdf`（页面=模板物理尺寸）；纯读；60/分 |
+| POST | `/label-renders/batch-pdf` | 编辑 | `{codeIds[1..100],templateId?,dryRun?,locationPrint?}` | dryRun：200 `BatchPreflightResponse`（`printable/needsAdjust/skipped`，优先级 skipped>needsAdjust>printable，counts 和=去重数）；非 dryRun：200 多页 PDF（按请求顺序）+ 批量 `X-Label-Render-Key`；任一不可打印 422 聚合不产出；**0 写**；10/分 |
 | GET | `/label-prints` | 成员 | `codeId? entityType? entityId? action? range=today\|7d\|all cursor? limit?` | 200 `CursorPage<LabelPrintView>`（默认只列 exported/shared；含快照与 `canReprint/disabledReason`；返回 total；家庭时区自然日） |
-| POST | `/label-prints` | 编辑 | `{action,variant?,templateId?,items?[{codeId,renderKey}],codeIds?,renderKey?}` | 201 `{items}`；stuck 幂等命中 200；服务端按当前 spec/fields 重算 renderKey，不一致 409 `LABEL_RENDER_KEY_STALE`；`stuck` 克隆最近导出记录（无导出 422 `LABEL_EXPORT_REQUIRED`）；单事务逐码写入；60/分 |
+| POST | `/label-prints` | 编辑 | `{action,variant?,templateId?,locationPrint?,items?[{codeId,renderKey}],codeIds?,renderKey?}` | 201 `{items}`；stuck 幂等命中 200；非 stuck 按同一 `locationPrint`（缺省 auto）重算当前 spec/fields 与 renderKey，不一致 409 `LABEL_RENDER_KEY_STALE`；`stuck` 不使用位置模式并克隆最近导出记录（无导出 422 `LABEL_EXPORT_REQUIRED`）；单事务逐码写入；60/分 |
 
 - 渲染/预览/批量**一律纯读**；记录唯一写入口是 `POST /label-prints`，在真实动作（下载/分享 resolve/确认贴好）成功后调用；分享取消 0 记录。
+- 位置打印请求参数缺省为 `auto`。预览、单件 PNG/PDF、批量预检/生成与打印记录重算必须使用同一 `locationPrint` 派生字段快照；`renderKey`/批量键由字段快照派生，因此模式变化会改变键。批量预检缓存以「选择集合 + 模板 + 位置模式」为键；前端切换模式时清空预检与已准备字节，分享/记录沿用生成该字节时的模式快照。
 - 预览响应 `previewDataUrl` 固定为 `png_2x`（406dpi）原生渲染结果，浏览器按纸面比例平滑缩放；`widthDots/heightDots` 仍为模板逻辑尺寸，`qrBoxDots` 为 135。单件/批量导出 PNG 仍用 `png_2x`，1× 1-bit 203dpi 原生变体保持不变，打印记录变体矩阵不变。
 - 渲染响应头：`Content-Disposition`（ASCII 文件名）、`Cache-Control: private, no-store`、`X-Label-Code/Variant/Width-Dots/Height-Dots/Render-Key`、`X-Request-Id`；记录写响应含 `X-Request-Id`。
 - 分页游标 `base64url(JSON {k:[createdAt],id})`，记录 keyset 使用数据库微秒精度时间文本；非法游标 400 `INVALID_CURSOR`。

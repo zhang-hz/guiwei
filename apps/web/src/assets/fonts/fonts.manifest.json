@@ -482,10 +482,10 @@
       "fontDisplay": "swap",
       "preload": false,
       "weight": "400 700",
-      "bytes": 216028,
-      "sha256": "bd32bddcbe68559e5d606a9832c226c3da9c44a84e80fd9d2703c1d14ed3d4db",
-      "requestedChars": 793,
-      "characters": 793,
+      "bytes": 216492,
+      "sha256": "ce11b582156fe11b05315711b678a1ef44cbbb25193289e8f181b7d03ad7e7ae",
+      "requestedChars": 794,
+      "characters": 794,
       "segments": 732,
       "unicodeRange": [
         "U+4E01",
@@ -821,7 +821,7 @@
         "U+67B6",
         "U+67C4",
         "U+67CF-67D0",
-        "U+67D3",
+        "U+67D3-67D4",
         "U+67E0",
         "U+6808",
         "U+680F",
@@ -1739,12 +1739,12 @@
   ],
   "totals": {
     "files": 3,
-    "bytes": 466016,
-    "characters": 1869
+    "bytes": 466480,
+    "characters": 1870
   },
   "coverage": {
     "firstScreenCharacters": 232,
-    "productHanCharacters": 1179,
+    "productHanCharacters": 1180,
     "seedHanCharacters": 155,
     "frequencyCharacters": 1500,
     "fontMissingCharacters": []

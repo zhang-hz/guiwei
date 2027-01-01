@@ -30,8 +30,8 @@ import { columnsFromContainer } from "../../../features/container/layout";
 import { useCabinetSceneSummaryQuery } from "../../../features/cabinet/scene/queries";
 import {
   ContainerEditorFields,
-  type ContainerEditorValues,
 } from "../../../features/cabinet/components/ContainerEditorFields";
+import type { ContainerEditorValues } from "../../../features/cabinet/container-draft";
 import styles from "../../../components/screens/AdminContainers.module.css";
 
 /** 与客户端新建 Sheet 一致的默认字段。 */

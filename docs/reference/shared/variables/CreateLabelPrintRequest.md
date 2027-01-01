@@ -12,6 +12,12 @@ const CreateLabelPrintRequest: ZodObject<{
      codeId: ZodUUID;
      renderKey: ZodOptional<ZodString>;
   }, $strict>>>;
+  locationPrint: ZodOptional<ZodEnum<{
+     auto: "auto";
+     full: "full";
+     off: "off";
+     relative: "relative";
+  }>>;
   renderKey: ZodOptional<ZodString>;
   templateId: ZodOptional<ZodUUID>;
   variant: ZodOptional<ZodEnum<{

@@ -7,6 +7,7 @@ import {
   containerCapacityText,
   containerContentText,
   containerEditBlockedReason,
+  containerStackEditBlockedReason,
   containerKindLabel,
   containerPlacementText,
   filterContainers,
@@ -125,15 +126,19 @@ describe("收纳盒筛选与展示", () => {
     expect(containerPlacementText(container({ parentContainerId: "con-0" }))).toContain("子盒");
   });
 
-  it("补全柜体名与编辑阻断原因", () => {
+  it("补全柜体名与编辑/叠放阻断原因", () => {
     const enriched = withCabinetName(container({ cabinetName: undefined }), names);
     expect(enriched.cabinetName).toBe("次卧衣柜");
     expect(canEditPlacement(container())).toBe(true);
     expect(containerEditBlockedReason(container())).toBeNull();
-    expect(containerEditBlockedReason(container({ parentContainerId: "con-0" }))).toContain(
+    // 子盒与待归位容器可编辑基本信息与内部隔板，只有叠放/位置受限。
+    expect(containerEditBlockedReason(container({ parentContainerId: "con-0" }))).toBeNull();
+    expect(containerEditBlockedReason(container({ cellKey: null }))).toBeNull();
+    expect(containerStackEditBlockedReason(container({ parentContainerId: "con-0" }))).toContain(
       "子盒",
     );
-    expect(containerEditBlockedReason(container({ cellKey: null }))).toContain("待归位");
+    expect(containerStackEditBlockedReason(container({ cellKey: null }))).toContain("待归位");
+    expect(containerStackEditBlockedReason(container())).toBeNull();
     expect(containerEditBlockedReason(null)).toContain("选中");
   });
 });

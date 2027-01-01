@@ -19,10 +19,7 @@ import { can, sessionRole } from "../session/model";
 import { matchesItemQuery } from "../../core/itemQuery";
 import { formatLocationPath, resolveStackPlacement } from "@guiwei/shared/pure";
 import { readableCellLabel } from "../catalog/location-label";
-import {
-  compartmentsFromColumns,
-  columnsFromContainer,
-} from "../container/layout";
+import { columnsFromContainer } from "../container/layout";
 import { useCabinetActions } from "./use-cabinet-actions";
 import { containerDraftFromEditor } from "./container-draft";
 import { addItemPathForCabinet, parseCabinetDeepLink } from "./deep-link";
@@ -38,7 +35,7 @@ import {
   type ContainerDeleteStrategy,
   type StackPresetAction,
 } from "./scene/view-model";
-import type { Container, Item } from "../../data/model";
+import type { Item } from "../../data/model";
 
 /** 浏览器在线状态；SSR/测试环境默认在线。 */
 function useOnline(): boolean {
@@ -244,34 +241,6 @@ export function useCabinetScreenState() {
     data.setEditorOpen(false);
   };
 
-  const openContainerLayout = (container: Container) => {
-    data.setLayoutColumns(columnsFromContainer(container));
-    data.setLayoutEditorContainerId(container.id);
-  };
-
-  const saveContainerLayout = async () => {
-    if (!data.layoutEditorContainerId) return;
-    const ok = await actions.updateContainer(data.layoutEditorContainerId, {
-      compartments: compartmentsFromColumns(data.layoutColumns),
-    });
-    if (!ok) return;
-    data.setLayoutEditorContainerId(null);
-    showToast("收纳盒内部隔板已更新");
-  };
-
-  /** 保存收纳盒容量覆盖；`null` 表示恢复按类型默认，容量始终只展示。 */
-  const saveContainerCapacity = async (
-    containerId: string,
-    capacityPoints: number | null,
-  ): Promise<boolean> => {
-    const ok = await actions.updateContainer(containerId, { capacityPoints });
-    if (!ok) return false;
-    showToast(
-      capacityPoints === null ? "已恢复默认容量" : `收纳盒容量已设为 ${capacityPoints} 件位`,
-    );
-    return true;
-  };
-
   const siblingContainers = activeContainer
     ? containers
         .filter(
@@ -302,6 +271,7 @@ export function useCabinetScreenState() {
   ) => {
     if (!activeContainer) return;
     const name = activeContainer.name;
+    const parentContainerId = activeContainer.parentContainerId;
     const response = await actions.deleteContainer(activeContainer.id, strategy);
     if (!response) return;
     data.setContainerSheetId(null);
@@ -312,6 +282,7 @@ export function useCabinetScreenState() {
         strategy,
         movedItems: response.movedItems,
         movedContainers: response.movedContainers,
+        parentContainerId: parentContainerId ?? null,
       }),
     );
   };
@@ -565,10 +536,6 @@ export function useCabinetScreenState() {
     setEditorCapacity: data.setEditorCapacity,
     editorColumns: data.editorColumns,
     setEditorColumns: data.setEditorColumns,
-    layoutEditorContainerId: data.layoutEditorContainerId,
-    setLayoutEditorContainerId: data.setLayoutEditorContainerId,
-    layoutColumns: data.layoutColumns,
-    setLayoutColumns: data.setLayoutColumns,
     dragContainerId: data.dragContainerId,
     setDragContainerId: data.setDragContainerId,
     moveContainerId: data.moveContainerId,
@@ -616,9 +583,6 @@ export function useCabinetScreenState() {
     openItem,
     openContainerEditor,
     createContainer,
-    openContainerLayout,
-    saveContainerLayout,
-    saveContainerCapacity,
     siblingContainers,
     activePlacement,
     moveContainerStack,

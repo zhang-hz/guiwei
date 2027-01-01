@@ -139,7 +139,48 @@ describe('柜体域样例与边界', () => {
   });
 
   it('位置树响应可解析', () => {
-    parseSample(LocationTreeResponse, {
+    const parsed = parseSample(LocationTreeResponse, {
+      rooms: [
+        {
+          id: 'room-1',
+          name: '卧室',
+          sortOrder: 0,
+          cabinets: [
+            {
+              id: 'cab-1',
+              name: '主衣柜',
+              template: 'wardrobe',
+              structureRevision: 1,
+              cells: [
+                {
+                  ...cellSample,
+                  label: '第 1 层 · 左',
+                  containers: [
+                    {
+                      id: 'box-1',
+                      name: '文件盒',
+                      depth: 0,
+                      itemCount: 2,
+                      children: [{ id: 'box-2', name: '文件盒内盒', depth: 1, itemCount: 1 }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      inbox: { itemCount: 1, containerCount: 0 },
+    });
+    const containers = parsed.rooms[0]?.cabinets[0]?.cells[0]?.containers;
+    expect(containers?.map((container) => container.name)).toEqual(['文件盒']);
+    expect(containers?.[0]?.children).toEqual([
+      { id: 'box-2', name: '文件盒内盒', depth: 1, itemCount: 1 },
+    ]);
+  });
+
+  it('位置树顶层容器 children 缺省为空数组，保持旧响应可解析', () => {
+    const parsed = parseSample(LocationTreeResponse, {
       rooms: [
         {
           id: 'room-1',
@@ -162,8 +203,9 @@ describe('柜体域样例与边界', () => {
           ],
         },
       ],
-      inbox: { itemCount: 1, containerCount: 0 },
+      inbox: { itemCount: 0, containerCount: 0 },
     });
+    expect(parsed.rooms[0]?.cabinets[0]?.cells[0]?.containers[0]?.children).toEqual([]);
   });
 
   it('查询参数缺省值与边界', () => {

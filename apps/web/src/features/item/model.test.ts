@@ -91,7 +91,17 @@ const TREE: LocationTreeResponse = {
               rowIndex: 0,
               slotIndex: 0,
               kind: "shelf",
-              containers: [{ id: "box-1", name: "收纳盒 A", depth: 1, itemCount: 2 }],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "收纳盒 A",
+                  depth: 0,
+                  itemCount: 2,
+                  children: [
+                    { id: "box-child", name: "分隔盒 B", depth: 1, itemCount: 1 },
+                  ],
+                },
+              ],
             } as never,
           ],
         },
@@ -116,10 +126,33 @@ describe("物品详情视图模型", () => {
     expect(
       itemLocationText(item({ roomId: "room-1", cellKey: "cab-ab12-s1:r1:c0" }), TREE),
     ).toBe("次卧 / 衣柜 / 第 1 层 · 左");
-    expect(itemLocationText(item({ roomId: "room-1", containerId: "box-1" }), TREE)).toContain("收纳盒 A");
+    expect(itemLocationText(item({ roomId: "room-1", containerId: "box-1" }), TREE)).toBe(
+      "次卧 / 衣柜 / 第 1 层 · 左 / 收纳盒 A",
+    );
     expect(itemLocationText(item(), undefined)).toBe("待归位");
     expect(itemLocationText(item({ roomId: "room-1" }), TREE)).toBe("待归位");
     expect(itemLocationText(item({ cellKey: "cab-ab12-s1:r1:c0" }), undefined)).toBe("位置解析中…");
+  });
+
+  it("子盒内物品的位置文案包含父盒与子盒名称", () => {
+    expect(
+      itemLocationText(
+        item({ roomId: "room-1", cellKey: "cab-ab12-s1:r1:c0", containerId: "box-child" }),
+        TREE,
+      ),
+    ).toBe("次卧 / 衣柜 / 第 1 层 · 左 / 收纳盒 A / 分隔盒 B");
+  });
+
+  it("位置树缺少子盒摘要时仍回落到格位文案，不臆造容器位置", () => {
+    expect(
+      itemLocationText(
+        item({ roomId: "room-1", cellKey: "cab-ab12-s1:r1:c0", containerId: "box-gone" }),
+        TREE,
+      ),
+    ).toBe("次卧 / 衣柜 / 第 1 层 · 左");
+    expect(itemLocationText(item({ roomId: "room-1", containerId: "box-gone" }), TREE)).toBe(
+      "待归位",
+    );
   });
 
   it("格位选项用于移动目标选择", () => {

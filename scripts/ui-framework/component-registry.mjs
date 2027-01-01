@@ -360,7 +360,7 @@ export const SHARED_COMPONENT_FAMILIES = Object.freeze([
       Object.freeze({
         file: "components/fields/ColorPicker.tsx",
         exports: Object.freeze(["ColorPicker"]),
-        role: "颜色选择的唯一入口（色板 + 自定义色值）。",
+        role: "颜色选择的唯一入口（常驻 8 色 + 更多颜色分组 + 无颜色；不提供任意取色）。",
       }),
       Object.freeze({
         file: "components/fields/TagEditor.tsx",

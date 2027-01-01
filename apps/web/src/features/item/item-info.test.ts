@@ -176,5 +176,15 @@ describe("编辑回填与详情展示行", () => {
       (row) => row.key === "color",
     );
     expect(detail).toMatchObject({ value: "陶土", swatch: "#C9805C" });
+
+    const canonicalBeige = itemAttributeRows(makeItemDTO({ color: "#D9C6A6" })).find(
+      (row) => row.key === "color",
+    );
+    expect(canonicalBeige).toMatchObject({ value: "米色", swatch: "#D9C6A6" });
+
+    const legacyBeige = itemAttributeRows(makeItemDTO({ color: "#D8C7A4" })).find(
+      (row) => row.key === "color",
+    );
+    expect(legacyBeige).toMatchObject({ value: "米色", swatch: "#D8C7A4" });
   });
 });

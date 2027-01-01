@@ -46,6 +46,8 @@ const SAMPLES: ReadonlyArray<{ key: string; input: string | null; expected: stri
   { key: 'english', input: 'BLACK', expected: '#2B2B2B' },
   { key: 'hex-lower', input: '#c9805c', expected: '#C9805C' },
   { key: 'hex-upper', input: '#D2A24C', expected: '#D2A24C' },
+  // 迁移只处理历史数据：旧「米色」保留兼容标签；新写入由共享命名色板归一为常驻 #D9C6A6。
+  { key: 'legacy-beige', input: '米色', expected: '#D8C7A4' },
   { key: 'unknown-name', input: '玫瑰金', expected: '玫瑰金' },
   { key: 'unknown-hex', input: '#123456', expected: '#123456' },
   { key: 'null', input: null, expected: null },

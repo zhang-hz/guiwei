@@ -175,7 +175,15 @@ describe("收纳盒删除策略文案", () => {
     const options = containerDeleteStrategyOptions();
     expect(options.map((option) => option.value)).toEqual(["move_to_parent", "inbox"]);
     expect(options[0]?.description).toContain("柜子里");
+    expect(options[0]?.description).toContain("盒内物品与子盒移到当前格位");
     expect(options[1]?.description).toContain("待归位");
+
+    const childOptions = containerDeleteStrategyOptions("parent-1");
+    expect(childOptions[0]).toMatchObject({ value: "move_to_parent", label: "回到父盒" });
+    expect(childOptions[0]?.description).toContain("盒内物品回到父盒");
+    expect(childOptions[0]?.description).not.toContain("当前格位");
+    expect(childOptions[0]?.description).not.toContain("父级");
+    expect(childOptions[1]?.description).toContain("待归位");
 
     const moveText = containerDeleteConfirmText({
       name: "证件盒",
@@ -194,6 +202,24 @@ describe("收纳盒删除策略文案", () => {
     });
     expect(inboxText).toContain("进入待归位");
     expect(inboxText).not.toContain("0 件");
+
+    const childMoveText = containerDeleteConfirmText({
+      name: "子盒",
+      itemCount: 1,
+      strategy: "move_to_parent",
+      parentContainerId: "parent-1",
+    });
+    expect(childMoveText).toContain("盒内物品回到父盒");
+    expect(childMoveText).not.toContain("当前格位");
+    expect(childMoveText).toContain("30 天");
+
+    const childInboxText = containerDeleteConfirmText({
+      name: "子盒",
+      itemCount: 1,
+      strategy: "inbox",
+      parentContainerId: "parent-1",
+    });
+    expect(childInboxText).toContain("进入待归位");
   });
 
   it("删除结果只陈述真实计数与去向", () => {
@@ -213,6 +239,23 @@ describe("收纳盒删除策略文案", () => {
         movedContainers: 0,
       }),
     ).toBe("已删除收纳盒「证件盒」");
+    expect(
+      containerDeleteResultText({
+        name: "证件盒",
+        strategy: "move_to_parent",
+        movedItems: 2,
+        movedContainers: 1,
+      }),
+    ).toBe("已删除收纳盒「证件盒」，2 件物品、1 个收纳盒已上移到当前格位");
+    expect(
+      containerDeleteResultText({
+        name: "子盒",
+        strategy: "move_to_parent",
+        movedItems: 1,
+        movedContainers: 0,
+        parentContainerId: "parent-1",
+      }),
+    ).toBe("已删除收纳盒「子盒」，1 件物品已回到父盒");
   });
 });
 

@@ -66,6 +66,17 @@ readonly color?: string | null;
 
 ***
 
+### containerChain
+
+```ts
+readonly containerChain: readonly string[];
+```
+
+收纳盒祖先名称链（由外到内，不含实体自身名称）：物品为直接容器 + 父盒（存在时），
+收纳盒为父盒（存在时）；不在盒内为空数组。供标签完整/相对位置派生，不改变 `locationShort`。
+
+***
+
 ### containerId
 
 ```ts

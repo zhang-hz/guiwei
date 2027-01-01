@@ -1,23 +1,27 @@
 /**
- * 收纳盒创建表单字段（名称 / 类型 / 颜色 / 容量 / 内部隔板 / 叠放层）。
+ * 收纳盒创建/编辑表单字段（名称 / 类型 / 颜色 / 容量 / 内部隔板 / 叠放层）。
  *
- * 柜体页的新建 Sheet、格位详情的新建入口与管理台新建对话框共用这一个字段组件：
+ * 柜体页的新建 Sheet、格位详情的新建与编辑入口、管理台新建与编辑对话框共用这一个字段组件：
  * 领域字段与文案只在这里维护，调用方只持有 `value` 并按 `onChange` 合并补丁。
  *
  * 共享契约：
  * - 结构走 `FieldGroup` / `FormGrid` / `FormField`，控件走 `Input` / `ColorPicker` /
  *   `NumberStepper` / `Chip`；
- * - 颜色预设唯一来源是 `@guiwei/shared` 的 `CONTAINER_COLOR_TABLE`（只读消费 hex/label）；
+ * - 颜色预设唯一来源是 `@guiwei/shared` 的共享命名色板：常驻 8 色 + 常用色与收纳盒柔和色分组；
  * - 内部隔板保留共享可视化编辑器 `ContainerLayoutDesigner`，仅通过 `layoutVariant`
  *   控制编辑器的密度；
  * - 容量保持可空字符串语义（空串由 `containerDraftFromEditor` 解释为类型默认容量），
  *   单位“件位”显示在输入框内；
- * - 叠放层只在顶层容器出现（1–4 层，1 为底层），子盒不渲染该字段；
+ * - 叠放层只在新建顶层容器时出现（1–4 层，1 为底层）；子盒与编辑表单不渲染该字段；
  * - 不声明视觉类、内联样式或输入样式逃生口，不负责字段校验、请求组装与权限判断。
  */
-import { CONTAINER_COLOR_TABLE } from "@guiwei/shared";
+import {
+  CONTAINER_SOFT_COLOR_MORE,
+  NAMED_COLOR_COMMON_MORE,
+  NAMED_COLOR_PINNED,
+} from "@guiwei/shared";
 
-import type { ContainerCompartmentColumn } from "../../../data/model";
+import type { ContainerEditorValues } from "../container-draft";
 import {
   Chip,
   FieldGroup,
@@ -29,18 +33,6 @@ import {
 import { ColorPicker, Input } from "../../../components/fields";
 import { ContainerLayoutDesigner } from "../../container/ContainerLayoutDesigner";
 
-/** 收纳盒创建表单值。 */
-export interface ContainerEditorValues {
-  name: string;
-  kind: "box" | "basket" | "divider" | "stack";
-  color: string;
-  /** 编辑器中的叠放层（1 起）；子盒不渲染该字段。 */
-  stack: number;
-  /** 容量输入原值（件位）；空串表示按类型默认。 */
-  capacity: string;
-  columns: ContainerCompartmentColumn[];
-}
-
 /** 收纳盒类型选项（与共享契约的 ContainerKind 一致）。 */
 const CONTAINER_KIND_OPTIONS = [
   { value: "box" as const, label: "收纳盒" },
@@ -49,11 +41,19 @@ const CONTAINER_KIND_OPTIONS = [
   { value: "stack" as const, label: "堆叠箱" },
 ];
 
-/** 颜色预设直接消费共享色表的 hex 与中文名，保持编辑器与标签展示同源。 */
-const CONTAINER_COLOR_PRESETS = CONTAINER_COLOR_TABLE.map(({ hex, label }) => ({
-  value: hex,
-  label,
-}));
+/**
+ * 收纳盒颜色选择器的命名色板：常驻 8 色 + 常用色与收纳盒柔和色两个更多分组。
+ *
+ * 颜色条目直接引用共享命名色板的只读定义，颜色值与中文名不在 feature 复制；
+ * 收纳盒历史六色全部包含在常驻米色与收纳盒柔和色分组中。
+ */
+const CONTAINER_COLOR_PALETTE = {
+  pinned: NAMED_COLOR_PINNED,
+  moreGroups: [
+    { id: "common", label: "常用色", entries: NAMED_COLOR_COMMON_MORE },
+    { id: "container-soft", label: "收纳盒柔和色", entries: CONTAINER_SOFT_COLOR_MORE },
+  ],
+};
 
 /**
  * 渲染收纳盒创建表单字段。
@@ -141,7 +141,8 @@ export function ContainerEditorFields({
         <FormField label="颜色">
           <ColorPicker
             value={value.color.trim() ? value.color : null}
-            presets={CONTAINER_COLOR_PRESETS}
+            pinned={CONTAINER_COLOR_PALETTE.pinned}
+            moreGroups={CONTAINER_COLOR_PALETTE.moreGroups}
             testId={`${testIdPrefix}-color`}
             onChange={(color) => onChange({ color: color ?? "" })}
           />

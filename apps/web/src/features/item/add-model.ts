@@ -44,6 +44,7 @@ import {
 import type { ItemInfoDraft, SizeDraft } from "./item-info";
 import { DEFAULT_PREVIEW_SIZE_CM, ITEM_PHOTO_LIMIT } from "./detail-model";
 import { buildItemPatchFromValues } from "./editor-fields";
+import { findLocationContainer, type LocationTreeLookup } from "./model";
 import { ITEM_CATEGORIES, ITEM_COLORS, ITEM_TAG_OPTIONS } from "./options";
 
 export * from "./add-lots-model";
@@ -134,22 +135,8 @@ export interface ResolvedLocation {
   containerName: string | null;
 }
 
-/** 位置树的结构子集：只读取展示需要的分支，避免模型依赖完整 DTO。 */
-export interface LocationTreeLike {
-  rooms: readonly {
-    id: string;
-    name: string;
-    cabinets: readonly {
-      id: string;
-      name: string;
-      cells: readonly {
-        key: string;
-        label: string;
-        containers: readonly { id: string; name: string }[];
-      }[];
-    }[];
-  }[];
-}
+/** 位置树的结构子集（同位置树查找所需字段）：只读取展示需要的分支，避免模型依赖完整 DTO。 */
+export type LocationTreeLike = LocationTreeLookup;
 
 /** 表单字段错误：键与 `CreateItemRequest` 字段同名，便于 422 字段错误直接覆盖。 */
 export type AddItemFieldErrors = Record<string, string>;
@@ -608,17 +595,35 @@ export function resolveLocation(
   tree: LocationTreeLike | undefined,
 ): ResolvedLocation | null {
   if (!tree || location.kind === "inbox") return null;
+  if (location.kind === "container") {
+    const match = findLocationContainer(tree, location.containerId);
+    if (match === null) return null;
+    return {
+      roomId: match.roomId,
+      roomName: match.roomName,
+      cabinetId: match.cabinetId,
+      cabinetName: match.cabinetName,
+      cellKey: match.cellKey,
+      cellLabel: match.cellLabel,
+      containerId: match.containerId,
+      containerName:
+        match.parentName === null ? match.containerName : `${match.parentName} / ${match.containerName}`,
+    };
+  }
   for (const room of tree.rooms) {
     for (const cabinet of room.cabinets) {
       for (const cell of cabinet.cells) {
-        if (location.kind === "cell" && cell.key === location.cellKey) {
-          return { roomId: room.id, roomName: room.name, cabinetId: cabinet.id, cabinetName: cabinet.name, cellKey: cell.key, cellLabel: cell.label, containerId: null, containerName: null };
-        }
-        if (location.kind === "container") {
-          const container = cell.containers.find((entry) => entry.id === location.containerId);
-          if (container) {
-            return { roomId: room.id, roomName: room.name, cabinetId: cabinet.id, cabinetName: cabinet.name, cellKey: cell.key, cellLabel: cell.label, containerId: container.id, containerName: container.name };
-          }
+        if (cell.key === location.cellKey) {
+          return {
+            roomId: room.id,
+            roomName: room.name,
+            cabinetId: cabinet.id,
+            cabinetName: cabinet.name,
+            cellKey: cell.key,
+            cellLabel: cell.label,
+            containerId: null,
+            containerName: null,
+          };
         }
       }
     }

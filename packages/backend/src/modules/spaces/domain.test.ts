@@ -2,6 +2,7 @@ import type { CabinetCell } from '@guiwei/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  allocatePromotedContainerSlots,
   cellLabel,
   cellLabelScale,
   defaultStructure,
@@ -53,6 +54,77 @@ describe('cellLabel', () => {
     const scale = cellLabelScale(structure, { sectionIndex: 1, rowIndex: 0 });
     expect(scale.sectionCount).toBe(3);
     expect(scale.slotCount).toBe(1);
+  });
+});
+
+describe('allocatePromotedContainerSlots', () => {
+  it('在指定层按列序取空闲槽位，避开已占用槽位', () => {
+    expect(
+      allocatePromotedContainerSlots({
+        occupied: [
+          { layer: 0, column: 0 },
+          { layer: 0, column: 2 },
+        ],
+        layer: 0,
+        count: 2,
+      }),
+    ).toEqual([
+      { layer: 0, column: 1 },
+      { layer: 0, column: 3 },
+    ]);
+  });
+
+  it('被删盒原槽位仍在占用集合时会被跳过', () => {
+    expect(
+      allocatePromotedContainerSlots({
+        occupied: [
+          { layer: 0, column: 0 },
+          { layer: 0, column: 1 },
+        ],
+        layer: 0,
+        count: 2,
+      }),
+    ).toEqual([
+      { layer: 0, column: 2 },
+      { layer: 0, column: 3 },
+    ]);
+  });
+
+  it('其它层的占用不影响指定层分配', () => {
+    expect(
+      allocatePromotedContainerSlots({
+        occupied: [{ layer: 1, column: 0 }],
+        layer: 2,
+        count: 2,
+      }),
+    ).toEqual([
+      { layer: 2, column: 0 },
+      { layer: 2, column: 1 },
+    ]);
+  });
+
+  it('无子盒或数量非法时返回空数组', () => {
+    for (const count of [0, -1, 1.5]) {
+      expect(
+        allocatePromotedContainerSlots({
+          occupied: [],
+          layer: 0,
+          count,
+        }),
+      ).toEqual([]);
+    }
+  });
+
+  it('相同输入得到相同槽位序列', () => {
+    const input = {
+      occupied: [
+        { layer: 0, column: 0 },
+        { layer: 0, column: 1 },
+      ],
+      layer: 0,
+      count: 3,
+    } as const;
+    expect(allocatePromotedContainerSlots(input)).toEqual(allocatePromotedContainerSlots(input));
   });
 });
 

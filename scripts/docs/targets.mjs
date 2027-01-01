@@ -88,6 +88,7 @@ export const DOC_TARGETS = [
       'src/modules/labels/entity-list.ts:LabelEntityListQuery',
       'src/modules/labels/entity-list.ts:LabelSummaryQuery',
       'src/modules/labels/fields.ts:LabelSlotGeometry',
+      'src/modules/labels/fields.ts:LabelFieldsBuildOptions',
       'src/modules/labels/issue.ts:LabelIssueSource',
       'src/modules/labels/pagination.ts:LabelCursor',
       'src/modules/labels/render-key.ts:LabelBatchKeyInput',

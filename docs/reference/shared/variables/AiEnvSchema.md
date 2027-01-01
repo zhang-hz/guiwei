@@ -29,7 +29,7 @@ const AiEnvSchema: ZodObject<{
      on: "on";
      true: "true";
      yes: "yes";
-  }>, ZodTransform<boolean, "0" | "1" | "true" | "false" | "on" | "off" | "yes" | "no">>>;
+  }>, ZodTransform<boolean, "0" | "1" | "off" | "true" | "false" | "on" | "yes" | "no">>>;
   AI_EVALUATION_MAX_OUTPUT_TOKENS: ZodOptional<ZodCoercedNumber<unknown>>;
   AI_FALLBACK_API_KEY: ZodOptional<ZodString>;
   AI_FALLBACK_BASE_URL: ZodOptional<ZodURL>;

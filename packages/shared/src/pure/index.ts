@@ -24,4 +24,5 @@ export * from './label-code.js';
 export * from './label-payload.js';
 export * from './label-media.js';
 export * from './user-agent.js';
+export * from './named-color.js';
 export * from './container-color.js';

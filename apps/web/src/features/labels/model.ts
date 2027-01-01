@@ -5,6 +5,7 @@
  * - 把模板 spec 的 dots 派生为 mm 展示、版式/介质文案、打印指引数值；
  * - 提供编辑器使用的不可变更新函数（只改 spec 数据，不碰服务端）；
  * - 汇总句子、批量预检 chips、分批照片（≤9/批）与记录重打门禁的纯计算。
+ * - 位置打印选项文案/默认规则提示（单件 Sheet 与批量页共用，不作为长期设置）。
  *
  * 边界：
  * - 不做服务端校验（422 聚合错误由服务端权威）；本地快速校验只用于禁用保存按钮，
@@ -26,6 +27,7 @@ import {
   type LabelEntityType,
   type LabelEntityView,
   type LabelLayout,
+  type LabelLocationPrint,
   type LabelMediaProfile,
   type LabelPrintView,
   type LabelTemplateKind,
@@ -48,6 +50,34 @@ export const BATCH_MAX_SELECTION = 100;
 
 /** 照片打印每批上限（设计：≤9 张/批）。 */
 export const BATCH_PHOTO_SIZE = 9;
+
+/** 位置打印模式默认值：按位置规则自动解析。 */
+export const LABEL_LOCATION_PRINT_DEFAULT: LabelLocationPrint = "auto";
+
+/** 位置打印选项（单件 Sheet 与批量页共用；顺序固定）。 */
+export const LABEL_LOCATION_PRINT_OPTIONS: readonly {
+  readonly value: LabelLocationPrint;
+  readonly label: string;
+}[] = [
+  { value: "auto", label: "默认" },
+  { value: "off", label: "不打印位置" },
+  { value: "full", label: "完整位置" },
+  { value: "relative", label: "相对位置" },
+];
+
+/**
+ * 位置打印选项的就地说明。
+ *
+ * @param locationEnabled 当前模板位置槽位是否启用；false 表示关闭。
+ * @returns 默认规则说明；模板关闭位置字段时追加禁用原因。
+ */
+export function locationPrintHint(locationEnabled: boolean | undefined): string {
+  const rule =
+    "默认按当前位置自动选择：物品在收纳盒内打印相对位置，不在盒内不打印位置；收纳盒打印相对位置。只影响本次打印与预览。";
+  return locationEnabled === false
+    ? `${rule} 当前模板关闭了位置字段，位置不会打印，此选项不生效。`
+    : rule;
+}
 
 /** 版式文案。 */
 export const LAYOUT_TEXT: Record<LabelLayout, string> = {

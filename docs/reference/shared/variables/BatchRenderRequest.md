@@ -4,6 +4,12 @@
 const BatchRenderRequest: ZodObject<{
   codeIds: ZodArray<ZodUUID>;
   dryRun: ZodDefault<ZodBoolean>;
+  locationPrint: ZodOptional<ZodEnum<{
+     auto: "auto";
+     full: "full";
+     off: "off";
+     relative: "relative";
+  }>>;
   templateId: ZodOptional<ZodUUID>;
 }, $strict>;
 ```

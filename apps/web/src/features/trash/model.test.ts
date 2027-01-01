@@ -55,7 +55,15 @@ const tree = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "cont-1", name: "零件盒", depth: 0, itemCount: 0 }],
+              containers: [
+                {
+                  id: "cont-1",
+                  name: "零件盒",
+                  depth: 0,
+                  itemCount: 0,
+                  children: [{ id: "cont-child", name: "分隔格", depth: 1, itemCount: 0 }],
+                },
+              ],
             },
           ],
         },
@@ -132,6 +140,9 @@ describe("原位置文案", () => {
       "书房 / 抽屉柜 / 第 1 层",
     );
     expect(itemOriginalLocation({ cellKey: null, containerId: "cont-1" }, tree)).toBe(
+      "书房 / 抽屉柜 / 第 1 层",
+    );
+    expect(itemOriginalLocation({ cellKey: null, containerId: "cont-child" }, tree)).toBe(
       "书房 / 抽屉柜 / 第 1 层",
     );
     expect(itemOriginalLocation({ cellKey: "gone", containerId: null }, tree)).toBe("原位置已不存在");

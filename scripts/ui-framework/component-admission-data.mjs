@@ -88,7 +88,6 @@ export const SHARED_ADMISSION = Object.freeze({
       "features/cabinet/components/CellDetailSheet.tsx",
       "features/cabinet/components/CellMovePicker.tsx",
       "features/cabinet/components/ContainerDetailSheet.tsx",
-      "features/cabinet/components/ContainerLayoutSheet.tsx",
       "features/cabinet/components/ContainerMoveSheet.tsx",
       "features/cabinet/components/CreateContainerSheet.tsx",
       "features/cabinet/components/ItemGroupSheet.tsx",
@@ -496,6 +495,23 @@ export const DOMAIN_COMPOSITIONS = Object.freeze([
     reviewRef: "docs/progress/component-proposals/REVIEW-barcode-product-sheet.md#barcodeproductsheet",
     composes: Object.freeze(["Sheet", "ActionBar"]),
     consumers: Object.freeze(["screens/Scan.tsx", "screens/AddItem.tsx"]),
+  }),
+
+  /** 标签位置打印选项：零视觉领域组合，只组合字段、堆叠与胶囊按钮。 */
+  Object.freeze({
+    file: "features/labels/components/LabelLocationPrintControl.tsx",
+    exports: Object.freeze(["LabelLocationPrintControl"]),
+    feature: "labels",
+    status: DOMAIN_ADMISSION_STATUS.DOMAIN,
+    visual: VISUAL_OWNERSHIP.NONE,
+    approvedBy: ADMISSION_APPROVER,
+    reviewRef:
+      "docs/progress/component-proposals/REVIEW-label-location-print-control.md#labellocationprintcontrol",
+    composes: Object.freeze(["FormField", "Stack", "ChipButton"]),
+    consumers: Object.freeze([
+      "features/labels/components/LabelsSheet.tsx",
+      "features/labels/components/BatchFilters.tsx",
+    ]),
   }),
 
 ]);

@@ -7,6 +7,8 @@
  * 约束（`docs/design/pages/label-batch.md`）：
  * - 一次批量只能用同一模板：dryRun / 生成 / 照片渲染 / 记录请求都显式携带当前模板 id，
  *   行类型与模板 kind 不一致时不可勾选（按类型分开批量），预检与生成同一判定；
+ * - 位置打印模式与模板并列进入预检缓存键、缩略图预览、生成与记录；切换清空预检/已准备产物
+ *   但保留选择，已准备 PDF/照片记录生成时的模式快照；
  * - 选中变化不自动 dryRun；点「预检」才请求，结果缓存 60s（选择集合 + 模板）；
  *   选中集合或模板变化 → 预检结果立即失效回「未预检」，不保留旧 chips；
  * - 只有 active 码实体可勾选；无码/已停用行禁用并给出口；
@@ -51,6 +53,7 @@ export function BatchPrintPanel({ canWrite }: BatchPrintPanelProps) {
     query,
     rows,
     template,
+    locationPrint,
     templates,
     tree,
     list,
@@ -75,6 +78,7 @@ export function BatchPrintPanel({ canWrite }: BatchPrintPanelProps) {
     goBack,
     chooseEntityFilter,
     chooseTemplate,
+    chooseLocationPrint,
     onScopeChange,
     onRoomChange,
     onCabinetChange,
@@ -103,6 +107,7 @@ export function BatchPrintPanel({ canWrite }: BatchPrintPanelProps) {
         cabinetId={cabinetId}
         query={query}
         template={template}
+        locationPrint={locationPrint}
         templateItems={templates.data?.items ?? []}
         templatesError={templates.isError}
         rooms={tree.data?.rooms ?? []}
@@ -113,6 +118,7 @@ export function BatchPrintPanel({ canWrite }: BatchPrintPanelProps) {
         onCabinet={onCabinetChange}
         onQuery={onQueryChange}
         onTemplate={chooseTemplate}
+        onLocationPrint={chooseLocationPrint}
       />
 
       <div className={styles.batchChips}>
@@ -159,6 +165,7 @@ export function BatchPrintPanel({ canWrite }: BatchPrintPanelProps) {
         rows={rows}
         selected={selected}
         template={template}
+        locationPrint={locationPrint}
         preflightByCode={preflightByCode}
         canRun={canRun}
         online={online}

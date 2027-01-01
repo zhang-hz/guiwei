@@ -23,6 +23,7 @@ import type {
 import { normalizeItemColor } from "@guiwei/shared";
 
 import type { Item } from "../../data/model";
+import { findLocationContainer } from "./model";
 
 /** 模型覆盖可选颜色（设计系统「模型区 10 色」）。 */
 export const MODEL_OVERRIDE_COLORS: readonly string[] = [
@@ -241,17 +242,10 @@ export function itemSceneDeepLink(
   return `/cabinets/${encodeURIComponent(item.cabinetId)}?${query.join("&")}`;
 }
 
-/** 在位置树中查找容器所在格位（容器内物品的 `cellKey` 为空）。 */
+/** 在位置树中查找容器所在格位（容器内物品的 `cellKey` 为空；含顶层盒与直接子盒）。 */
 function containerCellKey(containerId: string | null, tree: LocationTreeResponse | undefined): string | null {
-  if (!containerId || !tree) return null;
-  for (const room of tree.rooms) {
-    for (const cabinet of room.cabinets) {
-      for (const cell of cabinet.cells) {
-        if (cell.containers.some((container) => container.id === containerId)) return cell.key;
-      }
-    }
-  }
-  return null;
+  if (!containerId) return null;
+  return findLocationContainer(tree, containerId)?.cellKey ?? null;
 }
 
 /** 模型覆盖参数编辑态（数值均已归一：颜色为十六进制、大小为百分比、朝向为角度）。 */

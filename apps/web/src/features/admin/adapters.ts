@@ -85,9 +85,9 @@ export function compartmentsPayload(
 /** 收纳盒类型中文名。 */
 export const CONTAINER_KIND_LABELS: Readonly<Record<ContainerDTO["kind"], string>> = {
   box: "收纳盒",
-  basket: "篮子",
+  basket: "收纳篮",
   divider: "分隔盒",
-  stack: "叠放盒",
+  stack: "堆叠箱",
 };
 
 /** 叠放坐标文案。 */

@@ -15,6 +15,8 @@
  * - dryRun `counts` 三项之和 = 去重后 codeIds 长度；状态优先级 `skipped > needsAdjust > printable`；
  * - 非 dryRun 生成时任一非 printable → 422 聚合（path=codeIds[i]）且不产出；
  * - 批量页面顺序 = 请求顺序（去重后），所有页必须同一模板/尺寸（批量键公式前提）；
+ * - 位置打印模式（`locationPrint`，缺省 auto）贯穿单件/批量的字段快照、缺字预检与 renderKey；
+ *   字段快照中的 location 为空时，位置文本不进入字形预检；
  * - 单件 `CODE_RETIRED`/`CODE_TYPE_MISMATCH`/`LABEL_*` 错误码按共享注册表映射。
  */
 import {
@@ -23,6 +25,7 @@ import {
   type BatchPreflightResponse,
   type BatchRenderRequest,
   type LabelBlockingError,
+  type LabelLocationPrint,
   type LabelTemplateKind,
   type LabelVariant,
   type LabelWarning,
@@ -40,10 +43,10 @@ import {
   type LabelFieldIssue,
 } from './errors.js';
 import type { LabelEntityReadPort, LabelEntityRow, LabelFamilyReadPort } from './entity-port.js';
-import { buildLabelFields } from './fields.js';
+import { labelGlyphTextOf } from './fields.js';
 import { computeBatchRenderKey, computeRenderKey } from './render-key.js';
 import type { LabelGlyphCheckerPort, LabelRenderInput, LabelRendererPort } from './render-port.js';
-import { entityFieldsSnapshot, entityFieldValues } from './snapshot.js';
+import { entityFields } from './snapshot.js';
 import { renderPrecheckIssues } from './spec-policy.js';
 import type { LabelsScope, LabelTemplateResolver } from './service-types.js';
 import type { TemplateRow } from './template-repository.js';
@@ -144,17 +147,21 @@ export class RenderService {
    *
    * @param scope 家庭作用域。
    * @param codeId 码 id。
-   * @param query 模板 id 与缩放。
+   * @param query 模板 id、缩放与位置打印模式。
    * @returns 单件渲染结果。
    * @throws LabelDomainError 404 `CODE_NOT_FOUND`；409 `CODE_RETIRED`；422 聚合校验；500 `LABEL_RENDER_FAILED`。
    */
   async renderPng(
     scope: LabelsScope,
     codeId: string,
-    query: { readonly templateId?: string | undefined; readonly scale: number },
+    query: {
+      readonly templateId?: string | undefined;
+      readonly scale: number;
+      readonly locationPrint?: LabelLocationPrint | undefined;
+    },
   ): Promise<SingleRenderResult> {
     const variant: LabelVariant = query.scale === 2 ? 'png_2x' : 'png_1x';
-    return this.renderSingle(scope, codeId, query.templateId, variant);
+    return this.renderSingle(scope, codeId, query.templateId, query.locationPrint, variant);
   }
 
   /**
@@ -162,15 +169,15 @@ export class RenderService {
    *
    * @param scope 家庭作用域。
    * @param codeId 码 id。
-   * @param query 模板 id。
+   * @param query 模板 id 与位置打印模式。
    * @returns 单件渲染结果。
    */
   async renderPdf(
     scope: LabelsScope,
     codeId: string,
-    query: { readonly templateId?: string | undefined },
+    query: { readonly templateId?: string | undefined; readonly locationPrint?: LabelLocationPrint | undefined },
   ): Promise<SingleRenderResult> {
-    return this.renderSingle(scope, codeId, query.templateId, 'label_pdf');
+    return this.renderSingle(scope, codeId, query.templateId, query.locationPrint, 'label_pdf');
   }
 
   /**
@@ -189,7 +196,9 @@ export class RenderService {
     }
     const prepared: BatchPreparedItem[] = [];
     for (const [index, codeId] of codeIds.entries()) {
-      prepared.push(await this.prepareBatchItem(scope, codeId, index, input.templateId));
+      prepared.push(
+        await this.prepareBatchItem(scope, codeId, index, input.templateId, input.locationPrint ?? 'auto'),
+      );
     }
     if (input.dryRun) {
       const counts = { printable: 0, needsAdjust: 0, skipped: 0 };
@@ -267,13 +276,14 @@ export class RenderService {
     scope: LabelsScope,
     codeId: string,
     templateId: string | undefined,
+    locationPrint: LabelLocationPrint | undefined,
     variant: LabelVariant,
   ): Promise<SingleRenderResult> {
     const renderer = this.requireRenderer();
     const code = await getCodeById(this.executor, scope.familyId, codeId);
     if (code === null) throw codeNotFound();
     if (code.state === 'retired') throw codeRetired();
-    const prepared = await this.prepareRenderable(scope, code, templateId);
+    const prepared = await this.prepareRenderable(scope, code, templateId, locationPrint ?? 'auto');
     const issues = prepared.issues;
     if (issues.length > 0) throw labelValidationFailed(issues);
     const renderKey = computeRenderKey({
@@ -314,6 +324,7 @@ export class RenderService {
     codeId: string,
     index: number,
     templateId: string | undefined,
+    locationPrint: LabelLocationPrint,
   ): Promise<BatchPreparedItem> {
     const code = await getCodeById(this.executor, scope.familyId, codeId);
     if (code === null) throw codeNotFound();
@@ -366,7 +377,7 @@ export class RenderService {
         template: null,
       };
     }
-    const prepared = await this.prepareRenderable(scope, code, templateId, { template, entity });
+    const prepared = await this.prepareRenderable(scope, code, templateId, locationPrint, { template, entity });
     if (prepared.issues.length > 0) {
       return {
         index,
@@ -411,11 +422,12 @@ export class RenderService {
     scope: LabelsScope,
     code: CodeRow,
     templateId: string | undefined,
+    locationPrint: LabelLocationPrint,
     preset?: { readonly template: TemplateRow; readonly entity: LabelEntityRow },
   ): Promise<{
     template: TemplateRow;
     entity: LabelEntityRow;
-    fields: ReturnType<typeof entityFieldsSnapshot>;
+    fields: ReturnType<typeof entityFields>['snapshot'];
     payload: string;
     issues: LabelFieldIssue[];
     warnings: LabelWarning[];
@@ -427,12 +439,11 @@ export class RenderService {
     const kind: LabelTemplateKind = code.type === 1 ? 'item' : 'container';
     const template = preset?.template ?? (await this.templates.resolve(scope.familyId, kind, templateId));
     const familyName = await this.family.name(scope.familyId);
-    const fields = entityFieldsSnapshot(entity, familyName, template.spec, code.code);
+    const built = entityFields(entity, familyName, template.spec, code.code, locationPrint);
+    const fields = built.snapshot;
     const payload = formatCodeQrPayload(this.publicOrigin, code.code);
     const issues = renderPrecheckIssues(template.spec, code.type, entity.name);
-    const glyphFields = [fields.name, fields.location, fields.meta, fields.footer, fields.shortCode]
-      .filter((text): text is string => typeof text === 'string' && text.length > 0)
-      .join('');
+    const glyphFields = labelGlyphTextOf(fields);
     const missing = this.glyphs?.missingGlyphs(glyphFields) ?? [];
     if (missing.length > 0) {
       issues.push({
@@ -441,10 +452,7 @@ export class RenderService {
         message: `字体缺少字符：${missing.slice(0, 3).join(' ')}`,
       });
     }
-    const warnings = [
-      ...buildLabelFields(template.spec, entityFieldValues(entity, familyName, template.spec, code.code)).warnings,
-    ];
-    return { template, entity, fields, payload, issues, warnings };
+    return { template, entity, fields, payload, issues, warnings: [...built.warnings] };
   }
 
   /** 渲染端口必配校验。 */

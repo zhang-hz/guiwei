@@ -4,7 +4,7 @@
  * 职责：
  * - 核心信息：品牌/厂家双列、型号整行；价格（¥ 前缀 + 元后缀内联在控件外壳内）、
  *   条码（数字键盘、8/12/13/14 位提示）；
- * - 属性：颜色（命名色板 + 当前值槽位 + 自定义/无颜色）、尺寸（三边 cm 在各自输入框内）、
+ * - 属性：颜色（常驻 8 色 + 更多颜色分组 + 当前值槽位 + 无颜色）、尺寸（三边 cm 在各自输入框内）、
  *   规格、包装；
  * - 只上报草稿变更，不直接发请求；校验与 payload 映射在 `add-model` / `item-info`。
  *
@@ -31,7 +31,7 @@ import {
   SPEC_MAX_ROWS,
 } from "../item-info";
 import type { AddItemDraft, AddItemFieldErrors } from "../add-model";
-import { ITEM_COLOR_PRESETS } from "../options";
+import { ITEM_COLOR_PALETTE } from "../options";
 import { ColorPicker } from "../../../components/fields/ColorPicker";
 import { DimensionGroup } from "../../../components/fields/DimensionGroup";
 import { SpecRows } from "../../../components/fields/SpecRows";
@@ -160,7 +160,7 @@ export function ItemInfoCoreFields({ draft, fieldErrors, onChange }: ItemInfoFie
  *
  * 尺寸由 `DimensionGroup` 在长/宽/高三个输入框内各自显示 `cm`，分组标签只写「尺寸」；
  * 颜色是契约里的单值字符串（≤20 字符，可空）；命名色板只负责可读展示，
- * 已有的非预设值/复合颜色描述原样保留在当前值槽位，不静默改写。
+ * 已有的未知自定义值保留在当前值槽位并显示「自定义颜色」，不静默改写。
  */
 export function ItemInfoAttributeFields({ draft, fieldErrors, onChange }: ItemInfoFieldsProps) {
   const sizeText = draft.sizeText ?? sizeTextFromCm(draft.sizeCm) ?? ["", "", ""];
@@ -183,7 +183,8 @@ export function ItemInfoAttributeFields({ draft, fieldErrors, onChange }: ItemIn
         <FormField label="颜色" error={fieldErrors.color}>
           <ColorPicker
             value={draft.color.trim() ? draft.color : null}
-            presets={ITEM_COLOR_PRESETS}
+            pinned={ITEM_COLOR_PALETTE.pinned}
+            moreGroups={ITEM_COLOR_PALETTE.moreGroups}
             testId="add-item-color"
             onChange={(color) => onChange({ color: color ?? "" })}
           />

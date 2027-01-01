@@ -114,9 +114,15 @@ Family ─ Reminder / Notification / AuditLog / Job
 | 实体 | 关键字段 | 说明 |
 |------|----------|------|
 | `Cell` | `cabinet_id`、`cell_key`、`section_index`/`row_index`/`slot_index`、`kind`、归一化 `x/y/w/h`（0..1，原点左上）、`capacity_points`（展示配置）、`structure_revision`、`deleted_at` | 由结构确定性生成并物化；不独立增删，随结构迁移软删/恢复 |
-| `Container` | `cabinet_id`、`cell_id`（可空）、`parent_container_id`（可空）、`kind`（box/basket/divider/stack）、`name`、`color`（可空）、`capacity_points`、`placement`（顶层容器：layer/column/units）、`depth`（0/1）、`sort_order`、`version` | 顶层容器参与格位叠放；子容器参与父盒内部布局；嵌套深度 1 |
+| `Container` | `cabinet_id`、`cell_id`（可空）、`parent_container_id`（可空）、`kind`（box/basket/divider/stack）、`name`、`color`（可空）、`capacity_points`、`placement`（顶层容器：layer/column/units）、`depth`（0/1）、`sort_order`、`version` | 顶层容器（depth=0）绑定格位并参与格位叠放；子容器（depth=1）持久化 `cell_id` 为空、`parent_container_id` 指向顶层容器，参与父盒内部布局；嵌套深度 1 |
 
-**容器状态与生命周期**：`创建 → 放入格位（顶层）或被指定父盒（子容器，depth=1）→ 移动（格位/父盒）→ 软删`。删除策略二选一：`move_to_parent`（子盒与物品上移到父格/父盒）或 `inbox`（受影响对象进待归位）；默认 `move_to_parent`，**任何策略都不得删除物品**（FR-304）。容器整体移动时，子容器与内部物品的 `cabinet_id/cell_id` 同步更新。
+**容器状态与生命周期**：`创建 → 放入格位（顶层）或被指定父盒（子容器，depth=1）→ 移动（格位/父盒）→ 软删`。容器整体移动与删除都按整盒处理：内容物位置在单事务内同步，**任何删除策略都不得删除物品**（FR-304）。
+
+**容器整体移动**：顶层盒移动到目标格位时，其直接子盒继续作为子盒、深度保持 1；跨柜移动同步子盒与全部活动物品（含子盒内）的 `cabinet_id`，容器内物品的 `cell_id` 保持为空（格位由容器链推导）。子盒自身移动到格位时脱离父盒，成为目标格位的顶层盒。移动到待归位时，被移动容器的 `cell_id` 清空、子盒保持嵌套（移动子盒自身时脱离父盒）、内部物品保留 `container_id`，`cabinet_id` 作为位置上下文保留。
+
+**容器删除**：总为软删，`strategy` 决定内容物去向。`move_to_parent`（默认）下，顶层盒的直达物品回到原格位成为格位物品，直接子盒提升为同格位顶层盒并分配不与其它顶层盒冲突的叠放槽位（保留被删盒原槽位供回收站恢复，其余取该层空闲列，其它顶层盒槽位不变）；子盒删除时直达物品回到父盒。`inbox` 下，直达物品清空位置进入待归位，直接子盒提升为待归位顶层盒，子盒内物品随子盒保留。响应中的 `movedItems/movedContainers` 只计被删除盒直接持有的物品与直接子盒。
+
+**子容器位置**：子容器不保存格位引用，持久化层 `cell_id` 为空、`parent_container_id` 指向顶层容器；读取 DTO 时 `cellKey` 取直接父容器所在格位。只有顶层容器写 `cell_id` 并参与格位叠放；创建子容器时父容器必须是同一格位的顶层容器，子容器不能继续作为父容器，嵌套深度上限为 1。
 
 **叠放合法性**：同格位顶层容器按 `layer` 分层、层内 `column` 稳定排序、`units` 决定宽度比例；`(cell_id, layer, column)` 唯一。上层应有下层支撑、上层宽度不超过支撑宽度属于**软约束（警告）**：物理支撑需要几何求解，当前不阻止保存，仅提示（与 [placement-and-capacity.md](./placement-and-capacity.md) 一致）。
 
@@ -210,7 +216,7 @@ wishlist（想买）→ stored（购入后录入）
 | INV-CELL-2 | 活动格位的 key、分区/行/格序号、kind、坐标、容量与结构修订号均与共享 `generateCells` 输出逐项一致 | 结构 apply 事务内断言 + golden 测试 |
 | INV-STRUCT-1 | 结构变更前后物品总数不变；丢失格位的物品进待归位；不静默删物品 | 迁移用例矩阵 |
 | INV-STRUCT-2 | A→B→A 往返后物品可回到原格（软删格位复用）；结构变更整体回滚不留半成品 | 属性/集成测试 |
-| INV-CONT-1 | 容器嵌套深度 ≤1；`cell_id` 与 `parent_container_id` 不可同时非空 | CHECK + 测试 |
+| INV-CONT-1 | 容器嵌套深度 ≤1；子容器 `cell_id` 为空并以 `parent_container_id` 定位；`cell_id` 与 `parent_container_id` 不可同时非空 | CHECK + 测试 |
 | INV-CONT-2 | 同格位顶层容器 `(layer, column)` 唯一；排序按整组重排生效 | 唯一约束 + 并发测试 |
 | INV-CONT-3 | 删除容器后其物品仍可用（上移或进待归位），物品总数不变 | 集成测试 |
 | INV-PLACE-1 | 一个物品最多一个位置；`cell_id` 与 `container_id` 至多一个非空 | CHECK + 测试 |

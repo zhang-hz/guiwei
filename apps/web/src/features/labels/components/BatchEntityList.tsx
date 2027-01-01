@@ -11,7 +11,12 @@
  * 依赖方向：本模块 → 共享 DTO、labels/model 纯函数、BatchThumb 与共享 ui；
  * 禁止依赖数据层实现（列表数据由父级注入）。
  */
-import type { BatchPreflightResponse, LabelEntityView, LabelTemplateView } from "@guiwei/shared";
+import type {
+  BatchPreflightResponse,
+  LabelEntityView,
+  LabelLocationPrint,
+  LabelTemplateView,
+} from "@guiwei/shared";
 
 import { describeLabelError, PRINT_STATE_TITLE, stripSentenceEnd } from "../../codes/model";
 import {
@@ -33,6 +38,8 @@ export interface BatchEntityListProps {
   rows: readonly LabelEntityView[];
   selected: ReadonlySet<string>;
   template: LabelTemplateView | undefined;
+  /** 当前位置打印模式：缩略图预览与批量生成使用同一模式。 */
+  locationPrint: LabelLocationPrint;
   preflightByCode: ReadonlyMap<string, BatchPreflightResponse["items"][number]>;
   canRun: boolean;
   online: boolean;
@@ -55,6 +62,7 @@ export function BatchEntityList({
   rows,
   selected,
   template,
+  locationPrint,
   preflightByCode,
   canRun,
   online,
@@ -122,6 +130,7 @@ export function BatchEntityList({
                 codeId={codeId}
                 templateId={template && template.kind === row.entityType ? template.id : undefined}
                 enabled={selectable && online}
+                locationPrint={locationPrint}
               />
               <span className={styles.batchRowBody}>
                 <span className={styles.batchRowTitle}>{row.entityName}</span>

@@ -1,7 +1,7 @@
 /* 层：components（已收层）｜owner：共享控件（ColorPicker）｜层与所有权矩阵见 styles/layers.css。
  *
- * 组件私有视觉：当前颜色槽位 / 命名基础色板 / 自定义与无颜色。
- * 类名只在本 module 内消费；选中态用 `aria-pressed` / `data-active` 语义，
+ * 组件私有视觉：当前颜色槽位 / 常驻命名色板 / 更多颜色分组 / 无颜色。
+ * 类名只在本 module 内消费；选中态用 `aria-pressed` 语义，更多颜色用 `aria-expanded`，
  * 不新增全局状态类。色块几何：视觉 36、命中 44；名称 11/14。
  */
 
@@ -141,33 +141,43 @@
   gap: var(--sp-2);
 }
 
-.custom {
-  position: relative;
+.moreToggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--sp-1);
   min-height: var(--touch-target);
   padding: 0 var(--sp-3);
-  border: 1px dashed var(--field-border);
+  border: 1px solid var(--field-border);
   border-radius: var(--r-md);
   color: var(--label-2);
   font: var(--type-caption);
   cursor: pointer;
 }
 
-.custom[data-active="1"] {
-  border-style: solid;
+.moreToggle[aria-expanded="true"] {
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.root .customInput {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+.moreToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.moreChevron {
+  display: flex;
+}
+
+.moreToggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.morePanel {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
 }
 
 .none {
@@ -185,13 +195,11 @@
   color: var(--accent);
 }
 
-.custom:focus-within,
 .none:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.customInput:disabled,
 .none:disabled {
   opacity: 0.5;
   cursor: not-allowed;

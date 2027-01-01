@@ -6,16 +6,18 @@
  *
  * 信息架构（自上而下）：
  * 1. 页头：名称 +「收纳盒 · 已打开/已合上」；
- * 2. 概览：容量只读（已用/总件位 + 类型默认或已配置）、位置、叠放层，使用共享
+ * 2. 概览：容量只读（已用/总件位 + 类型默认或已配置）、位置、叠放层（仅顶层盒），使用共享
  *    `.list-group` + `ListRow` 承载并与其它区块形成分隔；容量超出、只读等提示由共享
- *    `Banner` / `StatePanel` 表达。容量配置收进独立的容量 Sheet，详情页不内联输入框
- *    与保存按钮；不再显示容量占用条；
+ *    `Banner` / `StatePanel` 表达。容量与内部隔板在「编辑收纳盒」中与名称/类型/颜色一起修改，
+ *    详情页不内联输入框与保存按钮；不再显示容量占用条；
  * 3. 盒内小盒（有嵌套时）与盒内物品：各自独立区块，标题右侧给数量；行内点击走共享
  *    `RowButton`，空态走共享 `StatePanel`；物品行首用服务端主图缩略 URL 懒加载，
  *    无主图时回退共享列表行的盒形图标，不逐行创建 WebGL 预览；盒内物品空态使用
  *    `StatePanel` 的 compact 密度，避免空收纳盒在 Sheet 内被空态占去近半屏；
  * 4. 标签与编码：码行（复制）+「打印/分享标签」文字动作；
- * 5. 管理：每行一个动作的共享列表行，不再用一排同形按钮；
+ * 5. 管理：每行一个动作的共享列表行，不再用一排同形按钮；顶层盒与子盒都提供
+ *    「编辑收纳盒」（同一组五字段）与「移动位置」；仅顶层收纳盒提供「新建小盒」，
+ *    子盒不显示不能继续嵌套的入口；
  * 6. 危险区：删除收纳盒单独一行，二次确认与内容物去向由 ConfirmFlow 承担。
  *
  * 底部唯一主操作由状态决定（已合上 → 打开、已打开且可写 → 放入物品、
@@ -35,9 +37,7 @@ import {
   ActionBar,
   ActionDock,
   Banner,
-  FormField,
   ListRow,
-  NumberStepper,
   SettingsRow,
   Sheet,
   SheetSection,
@@ -51,6 +51,7 @@ import listsStyles from "../../../components/screens/ItemLists.module.css";
 import "../../item/item-lists.css";
 import { LabelStatusRow } from "../../labels/components/LabelStatusRow";
 import { stockLabel } from "../../../data/model";
+import { columnsFromContainer } from "../../container/layout";
 import { containerKindLabel, type SceneItem } from "../scene/adapter";
 import {
   capacityOverText,
@@ -59,10 +60,13 @@ import {
   type ContainerDeleteStrategy,
 } from "../scene/view-model";
 import type { CabinetScreenState } from "../useCabinetScreenState";
-
-/** 容量输入允许的件位区间（与服务端 `capacityPoints` 约束一致）。 */
-const CAPACITY_MIN = 0;
-const CAPACITY_MAX = 999;
+import {
+  containerEditPatchFromValues,
+  containerEditorValuesFromSource,
+  type ContainerEditorSource,
+  type ContainerEditorValues,
+} from "../container-draft";
+import { ContainerEditorFields } from "./ContainerEditorFields";
 
 /** 物品行行首：服务端主图懒加载；没有主图时复用共享列表行的回退图标。 */
 function itemRowLeading(item: SceneItem) {
@@ -126,6 +130,7 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
     navigate,
     canWrite,
     readOnlyReason,
+    offline,
     cabinet,
     openContainerIds,
     containerSheetId,
@@ -138,12 +143,12 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
     childrenContainers,
     containerPathText,
     openContainerEditor,
-    openContainerLayout,
     siblingContainers,
     activePlacement,
     moveContainerStack,
     deleteActiveContainer,
-    saveContainerCapacity,
+    updateContainer,
+    showToast,
   } = state;
   const capacity = activeContainer?.displayCapacity;
   const capacityPoints = capacity?.capacityPoints ?? 0;
@@ -151,61 +156,70 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteStrategy, setDeleteStrategy] =
     useState<ContainerDeleteStrategy>("move_to_parent");
-  const [capacityOpen, setCapacityOpen] = useState(false);
-  const [capacityDraft, setCapacityDraft] = useState(0);
-  const [capacityError, setCapacityError] = useState<string | null>(null);
-  const [capacityBusy, setCapacityBusy] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editSource, setEditSource] = useState<ContainerEditorSource | null>(null);
+  const [editValues, setEditValues] = useState<ContainerEditorValues | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
 
   const activeContainerId = activeContainer?.id ?? null;
   const activeKind = activeContainer?.kind;
   const kindLabel = activeKind ? containerKindLabel(activeKind) : "收纳盒";
   const typeDefaultPoints = activeKind ? containerCapacity(activeKind, null) : capacityPoints;
-  const defaultCapacity = capacity?.capacityPoints ?? 0;
   const configuredCapacity = activeContainer?.capacity ?? null;
 
-  // 切换收纳盒时收起附着在详情上的浮层：容量草稿在打开容量 Sheet 时按当前值初始化，
+  // 切换收纳盒时收起附着在详情上的浮层；编辑草稿在每次打开时按当前字段初始化，
   // 删除策略在打开确认层时重置，这里只处理「换了一个收纳盒」时的残留浮层。
   useEffect(() => {
     setDeleteOpen(false);
     setDeleteStrategy("move_to_parent");
-    setCapacityOpen(false);
-    setCapacityError(null);
-    setCapacityBusy(false);
+    setEditOpen(false);
+    setEditSource(null);
+    setEditValues(null);
+    setEditError(null);
+    setEditBusy(false);
   }, [containerSheetId, activeContainerId]);
 
   const writeReason = canWrite ? null : (readOnlyReason ?? "只读成员不能修改这个收纳盒");
   // 行内说明只放一句短原因（完整权限说明在页首 notice）；长句在单行行尾会被省略。
-  const writeRowReason = canWrite ? null : "只读成员不能修改收纳盒";
+  const writeRowReason = canWrite
+    ? null
+    : offline
+      ? "离线时只能查看"
+      : "只读成员不能修改收纳盒";
 
-  const openCapacitySheet = () => {
-    if (!canWrite) return;
-    setCapacityDraft(configuredCapacity ?? defaultCapacity);
-    setCapacityError(null);
-    setCapacityOpen(true);
+  const openContainerEdit = () => {
+    if (!activeContainer || !canWrite) return;
+    const source: ContainerEditorSource = {
+      name: activeContainer.name,
+      kind: activeContainer.kind,
+      color: activeContainer.color,
+      capacityPoints: activeContainer.capacity ?? null,
+      columns: columnsFromContainer(activeContainer),
+    };
+    setEditSource(source);
+    setEditValues(containerEditorValuesFromSource(source));
+    setEditError(null);
+    setEditOpen(true);
   };
 
-  const saveCapacity = async () => {
-    if (!activeContainer || capacityBusy) return;
-    setCapacityError(null);
-    setCapacityBusy(true);
-    // 0 与「恢复默认」等价：持久化为 null，交由共享默认值派生。
-    const ok = await saveContainerCapacity(
-      activeContainer.id,
-      capacityDraft === 0 ? null : capacityDraft,
-    );
-    setCapacityBusy(false);
-    if (ok) setCapacityOpen(false);
-    else setCapacityError("容量没有保存成功，可以重试。");
-  };
-
-  const restoreDefaultCapacity = async () => {
-    if (!activeContainer || capacityBusy) return;
-    setCapacityError(null);
-    setCapacityBusy(true);
-    const ok = await saveContainerCapacity(activeContainer.id, null);
-    setCapacityBusy(false);
-    if (ok) setCapacityOpen(false);
-    else setCapacityError("恢复默认没有成功，可以重试。");
+  const saveContainerEdit = async () => {
+    if (!activeContainer || !editSource || !editValues || editBusy) return;
+    setEditError(null);
+    const result = containerEditPatchFromValues(editSource, editValues);
+    if (!result.patch) {
+      setEditError(result.error ?? "没有需要保存的修改。");
+      return;
+    }
+    setEditBusy(true);
+    const outcome = await updateContainer(activeContainer.id, result.patch);
+    setEditBusy(false);
+    if (!outcome.ok) {
+      setEditError(outcome.error ?? "保存没有成功，可以重试。");
+      return;
+    }
+    setEditOpen(false);
+    showToast("收纳盒已更新");
   };
 
   const confirmDelete = async () => {
@@ -240,12 +254,13 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
           }
     : undefined;
 
-  const deleteOptions = containerDeleteStrategyOptions();
+  const deleteOptions = containerDeleteStrategyOptions(activeContainer?.parentContainerId ?? null);
   const deleteConfirmText = activeContainer
     ? containerDeleteConfirmText({
         name: activeContainer.name,
         itemCount: activeContainer.itemCount,
         strategy: deleteStrategy,
+        parentContainerId: activeContainer.parentContainerId ?? null,
       })
     : "";
 
@@ -291,15 +306,6 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                         ? `已用 ${capacity.usedPoints} / ${capacityPoints} 件位 · 使用自定义容量`
                         : `已用 ${capacity.usedPoints} / ${capacityPoints} 件位 · 类型默认容量 ${typeDefaultPoints} 件位`
                     }
-                    trailing={
-                      <LinkButton
-                        testId="container-capacity-open"
-                        disabled={!canWrite}
-                        onClick={openCapacitySheet}
-                      >
-                        调整
-                      </LinkButton>
-                    }
                   />
                   <ListRow
                     testId="container-path-row"
@@ -312,34 +318,37 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                     <span className="list-row__title">位置</span>
                     <span className="list-row__caption u-wrap">{containerPathText}</span>
                   </ListRow>
-                  {siblingContainers.length > 1 && activePlacement && (
-                    <ListRow
-                      testId="container-stack-row"
-                      leading={
-                        <span className="list-row__icon" aria-hidden="true">
-                          <Icon name="layers" size={16} strokeWidth={1.9} />
-                        </span>
-                      }
-                      title="叠放层"
-                      caption={`第 ${activePlacement.layer + 1} 层 · 占 ${activePlacement.units} 列`}
-                      trailing={
-                        <Stack direction="horizontal" gap="tight">
-                          <LinkButton
-                            disabled={!canWrite || activePlacement.layer <= 0}
-                            onClick={() => void moveContainerStack(-1)}
-                          >
-                            上一层
-                          </LinkButton>
-                          <LinkButton
-                            disabled={!canWrite || activePlacement.layer >= 3}
-                            onClick={() => void moveContainerStack(1)}
-                          >
-                            下一层
-                          </LinkButton>
-                        </Stack>
-                      }
-                    />
-                  )}
+                  {/* 子盒跟随父盒定位，不参与格位叠放，因此不显示叠放层操作。 */}
+                  {!activeContainer.parentContainerId &&
+                    siblingContainers.length > 1 &&
+                    activePlacement && (
+                      <ListRow
+                        testId="container-stack-row"
+                        leading={
+                          <span className="list-row__icon" aria-hidden="true">
+                            <Icon name="layers" size={16} strokeWidth={1.9} />
+                          </span>
+                        }
+                        title="叠放层"
+                        caption={`第 ${activePlacement.layer + 1} 层 · 占 ${activePlacement.units} 列`}
+                        trailing={
+                          <Stack direction="horizontal" gap="tight">
+                            <LinkButton
+                              disabled={!canWrite || activePlacement.layer <= 0}
+                              onClick={() => void moveContainerStack(-1)}
+                            >
+                              上一层
+                            </LinkButton>
+                            <LinkButton
+                              disabled={!canWrite || activePlacement.layer >= 3}
+                              onClick={() => void moveContainerStack(1)}
+                            >
+                              下一层
+                            </LinkButton>
+                          </Stack>
+                        }
+                      />
+                    )}
                 </div>
                 {overText && (
                   <Banner
@@ -450,6 +459,16 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
             <SheetSection title="管理" testId="container-manage">
               <div className="list-group" data-testid="container-manage-actions">
                 {actionRow({
+                  icon: "pencil",
+                  title: "编辑收纳盒",
+                  caption: canWrite
+                    ? "修改名称、类型、颜色、容量与内部隔板"
+                    : (writeRowReason ?? ""),
+                  testId: "container-edit",
+                  disabled: !canWrite,
+                  onClick: openContainerEdit,
+                })}
+                {actionRow({
                   icon: "box",
                   title: containerIsOpen ? `合上${kindLabel}` : `打开${kindLabel}`,
                   caption: containerIsOpen
@@ -457,16 +476,6 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                     : "打开后，盒内物品在 3D 柜体中显示",
                   testId: "container-toggle-open",
                   onClick: () => toggleContainer(activeContainer.id),
-                })}
-                {actionRow({
-                  icon: "sliders",
-                  title: "编辑内部分隔",
-                  caption: canWrite
-                    ? "调整隔板，把盒内分成多个分区"
-                    : (writeRowReason ?? ""),
-                  testId: "container-edit-layout",
-                  disabled: !canWrite,
-                  onClick: () => openContainerLayout(activeContainer),
                 })}
                 {actionRow({
                   icon: "move",
@@ -478,17 +487,18 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
                   disabled: !canWrite,
                   onClick: () => setMoveContainerId(activeContainer.id),
                 })}
-                {actionRow({
-                  icon: "layers",
-                  title: "新建小盒",
-                  caption: canWrite
-                    ? "在这个收纳盒里再分出一个分类小盒"
-                    : (writeRowReason ?? ""),
-                  testId: "container-new-child",
-                  disabled: !canWrite,
-                  onClick: () =>
-                    openContainerEditor(activeContainer.cellKey, activeContainer.id),
-                })}
+                {!activeContainer.parentContainerId &&
+                  actionRow({
+                    icon: "layers",
+                    title: "新建小盒",
+                    caption: canWrite
+                      ? "在这个收纳盒里再分出一个分类小盒"
+                      : (writeRowReason ?? ""),
+                    testId: "container-new-child",
+                    disabled: !canWrite,
+                    onClick: () =>
+                      openContainerEditor(activeContainer.cellKey, activeContainer.id),
+                  })}
               </div>
             </SheetSection>
 
@@ -518,72 +528,59 @@ export function ContainerDetailSheet({ state }: { state: CabinetScreenState }) {
         )}
       </Sheet>
 
-      {activeContainer && (
+      {activeContainer && editOpen && editValues && (
         <Sheet
-          open={capacityOpen}
-          onClose={() => setCapacityOpen(false)}
-          title="调整容量"
-          subtitle={`${activeContainer.name} · 类型默认 ${typeDefaultPoints} 件位`}
-          testId="container-capacity-sheet"
-          detent="medium"
+          open
+          onClose={() => setEditOpen(false)}
+          title="编辑收纳盒"
+          subtitle={`${containerKindLabel(activeContainer.kind)} · 名称、类型、颜色、容量与内部隔板`}
+          testId="container-edit-sheet"
+          detent="large"
           footer={
             <ActionBar
               primary={{
-                label: "保存容量",
-                onClick: () => void saveCapacity(),
-                busy: capacityBusy,
+                label: "保存修改",
+                onClick: () => void saveContainerEdit(),
+                busy: editBusy,
                 busyLabel: "保存中…",
-                disabled: !canWrite,
-                testId: "container-capacity-save",
+                disabled: !canWrite || editBusy,
+                testId: "container-edit-save",
               }}
               secondary={{
                 label: "取消",
-                onClick: () => setCapacityOpen(false),
-                testId: "container-capacity-cancel",
+                onClick: () => setEditOpen(false),
+                testId: "container-edit-cancel",
               }}
-              notice={capacityError}
             />
           }
         >
           <Stack gap="section">
-            <SheetSection title="件位容量" aside="0–999">
-              <Stack gap="group">
-                <FormField
-                  label="容量"
-                  htmlFor="container-capacity-field"
-                  hint="输入 0 或点「恢复默认」都会回到类型默认容量。"
-                >
-                  <NumberStepper
-                    id="container-capacity-field"
-                    value={capacityDraft}
-                    min={CAPACITY_MIN}
-                    max={CAPACITY_MAX}
-                    label="容量件位"
-                    unit="件位"
-                    testId="container-capacity-input"
-                    disabled={!canWrite || capacityBusy}
-                    onChange={setCapacityDraft}
-                  />
-                </FormField>
-                <SettingsRow
-                  density="compact"
-                  label="类型默认"
-                  value={`${typeDefaultPoints} 件位`}
-                  description={
-                    configuredCapacity ? "恢复后使用类型的默认容量。" : "当前就在使用类型默认容量。"
-                  }
-                  control={
-                    <LinkButton
-                      testId="container-capacity-reset"
-                      disabled={!canWrite || capacityBusy || configuredCapacity === null}
-                      onClick={() => void restoreDefaultCapacity()}
-                    >
-                      恢复默认
-                    </LinkButton>
-                  }
-                />
-              </Stack>
-            </SheetSection>
+            {!canWrite && (
+              <Banner
+                icon="lock"
+                title="只读"
+                caption={writeReason ?? "只读成员不能修改这个收纳盒"}
+                role="note"
+                testId="container-edit-readonly"
+              />
+            )}
+            <ContainerEditorFields
+              value={editValues}
+              onChange={(patch) =>
+                setEditValues((current) => (current ? { ...current, ...patch } : current))
+              }
+              showStack={false}
+              testIdPrefix="edit-container"
+            />
+            {editError && (
+              <Banner
+                icon="box"
+                title="保存失败"
+                caption={editError}
+                role="alert"
+                testId="container-edit-error"
+              />
+            )}
           </Stack>
         </Sheet>
       )}

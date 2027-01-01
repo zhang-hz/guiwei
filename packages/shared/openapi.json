@@ -10716,6 +10716,20 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "locationPrint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "off",
+                "full",
+                "relative"
+              ]
+            }
           }
         ]
       }
@@ -10812,6 +10826,20 @@
                   "type": "string",
                   "const": "2"
                 }
+              ]
+            }
+          },
+          {
+            "name": "locationPrint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "off",
+                "full",
+                "relative"
               ]
             }
           }
@@ -21199,7 +21227,7 @@
         ]
       },
       "BatchRenderRequest": {
-        "description": "批量渲染/预检请求（触发码 1..100）",
+        "description": "批量渲染/预检请求（触发码 1..100 + 位置打印模式）",
         "type": "object",
         "properties": {
           "codeIds": {
@@ -21220,6 +21248,15 @@
           "dryRun": {
             "default": false,
             "type": "boolean"
+          },
+          "locationPrint": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "full",
+              "relative"
+            ]
           }
         },
         "required": [
@@ -31498,7 +31535,7 @@
         "additionalProperties": false
       },
       "CreateLabelPrintRequest": {
-        "description": "写记录请求（三类动作与载荷矩阵）",
+        "description": "写记录请求（三类动作与载荷矩阵；非 stuck 带位置打印模式）",
         "type": "object",
         "properties": {
           "action": {
@@ -31559,6 +31596,15 @@
           "renderKey": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "locationPrint": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "full",
+              "relative"
+            ]
           }
         },
         "required": [
@@ -41367,19 +41413,28 @@
         "additionalProperties": false
       },
       "LabelPdfRenderQuery": {
-        "description": "单件 PDF 渲染查询（模板）",
+        "description": "单件 PDF 渲染查询（模板 + 位置打印模式）",
         "type": "object",
         "properties": {
           "templateId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "locationPrint": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "full",
+              "relative"
+            ]
           }
         },
         "additionalProperties": false
       },
       "LabelPngRenderQuery": {
-        "description": "单件 PNG 渲染查询（模板 + scale）",
+        "description": "单件 PNG 渲染查询（模板 + scale + 位置打印模式）",
         "type": "object",
         "properties": {
           "templateId": {
@@ -41399,12 +41454,21 @@
                 "const": "2"
               }
             ]
+          },
+          "locationPrint": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "full",
+              "relative"
+            ]
           }
         },
         "additionalProperties": false
       },
       "LabelPreviewRequest": {
-        "description": "预览请求（spec 优先）",
+        "description": "预览请求（spec 优先；真实样本可带位置打印模式）",
         "type": "object",
         "properties": {
           "spec": {
@@ -41722,6 +41786,15 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "locationPrint": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "full",
+              "relative"
+            ]
           }
         },
         "additionalProperties": false
@@ -44186,6 +44259,37 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "children": {
+                                    "default": [],
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "depth": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "itemCount": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "depth",
+                                        "itemCount"
+                                      ]
+                                    }
                                   }
                                 },
                                 "required": [
@@ -49541,6 +49645,15 @@
         "description": "PATCH 收纳盒请求",
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "box",
+              "basket",
+              "divider",
+              "stack"
+            ]
+          },
           "name": {
             "type": "string",
             "minLength": 1,

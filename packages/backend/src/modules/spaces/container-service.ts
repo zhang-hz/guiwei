@@ -18,20 +18,23 @@ import {
   insertContainer,
   listContainers,
   lockContainer,
+  lockContainerChildren,
   moveContainerChildren,
   moveContainerItems,
+  promoteContainerChildren,
   purgeContainer,
   relocateContainer,
   reorderContainers,
   restoreContainer,
   softDeleteContainer,
+  syncMovedContainerContent,
   updateContainer,
   updateContainerPlacement,
   type ContainerListRow,
   type ContainerRow,
 } from './container-repository.js';
 import { getCellByKey, type CellRow } from './repository.js';
-import { displayCapacity } from './domain.js';
+import { allocatePromotedContainerSlots, displayCapacity } from './domain.js';
 import {
   SpaceDomainError,
   spaceNotFound,
@@ -47,8 +50,9 @@ import {
  *
  * 职责：容器写操作走家庭作用域事务；叠放集合一致性用 `STACK_CONFLICT`（`CONFLICT` 码 + 明确文案），
  * 容量只展示不裁决；删除只软删并把内容物上移父级或移入待归位，绝不删除物品。
+ * 整体移动同步子盒与全部内部物品的位置列；删除顶层盒时子盒提升到原格位并分配不冲突槽位。
  *
- * 边界：不跨柜体读取其它柜体的格位列表以外的业务表；嵌套只允许两层（depth 0/1）。
+ * 边界：不跨柜体读取其它柜体的格位列表以外的业务表；嵌套只允许一层（顶层容器 → 子容器，depth 0/1）。
  */
 
 /** 容器行 → DTO。 */
@@ -203,7 +207,10 @@ export class ContainerService {
       let parent: ContainerRow | null = null;
       if (input.parentContainerId !== null && input.parentContainerId !== undefined) {
         parent = await lockContainer(tx, scope.familyId, input.parentContainerId);
-        if (parent === null || parent.cell_id !== cell.id) throw spaceNotFound('父容器不存在');
+        // 子容器只能挂到同一格位的顶层容器；子盒不能再作为父盒。
+        if (parent === null || parent.cell_id !== cell.id || parent.parent_container_id !== null) {
+          throw spaceNotFound('父容器不存在');
+        }
       }
       const siblings = await listContainers(tx, scope.familyId, { cellId: cell.id });
       const topLevel = siblings.filter((row) => row.parent_container_id === null);
@@ -215,7 +222,8 @@ export class ContainerService {
           id: randomUUID(),
           familyId: scope.familyId,
           cabinetId: cell.cabinet_id,
-          cellId: cell.id,
+          // 子容器不写格位：位置由直接父容器派生，格位与父容器不可同时非空（INV-CONT-1）。
+          cellId: parent === null ? cell.id : null,
           parentContainerId: parent?.id ?? null,
           kind: input.kind,
           name: input.name,
@@ -244,7 +252,12 @@ export class ContainerService {
         }
         return {
           container: containerDto(full, { usedPoints: 0, capacityPoints: Number(full.capacity_points ?? 0) }),
-          cell: cellDto(cell, { itemCount: 0, containerCount: siblings.length + 1, usedPoints: 0 }),
+          cell: cellDto(cell, {
+            itemCount: 0,
+            // cellDto 的容器计数是顶层容器数；创建子盒不改变该计数。
+            containerCount: siblings.length + (parent === null ? 1 : 0),
+            usedPoints: 0,
+          }),
         };
       } catch (error) {
         if (isUniqueViolation(error)) throw structureConflict('该叠放位置已被占用');
@@ -322,6 +335,7 @@ export class ContainerService {
         familyId: scope.familyId,
         containerId,
         expectedVersion,
+        kind: input.kind,
         name: input.name,
         color: input.color,
         capacityPoints: input.capacityPoints,
@@ -384,11 +398,18 @@ export class ContainerService {
           now,
         });
         if (moved === null) throw spaceNotFound('容器不存在');
+        const content = await syncMovedContainerContent(tx, {
+          familyId: scope.familyId,
+          containerId,
+          // 待归位容器保留柜体上下文，内部物品与子盒沿用同一语义。
+          cabinetId: existing.cabinet_id,
+          now,
+        });
         const full = await getContainer(tx, scope.familyId, containerId);
         return {
           container: containerDto(full!, { usedPoints: full!.item_count, capacityPoints: Number(full!.capacity_points ?? 0) }),
-          movedItems: 0,
-          movedContainers: 0,
+          movedItems: content.movedItems,
+          movedContainers: content.movedContainers,
           cell: null,
         };
       }
@@ -405,11 +426,17 @@ export class ContainerService {
         now,
       });
       if (moved === null) throw spaceNotFound('容器不存在');
+      const content = await syncMovedContainerContent(tx, {
+        familyId: scope.familyId,
+        containerId,
+        cabinetId: targetCell.cabinet_id,
+        now,
+      });
       const full = await getContainer(tx, scope.familyId, containerId);
       return {
         container: containerDto(full!, { usedPoints: full!.item_count, capacityPoints: Number(full!.capacity_points ?? 0) }),
-        movedItems: 0,
-        movedContainers: 0,
+        movedItems: content.movedItems,
+        movedContainers: content.movedContainers,
         cell: cellDto(targetCell, { itemCount: 0, containerCount: 0, usedPoints: 0 }),
       };
     });
@@ -422,16 +449,84 @@ export class ContainerService {
       const existing = await lockContainer(tx, scope.familyId, containerId);
       if (existing === null) throw spaceNotFound('容器不存在');
       if (existing.version !== expectedVersion) throw versionConflict(existing.version);
-      const parentId = query.strategy === 'move_to_parent' ? existing.parent_container_id : null;
-      const movedItems = await moveContainerItems(tx, scope.familyId, containerId, { parentContainerId: parentId }, now);
-      const movedContainers = await moveContainerChildren(
-        tx,
-        scope.familyId,
-        containerId,
-        { parentContainerId: parentId, cabinetId: existing.cabinet_id },
-        now,
-      );
+      const parentContainerId = existing.parent_container_id;
+      const cellId = existing.cell_id;
+      const cabinetId = existing.cabinet_id;
+
+      // 先软删，释放被删盒的叠放槽位与唯一索引；后续事务内提升子盒才可复用该槽位。
       await softDeleteContainer(tx, scope.familyId, containerId, now);
+      let movedItems: number;
+      let movedContainers: number;
+      if (query.strategy === 'move_to_parent' && parentContainerId !== null) {
+        // 子盒：物品回到父盒；嵌套深度上限为 1，子盒没有更深子盒。
+        movedItems = await moveContainerItems(
+          tx,
+          scope.familyId,
+          containerId,
+          { kind: 'container', parentContainerId },
+          now,
+        );
+        movedContainers = 0;
+      } else if (query.strategy === 'move_to_parent') {
+        // 顶层盒：直达物品回到当前格位（无格位时进入待归位），子盒提升为同格位顶层盒。
+        movedItems = await moveContainerItems(
+          tx,
+          scope.familyId,
+          containerId,
+          cellId === null
+            ? { kind: 'inbox' }
+            : { kind: 'cell', cabinetId, cellId },
+          now,
+        );
+        if (cellId === null) {
+          movedContainers = await moveContainerChildren(
+            tx,
+            scope.familyId,
+            containerId,
+            { parentContainerId: null, cabinetId },
+            now,
+          );
+        } else {
+          const children = await lockContainerChildren(tx, scope.familyId, containerId);
+          const siblings = await listContainers(tx, scope.familyId, { cellId });
+          const slots = allocatePromotedContainerSlots({
+            occupied: [
+              ...siblings
+                .filter((row) => row.parent_container_id === null)
+                .map((row) => ({ layer: row.placement_layer, column: row.placement_column })),
+              // 预留被删盒原槽位，恢复回收站中的容器时不会与提升后的子盒冲突。
+              { layer: existing.placement_layer, column: existing.placement_column },
+            ],
+            layer: existing.placement_layer,
+            count: children.length,
+          });
+          movedContainers = await promoteContainerChildren(
+            tx,
+            scope.familyId,
+            containerId,
+            {
+              cellId,
+              cabinetId,
+              placements: children.map((child, index) => ({
+                containerId: child.id,
+                layer: slots[index]!.layer,
+                column: slots[index]!.column,
+              })),
+            },
+            now,
+          );
+        }
+      } else {
+        // 待归位：直达物品清空位置；子盒提升为待归位顶层容器，子盒内物品随子盒保留。
+        movedItems = await moveContainerItems(tx, scope.familyId, containerId, { kind: 'inbox' }, now);
+        movedContainers = await moveContainerChildren(
+          tx,
+          scope.familyId,
+          containerId,
+          { parentContainerId: null, cabinetId },
+          now,
+        );
+      }
       return { deletedContainerId: containerId, movedItems, movedContainers };
     });
   }

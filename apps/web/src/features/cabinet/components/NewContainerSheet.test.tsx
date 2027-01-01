@@ -70,6 +70,7 @@ describe("新建小盒", () => {
     fireEvent.change(screen.getByTestId("new-container-capacity"), {
       target: { value: "12" },
     });
+    fireEvent.click(screen.getByTestId("new-container-color-more"));
     fireEvent.click(screen.getByTestId("new-container-color-option-c08479"));
     expect(
       screen.getByTestId("new-container-color-option-c08479").getAttribute("aria-pressed"),

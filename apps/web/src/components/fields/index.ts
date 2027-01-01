@@ -19,9 +19,8 @@ export { Switch, type SwitchProps } from "./Switch";
 
 export {
   ColorPicker,
+  type ColorPickerGroup,
   type ColorPickerProps,
-  type ColorPreset,
-  type ColorPresetInput,
 } from "./ColorPicker";
 export { DateField, type DateFieldProps } from "./DateField";
 export { DimensionGroup, type DimensionGroupProps, type DimensionValue } from "./DimensionGroup";
