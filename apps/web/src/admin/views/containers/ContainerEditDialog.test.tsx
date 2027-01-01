@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ContainerDTO } from "@guiwei/shared";
@@ -54,16 +54,16 @@ function renderDialog({
     data: { container: { ...target, version: target.version + 1 } },
     etag: null,
   })) as unknown as PatchContainerMock,
-  onSaved = vi.fn(),
-  onClose = vi.fn(),
-  onStale = vi.fn(),
+  onSaved = vi.fn<(container: ContainerDTO) => void>(),
+  onClose = vi.fn<() => void>(),
+  onStale = vi.fn<() => void>(),
 }: {
   target?: ContainerDTO;
   online?: boolean;
   patch?: PatchContainerMock;
-  onSaved?: ReturnType<typeof vi.fn>;
-  onClose?: ReturnType<typeof vi.fn>;
-  onStale?: ReturnType<typeof vi.fn>;
+  onSaved?: Mock<(container: ContainerDTO) => void>;
+  onClose?: Mock<() => void>;
+  onStale?: Mock<() => void>;
 } = {}) {
   const dataSource = createMemoryDataSource({
     containers: { patch } as unknown as Partial<ContainersApi>,

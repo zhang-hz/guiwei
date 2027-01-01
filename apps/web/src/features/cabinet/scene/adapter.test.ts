@@ -89,7 +89,7 @@ describe("场景适配：容器与物品", () => {
     expect(adapted?.capacity).toBeUndefined();
     expect(adapted?.displayCapacity.capacityPoints).toBe(containerCapacity("basket", null));
 
-    const overridden = {
+    const overridden: SceneResponse["containers"][number] = {
       ...changed,
       capacity: { usedPoints: 1, capacityPoints: 12, over: 0, displayOnly: true },
     };

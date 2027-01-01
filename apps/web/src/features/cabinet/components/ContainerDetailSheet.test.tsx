@@ -187,7 +187,7 @@ describe("收纳盒详情与容量", () => {
     fireEvent.click(screen.getByTestId("container-edit-save"));
 
     await waitFor(() => expect(onUpdateContainer).toHaveBeenCalledTimes(1));
-    const [containerId, patch] = onUpdateContainer.mock.calls[0] as [
+    const [containerId, patch] = onUpdateContainer.mock.calls[0] as unknown as [
       string,
       Record<string, unknown>,
     ];

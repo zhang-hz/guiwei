@@ -55,7 +55,10 @@ export interface CabinetActionOptions {
  * 收纳盒可编辑字段；`capacityPoints` 对应 PATCH 契约，`null` 表示恢复类型默认。
  * `compartments` 同时接受视图列模型与共享 PATCH 的普通对象，内部统一序列化为 PATCH 载荷。
  */
-export interface ContainerUpdatePatch extends Omit<Partial<Container>, "compartments"> {
+export interface ContainerUpdatePatch
+  extends Omit<Partial<Container>, "compartments" | "color"> {
+  /** 颜色；`null` 表示清除颜色（共享 PATCH 契约允许可空）。 */
+  color?: string | null;
   /** 隔板整体结构；展示层可传列模型，编辑表单可传共享 PATCH 载荷。 */
   compartments?: Container["compartments"] | Record<string, unknown>;
   /** 容量覆盖；`null` 表示恢复类型默认。 */
