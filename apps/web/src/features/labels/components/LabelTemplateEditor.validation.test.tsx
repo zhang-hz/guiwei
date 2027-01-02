@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * 模板编辑器测试：字段语义（meta 行标签随模板类型显示颜色/家庭名，名称行数可选 1–4）
- * 与共享数值控件（宽/高修正的草稿、提交、范围与框内单位）；尺寸固定为 60×40。
+ * 模板编辑器测试：字段语义（meta 行标签随模板类型显示颜色/家庭名，名称行数可选 1–4）、
+ * 共享数值控件（宽/高修正的草稿、提交、范围与框内单位）与尺寸选择（40×30/60×40）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -37,18 +37,24 @@ function readResult<T>(data: T): ReadResult<T> {
   return { data, etag: null, notModified: false };
 }
 
-function templateFixture(kind: "item" | "container"): LabelTemplateView {
+function templateFixture(
+  kind: "item" | "container",
+  size: "40x30" | "60x40" = "60x40",
+): LabelTemplateView {
+  const is40 = size === "40x30";
   const spec: LabelTemplateSpec = {
     format: 1,
     dpi: 203,
     kind,
     layout: "standard",
-    size: { widthDots: 480, heightDots: 320 },
+    size: is40 ? { widthDots: 320, heightDots: 240 } : { widthDots: 480, heightDots: 320 },
     media: {
-      presetId: "media-60x40-gap",
+      presetId: is40 ? "media-40x30-gap" : "media-60x40-gap",
       paper: "gap",
       material: "thermal",
-      print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      print: is40
+        ? { widthMm: 40, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 }
+        : { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
       offsetDots: { x: 0, y: 0 },
       calibratedAt: null,
       note: "",
@@ -75,13 +81,14 @@ function templateFixture(kind: "item" | "container"): LabelTemplateView {
   };
 }
 
-function previewFixture(): LabelPreviewResponse {
+function previewFixture(size: "40x30" | "60x40" = "60x40"): LabelPreviewResponse {
+  const is40 = size === "40x30";
   return {
     previewDataUrl: "data:image/png;base64,AAA",
     warnings: [],
-    widthDots: 480,
-    heightDots: 320,
-    qrBoxDots: 205,
+    widthDots: is40 ? 320 : 480,
+    heightDots: is40 ? 240 : 320,
+    qrBoxDots: is40 ? 123 : 205,
     previewKey: "preview-key",
   };
 }
@@ -153,7 +160,7 @@ describe("模板编辑器：位置打印选项", () => {
 });
 
 describe("模板编辑器：共享数值控件与单位", () => {
-  it("宽/高修正使用共享 NumberStepper 保留草稿/提交/范围，尺寸与介质固定为 60×40", async () => {
+  it("宽/高修正使用共享 NumberStepper 保留草稿/提交/范围；尺寸支持 40×30/60×40 且当前模板显示真实尺寸", async () => {
     const template = { ...templateFixture("item"), name: "我的物品模板", system: false };
     const dataSource = createMemoryDataSource({
       labelTemplates: {
@@ -218,10 +225,71 @@ describe("模板编辑器：共享数值控件与单位", () => {
     expect(widthCorrection.getAttribute("aria-valuenow")).toBe("100");
     expect(printSize.textContent).toContain("宽 66、高 40");
 
-    expect(screen.queryByTestId("template-size-select")).toBeNull();
+    expect(screen.getByTestId("template-size-select")).toBeTruthy();
     expect(screen.queryByTestId("template-custom-size")).toBeNull();
     expect(screen.queryByTestId("template-media-mismatch")).toBeNull();
+    expect(screen.getByTestId("template-size-60x40").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("template-size-40x30").getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByTestId("template-size-fixed").textContent).toContain("60 × 40 毫米");
     expect(screen.getByTestId("template-media-preset").textContent).toContain("60 × 40 毫米缝标");
+  });
+
+  it("切换尺寸到 40×30 同步介质预设与打印指引，并可切回 60×40", async () => {
+    const template = { ...templateFixture("item"), name: "我的物品模板", system: false };
+    const dataSource = createMemoryDataSource({
+      labelTemplates: {
+        list: vi.fn(async () => readResult<LabelTemplateListResponse>({ items: [template] })),
+        preview: vi.fn(async () => readResult(previewFixture())),
+      },
+    });
+    renderInApp(<LabelTemplateEditor templateId={template.id} />, dataSource);
+    await screen.findByTestId("template-editor-form");
+
+    const chip40 = screen.getByTestId("template-size-40x30");
+    const chip60 = screen.getByTestId("template-size-60x40");
+    fireEvent.click(chip40);
+    expect(chip40.getAttribute("aria-pressed")).toBe("true");
+    expect(chip60.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("template-size-fixed").textContent).toContain("40 × 30 毫米");
+    expect(screen.getByTestId("template-media-preset").textContent).toContain("40 × 30 毫米缝标");
+    expect(screen.getByTestId("template-print-size").textContent).toContain("宽 40、高 30");
+    const widthCorrection = screen.getByRole("spinbutton", { name: "宽度修正千分比" });
+    const describedBy = widthCorrection.getAttribute("aria-describedby");
+    expect(document.getElementById(describedBy ?? "")?.textContent).toContain("宽 40、高 30");
+
+    fireEvent.click(chip60);
+    expect(chip60.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("template-size-fixed").textContent).toContain("60 × 40 毫米");
+    expect(screen.getByTestId("template-media-preset").textContent).toContain("60 × 40 毫米缝标");
+    expect(screen.getByTestId("template-print-size").textContent).toContain("宽 60、高 40");
+  });
+
+  it("已有 40×30 模板显示真实尺寸；系统模板尺寸选择只读禁用", async () => {
+    const family40 = { ...templateFixture("item", "40x30"), name: "我的 40×30 模板", system: false };
+    const dataSource = createMemoryDataSource({
+      labelTemplates: {
+        list: vi.fn(async () => readResult<LabelTemplateListResponse>({ items: [family40] })),
+        preview: vi.fn(async () => readResult(previewFixture("40x30"))),
+      },
+    });
+    renderInApp(<LabelTemplateEditor templateId={family40.id} />, dataSource);
+    await screen.findByTestId("template-editor-form");
+    expect(screen.getByTestId("template-size-40x30").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("template-size-60x40").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("template-size-fixed").textContent).toContain("40 × 30 毫米");
+    expect(screen.getByTestId("template-media-preset").textContent).toContain("40 × 30 毫米缝标");
+    cleanup();
+
+    const system = templateFixture("item");
+    const systemSource = createMemoryDataSource({
+      labelTemplates: {
+        list: vi.fn(async () => readResult<LabelTemplateListResponse>({ items: [system] })),
+        preview: vi.fn(async () => readResult(previewFixture())),
+      },
+    });
+    renderInApp(<LabelTemplateEditor templateId={system.id} />, systemSource);
+    await screen.findByTestId("template-editor-form");
+    expect((screen.getByTestId("template-size-40x30") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("template-size-60x40") as HTMLButtonElement).disabled).toBe(true);
   });
 });

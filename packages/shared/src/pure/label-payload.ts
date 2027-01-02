@@ -3,8 +3,9 @@
  *
  * 职责：`url-v1` 是唯一二维码 profile：载荷 = `https://{origin}/s/{CODE}`。
  * 客户端 `/scan/code` 本地预检与服务端 `POST /codes/resolve` 共用本模块解析，
- * QR 几何常量（固定 v5、纠错 Q、37 模块 + 每边 2 模块静区、单模块 5 dots、盒 205 dots）
- * 也在此冻结，渲染与断言只消费这里。
+ * QR profile 常量（固定 v5、纠错 Q、37 模块 + 每边 2 模块静区、载荷上限 60 字节）与
+ * 按标签尺寸适配的单模块点径（40×30 为 3 dots、60×40 为 5 dots）也在此冻结，
+ * 渲染与断言只消费这里。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9（标签域）、§7.19（标签与码）。
  *
@@ -32,17 +33,56 @@ export const QR_MODULE_COUNT = 37;
 /** 静区模块数（每边 2 模块；贴边布局的独立边距由渲染常量补齐）。 */
 export const QR_QUIET_ZONE_MODULES = 2;
 
-/** 单模块 dots（固定几何，不随标签尺寸缩放）：5 dots = 0.625mm（203dpi）。 */
-export const QR_DOTS_PER_MODULE = 5;
-
 /** 含静区的总模块数：37 + 2×2 = 41。 */
 export const QR_TOTAL_MODULES = QR_MODULE_COUNT + QR_QUIET_ZONE_MODULES * 2;
 
-/** QR 盒边长（dots）：41 × 5 = 205。 */
-export const QR_BOX_DOTS = QR_TOTAL_MODULES * QR_DOTS_PER_MODULE;
+/**
+ * 标签画布（`widthxheight` dots）→ QR 单模块 dots。
+ *
+ * @remarks 仅支持的两种标签尺寸有条目：40×30 用 3 dots（0.375mm），60×40 用 5 dots（0.625mm）；
+ * 两个尺寸共用同一 v5-Q profile 与每边 2 模块静区，只按画布适配模块点径，不改变版本/纠错/容量。
+ */
+const QR_MODULE_DOTS_BY_LABEL_SIZE: Readonly<Record<string, number>> = Object.freeze({
+  '320x240': 3,
+  '480x320': 5,
+});
 
-/** QR 盒边长（mm，203dpi = 8 dots/mm）：205 / 8 = 25.625。 */
-export const QR_BOX_MM = QR_BOX_DOTS / 8;
+/** 标签尺寸对应的 QR 几何（dots/mm）。 */
+export interface LabelQrGeometry {
+  /** 单模块 dots。 */
+  readonly moduleDots: number;
+  /** 每边静区 dots（2 模块）。 */
+  readonly quietZoneDots: number;
+  /** 含静区总模块数（41）。 */
+  readonly totalModules: number;
+  /** 含静区盒边长 dots。 */
+  readonly boxDots: number;
+  /** 含静区盒边长 mm（203dpi = 8 dots/mm）。 */
+  readonly boxMm: number;
+}
+
+/**
+ * 按标签画布尺寸解析 QR 几何。
+ *
+ * @param widthDots 标签宽（dots）。
+ * @param heightDots 标签高（dots）。
+ * @returns 该尺寸的 QR 几何；非支持尺寸返回 `null`。
+ * @remarks 40×30 → 3 dots/模块、盒 123 dots；60×40 → 5 dots/模块、盒 205 dots。
+ * 载荷上限、版本与纠错级别不随尺寸变化（v5-Q / 60 字节）。
+ */
+export function labelQrGeometryForSize(widthDots: number, heightDots: number): LabelQrGeometry | null {
+  const moduleDots = QR_MODULE_DOTS_BY_LABEL_SIZE[`${widthDots}x${heightDots}`];
+  if (moduleDots === undefined) return null;
+  const quietZoneDots = QR_QUIET_ZONE_MODULES * moduleDots;
+  const boxDots = QR_TOTAL_MODULES * moduleDots;
+  return {
+    moduleDots,
+    quietZoneDots,
+    totalModules: QR_TOTAL_MODULES,
+    boxDots,
+    boxMm: boxDots / 8,
+  };
+}
 
 /** 公开壳路径前缀；唯一接受 `/s/{CODE}` 形态。 */
 export const PUBLIC_CODE_PATH_PREFIX = '/s/';

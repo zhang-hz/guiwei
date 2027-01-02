@@ -24,7 +24,7 @@ function defaultSpec(): LabelTemplateSpec {
     kind: 'item',
     layout: 'standard',
     size: { widthDots: 480, heightDots: 320 },
-    media: defaultMediaProfile(),
+    media: defaultMediaProfile({ widthDots: 480, heightDots: 320 }),
     fields: {
       name: { enabled: true, sizePt: 8, maxLines: 4, align: 'left' },
       location: { enabled: true, sizePt: 6.5, maxLines: 2, align: 'left' },
@@ -106,5 +106,33 @@ describe('位置槽位真实字体布局', () => {
     expect(locationSlot?.lines).toHaveLength(2);
     expect(locationSlot?.truncated).toBe(false);
     expect(locationSlot?.lines.join('')).toContain('·');
+  });
+
+  it('40×30 右列名称与通栏位置在真实字体下均可行且不截断', () => {
+    const spec: LabelTemplateSpec = {
+      ...defaultSpec(),
+      size: { widthDots: 320, heightDots: 240 },
+      media: defaultMediaProfile({ widthDots: 320, heightDots: 240 }),
+    };
+    const context = createLabelFontContext();
+    const result = buildLabelFields(spec, {
+      name: '咖啡豆',
+      location: '书房 · 收纳柜 · 左区',
+      meta: null,
+      footer: null,
+      shortCode: 'GW-0123-1000123-0',
+    });
+    expect(result.warnings).toEqual([]);
+    const plan = buildLabelLayout(spec, result.snapshot, {
+      measure: (text, sizePt, family) => context.measureText(text, sizePt, family),
+    });
+    expect(plan.issues).toEqual([]);
+    const nameSlot = plan.slots.find((slot): slot is LabelTextSlot => slot.id === 'name');
+    const locationSlot = plan.slots.find((slot): slot is LabelTextSlot => slot.id === 'location');
+    expect(nameSlot).toMatchObject({ x: 143, w: 161 });
+    expect(nameSlot?.lines).toEqual(['咖啡豆']);
+    expect(locationSlot).toMatchObject({ x: 16, w: 288 });
+    expect(locationSlot?.truncated).toBe(false);
+    expect(context.missingGlyphs(locationSlot?.lines.join('') ?? '')).toEqual([]);
   });
 });

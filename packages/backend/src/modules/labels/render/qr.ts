@@ -9,15 +9,14 @@
  * 依赖方向：`qrcode`、`../render-port.js`（错误类型）、`@guiwei/shared`（QR 几何与 profile 常量）。
  *
  * 关键不变量：
- * - 唯一 profile：version=5、errorCorrectionLevel='Q'、模块数 37、静区 2 模块、单模块 5 dots；
+ * - 唯一 profile：version=5、errorCorrectionLevel='Q'、模块数 37、静区 2 模块；40×30 与 60×40
+ *   共用该 profile 与 60 字节容量，仅模块点径由标签尺寸决定（40×30=3 dots、60×40=5 dots）；
  * - 载荷 UTF-8 字节数 ≤60（生产 URL 49B），超限抛 `LabelRenderError('render')`；
  * - 矩阵按载荷缓存（LRU ≤256），同载荷恒返回同一内容（调用方不得修改返回数组）。
  */
 import QRCode from 'qrcode';
 
 import {
-  QR_BOX_DOTS as SHARED_QR_BOX_DOTS,
-  QR_DOTS_PER_MODULE,
   QR_ERROR_CORRECTION,
   QR_MODULE_COUNT,
   QR_PAYLOAD_MAX_BYTES,
@@ -39,12 +38,6 @@ export const QR_PROFILE = Object.freeze({
   quietZoneModules: QR_QUIET_ZONE_MODULES,
   /** 含静区模块数（37+4=41）。 */
   totalModules: QR_MODULE_COUNT + QR_QUIET_ZONE_MODULES * 2,
-  /** 单模块 dots。 */
-  moduleDots: QR_DOTS_PER_MODULE,
-  /** 含静区盒边长（dots）。 */
-  boxDots: SHARED_QR_BOX_DOTS,
-  /** 每边静区 dots。 */
-  quietZoneDots: QR_QUIET_ZONE_MODULES * QR_DOTS_PER_MODULE,
   /** url-v1 字节上限；v5-Q 在 37 模块下的最大字节容量为 60 字节。 */
   byteCapacity: QR_PAYLOAD_MAX_BYTES,
 } as const);

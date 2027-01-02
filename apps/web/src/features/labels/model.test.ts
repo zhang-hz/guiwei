@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { CodesSummaryView, LabelEntityView, LabelTemplateSpec } from "@guiwei/shared";
+import type {
+  CodesSummaryView,
+  LabelEntityView,
+  LabelTemplateSpec,
+  LabelTemplateView,
+} from "@guiwei/shared";
 
 import {
   LABEL_LOCATION_PRINT_DEFAULT,
@@ -14,17 +19,21 @@ import {
   LABEL_RECORD_RANGE_OPTIONS,
   DEFAULT_LABEL_SIZE_MM,
   applyLayout,
+  applyLabelSizePreset,
   copyTemplateName,
   createLabelRecordFilterState,
   dotsToMm,
   localSpecIssues,
   locationPrintHint,
+  mediaPresetText,
   mediaHints,
   photoBatchText,
   photoBatches,
   preflightChips,
   printGuideSize,
   reprintDisabledReason,
+  resolveBatchTemplate,
+  resolveDefaultTemplate,
   isSelectableEntity,
   selectionDisabledReason,
   setFieldEnabled,
@@ -98,6 +107,49 @@ function specFixture(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateS
   };
 }
 
+/** 40×30 物品模板 spec（默认尺寸）。 */
+function spec40Fixture(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateSpec {
+  return specFixture({
+    size: { widthDots: 320, heightDots: 240 },
+    media: {
+      presetId: "media-40x30-gap",
+      paper: "gap",
+      material: "thermal",
+      print: {
+        widthMm: 40,
+        heightMm: 30,
+        widthCorrectionPermille: 0,
+        heightCorrectionPermille: 0,
+      },
+      offsetDots: { x: 0, y: 0 },
+      calibratedAt: null,
+      note: "",
+    },
+    ...overrides,
+  });
+}
+
+/** 模板视图夹具（用于默认解析）。 */
+function templateViewFixture(
+  kind: "item" | "container",
+  name: string,
+  size: "40x30" | "60x40",
+  options: { system?: boolean; isDefault?: boolean } = {},
+): LabelTemplateView {
+  const spec = size === "40x30" ? spec40Fixture({ kind }) : specFixture({ kind });
+  return {
+    id: `tpl-${name}`,
+    familyId: options.system ? null : "fam_fixture",
+    kind,
+    name,
+    spec,
+    isDefault: options.isDefault ?? false,
+    system: options.system ?? false,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+  };
+}
+
 /** 实体行夹具。 */
 function entityFixture(overrides: Partial<LabelEntityView> = {}): LabelEntityView {
   return {
@@ -134,8 +186,11 @@ describe("尺寸与介质派生", () => {
   it("dots↔mm 与展示文案按 1 位小数", () => {
     expect(dotsToMm(480)).toBe(60);
     expect(dotsToMm(324)).toBe(40.5);
-    expect(DEFAULT_LABEL_SIZE_MM).toEqual({ width: 60, height: 40 });
+    expect(DEFAULT_LABEL_SIZE_MM).toEqual({ width: 40, height: 30 });
     expect(sizeText(specFixture())).toBe("60 × 40 毫米");
+    expect(sizeText(spec40Fixture())).toBe("40 × 30 毫米");
+    expect(mediaPresetText(specFixture())).toBe("60 × 40 毫米缝标");
+    expect(mediaPresetText(spec40Fixture())).toBe("40 × 30 毫米缝标");
     expect(printGuideSize(specFixture())).toEqual({ widthMm: 60, heightMm: 40 });
     expect(
       printGuideSize(
@@ -177,6 +232,7 @@ describe("尺寸与介质派生", () => {
 
   it("介质提示覆盖宽度/连续纸/合成纸", () => {
     expect(mediaHints(specFixture()).join()).toContain("60 毫米宽");
+    expect(mediaHints(spec40Fixture()).join()).toContain("40 毫米宽");
     const hints = mediaHints({
       ...specFixture(),
       media: {
@@ -203,6 +259,28 @@ describe("尺寸与介质派生", () => {
     expect(setFieldEnabled(specFixture(), "location", true).fields.location.enabled).toBe(true);
   });
 
+  it("切换尺寸同步介质预设与打印指引（保留校准 permille）；未知预设原样返回", () => {
+    const calibrated = updatePrintCalibration(specFixture(), {
+      widthCorrectionPermille: 50,
+      heightCorrectionPermille: -20,
+    });
+    const switched = applyLabelSizePreset(calibrated, "size-40x30");
+    expect(switched.size).toEqual({ widthDots: 320, heightDots: 240 });
+    expect(switched.media.presetId).toBe("media-40x30-gap");
+    expect(switched.media.print).toMatchObject({
+      widthCorrectionPermille: 50,
+      heightCorrectionPermille: -20,
+      widthMm: 42,
+      heightMm: 29.4,
+    });
+    expect(mediaPresetText(switched)).toBe("40 × 30 毫米缝标");
+    const back = applyLabelSizePreset(switched, "size-60x40");
+    expect(back.size).toEqual({ widthDots: 480, heightDots: 320 });
+    expect(back.media.presetId).toBe("media-60x40-gap");
+    expect(back.media.print).toMatchObject({ widthMm: 63, heightMm: 39.2 });
+    expect(applyLabelSizePreset(back, "size-90x50")).toBe(back);
+  });
+
   it("本地快速阻断：极简开启不支持槽位、footer 空文本、宽高非正", () => {
     const bad = applyLayout(specFixture(), "minimal");
     bad.fields.location = { ...bad.fields.location, enabled: true };
@@ -214,6 +292,28 @@ describe("尺寸与介质派生", () => {
 });
 
 describe("模板复制与警告", () => {
+  it("默认解析：家庭默认优先（含 60×40）；无家庭默认时显式取 40×30 系统模板，不依赖列表顺序", () => {
+    const system60 = templateViewFixture("item", "item-standard-60x40", "60x40", { system: true });
+    const system40 = templateViewFixture("item", "item-standard-40x30", "40x30", { system: true });
+    const container40 = templateViewFixture("container", "container-standard-40x30", "40x30", {
+      system: true,
+    });
+    // 即使 60×40 在列表更前，无家庭默认仍取 40×30 系统模板。
+    expect(resolveDefaultTemplate([system60, system40, container40], "item")?.name).toBe(
+      "item-standard-40x30",
+    );
+    expect(resolveBatchTemplate([system60, system40, container40], "container")?.name).toBe(
+      "container-standard-40x30",
+    );
+    // 既有 60×40 家庭默认保持优先。
+    const family60 = templateViewFixture("item", "我的 60×40 模板", "60x40", { isDefault: true });
+    expect(resolveDefaultTemplate([system60, system40, family60], "item")?.name).toBe(
+      "我的 60×40 模板",
+    );
+    // 仅存在 60×40 系统模板时回退可用。
+    expect(resolveDefaultTemplate([system60], "item")?.name).toBe("item-standard-60x40");
+  });
+
   it("复制名称在家庭内唯一并截断到 60 字符", () => {
     expect(copyTemplateName("物品标签", [])).toBe("物品标签 副本");
     expect(copyTemplateName("物品标签", ["物品标签 副本"])).toBe("物品标签 副本 2");

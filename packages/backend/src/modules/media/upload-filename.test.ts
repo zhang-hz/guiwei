@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MediaError } from './errors.js';
-import { sanitizeUploadFileName, UPLOAD_FILE_NAME_MAX_LENGTH } from './upload-service.js';
+import { sanitizeUploadFileName, UPLOAD_FILE_NAME_MAX_LENGTH } from './upload-filename.js';
 
 describe('sanitizeUploadFileName', () => {
   it('保留普通文件名并收敛首尾空白', () => {

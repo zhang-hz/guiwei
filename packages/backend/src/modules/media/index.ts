@@ -27,9 +27,13 @@ export {
   MAX_IMAGE_PIXELS,
   THUMB_QUALITY,
   THUMB_WIDTH,
+  UPLOAD_MAX_EDGE,
+  UPLOAD_WEBP_QUALITY,
   type DerivedImage,
   type ImageCodec,
   type ImageProbe,
+  type NormalizeUploadImageOptions,
+  type NormalizedUploadImage,
 } from './image-codec.js';
 export { assertBytesMatchMime, sniffImageFormat, UPLOAD_IMAGE_MIMES, isUploadImageMime } from './image-sniff.js';
 export {
@@ -56,13 +60,17 @@ export {
   UploadService,
   UPLOAD_KINDS,
   UPLOAD_SESSION_TTL_MS,
-  UPLOAD_FILE_NAME_MAX_LENGTH,
-  sanitizeUploadFileName,
   type ImportImageInput,
   type ImportedImage,
   type MediaJobPort,
+  type CompleteUploadOptions,
+  type UploadFileSource,
   type UploadServiceOptions,
 } from './upload-service.js';
+export {
+  sanitizeUploadFileName,
+  UPLOAD_FILE_NAME_MAX_LENGTH,
+} from './upload-filename.js';
 export { createFileAccessService, FileAccessService, type FileAccessServiceOptions } from './file-access-service.js';
 export {
   createMediaModelAssetPort,
@@ -106,6 +114,16 @@ export {
   type GcReport,
   type MediaGcServiceOptions,
 } from './gc-service.js';
+export {
+  createMediaWebpMigrationService,
+  describeMigrationFailure,
+  MediaWebpMigrationError,
+  MediaWebpMigrationService,
+  type MediaWebpMigrationBatchResult,
+  type MediaWebpMigrationFailure,
+  type MediaWebpMigrationPlan,
+  type MediaWebpMigrationServiceOptions,
+} from './webp-migration-service.js';
 export {
   createMediaJobPort,
   createMediaServices,

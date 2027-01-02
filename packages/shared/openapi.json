@@ -27423,12 +27423,28 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "number",
-                          "const": 480
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 320
+                            },
+                            {
+                              "type": "number",
+                              "const": 480
+                            }
+                          ]
                         },
                         "heightDots": {
-                          "type": "number",
-                          "const": 320
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 240
+                            },
+                            {
+                              "type": "number",
+                              "const": 320
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -27443,6 +27459,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
+                            "media-40x30-gap",
                             "media-60x40-gap"
                           ]
                         },
@@ -27467,12 +27484,12 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 54,
+                              "minimum": 36,
                               "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 36,
+                              "minimum": 27,
                               "maximum": 44
                             },
                             "widthCorrectionPermille": {
@@ -27876,12 +27893,28 @@
                     "type": "object",
                     "properties": {
                       "widthDots": {
-                        "type": "number",
-                        "const": 480
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 320
+                          },
+                          {
+                            "type": "number",
+                            "const": 480
+                          }
+                        ]
                       },
                       "heightDots": {
-                        "type": "number",
-                        "const": 320
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 240
+                          },
+                          {
+                            "type": "number",
+                            "const": 320
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -27896,6 +27929,7 @@
                       "presetId": {
                         "type": "string",
                         "enum": [
+                          "media-40x30-gap",
                           "media-60x40-gap"
                         ]
                       },
@@ -27920,12 +27954,12 @@
                         "properties": {
                           "widthMm": {
                             "type": "number",
-                            "minimum": 54,
+                            "minimum": 36,
                             "maximum": 66
                           },
                           "heightMm": {
                             "type": "number",
-                            "minimum": 36,
+                            "minimum": 27,
                             "maximum": 44
                           },
                           "widthCorrectionPermille": {
@@ -31687,12 +31721,28 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "number",
-                          "const": 480
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 320
+                            },
+                            {
+                              "type": "number",
+                              "const": 480
+                            }
+                          ]
                         },
                         "heightDots": {
-                          "type": "number",
-                          "const": 320
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 240
+                            },
+                            {
+                              "type": "number",
+                              "const": 320
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -31707,6 +31757,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
+                            "media-40x30-gap",
                             "media-60x40-gap"
                           ]
                         },
@@ -31731,12 +31782,12 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 54,
+                              "minimum": 36,
                               "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 36,
+                              "minimum": 27,
                               "maximum": 44
                             },
                             "widthCorrectionPermille": {
@@ -32147,12 +32198,28 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "number",
-                    "const": 480
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 320
+                      },
+                      {
+                        "type": "number",
+                        "const": 480
+                      }
+                    ]
                   },
                   "heightDots": {
-                    "type": "number",
-                    "const": 320
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 240
+                      },
+                      {
+                        "type": "number",
+                        "const": 320
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -32167,6 +32234,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
+                      "media-40x30-gap",
                       "media-60x40-gap"
                     ]
                   },
@@ -32191,12 +32259,12 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 54,
+                        "minimum": 36,
                         "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 36,
+                        "minimum": 27,
                         "maximum": 44
                       },
                       "widthCorrectionPermille": {
@@ -41196,12 +41264,12 @@
         "properties": {
           "widthMm": {
             "type": "number",
-            "minimum": 54,
+            "minimum": 36,
             "maximum": 66
           },
           "heightMm": {
             "type": "number",
-            "minimum": 36,
+            "minimum": 27,
             "maximum": 44
           },
           "widthCorrectionPermille": {
@@ -41230,6 +41298,7 @@
           "presetId": {
             "type": "string",
             "enum": [
+              "media-40x30-gap",
               "media-60x40-gap"
             ]
           },
@@ -41254,12 +41323,12 @@
             "properties": {
               "widthMm": {
                 "type": "number",
-                "minimum": 54,
+                "minimum": 36,
                 "maximum": 66
               },
               "heightMm": {
                 "type": "number",
-                "minimum": 36,
+                "minimum": 27,
                 "maximum": 44
               },
               "widthCorrectionPermille": {
@@ -41467,12 +41536,28 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "number",
-                    "const": 480
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 320
+                      },
+                      {
+                        "type": "number",
+                        "const": 480
+                      }
+                    ]
                   },
                   "heightDots": {
-                    "type": "number",
-                    "const": 320
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 240
+                      },
+                      {
+                        "type": "number",
+                        "const": 320
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -41487,6 +41572,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
+                      "media-40x30-gap",
                       "media-60x40-gap"
                     ]
                   },
@@ -41511,12 +41597,12 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 54,
+                        "minimum": 36,
                         "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 36,
+                        "minimum": 27,
                         "maximum": 44
                       },
                       "widthCorrectionPermille": {
@@ -41979,12 +42065,28 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "number",
-                          "const": 480
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 320
+                            },
+                            {
+                              "type": "number",
+                              "const": 480
+                            }
+                          ]
                         },
                         "heightDots": {
-                          "type": "number",
-                          "const": 320
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 240
+                            },
+                            {
+                              "type": "number",
+                              "const": 320
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -41999,6 +42101,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
+                            "media-40x30-gap",
                             "media-60x40-gap"
                           ]
                         },
@@ -42023,12 +42126,12 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 54,
+                              "minimum": 36,
                               "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 36,
+                              "minimum": 27,
                               "maximum": 44
                             },
                             "widthCorrectionPermille": {
@@ -42535,12 +42638,28 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "number",
-                    "const": 480
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 320
+                      },
+                      {
+                        "type": "number",
+                        "const": 480
+                      }
+                    ]
                   },
                   "heightDots": {
-                    "type": "number",
-                    "const": 320
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 240
+                      },
+                      {
+                        "type": "number",
+                        "const": 320
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -42555,6 +42674,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
+                      "media-40x30-gap",
                       "media-60x40-gap"
                     ]
                   },
@@ -42579,12 +42699,12 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 54,
+                        "minimum": 36,
                         "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 36,
+                        "minimum": 27,
                         "maximum": 44
                       },
                       "widthCorrectionPermille": {
@@ -43077,12 +43197,28 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "number",
-                          "const": 480
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 320
+                            },
+                            {
+                              "type": "number",
+                              "const": 480
+                            }
+                          ]
                         },
                         "heightDots": {
-                          "type": "number",
-                          "const": 320
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 240
+                            },
+                            {
+                              "type": "number",
+                              "const": 320
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -43097,6 +43233,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
+                            "media-40x30-gap",
                             "media-60x40-gap"
                           ]
                         },
@@ -43121,12 +43258,12 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 54,
+                              "minimum": 36,
                               "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 36,
+                              "minimum": 27,
                               "maximum": 44
                             },
                             "widthCorrectionPermille": {
@@ -43405,12 +43542,28 @@
             "type": "object",
             "properties": {
               "widthDots": {
-                "type": "number",
-                "const": 480
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 320
+                  },
+                  {
+                    "type": "number",
+                    "const": 480
+                  }
+                ]
               },
               "heightDots": {
-                "type": "number",
-                "const": 320
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 240
+                  },
+                  {
+                    "type": "number",
+                    "const": 320
+                  }
+                ]
               }
             },
             "required": [
@@ -43425,6 +43578,7 @@
               "presetId": {
                 "type": "string",
                 "enum": [
+                  "media-40x30-gap",
                   "media-60x40-gap"
                 ]
               },
@@ -43449,12 +43603,12 @@
                 "properties": {
                   "widthMm": {
                     "type": "number",
-                    "minimum": 54,
+                    "minimum": 36,
                     "maximum": 66
                   },
                   "heightMm": {
                     "type": "number",
-                    "minimum": 36,
+                    "minimum": 27,
                     "maximum": 44
                   },
                   "widthCorrectionPermille": {
@@ -43730,12 +43884,28 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "number",
-                    "const": 480
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 320
+                      },
+                      {
+                        "type": "number",
+                        "const": 480
+                      }
+                    ]
                   },
                   "heightDots": {
-                    "type": "number",
-                    "const": 320
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 240
+                      },
+                      {
+                        "type": "number",
+                        "const": 320
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -43750,6 +43920,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
+                      "media-40x30-gap",
                       "media-60x40-gap"
                     ]
                   },
@@ -43774,12 +43945,12 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 54,
+                        "minimum": 36,
                         "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 36,
+                        "minimum": 27,
                         "maximum": 44
                       },
                       "widthCorrectionPermille": {
@@ -50186,12 +50357,28 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "number",
-                    "const": 480
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 320
+                      },
+                      {
+                        "type": "number",
+                        "const": 480
+                      }
+                    ]
                   },
                   "heightDots": {
-                    "type": "number",
-                    "const": 320
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 240
+                      },
+                      {
+                        "type": "number",
+                        "const": 320
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -50206,6 +50393,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
+                      "media-40x30-gap",
                       "media-60x40-gap"
                     ]
                   },
@@ -50230,12 +50418,12 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 54,
+                        "minimum": 36,
                         "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 36,
+                        "minimum": 27,
                         "maximum": 44
                       },
                       "widthCorrectionPermille": {

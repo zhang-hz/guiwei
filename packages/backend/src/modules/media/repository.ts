@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import type { FileKind } from '@guiwei/shared';
 
 import type { SqlExecutor } from '../../db/query.js';
+import { FILE_LIVE_REFERENCE_SQL, FILE_RELEASE_GUARD_SQL } from './reference-guard.js';
 import type { FileOwnerType, FileRow, UploadSessionRow } from './types.js';
 
 /** `files` 行原始形态（pg 返回 snake_case；bigint 为 string）。 */
@@ -56,6 +57,7 @@ interface UploadSessionRowRaw {
   expires_at: Date;
   created_at: Date;
   completed_at: Date | null;
+  final_sha256: Buffer | null;
 }
 
 /** bigint → number（媒体上限 200MB，安全）。 */
@@ -108,6 +110,7 @@ export function mapUploadSessionRow(raw: UploadSessionRowRaw): UploadSessionRow 
     expires_at: raw.expires_at,
     created_at: raw.created_at,
     completed_at: raw.completed_at,
+    final_sha256: raw.final_sha256,
   };
 }
 
@@ -191,12 +194,14 @@ export async function markUploadSessionCompleted(
   executor: SqlExecutor,
   uploadId: string,
   receivedBytes: number,
+  finalSha256Hex?: string,
 ): Promise<void> {
   await executor.query(
     `UPDATE upload_sessions
-        SET status = 'completed', received_bytes = $2, completed_at = now()
+        SET status = 'completed', received_bytes = $2, completed_at = now(),
+            final_sha256 = COALESCE($3::bytea, final_sha256)
       WHERE id = $1 AND status = 'open'`,
-    [uploadId, receivedBytes],
+    [uploadId, receivedBytes, finalSha256Hex === undefined ? null : Buffer.from(finalSha256Hex, 'hex')],
   );
 }
 
@@ -429,6 +434,20 @@ export async function updateFileMeta(
   ]);
 }
 
+/**
+ * 给文件打上「被条码商品图导入复用」标记（只追加 meta，不改字节或 kind）。
+ *
+ * @param executor 事务执行器。
+ * @param fileId 文件 ID。
+ * @remarks 历史迁移据此排除条码来源文件；同内容被用户上传先登记时仍保守跳过迁移。
+ */
+export async function markFileBarcodeSource(executor: SqlExecutor, fileId: string): Promise<void> {
+  await executor.query(
+    `UPDATE files SET meta = meta || '{"barcodeSource":true}'::jsonb WHERE id = $1`,
+    [fileId],
+  );
+}
+
 /** 查询由某源文件派生的文件行（按 meta.sourceFileId）。 */
 export async function selectDerivedFiles(
   executor: SqlExecutor,
@@ -507,10 +526,10 @@ export async function softDeleteFileIfUnreferenced(
   fileId: string,
 ): Promise<boolean> {
   const result = await executor.query(
-    `UPDATE files
+    `UPDATE files f
         SET state = 'deleted', deleted_at = now()
-      WHERE id = $1 AND state = 'committed' AND deleted_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM file_refs r WHERE r.file_id = files.id)`,
+      WHERE f.id = $1 AND f.state = 'committed' AND f.deleted_at IS NULL
+        AND NOT ${FILE_RELEASE_GUARD_SQL}`,
     [fileId],
   );
   return (result.rowCount ?? 0) > 0;
@@ -635,7 +654,7 @@ export async function reconcileUnreferencedFiles(
         SET state = 'deleted', deleted_at = now()
       WHERE f.state = 'committed' AND f.deleted_at IS NULL
         AND f.created_at < now() - make_interval(secs => $1)
-        AND NOT EXISTS (SELECT 1 FROM file_refs r WHERE r.file_id = f.id)
+        AND NOT ${FILE_LIVE_REFERENCE_SQL}
         AND NOT (f.id::text = ANY($2::text[]))
         AND NOT (COALESCE(f.meta->>'runId', '') = ANY($3::text[]))`,
     [olderThanMs / 1000, scope.fileIds, scope.runIds],
@@ -652,7 +671,7 @@ export async function listPurgeableFiles(
   const result = await executor.query<FileRowRaw>(
     `SELECT * FROM files f
       WHERE f.state = 'deleted' AND f.deleted_at IS NOT NULL AND f.deleted_at < $1
-        AND NOT EXISTS (SELECT 1 FROM file_refs r WHERE r.file_id = f.id)
+        AND NOT ${FILE_LIVE_REFERENCE_SQL}
       ORDER BY f.deleted_at ASC
       LIMIT $2`,
     [olderThan, limit],

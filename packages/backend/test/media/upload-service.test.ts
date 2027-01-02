@@ -77,17 +77,19 @@ describe('上传协议完整链路', () => {
     expect(result.derivativeJobId).toMatch(/^job_/);
 
     const file = await context.pool.query(
-      'SELECT family_id, mime, size_bytes, state, width, height FROM files WHERE id = $1',
+      'SELECT family_id, mime, original_name, size_bytes, state, width, height, sha256 FROM files WHERE id = $1',
       [result.fileId],
     );
     expect(file.rows[0]).toMatchObject({
       family_id: context.family.familyId,
-      mime: 'image/png',
+      mime: 'image/webp',
+      original_name: 'test.webp',
       state: 'committed',
       width: 65,
       height: 49,
     });
-    expect(Number(file.rows[0]?.size_bytes)).toBe(data.length);
+    expect(Number(file.rows[0]?.size_bytes)).toBeGreaterThan(0);
+    expect((file.rows[0]!.sha256 as Buffer).toString('hex')).not.toBe(digest);
 
     const session = await context.pool.query('SELECT status, received_bytes FROM upload_sessions WHERE id = $1', [
       uploadId,
@@ -300,6 +302,7 @@ describe('服务端图片归档', () => {
       bytes: data,
       mime: 'image/png',
       fileName: 'product-image.png',
+      source: 'catalog_barcode',
       requestId: 'req-import-1',
     });
     expect(first).toMatchObject({ fileId: expect.any(String), width: 76, height: 60 });
@@ -308,12 +311,13 @@ describe('服务端图片归档', () => {
       bytes: data,
       mime: 'image/png',
       fileName: 'product-image.png',
+      source: 'catalog_barcode',
       requestId: 'req-import-2',
     });
     expect(second.fileId).toBe(first.fileId);
 
     const files = await context.pool.query(
-      'SELECT family_id, kind, state, mime, width, height FROM files WHERE id = $1',
+      'SELECT family_id, kind, state, mime, width, height, source, meta FROM files WHERE id = $1',
       [first.fileId],
     );
     expect(files.rows).toHaveLength(1);
@@ -324,9 +328,122 @@ describe('服务端图片归档', () => {
       mime: 'image/png',
       width: 76,
       height: 60,
+      source: 'catalog_barcode',
     });
+    expect(files.rows[0]?.meta).toMatchObject({ barcodeSource: true });
     expect(context.jobs.filter((job) => job.fileId === first.fileId)).toHaveLength(1);
     const sessions = await context.pool.query('SELECT count(*)::int AS count FROM upload_sessions');
     expect(sessions.rows[0]?.count).toBe(2);
+  });
+});
+
+describe('新上传 WebP 规范化', () => {
+  /** 生成指定尺寸与编码的图片（用于合规 WebP/超长边 WebP 用例）。 */
+  async function makeImage(
+    width: number,
+    height: number,
+    format: 'jpeg' | 'png' | 'webp',
+  ): Promise<Buffer> {
+    const image = sharp({
+      create: {
+        width,
+        height,
+        channels: 3,
+        background: { r: 90, g: 140, b: 200 },
+      },
+    });
+    if (format === 'jpeg') return image.jpeg({ quality: 90 }).toBuffer();
+    if (format === 'png') return image.png().toBuffer();
+    return image.webp({ quality: 82 }).toBuffer();
+  }
+
+  it('已合规 WebP（长边 ≤2560）不二次压缩，原字节、sha 与尺寸保留', async () => {
+    const data = await makeImage(320, 200, 'webp');
+    const { uploadId, sha256 } = await beginAndUpload(context, data, context.family.scope, {
+      mime: 'image/webp',
+    });
+    const completed = await context.upload.complete(context.family.scope, uploadId, sha256, 'req-webp-pass');
+    const row = await context.pool.query(
+      'SELECT mime, size_bytes, width, height, sha256, original_name, source FROM files WHERE id = $1',
+      [completed.fileId],
+    );
+    expect(row.rows[0]).toMatchObject({
+      mime: 'image/webp',
+      width: 320,
+      height: 200,
+      original_name: 'test.webp',
+      source: 'upload',
+    });
+    expect(Number(row.rows[0]?.size_bytes)).toBe(data.length);
+    expect((row.rows[0]!.sha256 as Buffer).toString('hex')).toBe(sha256);
+  });
+
+  it('超长边 WebP 缩到长边 2560 并生成新文件内容', async () => {
+    const data = await makeImage(3_000, 1_000, 'webp');
+    const { uploadId, sha256 } = await beginAndUpload(context, data, context.family.scope, {
+      mime: 'image/webp',
+    });
+    const completed = await context.upload.complete(context.family.scope, uploadId, sha256, 'req-webp-resize');
+    const row = await context.pool.query(
+      'SELECT mime, width, height, sha256 FROM files WHERE id = $1',
+      [completed.fileId],
+    );
+    expect(row.rows[0]).toMatchObject({ mime: 'image/webp', width: 2560 });
+    expect(Number(row.rows[0]?.height)).toBeGreaterThan(0);
+    expect(Number(row.rows[0]?.height)).toBeLessThanOrEqual(2560);
+    expect((row.rows[0]!.sha256 as Buffer).toString('hex')).not.toBe(sha256);
+  });
+
+  it('新模型参考图上传同样转为 WebP', async () => {
+    const data = await makeImage(300, 200, 'jpeg');
+    const created = await context.upload.createUpload(context.family.scope, {
+      fileName: 'reference.jpg',
+      mime: 'image/jpeg',
+      sizeBytes: data.length,
+      kind: 'reference_source',
+      referenceContext: 'model_generation',
+    });
+    await context.upload.writeContent(context.family.scope, created.uploadId, asChunks(data));
+    const completed = await context.upload.complete(
+      context.family.scope,
+      created.uploadId,
+      sha256(data),
+      'req-reference-webp',
+    );
+    const row = await context.pool.query('SELECT kind, mime, source FROM files WHERE id = $1', [
+      completed.fileId,
+    ]);
+    expect(row.rows[0]).toMatchObject({
+      kind: 'reference_source',
+      mime: 'image/webp',
+      source: 'upload',
+    });
+  });
+
+  it('条码导入复用同家庭既有用户文件时追加条码来源标记，不改字节', async () => {
+    const data = await makeImage(240, 160, 'webp');
+    const { uploadId, sha256 } = await beginAndUpload(context, data, context.family.scope, {
+      mime: 'image/webp',
+    });
+    const userFile = await context.upload.complete(
+      context.family.scope,
+      uploadId,
+      sha256,
+      'req-user-webp',
+    );
+    const imported = await context.upload.importImage(context.family.scope, {
+      bytes: data,
+      mime: 'image/webp',
+      fileName: 'product-image.webp',
+      source: 'catalog_barcode',
+      requestId: 'req-barcode-reuse',
+    });
+    expect(imported.fileId).toBe(userFile.fileId);
+    const row = await context.pool.query('SELECT mime, sha256, source, meta FROM files WHERE id = $1', [
+      userFile.fileId,
+    ]);
+    expect(row.rows[0]).toMatchObject({ mime: 'image/webp', source: 'upload' });
+    expect(row.rows[0]?.meta).toMatchObject({ barcodeSource: true });
+    expect((row.rows[0]!.sha256 as Buffer).toString('hex')).toBe(sha256);
   });
 });

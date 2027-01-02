@@ -15,15 +15,17 @@
  *
  * 关键不变量：
  * - 全部坐标为整数 dots，原点左上；槽位数组按 name→location→meta→separator→footer 输出；
- * - QR 盒固定在 (12,12)、205×205（含每边 2 模块静区），可见符号自 (22,22) 起；文本安全边保持 16 dots；
- * - standard 右列 x=225、w=W−241，名称顶部 22，其后 location/meta/separator/footer 在右列内按
- *   name→location→meta→separator→footer 顺序纵向紧凑排列（间隔 4 dots）；QR 下方不再摆文本；
+ * - QR 盒固定在 (12,12)，始终是 v5-Q/37 模块、每边 2 模块静区；模块点径按尺寸：40×30 为 3 dots
+ *   （盒 123）、60×40 为 5 dots（盒 205）；可见符号自盒原点 + 静区起；文本安全边保持 16 dots；
+ * - 60×40 standard：右列 x=225、w=W−241，名称顶部 22，其后 location/meta/separator/footer 在右列内
+ *   紧凑纵向排列（间隔 4 dots）；QR 下方不再摆文本；
+ * - 40×30 standard：右列 x=143、w=W−159，名称/meta 在右列，位置/分隔线/页脚在 QR 下方通栏
+ *   （起点 max(QR 盒下沿 + 6, 右列底 + 4)，通栏 x=16、w=W−32）；两策略输出顺序一致；
  * - 短码 y=H−35、h=19、字号 5.5pt；文本区下界 H−36，shortCode 与文本不重叠，越界报
  *   `LABEL_SIZE_UNSUPPORTED`；
- * - minimal 与 standard 共用 QR 盒 (12,12) 与右列 x=225；仅名称槽位，名称在 y=22..H−37 的右列内垂直居中；
+ * - minimal 两尺寸均用 QR 左 + 右列名称；名称在 QR 可见符号顶..H−37 的右列内垂直居中；短码同上；
  * - 文本只按显示列换行/截断，不自动缩字号、不越出 maxLines；不使用空余高度均分行距。
  */
-import { LABEL_HEIGHT_DOTS, LABEL_WIDTH_DOTS } from '@guiwei/shared';
 import type { LabelFieldsSnapshot, LabelTemplateSpec } from '@guiwei/shared';
 
 import type { LabelFieldIssue } from '../errors.js';
@@ -31,17 +33,11 @@ import { displayWidth } from '../fields.js';
 import type { LabelRenderWarning } from '../render-port.js';
 import {
   CONTENT_BOTTOM_OFFSET,
+  DEFAULT_LABEL_LAYOUT_METRICS,
   DOTS_PER_PT,
   MINIMAL_NAME_ZONE_BOTTOM_OFFSET,
-  MINIMAL_NAME_ZONE_TOP_DOTS,
-  QR_BOX_DOTS,
+  QR_CONTENT_GAP_DOTS,
   QR_EDGE_MARGIN_DOTS,
-  QR_MODULE_DOTS,
-  QR_ORIGIN_DOTS,
-  QR_QUIET_ZONE_DOTS,
-  QR_SYMBOL_ORIGIN_DOTS,
-  RIGHT_COLUMN_OFFSET,
-  RIGHT_COLUMN_X,
   SAFE_MARGIN_DOTS,
   SEPARATOR_HEIGHT_DOTS,
   SHORT_CODE_BOTTOM_OFFSET,
@@ -49,7 +45,9 @@ import {
   SHORT_CODE_HORIZONTAL_MARGIN,
   SHORT_CODE_SIZE_PT,
   SLOT_GAP_MIN_DOTS,
+  labelLayoutMetricsFor,
   lineHeightDotsFor,
+  type LabelLayoutMetrics,
 } from './constants.js';
 
 /** 单显示列对应的 pt（CJK 字宽 = 2 列 = 1em，故 1 列 = 0.5em）。 */
@@ -111,17 +109,17 @@ export interface LabelSeparatorSlot {
 /** 版式中的文本/分隔线槽位。 */
 export type LabelLayoutSlot = LabelTextSlot | LabelSeparatorSlot;
 
-/** QR 几何（60×40 唯一尺寸下的固定几何）。 */
+/** QR 几何（v5-Q profile 按标签尺寸适配模块点径）。 */
 export interface LabelQrGeometry {
   /** 含静区的盒左上 x（dots）。 */
   readonly x: number;
   /** 含静区的盒左上 y（dots）。 */
   readonly y: number;
-  /** 含静区盒边长（dots，205）。 */
+  /** 含静区盒边长（dots，40×30=123，60×40=205）。 */
   readonly sizeDots: number;
-  /** 单模块 dots（5）。 */
+  /** 单模块 dots（40×30=3，60×40=5）。 */
   readonly moduleDots: number;
-  /** 每边静区（dots，10）。 */
+  /** 每边静区（dots，2 模块）。 */
   readonly quietZoneDots: number;
 }
 
@@ -283,18 +281,18 @@ function validateTextSlotConfig(
   }
 }
 
-/** 校验尺寸：唯一 60×40（480×320 dots）。 */
+/** 校验尺寸：仅 40×30（320×240）与 60×40（480×320）。 */
 function validateSize(spec: LabelTemplateSpec, issues: LabelFieldIssue[]): void {
   const { widthDots, heightDots } = spec.size;
   if (!Number.isInteger(widthDots) || !Number.isInteger(heightDots)) {
     issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '标签尺寸必须是整数 dots' });
     return;
   }
-  if (widthDots !== LABEL_WIDTH_DOTS || heightDots !== LABEL_HEIGHT_DOTS) {
+  if (labelLayoutMetricsFor(widthDots, heightDots) === null) {
     issues.push({
       code: 'LABEL_SIZE_UNSUPPORTED',
       field: 'size',
-      message: '标签尺寸仅支持 60×40 毫米（480×320 dots）',
+      message: '标签尺寸仅支持 40×30 毫米（320×240 dots）或 60×40 毫米（480×320 dots）',
     });
   }
 }
@@ -362,20 +360,22 @@ function createTextSlot(options: {
 }
 
 /**
- * 把 standard 版式全部文本槽位排布到 QR 右侧文本列。
+ * 把 standard 版式文本槽位按尺寸策略落位。
  *
- * @remarks 名称从 QR 可见符号顶部（y=22）开始，后续槽位按实际行数紧凑堆叠 4 dots；
- * 位置/meta/footer/分隔线与名称共用右列宽度，QR 下方不再放文本，确保 4 行名称 + 2 行位置 +
- * meta + footer 全部开启时仍落在 60×40 的文本区下界内。
+ * @remarks 60×40：名称从 QR 可见符号顶部开始，其后全部槽位在右列内按实际行数紧凑堆叠
+ * 4 dots；40×30：名称/meta 在右列，位置/分隔线/页脚在 QR 下方通栏（起点取 QR 盒下沿+6
+ * 与右列底+4 的较大值），以便 4 行名称 + meta + 2 行位置仍落在文本区下界内。
  */
 function layoutStandardSlots(
   spec: LabelTemplateSpec,
   fields: LabelFieldsSnapshot,
   measure: LabelTextMeasure,
   warnings: LabelRenderWarning[],
+  metrics: LabelLayoutMetrics,
 ): LabelLayoutSlot[] {
   const widthDots = spec.size.widthDots;
-  const columnWidth = widthDots - RIGHT_COLUMN_OFFSET;
+  const columnWidth = widthDots - metrics.rightColumnOffset;
+  const fullWidth = widthDots - SAFE_MARGIN_DOTS * 2;
   const create = (
     id: LabelTextSlotId,
     text: string | null,
@@ -399,7 +399,80 @@ function layoutStandardSlots(
       suppressEmptyWarning,
     });
 
-  let cursor = QR_SYMBOL_ORIGIN_DOTS;
+  if (metrics.standardLayout === 'split-below') {
+    const nameSlot = create(
+      'name',
+      fields.name,
+      spec.fields.name.maxLines,
+      spec.fields.name.sizePt,
+      metrics.rightColumnX,
+      columnWidth,
+      spec.fields.name.align,
+    );
+    const locationSlot = spec.fields.location.enabled
+      ? create(
+          'location',
+          fields.location,
+          spec.fields.location.maxLines,
+          spec.fields.location.sizePt,
+          SAFE_MARGIN_DOTS,
+          fullWidth,
+          spec.fields.location.align,
+        )
+      : null;
+    const metaSlot = spec.fields.meta.enabled
+      ? create(
+          'meta',
+          fields.meta,
+          1,
+          spec.fields.meta.sizePt,
+          metrics.rightColumnX,
+          columnWidth,
+          'left',
+          spec.kind === 'container',
+        )
+      : null;
+    // 名称槽位恒存在（空名称也保留行高）；createTextSlot 仅在名称缺省时返回槽位。
+    if (nameSlot === null) return [];
+    nameSlot.y = metrics.qrSymbolOriginDots;
+    let rightColumnBottom = nameSlot.y + nameSlot.h;
+    if (metaSlot !== null) {
+      metaSlot.y = rightColumnBottom + SLOT_GAP_MIN_DOTS;
+      rightColumnBottom = metaSlot.y + metaSlot.h;
+    }
+    let cursor = Math.max(
+      metrics.qrOriginDots + metrics.qrBoxDots + QR_CONTENT_GAP_DOTS,
+      rightColumnBottom + SLOT_GAP_MIN_DOTS,
+    );
+    if (locationSlot !== null) {
+      locationSlot.y = cursor;
+      cursor = locationSlot.y + locationSlot.h + SLOT_GAP_MIN_DOTS;
+    }
+    const separatorSlot: LabelSeparatorSlot | null = spec.fields.separator
+      ? { id: 'separator', x: SAFE_MARGIN_DOTS, y: cursor, w: fullWidth, h: SEPARATOR_HEIGHT_DOTS }
+      : null;
+    if (separatorSlot !== null) cursor = separatorSlot.y + separatorSlot.h + SLOT_GAP_MIN_DOTS;
+    const footerSlot = spec.fields.footer.enabled
+      ? create(
+          'footer',
+          fields.footer,
+          1,
+          spec.fields.footer.sizePt,
+          SAFE_MARGIN_DOTS,
+          fullWidth,
+          'left',
+        )
+      : null;
+    if (footerSlot !== null) footerSlot.y = cursor;
+    const slots: LabelLayoutSlot[] = [nameSlot];
+    if (locationSlot !== null) slots.push(locationSlot);
+    if (metaSlot !== null) slots.push(metaSlot);
+    if (separatorSlot !== null) slots.push(separatorSlot);
+    if (footerSlot !== null) slots.push(footerSlot);
+    return slots;
+  }
+
+  let cursor = metrics.qrSymbolOriginDots;
   const slots: LabelLayoutSlot[] = [];
   const push = (slot: LabelLayoutSlot | null): void => {
     if (slot === null) return;
@@ -414,7 +487,7 @@ function layoutStandardSlots(
       fields.name,
       spec.fields.name.maxLines,
       spec.fields.name.sizePt,
-      RIGHT_COLUMN_X,
+      metrics.rightColumnX,
       columnWidth,
       spec.fields.name.align,
     ),
@@ -426,7 +499,7 @@ function layoutStandardSlots(
         fields.location,
         spec.fields.location.maxLines,
         spec.fields.location.sizePt,
-        RIGHT_COLUMN_X,
+        metrics.rightColumnX,
         columnWidth,
         spec.fields.location.align,
       ),
@@ -439,7 +512,7 @@ function layoutStandardSlots(
         fields.meta,
         1,
         spec.fields.meta.sizePt,
-        RIGHT_COLUMN_X,
+        metrics.rightColumnX,
         columnWidth,
         'left',
         spec.kind === 'container',
@@ -447,7 +520,7 @@ function layoutStandardSlots(
     );
   }
   if (spec.fields.separator) {
-    push({ id: 'separator', x: RIGHT_COLUMN_X, y: 0, w: columnWidth, h: SEPARATOR_HEIGHT_DOTS });
+    push({ id: 'separator', x: metrics.rightColumnX, y: 0, w: columnWidth, h: SEPARATOR_HEIGHT_DOTS });
   }
   if (spec.fields.footer.enabled) {
     push(
@@ -456,7 +529,7 @@ function layoutStandardSlots(
         fields.footer,
         1,
         spec.fields.footer.sizePt,
-        RIGHT_COLUMN_X,
+        metrics.rightColumnX,
         columnWidth,
         'left',
       ),
@@ -492,6 +565,7 @@ function layoutMinimal(
   measure: LabelTextMeasure,
   issues: LabelFieldIssue[],
   warnings: LabelRenderWarning[],
+  metrics: LabelLayoutMetrics,
 ): LabelTextSlot[] {
   if (spec.fields.location.enabled || spec.fields.meta.enabled || spec.fields.footer.enabled || spec.fields.separator) {
     issues.push({
@@ -503,13 +577,13 @@ function layoutMinimal(
   }
   const heightDots = spec.size.heightDots;
   const sizePt = spec.fields.name.sizePt;
-  const nameWidth = spec.size.widthDots - RIGHT_COLUMN_OFFSET;
+  const nameWidth = spec.size.widthDots - metrics.rightColumnOffset;
   const nameSlot = createTextSlot({
     id: 'name',
     text: fields.name,
     maxLines: spec.fields.name.maxLines,
     sizePt,
-    x: RIGHT_COLUMN_X,
+    x: metrics.rightColumnX,
     width: nameWidth,
     align: spec.fields.name.align,
     measure,
@@ -519,7 +593,7 @@ function layoutMinimal(
   if (fields.name.length === 0) {
     warnings.push({ code: 'LABEL_TEXT_HIDDEN', field: 'name', message: '名称为空，已隐藏该行' });
   }
-  const zoneTop = MINIMAL_NAME_ZONE_TOP_DOTS;
+  const zoneTop = metrics.qrSymbolOriginDots;
   const zoneBottom = heightDots - MINIMAL_NAME_ZONE_BOTTOM_OFFSET;
   if (zoneBottom - zoneTop < nameSlot.h) {
     issues.push({
@@ -577,14 +651,15 @@ export function buildLabelLayout(
   validateTextSlotConfig(spec, issues);
   const widthDots = spec.size.widthDots;
   const heightDots = spec.size.heightDots;
+  const metrics = labelLayoutMetricsFor(widthDots, heightDots) ?? DEFAULT_LABEL_LAYOUT_METRICS;
 
-  const qrX = QR_ORIGIN_DOTS;
+  const qrX = metrics.qrOriginDots;
   const qr: LabelQrGeometry = {
     x: qrX,
-    y: QR_ORIGIN_DOTS,
-    sizeDots: QR_BOX_DOTS,
-    moduleDots: QR_MODULE_DOTS,
-    quietZoneDots: QR_QUIET_ZONE_DOTS,
+    y: metrics.qrOriginDots,
+    sizeDots: metrics.qrBoxDots,
+    moduleDots: metrics.qrModuleDots,
+    quietZoneDots: metrics.qrQuietZoneDots,
   };
   if (
     qr.x < QR_EDGE_MARGIN_DOTS ||
@@ -598,9 +673,9 @@ export function buildLabelLayout(
   const shortCode = layoutShortCode(spec, fields, issues);
   let slots: LabelLayoutSlot[] = [];
   if (spec.layout === 'standard') {
-    slots = layoutStandardSlots(spec, fields, measure, warnings);
+    slots = layoutStandardSlots(spec, fields, measure, warnings, metrics);
   } else {
-    slots = layoutMinimal(spec, fields, measure, issues, warnings);
+    slots = layoutMinimal(spec, fields, measure, issues, warnings, metrics);
   }
   if (fields.name.trim().length === 0) {
     issues.push({ code: 'LABEL_FIELD_MISSING', field: 'name', message: '名称为空' });

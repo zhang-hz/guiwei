@@ -2,9 +2,9 @@
 
 ```ts
 const SYSTEM_TEMPLATE_NAMES: Readonly<{
-  container: "container-standard-60x40";
-  item: "item-standard-60x40";
+  container: "container-standard-40x30";
+  item: "item-standard-40x30";
 }>;
 ```
 
-系统模板内置名（与迁移种子一致，运行期只读）。
+默认解析使用的系统模板内置名（无家庭默认时使用 40×30）。

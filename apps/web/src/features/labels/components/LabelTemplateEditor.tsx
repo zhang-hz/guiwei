@@ -4,7 +4,7 @@
  * 布局（容器查询，200% 缩放同一规则）：≥1100 三栏（模板列表｜纸面预览｜表单）；
  * 720–1099 两栏（预览｜表单，模板列表收进页头「选择模板」Sheet）；<720 单列（预览 → 表单）。
  *
- * 职责：草稿编辑（名称/版式/固定尺寸展示/介质与校准/槽位）、预览调度、保存、设为默认、复制、删除；
+ * 职责：草稿编辑（名称/版式/尺寸选择/介质与校准/槽位）、预览调度、保存、设为默认、复制、删除；
  * 系统模板只读 + 复制并编辑；离开未保存确认。
  *
  * 边界：不在端内复制校验规则（服务端 422 聚合为准；本地只做按钮禁用与就地提示）；
@@ -15,7 +15,7 @@
  * 失焦或 Enter 按 [-100, 100] 收敛提交）。
  */
 import { useEffect, useId, useMemo, useState } from "react";
-import type { LabelTemplateSpec } from "@guiwei/shared";
+import { LABEL_SIZE_PRESETS, type LabelTemplateSpec } from "@guiwei/shared";
 
 import { useOnlineStatus } from "../../../data/query/use-online-status";
 import { useToast } from "../../../app/providers/ToastProvider";
@@ -35,11 +35,13 @@ import {
 } from "../mutations";
 import {
   applyLayout,
+  applyLabelSizePreset,
   copyTemplateName,
   DEFAULT_LABEL_SIZE_MM,
   formatMm,
   LAYOUT_TEXT,
   localSpecIssues,
+  mediaPresetText,
   printGuideSize,
   setFieldAlign,
   setFieldEnabled,
@@ -261,12 +263,30 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         )}
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>尺寸</span>
-          <span className={styles.fieldRowControls} data-testid="template-size-fixed">
-            {sizeText(spec)}（{spec.size.widthDots} × {spec.size.heightDots} dots）
+          <span className={styles.fieldRowControls} data-testid="template-size-select">
+            {LABEL_SIZE_PRESETS.map((preset) => {
+              const selected =
+                spec.size.widthDots === preset.widthDots && spec.size.heightDots === preset.heightDots;
+              return (
+                <ChipButton
+                  key={preset.presetId}
+                  tone="choice"
+                  pressed={selected}
+                  disabled={system}
+                  onClick={() => update((current) => applyLabelSizePreset(current, preset.presetId))}
+                  testId={`template-size-${preset.presetId.replace("size-", "")}`}
+                >
+                  {sizeText({ size: preset })}
+                </ChipButton>
+              );
+            })}
+            <span data-testid="template-size-fixed">
+              {sizeText(spec)}（{spec.size.widthDots} × {spec.size.heightDots} dots）
+            </span>
           </span>
         </div>
         <p className={styles.formHint}>
-          标签固定为 60 × 40 毫米（480 × 320 dots）；不支持其它尺寸或自定义尺寸。
+          标签支持 40 × 30 与 60 × 40 毫米两种尺寸，默认 40 × 30 毫米；切换尺寸会同步介质预设与打印指引。
         </p>
       </section>
 
@@ -275,11 +295,11 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>介质预设</span>
           <span className={styles.fieldRowControls} data-testid="template-media-preset">
-            60 × 40 毫米缝标
+            {mediaPresetText(spec)}
           </span>
         </div>
         <p className={styles.formHint}>
-          标签固定使用 60 × 40 毫米缝标介质；可调整纸张形态、材质与校准修正。
+          介质预设与标签尺寸成对使用；可调整纸张形态、材质与校准修正。
         </p>
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>纸张</span>

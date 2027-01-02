@@ -245,12 +245,12 @@ Run:    queued → running → succeeded / failed / cancelled
 
 ### 4.6 媒体、模型库、渲染客户端与上传（`media` / `models` / `ai` 模块拥有）
 
-- 媒体域：`files`、`file_refs`、`upload_sessions`、`upload_parts`、`admin_import_uploads`。
+- 媒体域：`files`、`file_refs`、`upload_sessions`、`upload_parts`、`media_file_migrations`、`admin_import_uploads`。
 - 模型库：`models`、`model_revisions`、`model_targets`、`model_batches`、`model_runs`、`library_state`。
 - 内容生产链与渲染：`clay_render_clients`、`clay_render_tasks`、`model_sessions`、`tool_artifacts`。
 - 内容生产链执行内部记录（工作内容、检查点与阶段）由内容链所有，不在模型库表内复制。
 
-模型库表的键、约束与索引以[模型库实现级详细设计](./model-library.md) §3 为契约；媒体表建表与变更见 `0007_models_media.sql`、`0018_clay_render_client_leases.sql`、`0023_client_render_dispatch.sql`、`0026_backend_contracts.sql`。`file_refs` 是多态引用，引用保护与 GC 见[媒体与模型](../backend/media-and-models.md)。
+模型库表的键、约束与索引以[模型库实现级详细设计](./model-library.md) §3 为契约；媒体表建表与变更见 `0007_models_media.sql`、`0018_clay_render_client_leases.sql`、`0023_client_render_dispatch.sql`、`0026_backend_contracts.sql`、`0049_media_webp_migration.sql`。`upload_sessions.final_sha256` 记录服务端规范化后的最终内容摘要；`media_file_migrations` 记录历史展示原图旧→新映射与永久保留依据。`file_refs` 是多态引用，引用保护与 GC 见[媒体与模型](../backend/media-and-models.md)。
 
 ### 4.7 任务、Run、AI 与系统表（`jobs` / `ai` / `audit` 基础设施拥有）
 
@@ -272,27 +272,27 @@ Run:    queued → running → succeeded / failed / cancelled
 10. **cellKey 全局唯一**：`cell_key` 含柜体短 id（`cab-<cabShort>-s<sectionId>:r<rowId>:c<slot>`），`UNIQUE (cell_key) WHERE deleted_at IS NULL` 全局唯一；URL 与批量载荷只传单个 `cellKey`，service 从 key 前缀解析柜体并校验家庭作用域。
 11. **单一事实源**：家庭时区权威在 `families.settings.timezone`，`families` 顶层 `timezone` 如存在只作为写入快捷方式，禁止双写；`cabinets.generator_version` 是结构 JSON `generatorVersion` 的镜像列，由 service 写入并做一致性校验；`items.last_moved_at` 随位置变更更新。
 12. **分类/标签实体化与导入批次**：分类/标签以实体目录为唯一读取来源（系统分类只读、家庭分类/标签可维护），物品写入的 `categoryId`/`tagIds` 必须属于系统或当前家庭，否则 422 且不静默丢弃；历史 `attributes.categoryLabel/tagLabels` 文字在扩张迁移中幂等回填为实体层级与关联。同一物品最多一条未归还借出记录由部分唯一索引保证；CSV 导入以 `item_import_batches` 记录批次与逐行物品版本，`(family_id, content_hash)` 唯一保证同内容只导入一次。
-13. **文件去重范围**：`files.storage_key` 与 `uq_files_sha_committed` 当前为全局唯一（单家庭部署）。同家庭秒传命中复用 `files` 行；跨家庭相同 `sha256` 上传返回 409 `CONFLICT` 且不泄露 `fileId`。启用多家庭前必须迁移为 family-scoped 唯一索引（`(family_id, sha256)` 与相应 `storage_key` 策略），该迁移不属于当前模型。
+13. **文件去重范围**：`files.storage_key` 与 `uq_files_sha_committed` 当前为全局唯一（单家庭部署）。同家庭秒传命中复用 `files` 行；跨家庭相同 `sha256` 上传返回 409 `CONFLICT` 且不泄露 `fileId`。历史展示原图 WebP 迁移遇到跨家庭同摘要时，换用不同 WebP effort 生成等价独立文件，绝不复用其他家庭文件行。启用多家庭前必须迁移为 family-scoped 唯一索引（`(family_id, sha256)` 与相应 `storage_key` 策略），该迁移不属于当前模型。
 14. **第三方商品缓存是永久单行**：`catalog_products(scope='third_party_cache')` 以 `source_ref='showapi:<barcode>'` 标识外部来源，部分唯一索引保证同一来源每商品一行；正缓存不设过期时间、无版本历史，刷新整条覆盖字段与源图信息。`catalog_lookup_cache` 只保存未收录负缓存（7 天）；外部失败不写负缓存，避免失败被当成“未收录”。
 
 ### 4.9 标签域（`labels` 模块拥有）
 
-表：`code_namespaces`、`codes`、`code_bindings`、`label_templates`、`label_prints`；建表与回填：`0028_codes_labels.sql`；模板升级 60×40：`0047_label_60x40.sql`；打印历史清空：`0048_label_print_history_reset.sql`。
+表：`code_namespaces`、`codes`、`code_bindings`、`label_templates`、`label_prints`；建表与回填：`0028_codes_labels.sql`；模板升级 60×40：`0047_label_60x40.sql`；打印历史清空：`0048_label_print_history_reset.sql`；新增 40×30 系统模板：`0050_label_40x30.sql`。
 
 - `code_namespaces`：每家庭一行 4 位前缀 + item/container 序列计数器（1–999999，1000000 为耗尽哨兵；只增不复用、不轮换）。
 - `codes`：码实例，码串=`gw_label_format(namespace,type,serial)` 由 CHECK 与共享纯函数同语义；状态 `active→retired` 终态；码行永不删除。
 - `code_bindings`：绑定历史只关闭不删除（`transferred|retired|entity_purged`），两个部分唯一索引保证每码/每实体至多一个开放绑定；实体硬删由 `AFTER DELETE` 触发器退役码并关闭绑定，软删不触发。
-- `label_templates`：系统模板 `family_id IS NULL` 只读（2 套内置名 `item-standard-60x40`/`container-standard-60x40`）；家庭模板原地编辑、每家庭每 kind 至多一个默认；打印记录 `label_prints.template_id` 删除时 SET NULL、快照保留。模板画布唯一 60×40（480×320 dots），介质唯一 `media-60x40-gap`（60×40 毫米缝标）；其它尺寸与自定义尺寸不是当前契约。
-- 系统模板两套均为 60×40 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示 `containerColorLabel` 从收纳盒命名色表识别出的中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。
+- `label_templates`：系统模板 `family_id IS NULL` 只读，共 4 套内置名（`item-standard-40x30`/`container-standard-40x30` 为 40×30 默认解析目标，`item-standard-60x40`/`container-standard-60x40` 保留）；家庭模板原地编辑、每家庭每 kind 至多一个默认；打印记录 `label_prints.template_id` 删除时 SET NULL、快照保留。模板画布仅支持 40×30（320×240 dots，默认）与 60×40（480×320 dots）；尺寸与介质预设必须成对（`media-40x30-gap`/`media-60x40-gap`）；其它尺寸与自定义尺寸不是当前契约。
+- 系统模板四套均为标准版式，字段口径一致：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示 `containerColorLabel` 从收纳盒命名色表识别出的中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。默认解析：家庭该 kind 默认优先（已有 60×40 家庭默认继续保持），无家庭默认时取 40×30 系统模板；系统模板列表按更新时间排序，但默认选择按固定内置名/尺寸解析，不依赖排序。复制模板保留源尺寸；新建与无默认的场景默认使用 40×30。
 - 收纳盒颜色契约：共享 `pure/named-color.ts` 是命名颜色与分组的唯一来源，`CONTAINER_COLOR_TABLE` 是收纳盒视图（常驻 8 色 + 共用常用 6 色 + 收纳盒柔和色 浅咖/灰绿/豆沙/灰蓝/卡其 + 旧数据米色标签 `#D8C7A4`）；收纳盒历史六色继续可选（米色为常驻 `#D9C6A6`）。`containerColorLabel` 只识别收纳盒视图中的命名颜色（含别名）与旧数据标签，物品设计色等非收纳盒颜色返回 `null`，未知/空也返回 `null`，绝不回显 hex；颜色选择器不提供任意 HEX/自定义取色，旧自定义值在选择器当前槽显示「自定义颜色」。
-- 渲染几何固定：`url-v1` 二维码为 v5-Q、37×37 模块、每边 2 模块静区（10 dots），单模块 5 dots（0.625mm）、QR 盒 205 dots（25.625mm），载荷上限 60 字节（生产 URL 49 字节），独立边距 12 dots、左上角 `(12,12)`，可见符号自 22 dots 起；文本安全边保持 16 dots。文本槽位位于二维码右侧的文本列（`x=225`、宽 239），standard 按名称→位置→meta→分隔线→footer 在列内紧凑堆叠（名称顶部 22，间隔 4 dots，按实际行数计高）；位置不再在 QR 下方通栏。shortCode 通栏居中、字号 5.5pt、槽高 19 dots、`y=H−35`，文本区下界 `H−36`，不与文本重叠。极简版式与 standard 共用 QR `(12,12)` 与右侧文本列，只显示名称：名称在 `y=22..H−37` 的列内按实际 1–4 行垂直居中；短码同上。空余高度不均分为行距。
+- 渲染几何：`url-v1` 二维码为 v5-Q、37×37 模块、每边 2 模块静区、载荷上限 60 字节（生产 URL 49 字节），独立边距 12 dots、盒左上角 `(12,12)`；两尺寸共用 profile，仅按画布适配模块点径：40×30 为 3 dots/模块、静区 6 dots、盒 123 dots，60×40 为 5 dots/模块、静区 10 dots、盒 205 dots；文本安全边保持 16 dots。60×40 standard 的文本槽位位于 QR 右侧文本列（`x=225`、宽 239），全部槽位按名称→位置→meta→分隔线→footer 在列内紧凑堆叠（名称顶部 22，间隔 4 dots，按实际行数计高）。40×30 standard 的右列为 `x=143`、宽 161，名称/meta 在右列，位置/分隔线/footer 在 QR 下方通栏（`x=16`、宽 288，起点取 `max(QR 盒下沿+6, 右列底+4)`，名称顶部 18）。shortCode 通栏居中、字号 5.5pt、槽高 19 dots、`y=H−35`，文本区下界 `H−36`，不与文本重叠。极简版式两尺寸均为 QR 左 + 右侧文本列，只显示名称：名称在 QR 可见符号顶..`H−37` 的右列内按实际 1–4 行垂直居中；短码同上。空余高度不均分为行距。
 - 标签位置短路径（实体行 `locationShort` 与扫码结果 `location.path`）由服务端生成「房间 · 柜体 · 可读位置」：物品在盒内取盒名，物品/容器在格位取共享 `formatCellLabel` 按真实 `cabinet.structure` 的分区数、行格数与行类型生成的可读格位；无有效放置时 `locationShort` 为 `null`、扫码路径显示「待归位」；不输出 raw `cellKey`。标签读取端一次 JOIN 取格位元数据与柜体结构，不产生 N+1。
 - 标签位置槽位：字段快照只对 location 把位置分隔符 U+00B7 两侧空格收紧为紧凑形态（`书房 · 收纳柜 · 左区 · 第 3 层 · 右` → `书房·收纳柜·左区·第 3 层·右`），`truncateToLines` 与 `displayWidths` 按收紧后的文本计算，仍可自然换行至最多 2 行；`locationShort` 与扫码路径保持 ` · ` 原样。`sameFieldContent` 按紧凑形态后的快照文本逐字比较，不兼容旧式带空格写法。
 - 位置打印模式（`LabelLocationPrint`：`auto`/`off`/`full`/`relative`，请求缺省 `auto`）只影响预览、渲染、批量预检/生成与打印记录内容，不写入模板 `spec` 或实体位置，不新增表/列/迁移。`auto` 按放置解析：物品在任一收纳盒（顶层盒或子盒）为 `relative`，不在盒内（直接格位或待归位）为 `off`；收纳盒恒为 `relative`。完整位置为「房间 · 柜体 · 可读格位 · 容器链（由外到内）」，只包含祖先收纳盒；相对位置有容器祖先时从最外层收纳盒开始，子盒只作路径片段、不能作根，无容器祖先时与完整位置相同；任何模式在无有效放置时位置为空。位置文本不包含实体自身名称，格位文案与实体行共用 `formatCellLabel`。
 - 位置打印的空值语义由字段快照入口统一：选择 `off` 或 `auto` 解析为 `off` 时 location 置空且不产生 `LABEL_TEXT_HIDDEN`，也不进入缺字预检；显式 `full`/`relative` 在无有效放置时沿用「位置为空，已隐藏该行」警告。位置槽位仍按模板 `spec.fields.location` 启用与排版，不删除字段、不重排字段顺序；不打印时位置文案留空。标签模板编辑器的示例预览不绑定真实实体，忽略 `locationPrint`，保持既有示例字段。
 - 标签实体投影（`LabelEntityRow`）在格位/盒名之外携带 `containerChain`：物品为直接容器 + 父盒，收纳盒为父盒（一层嵌套，由外到内，不含实体自身）。该链只供位置打印路径派生；实体行 `locationShort`、码列表与扫码路径的生成口径不变。
 - 标签共享字体：CJK 静态子集覆盖 GB2312 全量 7445 字、可打印 ASCII 95 字与位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312）；mono 归档专用于短码度量与绘制。字形预检只按 CJK 子集 cmap 判定，短码 ASCII 亦由该子集覆盖，不回退 mono 或系统字体；缺字以 `LABEL_FONT_MISSING_GLYPH` 阻断预览与渲染。
-- `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；实际打印的位置文本已冻结在 `fields_snapshot` 中，记录不保存位置打印模式。`code_id` 复合外键 RESTRICT 保护记录；应用层无 UPDATE/DELETE 代码路径。迁移 `0048` 一次性清空升级前的全部打印记录；打印记录功能、表、API 与页面全部保留，升级后只存在按当前 60×40 `LabelTemplateSpec` 格式写入的记录，当前记录视图不再解析旧尺寸/旧介质/旧版快照。
+- `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；实际打印的位置文本已冻结在 `fields_snapshot` 中，记录不保存位置打印模式。`code_id` 复合外键 RESTRICT 保护记录；应用层无 UPDATE/DELETE 代码路径。迁移 `0048` 一次性清空升级前的全部打印记录；`0050` 不再次清空或改写记录。打印记录功能、表、API 与页面全部保留，当前记录视图读写 40×30 与 60×40 两种 `LabelTemplateSpec` 格式（既有 60×40 记录与快照继续可读），不解析其它旧尺寸/旧介质/旧版快照。
 - 实体展示状态由服务端派生（互斥 `retired > stuck > exported > unprinted > noCode`）并叠加 `contentUpdated`；`contentUpdated` 按全部可选位置模式重算当前字段快照，任一模式与最近导出/分享记录一致即视为未更新，不以默认模式作唯一比较口径（记录中不属于任一当前模式的位置文本按内容变化处理）。码与模板数据永久保留，产品不提供家庭硬删（唯一硬删路径是两个 e2e 清理脚本，按码域→业务→家庭→用户固定顺序）；打印记录功能保留，升级由 0048 清空旧记录，之后的新记录不提供业务删除入口。
 - **补码执行面**：`scripts/db/repair/backfill_label_codes.sql`（纯 SQL，参数经 GUC `guiwei.backfill_apply`/`guiwei.backfill_source`/`guiwei.backfill_batch_limit` 注入）只为**没有任何绑定历史**的实体补码（切换窗口旧镜像创建；与 07c 同口径）；有绑定历史但当前无开放绑定的 retired/转移源实体是合法状态，不自动补码、只在输出 `skipped_needs_code` 计数。序列从命名空间计数器续号（`max(serial)+1` 兜底），不再按无码行从 1 重排，因此老码家庭窗口补码不会撞唯一约束；单批上限默认 5000（`--batch-limit` 可调），`ops labels-backfill --apply` 按 `remaining_candidates` 循环到 0；缺 `code_namespaces` 行时 apply 前 `RAISE` 拒绝（fail-closed），dry-run 输出 `missing_namespaces`。迁移 0028 的回填同样只处理缺绑定实体并推进计数器。
 - **锁序与并发**：写路径与硬删触发器统一 `codes`（按 id 升序 `FOR UPDATE`）→ `code_bindings`；转移先锁目标实体 `FOR KEY SHARE`、再按 id 升序锁码行，锁后重读来源/目标绑定；并发抢绑同一目标时由部分唯一索引兜底并映射 409 `CODE_INCONSISTENT`（不冒泡 500）。自转移与重复提交在服务端不可区分，统一按幂等 200（不写不审计），UI 不提供当前实体为转移目标。
@@ -519,8 +519,9 @@ POST /api/v1/media/uploads/up_…/complete    # Idempotency-Key 必填
 - 校验链：会话（登录/家庭/角色/配额）→ 声明（文件名清洗、MIME 白名单、大小、kind）→ 字节（魔数/解码）→ 哈希（声明 vs 服务端）→ 归档（内容寻址 + `file_refs` + 审计）。
 - 文件名只用于展示：拒绝路径分隔符、`.`/`..`、NUL 与控制字符、超长（>255 字符）；客户端文件名不参与存储路径，存储键由 sha256 生成。
 - 拒绝审计：创建/写入/完成阶段失败都追加 `upload.rejected`（`result=failure`、稳定 `failure_code`），摘要含阶段与声明类型/大小/文件名字符数，不含文件名原文、字节内容或磁盘路径。
-- 图片：服务端重编码去 EXIF/GPS，生成 `item_photo_display`（1600w WebP）与 `item_photo_thumb`（400w WebP）；原图按上传策略处理。
-- 秒传与去重：`sha256` 与 `storage_key` 全局唯一；同家庭命中已 committed 的 `sha256` 时直接复用 `files` 行，返回已有 `fileId` 与派生资产，不重复计配额；跨家庭相同内容返回 409 `CONFLICT`，响应不含 `fileId`。
+- 图片：用户上传最终存为 WebP（q≈0.82、长边 ≤2560、不裁切），服务端规范化去 EXIF/GPS 并按方向纠正；已合规 WebP（长边 ≤2560）不二次压缩。物品照片另生成 `item_photo_display`（1600w WebP）与 `item_photo_thumb`（400w WebP）。
+- 条码商品图：`POST /catalog/barcode/prepare` 的来源图原样归档，跳过 WebP 规范化，`files.source='catalog_barcode'` 且 `meta.barcodeSource=true`；固定文件名 `product-image.{jpg,png,webp,avif}` 作为历史来源证据。
+- 秒传与去重：`sha256` 与 `storage_key` 全局唯一；同家庭命中已 committed 的 `sha256` 时直接复用 `files` 行，返回已有 `fileId` 与派生资产，不重复计配额；跨家庭相同内容返回 409 `CONFLICT`，响应不含 `fileId`。服务端规范化后以最终内容摘要去重，`complete` 重试按 `final_sha256` 找回同一文件；请求 `sha256` 仍校验实际上传字节。
 - MIME 白名单：`image/jpeg`/`image/png`/`image/webp`/`image/avif`；HEIC/HEIF 不在请求白名单，声明为白名单但字节为不支持格式时 `complete` 返回 415 `UNSUPPORTED_FORMAT`。
 - 断点/分片：当前只实现 `api_stream`；`api_resumable` 与预签名上传是扩展点，客户端按 `mode` 分支预留。
 - iOS PWA：上传要求前台；页面隐藏时提示“请保持页面在前台”；失败可重试同一会话。
@@ -558,6 +559,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - 公开能力 URL 响应头：`Cache-Control: public, max-age=31536000, immutable`、`ETag: W/"<sha256前16>"`（支持 `If-None-Match` 304）、`Content-Disposition: inline`、`Access-Control-Allow-Origin: *`（无凭据，允许 GET/HEAD）、`Cross-Origin-Resource-Policy: cross-origin`、`X-Content-Type-Options: nosniff`。
 - 未配置 CDN 或私有读取（导出归档、参考源、导入文件）保持 `GET /api/v1/media/:fileId/content`：会话 + 同家庭作用域，未认证 401、跨家庭 404；响应 `Cache-Control: private, max-age=31536000, immutable`、同一 ETag、`nosniff`；导出为 `attachment`。
 - 模型资产：公开路由 `/api/v1/cdn/model-assets/:sha256` 与私有 `/api/v1/model-assets/:sha256` 使用同一内容摘要 ETag；公开路由不校验会话与模型可见性，按摘要读取已提交资产并拒绝 `export_archive`/`import_csv`/`reference_source`；私有路由保留可见性校验。
+- 历史展示图片迁移生成新 `fileId` 并迁移当前业务引用；旧 `fileId`、旧字节与旧派生图保留，旧私有/公开 URL 继续返回旧内容。迁移不通过覆盖旧字节实现，旧文件由 `media_file_migrations` 的 `applied` 记录保护。
 - 缩略图档位固定在服务端：卡片/列表用 400w `item_photo_thumb`；详情用 1600w `item_photo_display`；模型预览与五视图由 revision 资产清单提供，按内容摘要寻址。
 - 不再被任何业务引用后源站立即 404；CDN 边缘可能保留至 TTL，`ops cdn refresh` 提供按 URL 失效能力。能力 URL 不写入应用日志与审计。
 - 不暴露磁盘路径。
@@ -827,7 +829,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - `POST /items/:id/move` 必须带 `If-Match: W/"<item.version>"`；`{to:{inbox:true}}` 清空位置并派生为待归位；响应中的 `capacity` 只是展示值。
 - `POST /items/:id/split` 拆分集合物品；请求 `{splitCount:1–999}`，响应 `{sourceItem, newItems[]}`；库存型物品或数量不足返回 422 `ITEM_NOT_SPLITTABLE`；拆出的物品继承位置、分类、照片引用与模型绑定，历史通过 `split_from_item_id` 关联。
 - `ItemDeleteResponse { ok:true, version, deletedAt }`；`ItemMoveResponse { item, from:{cabinetId,cellKey,containerId}, capacity, version }`；`PhotosResponse { photos[] }`；`HistoryResponse { items[], nextCursor, hasMore }`。
-- 照片：`sortOrder=0` 为主图；删除主图后最小 `sortOrder` 自动提升；`isPrimary=true` 会把该照片置 0 并整体重排；每物品含主图合计 ≤10，超出 422 `PHOTO_LIMIT_EXCEEDED`，不做部分写入。条码商品图由 `POST /catalog/barcode/prepare` 取得 `imageFileId`，客户端把它排在 `photoFileIds` 最后；服务端只按提交顺序写 `item_photos`，商品图与其他照片同受主图规则与合计上限约束，可删除，不新增照片来源列。
+- 照片：`sortOrder=0` 为主图；删除主图后最小 `sortOrder` 自动提升；`isPrimary=true` 会把该照片置 0 并整体重排；每物品含主图合计 ≤10，超出 422 `PHOTO_LIMIT_EXCEEDED`，不做部分写入。条码商品图由 `POST /catalog/barcode/prepare` 取得 `imageFileId`，客户端把它排在 `photoFileIds` 最后；服务端只按提交顺序写 `item_photos`，商品图与其他照片同受主图规则与合计上限约束，可删除。条码来源标记载于 `files.source` / `files.meta.barcodeSource`，不新增照片表列。
 - 历史投影：`item_events`（created/status_changed/model_changed/lot_changed/inventory_changed）+ `item_moves`（moved）+ `stock_logs`（库存明细）+ `borrow_records`（lent/returned）；`split` 由 `item_events` 载荷与 `split_from_item_id` 派生。只读权限为成员，保留期随物品生命周期（≥1 年）。
 - 状态写入：`stored/lost/discarded/donated/wishlist` 可经 `PATCH status`；`lent` 只能经借出端点设置；归置回 `stored`。
 - 借出/归还（MVP）：借出请求可填家庭成员借出人或家庭外姓名（二选一）、数量（≤物品当前数量）、约定归还时间（不得早于当前时间）与备注；借出把状态置 `lent` 并写借出记录/状态事件/审计，归还写归还人/归还时间并把状态置回 `stored`。同一物品最多一条未归还记录（部分唯一索引），重复借出返回 409；无未归还记录归还返回 409。`GET /borrows` 支持未归还/逾期/已归还/全部筛选，逾期由服务端按当前时间派生。
@@ -882,7 +884,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 - 无正缓存时先查未收录负缓存（7 天）：命中则直接 `miss`，0 次外呼；未命中才请求 ShowAPI。ShowAPI 命中写永久正缓存与条码映射；未收录写 7 天负缓存并返回 `miss`；网络/超时/5xx 重试后仍失败返回 200 `status=unavailable`，不写负缓存、不自动再查。`fallback` 只允许 `manual`，不产生 AI 替代。
 - `ResolveResponse` 不新增图片字段：响应只含 `barcode`、`format`、`status`、`product`、`fallback`、`message`；商品图由 `POST /catalog/barcode/prepare` 单独准备。
 - `BarcodePrepareRequest { barcode }`（条码规范与 `ResolveQuery` 相同）→ `BarcodePrepareResponse { barcode, imageFileId, width, height, warning }`，其中 `imageFileId`/`width`/`height` 可为 null、`warning` 为可空字符串。端点只读 `third_party_cache` 与 `product_barcodes`，不调用 ShowAPI：仅当缓存商品存在、`source_image_url` 非空且 `source_image_fetched_at` 在约 24 小时新鲜窗口内才下载；URL 缺失、过期、下载失败或校验拒绝时返回 200，`imageFileId`/`width`/`height` 为 null，`warning` 为可读原因（不是错误码，不进入 `WARNING_CODES`），不阻塞物品创建。重复调用按媒体内容寻址复用已提交文件。
-- 商品图下载限制：只允许 http/https，DNS 解析后拒绝私网、回环、链路本地与云元数据地址；重定向逐跳执行同一校验（最多 3 跳）；连接与读取超时合计 ≤5 秒；响应体 ≤10 MB；MIME、扩展名与魔数一致，只接受 JPEG/PNG/WebP/AVIF，拒绝 SVG 与其他格式；解码失败即终止。通过校验的图片经媒体服务归档为 `item_photo`（去 EXIF/GPS、生成派生图），返回归档后的 `fileId` 与像素宽高；图片作为物品照片最后一张，用户后续照片插在它前面，可删除，并与其它照片合计受 ≤10 张上限约束。
+- 商品图下载限制：只允许 http/https，DNS 解析后拒绝私网、回环、链路本地与云元数据地址；重定向逐跳执行同一校验（最多 3 跳）；连接与读取超时合计 ≤5 秒；响应体 ≤10 MB；MIME、扩展名与魔数一致，只接受 JPEG/PNG/WebP/AVIF，拒绝 SVG 与其他格式；解码失败即终止。通过校验的图片经媒体服务原样归档为 `item_photo`（不做 WebP 规范化，仍生成派生图，写条码来源标记），返回归档后的 `fileId` 与像素宽高；图片作为物品照片最后一张，用户后续照片插在它前面，可删除，并与其它照片合计受 ≤10 张上限约束。
 - 目录开关：部署级 `CATALOG_ENABLED`、家庭 `settings.catalog.enabled` 与目录凭据同时就绪才允许调用 ShowAPI；关闭或未配置时不发起外呼，家庭商品、系统商品与永久缓存仍可读，无缓存时返回 `unavailable`（`fallback=manual`）。
 - `DELETE /catalog/third-party-products/:id` 只接受 `scope='third_party_cache'`，必须带 `If-Match: W/"<version>"`（缺失 428、不匹配 409）；单事务硬删除商品行与 `product_barcodes`，清理这些条码的负缓存并写审计 `catalog.third_party_product.delete`。删除后下一次解析重新请求 ShowAPI；已创建物品与家庭商品持有各自快照，不受影响；第三方缓存不提供编辑或恢复。
 - `FamilyProductRequest { barcode?, name, brand?, manufacturer?, description?, category?, specs[], packaging?, color?, sizeCm?, suggestedStock?, suggestedPlace?, tags[] }`；家庭商品目录为当前能力：创建/编辑=`编辑`（owner/admin/editor），停用/合并=`管理`（owner/admin）；商品目录不携带库存/价格，物品保存时对目录做快照。
@@ -1424,7 +1426,7 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | GET | `/codes/:id` | 成员 | path uuid | 200 `CodeDetailView`（绑定历史 + 最近 20 条导出/分享 + 当前模板摘要）；跨家庭/不存在 404 `CODE_NOT_FOUND` |
 | POST | `/codes/:id/transfer` | 编辑 | `{entityType,entityId}` | 200 `TransferCodeResponse`（含 `replaced`）；单事务：关旧绑定（transferred）→ 开新绑定 → 目标旧码 retired(replaced_by_transfer)；目标已绑本码 200 幂等；码已退役 409 `CODE_RETIRED`；类型不符 422 `CODE_TYPE_MISMATCH` |
 | POST | `/codes/:id/retire` | 编辑 | `{reason: label_lost\|label_damaged\|manual}` | 200 `CodeView`；终态；重复退役 200 幂等且不重复审计；API 拒绝 `entity_purged`/`replaced_by_transfer`（422） |
-| GET | `/label-templates` | 成员 | `kind?` | 200 系统 2 套 + 家庭模板（含 `isDefault/system`） |
+| GET | `/label-templates` | 成员 | `kind?` | 200 系统 4 套（每 kind 的 40×30 与 60×40）+ 家庭模板（含 `isDefault/system`） |
 | POST | `/label-templates` | 编辑 | `{kind,name?,spec?,copyFromId?}` | 201；`spec`/`copyFromId` 至少一个；复制自动加「副本/N」；名称家庭内唯一 422 |
 | PATCH | `/label-templates/:id` | 编辑 | `{name?,spec?}` | 200；原地编辑、`kind` 不可改；系统模板 403 |
 | DELETE | `/label-templates/:id` | 编辑 | — | 204；默认模板删除后该 kind 回退系统内置；重复删除 404 |
@@ -1436,8 +1438,9 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 | GET | `/label-prints` | 成员 | `codeId? entityType? entityId? action? range=today\|7d\|all cursor? limit?` | 200 `CursorPage<LabelPrintView>`（默认只列 exported/shared；含快照与 `canReprint/disabledReason`；返回 total；家庭时区自然日） |
 | POST | `/label-prints` | 编辑 | `{action,variant?,templateId?,locationPrint?,items?[{codeId,renderKey}],codeIds?,renderKey?}` | 201 `{items}`；stuck 幂等命中 200；非 stuck 按同一 `locationPrint`（缺省 auto）重算当前 spec/fields 与 renderKey，不一致 409 `LABEL_RENDER_KEY_STALE`；`stuck` 不使用位置模式并克隆最近导出记录（无导出 422 `LABEL_EXPORT_REQUIRED`）；单事务逐码写入；60/分 |
 
-- 渲染/预览/批量**一律纯读**；记录唯一写入口是 `POST /label-prints`，在真实动作（下载/分享 resolve/确认贴好）成功后调用；分享取消 0 记录。
-- 位置打印请求参数缺省为 `auto`。预览、单件 PNG/PDF、批量预检/生成与打印记录重算必须使用同一 `locationPrint` 派生字段快照；`renderKey`/批量键由字段快照派生，因此模式变化会改变键。批量预检缓存以「选择集合 + 模板 + 位置模式」为键；前端切换模式时清空预检与已准备字节，分享/记录沿用生成该字节时的模式快照。
-- 预览响应 `previewDataUrl` 固定为 `png_2x`（406dpi）原生渲染结果，浏览器按纸面比例平滑缩放；`widthDots/heightDots` 仍为模板逻辑尺寸，`qrBoxDots` 为 205。单件/批量导出 PNG 仍用 `png_2x`，1× 1-bit 203dpi 原生变体保持不变，打印记录变体矩阵不变。
+- 渲染/预览/批量**一律纯读**；记录唯一写入口是 `POST /label-prints`，在真实动作（下载/分享 resolve/确认贴好）成功后调用；分享取消 0 记录。单件标签 Sheet 打开即后台预生成当前模板与位置模式的 PDF（0 写），单击「打印标签」在同一用户手势内调用系统分享，成功后写 `shared + label_pdf`；浏览器明确不支持分享文件时降级下载同一 PDF 并写 `exported + label_pdf`，其它分享失败不写记录、不降级为下载。
+- 位置打印请求参数缺省为 `auto`。预览、单件 PNG/PDF、批量预检/生成与打印记录重算必须使用同一 `locationPrint` 派生字段快照；`renderKey`/批量键由字段快照派生，因此模式变化会改变键。批量预检缓存以「选择集合 + 模板 + 位置模式」为键；标签 Sheet 切换模板或位置模式立即作废旧 PDF 并重新预生成，批量页切换模式清空预检与已准备字节；分享/记录沿用生成该字节时的模式快照。
+- 预览响应 `previewDataUrl` 固定为 `png_2x`（406dpi）原生渲染结果，浏览器按纸面比例平滑缩放；`widthDots/heightDots` 仍为模板逻辑尺寸，`qrBoxDots` 随模板尺寸（40×30 为 123、60×40 为 205）。单件标签 Sheet 只使用 `label_pdf`；批量页 PDF 与 PNG/照片路径仍分别使用 `batch_pdf` 与 `png_2x`，1× 1-bit 203dpi 原生变体保持不变。
+- 动作→变体矩阵：`exported` 逐码接受 `png_1x`/`png_2x`/`label_pdf`、批量接受 `batch_pdf`；`shared` 逐码接受 `png_2x`/`label_pdf`、批量接受 `batch_pdf`；`stuck` 不接受变体。其它组合 422 `VALIDATION_FAILED`，不写记录。
 - 渲染响应头：`Content-Disposition`（ASCII 文件名）、`Cache-Control: private, no-store`、`X-Label-Code/Variant/Width-Dots/Height-Dots/Render-Key`、`X-Request-Id`；记录写响应含 `X-Request-Id`。
 - 分页游标 `base64url(JSON {k:[createdAt],id})`，记录 keyset 使用数据库微秒精度时间文本；非法游标 400 `INVALID_CURSOR`。

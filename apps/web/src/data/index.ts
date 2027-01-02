@@ -92,12 +92,20 @@ export type { UploadEvent, UploadStatus, UploadTask } from "./upload/upload-mach
 export { UploadClient } from "./upload/upload-client";
 export type {
   UploadContentWriter,
+  UploadImageNormalizer,
   UploadMediaApi,
   UploadRequestOptions,
   UploadSource,
 } from "./upload/upload-client";
 export { createXhrContentWriter } from "./upload/xhr-content-writer";
 export { sha256Hex } from "./upload/hash";
+export {
+  normalizeUploadImage,
+  type DecodedUploadImage,
+  type NormalizeUploadImageOptions,
+  type PreparedUploadImage,
+  type UploadCanvasLike,
+} from "./upload/image-webp";
 
 export { JobEventsClient } from "./sse/job-events-client";
 export type { JobEvent, JobEventsClientOptions, JobEventsHandlers, JobPoller } from "./sse/job-events-client";

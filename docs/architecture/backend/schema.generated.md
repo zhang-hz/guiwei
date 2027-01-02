@@ -10,14 +10,14 @@
 
 | 项 | 数量 |
 |----|------|
-| 表（不含运行器表 `schema_migrations`） | 76 |
-| 列 | 877 |
-| 主键约束 | 75 |
+| 表（不含运行器表 `schema_migrations`） | 77 |
+| 列 | 900 |
+| 主键约束 | 76 |
 | 唯一约束 | 37 |
-| 外键约束 | 166 |
-| CHECK 约束 | 215 |
+| 外键约束 | 167 |
+| CHECK 约束 | 222 |
 | 其中 NOT VALID | 3 |
-| 索引（含约束支撑索引） | 345 |
+| 索引（含约束支撑索引） | 352 |
 
 ## 表清单
 
@@ -51,7 +51,7 @@
 | `families` | 10 | 1 | 0 | 1 | 1 | 2 |
 | `family_members` | 8 | 1 | 1 | 2 | 1 | 3 |
 | `file_refs` | 5 | 0 | 0 | 1 | 2 | 2 |
-| `files` | 16 | 1 | 1 | 1 | 3 | 5 |
+| `files` | 16 | 1 | 1 | 1 | 3 | 8 |
 | `idempotency_keys` | 10 | 1 | 0 | 2 | 0 | 4 |
 | `invitations` | 11 | 1 | 1 | 2 | 3 | 4 |
 | `item_events` | 8 | 1 | 0 | 3 | 1 | 5 |
@@ -70,6 +70,7 @@
 | `label_prints` | 18 | 1 | 0 | 4 | 5 | 6 |
 | `label_templates` | 9 | 1 | 0 | 2 | 4 | 5 |
 | `library_state` | 5 | 1 | 0 | 0 | 4 | 1 |
+| `media_file_migrations` | 22 | 1 | 0 | 1 | 7 | 4 |
 | `model_batches` | 6 | 1 | 0 | 1 | 2 | 3 |
 | `model_revision_legacy_map` | 3 | 1 | 1 | 1 | 2 | 2 |
 | `model_revisions` | 16 | 1 | 0 | 3 | 13 | 5 |
@@ -96,7 +97,7 @@
 | `tags` | 5 | 1 | 1 | 1 | 0 | 3 |
 | `tool_artifacts` | 10 | 1 | 0 | 2 | 0 | 3 |
 | `upload_parts` | 6 | 1 | 1 | 1 | 2 | 3 |
-| `upload_sessions` | 17 | 1 | 0 | 2 | 4 | 4 |
+| `upload_sessions` | 18 | 1 | 0 | 2 | 4 | 4 |
 | `user_preferences` | 4 | 1 | 0 | 1 | 0 | 1 |
 | `users` | 16 | 1 | 1 | 2 | 2 | 4 |
 
@@ -1184,7 +1185,10 @@
 
 - `files_pkey`：`CREATE UNIQUE INDEX files_pkey ON public.files USING btree (id)`（约束支撑索引）
 - `files_storage_key_key`：`CREATE UNIQUE INDEX files_storage_key_key ON public.files USING btree (storage_key)`（约束支撑索引）
+- `ix_files_derivatives_display`：`CREATE INDEX ix_files_derivatives_display ON public.files USING btree ((((meta -> 'derivatives'::text) ->> 'displayFileId'::text)))`
+- `ix_files_derivatives_thumb`：`CREATE INDEX ix_files_derivatives_thumb ON public.files USING btree ((((meta -> 'derivatives'::text) ->> 'thumbFileId'::text)))`
 - `ix_files_family_kind`：`CREATE INDEX ix_files_family_kind ON public.files USING btree (family_id, kind, created_at DESC)`
+- `ix_files_meta_source_file_id`：`CREATE INDEX ix_files_meta_source_file_id ON public.files USING btree (((meta ->> 'sourceFileId'::text)))`
 - `ix_files_sha`：`CREATE INDEX ix_files_sha ON public.files USING btree (sha256)`
 - `uq_files_sha_committed`：`CREATE UNIQUE INDEX uq_files_sha_committed ON public.files USING btree (sha256) WHERE ((state = 'committed'::text) AND (deleted_at IS NULL))`
 
@@ -1783,6 +1787,52 @@
 索引：
 
 - `pk_library_state_id`：`CREATE UNIQUE INDEX pk_library_state_id ON public.library_state USING btree (id)`（约束支撑索引）
+
+### `media_file_migrations`
+
+| 列 | 类型 | 可空 | 默认值 | 注释 |
+|----|------|------|--------|------|
+| `old_file_id` | `uuid` | 否 | — | — |
+| `family_id` | `uuid` | 否 | — | — |
+| `kind` | `text` | 否 | — | — |
+| `status` | `text` | 否 | — | — |
+| `reason` | `text` | 是 | — | — |
+| `new_file_id` | `uuid` | 是 | — | — |
+| `old_sha256` | `bytea` | 否 | — | — |
+| `old_mime` | `text` | 否 | — | — |
+| `old_size_bytes` | `bigint` | 否 | — | — |
+| `old_width` | `integer` | 是 | — | — |
+| `old_height` | `integer` | 是 | — | — |
+| `new_sha256` | `bytea` | 是 | — | — |
+| `new_mime` | `text` | 是 | — | — |
+| `new_size_bytes` | `bigint` | 是 | — | — |
+| `new_width` | `integer` | 是 | — | — |
+| `new_height` | `integer` | 是 | — | — |
+| `new_storage_key` | `text` | 是 | — | — |
+| `attempts` | `integer` | 否 | `0` | — |
+| `last_error` | `text` | 是 | — | — |
+| `created_at` | `timestamp with time zone` | 否 | `now()` | — |
+| `updated_at` | `timestamp with time zone` | 否 | `now()` | — |
+| `applied_at` | `timestamp with time zone` | 是 | — | — |
+
+约束：
+
+- `media_file_migrations_pkey` 主键：`PRIMARY KEY (old_file_id)`
+- `media_file_migrations_attempts_check` CHECK：`CHECK (attempts >= 0)`
+- `media_file_migrations_check` CHECK：`CHECK (status <> 'applied'::text OR new_file_id IS NOT NULL AND new_sha256 IS NOT NULL AND applied_at IS NOT NULL)`
+- `media_file_migrations_check1` CHECK：`CHECK (status <> 'skipped'::text OR reason IS NOT NULL)`
+- `media_file_migrations_check2` CHECK：`CHECK (status <> 'failed'::text OR reason IS NOT NULL)`
+- `media_file_migrations_new_size_bytes_check` CHECK：`CHECK (new_size_bytes IS NULL OR new_size_bytes > 0)`
+- `media_file_migrations_old_size_bytes_check` CHECK：`CHECK (old_size_bytes > 0)`
+- `media_file_migrations_status_check` CHECK：`CHECK (status = ANY (ARRAY['applied'::text, 'failed'::text, 'skipped'::text]))`
+- `media_file_migrations_old_file_id_fkey` 外键：`FOREIGN KEY (old_file_id) REFERENCES files(id) ON DELETE CASCADE`
+
+索引：
+
+- `ix_media_file_migrations_family`：`CREATE INDEX ix_media_file_migrations_family ON public.media_file_migrations USING btree (family_id, status)`
+- `ix_media_file_migrations_new_file`：`CREATE INDEX ix_media_file_migrations_new_file ON public.media_file_migrations USING btree (new_file_id) WHERE (new_file_id IS NOT NULL)`
+- `ix_media_file_migrations_status`：`CREATE INDEX ix_media_file_migrations_status ON public.media_file_migrations USING btree (status, updated_at)`
+- `media_file_migrations_pkey`：`CREATE UNIQUE INDEX media_file_migrations_pkey ON public.media_file_migrations USING btree (old_file_id)`（约束支撑索引）
 
 ### `model_batches`
 
@@ -2580,6 +2630,7 @@
 | `expires_at` | `timestamp with time zone` | 否 | — | — |
 | `created_at` | `timestamp with time zone` | 否 | `now()` | — |
 | `completed_at` | `timestamp with time zone` | 是 | — | — |
+| `final_sha256` | `bytea` | 是 | — | — |
 
 约束：
 

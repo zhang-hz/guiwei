@@ -9,7 +9,8 @@
  * `docs/design/pages/label-template-editor.md`（默认字段与校验）。
  *
  * 边界：只做文本折算与显示宽度；不画像素、不做字体覆盖（缺字由渲染实现预检）、
- * 不计算垂直坐标与自然高（版式由渲染实现的布局函数负责）。坐标/容量常量只用于截断判定。
+ * 不计算垂直坐标与自然高（版式由渲染实现的布局函数负责）。槽位宽度消费 `render/constants`
+ * 的尺寸版式几何，只用于截断判定，不反向影响渲染布局。
  *
  * 关键不变量：
  * - 单位固定 dots（203dpi = 8 dots/mm）；显示列宽：CJK=2 列、ASCII=1 列，1 列 = 1.40972×pt dots；
@@ -23,6 +24,7 @@
  */
 import type { LabelFieldsSnapshot, LabelTemplateSpec } from '@guiwei/shared';
 
+import { DEFAULT_LABEL_LAYOUT_METRICS, labelLayoutMetricsFor } from './render/constants.js';
 import type { LabelRenderWarning } from './render-port.js';
 
 /** 单 dot 对应的 pt（203dpi：1pt = 203/72 dots）。 */
@@ -39,9 +41,6 @@ const LOCATION_SEPARATOR = '·';
 
 /** 实体位置短路径的分隔写法（连接符两侧保留空格）；location 槽位快照收紧为无空格形态。 */
 const SPACED_LOCATION_SEPARATOR = ` ${LOCATION_SEPARATOR} `;
-
-/** 文本列右缘偏移：QR 盒右沿 217 + 8 后再留右侧安全边 16 → 241；宽 = W−241 = 239。 */
-const RIGHT_COLUMN_OFFSET = 241;
 
 /** 短码槽宽 = W−32（底部通栏，左右各 16 dots）。 */
 const SHORT_CODE_HORIZONTAL_MARGIN = 32;
@@ -133,16 +132,22 @@ export interface LabelSlotGeometry {
  * @param spec 规范化模板 spec。
  * @param slot 槽位。
  * @returns 可用宽（dots）与逐行显示列容量。
- * @remarks standard 全部文本槽位与 minimal 名称都用 QR 右侧文本列宽 W−241；
- * 短码用通栏宽 W−32；所有槽位左/右文本安全边均为 16 dots。
+ * @remarks 60×40 standard 全部文本槽位与两尺寸的 minimal 名称都用 QR 右侧文本列宽
+ * （W − 右列偏移）；40×30 standard 的 name/meta 用右列宽，location/footer 用通栏宽 W−32；
+ * 短码恒为通栏宽 W−32；所有槽位左/右文本安全边均为 16 dots。
  */
 export function slotGeometry(spec: LabelTemplateSpec, slot: LabelFieldSlot): LabelSlotGeometry {
-  const fullWidth = spec.size.widthDots - SHORT_CODE_HORIZONTAL_MARGIN;
-  const widthDots =
-    slot === 'shortCode' ? fullWidth : spec.size.widthDots - RIGHT_COLUMN_OFFSET;
+  const metrics = labelLayoutMetricsFor(spec.size.widthDots, spec.size.heightDots) ?? DEFAULT_LABEL_LAYOUT_METRICS;
+  const widthDots = spec.size.widthDots ?? metrics.widthDots;
+  const fullWidth = widthDots - SHORT_CODE_HORIZONTAL_MARGIN;
+  const splitBelow = spec.layout === 'standard' && metrics.standardLayout === 'split-below';
+  const width =
+    slot === 'shortCode' || (splitBelow && (slot === 'location' || slot === 'footer'))
+      ? fullWidth
+      : widthDots - metrics.rightColumnOffset;
   const sizePt = slotSizePt(spec, slot);
-  const columnsPerLine = Math.max(0, Math.floor(widthDots / (COLUMN_UNIT_PT * sizePt)));
-  return { widthDots, columnsPerLine };
+  const columnsPerLine = Math.max(0, Math.floor(width / (COLUMN_UNIT_PT * sizePt)));
+  return { widthDots: width, columnsPerLine };
 }
 
 /**

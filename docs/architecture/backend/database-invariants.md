@@ -85,7 +85,7 @@
 | `07c_entity_coverage.sql` | L7 | 切换窗口「应有码但没有」：**无任何绑定历史**的物品/收纳盒（含软删）计入 `labels.entity_without_open_binding`（旧镜像窗口创建，补码后 0）。有绑定历史但无开放绑定的 retired/转移源实体是合法状态，不纳入、不自动补码 |
 | `07d_retired.sql` | L5 | `retired` 无开放绑定；退役时间/原因成对且原因枚举合法；`active` 不携带退役字段 |
 | `07e_namespace.sql` | L2 | 每家庭一行命名空间、前缀唯一、`codes.namespace` = 家庭前缀、计数器 ≥ `MAX(serial)` |
-| `07f_templates.sql` | L8 | 系统模板 2 套按内置名可达；系统模板不得为默认；每家庭每 kind 默认 ≤1；spec 为对象 |
+| `07f_templates.sql` | L8 | 系统模板 4 套（每 kind 的 40×30 与 60×40）按内置名可达；系统模板不得为默认；每家庭每 kind 默认 ≤1；spec 为对象 |
 | `07g_prints.sql` | L10/L11 | 记录 `family_id` 与码一致、entity_type/action/variant/尺寸合法、模板为 NULL/系统/同家庭 |
 
 - 执行面：`ops test --profile db`（空库全 0，差异 FAIL）、`ops doctor`（活库差异 WARN，SQL 失败 FAIL）、`ops drill`/`ops restore` 恢复后自动只读对账。

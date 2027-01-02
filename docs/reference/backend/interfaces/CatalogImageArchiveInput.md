@@ -41,3 +41,17 @@ readonly requestId: string;
 ```
 
 关联请求 ID（上传审计使用）。
+
+***
+
+### source
+
+```ts
+readonly source: "catalog_barcode";
+```
+
+来源标记；条码商品图必须原样归档为 `catalog_barcode`。
+
+#### Remarks
+
+媒体服务据此跳过 WebP 规范化并写入条码排除证据。

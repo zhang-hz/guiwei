@@ -85,7 +85,7 @@ readonly items: {
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -94,8 +94,8 @@ readonly items: {
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
   variant: "png_1x" | "png_2x" | "label_pdf" | "batch_pdf";
@@ -380,7 +380,7 @@ templateSnapshot: {
         y: number;
      };
      paper: "gap" | "continuous";
-     presetId: "media-60x40-gap";
+     presetId: "media-40x30-gap" | "media-60x40-gap";
      print: {
         heightCorrectionPermille: number;
         heightMm: number;
@@ -389,8 +389,8 @@ templateSnapshot: {
      };
   };
   size: {
-     heightDots: 320;
-     widthDots: 480;
+     heightDots: 240 | 320;
+     widthDots: 320 | 480;
   };
 } = LabelTemplateSpec;
 ```
@@ -633,7 +633,7 @@ media: {
      y: number;
   };
   paper: "gap" | "continuous";
-  presetId: "media-60x40-gap";
+  presetId: "media-40x30-gap" | "media-60x40-gap";
   print: {
      heightCorrectionPermille: number;
      heightMm: number;
@@ -703,10 +703,10 @@ paper: "gap" | "continuous";
 ##### templateSnapshot.media.presetId
 
 ```ts
-presetId: "media-60x40-gap" = LabelMediaPresetId;
+presetId: "media-40x30-gap" | "media-60x40-gap" = LabelMediaPresetId;
 ```
 
-介质预设 id（唯一 60×40 缝标）。
+介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。
 
 ##### templateSnapshot.media.print
 
@@ -757,28 +757,28 @@ widthMm: number;
 
 ```ts
 size: {
-  heightDots: 320;
-  widthDots: 480;
+  heightDots: 240 | 320;
+  widthDots: 320 | 480;
 };
 ```
 
-画布尺寸（整数 dots）：唯一 60×40 = 480×320。
+画布尺寸（整数 dots）：仅允许 40×30 = 320×240 或 60×40 = 480×320，宽高成对。
 
 ##### templateSnapshot.size.heightDots
 
 ```ts
-heightDots: 320;
+heightDots: 240 | 320;
 ```
 
-高（dots，固定 320）。
+高（dots）：40×30 为 240，60×40 为 320。
 
 ##### templateSnapshot.size.widthDots
 
 ```ts
-widthDots: 480;
+widthDots: 320 | 480;
 ```
 
-宽（dots，固定 480）。
+宽（dots）：40×30 为 320，60×40 为 480。
 
 #### variant
 

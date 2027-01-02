@@ -6008,14 +6008,12 @@ export interface components {
                     /** @enum {string} */
                     layout: "standard" | "minimal";
                     size: {
-                        /** @constant */
-                        widthDots: 480;
-                        /** @constant */
-                        heightDots: 320;
+                        widthDots: 320 | 480;
+                        heightDots: 240 | 320;
                     };
                     media: {
                         /** @enum {string} */
-                        presetId: "media-60x40-gap";
+                        presetId: "media-40x30-gap" | "media-60x40-gap";
                         /**
                          * @default gap
                          * @enum {string}
@@ -6168,14 +6166,12 @@ export interface components {
                     /** @enum {string} */
                     layout: "standard" | "minimal";
                     size: {
-                        /** @constant */
-                        widthDots: 480;
-                        /** @constant */
-                        heightDots: 320;
+                        widthDots: 320 | 480;
+                        heightDots: 240 | 320;
                     };
                     media: {
                         /** @enum {string} */
-                        presetId: "media-60x40-gap";
+                        presetId: "media-40x30-gap" | "media-60x40-gap";
                         /**
                          * @default gap
                          * @enum {string}
@@ -7029,14 +7025,12 @@ export interface components {
                     /** @enum {string} */
                     layout: "standard" | "minimal";
                     size: {
-                        /** @constant */
-                        widthDots: 480;
-                        /** @constant */
-                        heightDots: 320;
+                        widthDots: 320 | 480;
+                        heightDots: 240 | 320;
                     };
                     media: {
                         /** @enum {string} */
-                        presetId: "media-60x40-gap";
+                        presetId: "media-40x30-gap" | "media-60x40-gap";
                         /**
                          * @default gap
                          * @enum {string}
@@ -7190,14 +7184,12 @@ export interface components {
                 /** @enum {string} */
                 layout: "standard" | "minimal";
                 size: {
-                    /** @constant */
-                    widthDots: 480;
-                    /** @constant */
-                    heightDots: 320;
+                    widthDots: 320 | 480;
+                    heightDots: 240 | 320;
                 };
                 media: {
                     /** @enum {string} */
-                    presetId: "media-60x40-gap";
+                    presetId: "media-40x30-gap" | "media-60x40-gap";
                     /**
                      * @default gap
                      * @enum {string}
@@ -9208,7 +9200,7 @@ export interface components {
         /** @description 介质档案（模板 spec 内嵌，无新表） */
         LabelMediaProfile: {
             /** @enum {string} */
-            presetId: "media-60x40-gap";
+            presetId: "media-40x30-gap" | "media-60x40-gap";
             /**
              * @default gap
              * @enum {string}
@@ -9296,14 +9288,12 @@ export interface components {
                 /** @enum {string} */
                 layout: "standard" | "minimal";
                 size: {
-                    /** @constant */
-                    widthDots: 480;
-                    /** @constant */
-                    heightDots: 320;
+                    widthDots: 320 | 480;
+                    heightDots: 240 | 320;
                 };
                 media: {
                     /** @enum {string} */
-                    presetId: "media-60x40-gap";
+                    presetId: "media-40x30-gap" | "media-60x40-gap";
                     /**
                      * @default gap
                      * @enum {string}
@@ -9491,14 +9481,12 @@ export interface components {
                     /** @enum {string} */
                     layout: "standard" | "minimal";
                     size: {
-                        /** @constant */
-                        widthDots: 480;
-                        /** @constant */
-                        heightDots: 320;
+                        widthDots: 320 | 480;
+                        heightDots: 240 | 320;
                     };
                     media: {
                         /** @enum {string} */
-                        presetId: "media-60x40-gap";
+                        presetId: "media-40x30-gap" | "media-60x40-gap";
                         /**
                          * @default gap
                          * @enum {string}
@@ -9672,14 +9660,12 @@ export interface components {
                 /** @enum {string} */
                 layout: "standard" | "minimal";
                 size: {
-                    /** @constant */
-                    widthDots: 480;
-                    /** @constant */
-                    heightDots: 320;
+                    widthDots: 320 | 480;
+                    heightDots: 240 | 320;
                 };
                 media: {
                     /** @enum {string} */
-                    presetId: "media-60x40-gap";
+                    presetId: "media-40x30-gap" | "media-60x40-gap";
                     /**
                      * @default gap
                      * @enum {string}
@@ -9854,14 +9840,12 @@ export interface components {
                     /** @enum {string} */
                     layout: "standard" | "minimal";
                     size: {
-                        /** @constant */
-                        widthDots: 480;
-                        /** @constant */
-                        heightDots: 320;
+                        widthDots: 320 | 480;
+                        heightDots: 240 | 320;
                     };
                     media: {
                         /** @enum {string} */
-                        presetId: "media-60x40-gap";
+                        presetId: "media-40x30-gap" | "media-60x40-gap";
                         /**
                          * @default gap
                          * @enum {string}
@@ -9993,14 +9977,12 @@ export interface components {
             /** @enum {string} */
             layout: "standard" | "minimal";
             size: {
-                /** @constant */
-                widthDots: 480;
-                /** @constant */
-                heightDots: 320;
+                widthDots: 320 | 480;
+                heightDots: 240 | 320;
             };
             media: {
                 /** @enum {string} */
-                presetId: "media-60x40-gap";
+                presetId: "media-40x30-gap" | "media-60x40-gap";
                 /**
                  * @default gap
                  * @enum {string}
@@ -10131,14 +10113,12 @@ export interface components {
                 /** @enum {string} */
                 layout: "standard" | "minimal";
                 size: {
-                    /** @constant */
-                    widthDots: 480;
-                    /** @constant */
-                    heightDots: 320;
+                    widthDots: 320 | 480;
+                    heightDots: 240 | 320;
                 };
                 media: {
                     /** @enum {string} */
-                    presetId: "media-60x40-gap";
+                    presetId: "media-40x30-gap" | "media-60x40-gap";
                     /**
                      * @default gap
                      * @enum {string}
@@ -11639,14 +11619,12 @@ export interface components {
                 /** @enum {string} */
                 layout: "standard" | "minimal";
                 size: {
-                    /** @constant */
-                    widthDots: 480;
-                    /** @constant */
-                    heightDots: 320;
+                    widthDots: 320 | 480;
+                    heightDots: 240 | 320;
                 };
                 media: {
                     /** @enum {string} */
-                    presetId: "media-60x40-gap";
+                    presetId: "media-40x30-gap" | "media-60x40-gap";
                     /**
                      * @default gap
                      * @enum {string}

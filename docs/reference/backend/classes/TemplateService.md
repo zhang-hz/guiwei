@@ -75,7 +75,7 @@ create(
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -84,8 +84,8 @@ create(
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
 }, 
@@ -135,7 +135,7 @@ create(
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -144,8 +144,8 @@ create(
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
   system: boolean;
@@ -225,7 +225,7 @@ create(
         `y`: `number`;
      \};
      `paper`: `"gap"` \| `"continuous"`;
-     `presetId`: `"media-60x40-gap"`;
+     `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
      `print`: \{
         `heightCorrectionPermille`: `number`;
         `heightMm`: `number`;
@@ -234,8 +234,8 @@ create(
      \};
   \};
   `size`: \{
-     `heightDots`: `320`;
-     `widthDots`: `480`;
+     `heightDots`: `240` \| `320`;
+     `widthDots`: `320` \| `480`;
   \};
 \} = `...`
 
@@ -430,7 +430,7 @@ spec 格式版本，固定 1。
      `y`: `number`;
   \};
   `paper`: `"gap"` \| `"continuous"`;
-  `presetId`: `"media-60x40-gap"`;
+  `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
   `print`: \{
      `heightCorrectionPermille`: `number`;
      `heightMm`: `number`;
@@ -484,9 +484,9 @@ spec 格式版本，固定 1。
 
 ###### spec.media.presetId
 
-`"media-60x40-gap"` = `LabelMediaPresetId`
+`"media-40x30-gap"` \| `"media-60x40-gap"` = `LabelMediaPresetId`
 
-介质预设 id（唯一 60×40 缝标）。
+介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。
 
 ###### spec.media.print
 
@@ -526,23 +526,23 @@ spec 格式版本，固定 1。
 ###### spec.size
 
 \{
-  `heightDots`: `320`;
-  `widthDots`: `480`;
+  `heightDots`: `240` \| `320`;
+  `widthDots`: `320` \| `480`;
 \} = `...`
 
-画布尺寸（整数 dots）：唯一 60×40 = 480×320。
+画布尺寸（整数 dots）：仅允许 40×30 = 320×240 或 60×40 = 480×320，宽高成对。
 
 ###### spec.size.heightDots
 
-`320` = `...`
+`240` \| `320` = `...`
 
-高（dots，固定 320）。
+高（dots）：40×30 为 240，60×40 为 320。
 
 ###### spec.size.widthDots
 
-`480` = `...`
+`320` \| `480` = `...`
 
-宽（dots，固定 480）。
+宽（dots）：40×30 为 320，60×40 为 480。
 
 ##### meta
 
@@ -597,7 +597,7 @@ spec 格式版本，固定 1。
            `y`: `number`;
         \};
         `paper`: `"gap"` \| `"continuous"`;
-        `presetId`: `"media-60x40-gap"`;
+        `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
         `print`: \{
            `heightCorrectionPermille`: `number`;
            `heightMm`: `number`;
@@ -606,8 +606,8 @@ spec 格式版本，固定 1。
         \};
      \};
      `size`: \{
-        `heightDots`: `320`;
-        `widthDots`: `480`;
+        `heightDots`: `240` \| `320`;
+        `widthDots`: `320` \| `480`;
      \};
   \};
   `system`: `boolean`;
@@ -672,7 +672,7 @@ list(scope: LabelsScope, kind?: "item" | "container"): Promise<{
               y: number;
            };
            paper: "gap" | "continuous";
-           presetId: "media-60x40-gap";
+           presetId: "media-40x30-gap" | "media-60x40-gap";
            print: {
               heightCorrectionPermille: number;
               heightMm: number;
@@ -681,8 +681,8 @@ list(scope: LabelsScope, kind?: "item" | "container"): Promise<{
            };
         };
         size: {
-           heightDots: 320;
-           widthDots: 480;
+           heightDots: 240 | 320;
+           widthDots: 320 | 480;
         };
      };
      system: boolean;
@@ -691,7 +691,7 @@ list(scope: LabelsScope, kind?: "item" | "container"): Promise<{
 }>;
 ```
 
-列出模板（系统 2 套 + 家庭模板；可按 kind 过滤）。
+列出模板（系统 4 套：每 kind 的 40×30 与 60×40 + 家庭模板；可按 kind 过滤）。
 
 #### Parameters
 
@@ -755,7 +755,7 @@ list(scope: LabelsScope, kind?: "item" | "container"): Promise<{
               `y`: `number`;
            \};
            `paper`: `"gap"` \| `"continuous"`;
-           `presetId`: `"media-60x40-gap"`;
+           `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
            `print`: \{
               `heightCorrectionPermille`: `number`;
               `heightMm`: `number`;
@@ -764,8 +764,8 @@ list(scope: LabelsScope, kind?: "item" | "container"): Promise<{
            \};
         \};
         `size`: \{
-           `heightDots`: `320`;
-           `widthDots`: `480`;
+           `heightDots`: `240` \| `320`;
+           `widthDots`: `320` \| `480`;
         \};
      \};
      `system`: `boolean`;
@@ -823,7 +823,7 @@ patch(
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -832,8 +832,8 @@ patch(
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
 }, 
@@ -883,7 +883,7 @@ patch(
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -892,8 +892,8 @@ patch(
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
   system: boolean;
@@ -967,7 +967,7 @@ patch(
         `y`: `number`;
      \};
      `paper`: `"gap"` \| `"continuous"`;
-     `presetId`: `"media-60x40-gap"`;
+     `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
      `print`: \{
         `heightCorrectionPermille`: `number`;
         `heightMm`: `number`;
@@ -976,8 +976,8 @@ patch(
      \};
   \};
   `size`: \{
-     `heightDots`: `320`;
-     `widthDots`: `480`;
+     `heightDots`: `240` \| `320`;
+     `widthDots`: `320` \| `480`;
   \};
 \} = `...`
 
@@ -1172,7 +1172,7 @@ spec 格式版本，固定 1。
      `y`: `number`;
   \};
   `paper`: `"gap"` \| `"continuous"`;
-  `presetId`: `"media-60x40-gap"`;
+  `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
   `print`: \{
      `heightCorrectionPermille`: `number`;
      `heightMm`: `number`;
@@ -1226,9 +1226,9 @@ spec 格式版本，固定 1。
 
 ###### spec.media.presetId
 
-`"media-60x40-gap"` = `LabelMediaPresetId`
+`"media-40x30-gap"` \| `"media-60x40-gap"` = `LabelMediaPresetId`
 
-介质预设 id（唯一 60×40 缝标）。
+介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。
 
 ###### spec.media.print
 
@@ -1268,23 +1268,23 @@ spec 格式版本，固定 1。
 ###### spec.size
 
 \{
-  `heightDots`: `320`;
-  `widthDots`: `480`;
+  `heightDots`: `240` \| `320`;
+  `widthDots`: `320` \| `480`;
 \} = `...`
 
-画布尺寸（整数 dots）：唯一 60×40 = 480×320。
+画布尺寸（整数 dots）：仅允许 40×30 = 320×240 或 60×40 = 480×320，宽高成对。
 
 ###### spec.size.heightDots
 
-`320` = `...`
+`240` \| `320` = `...`
 
-高（dots，固定 320）。
+高（dots）：40×30 为 240，60×40 为 320。
 
 ###### spec.size.widthDots
 
-`480` = `...`
+`320` \| `480` = `...`
 
-宽（dots，固定 480）。
+宽（dots）：40×30 为 320，60×40 为 480。
 
 ##### meta
 
@@ -1339,7 +1339,7 @@ spec 格式版本，固定 1。
            `y`: `number`;
         \};
         `paper`: `"gap"` \| `"continuous"`;
-        `presetId`: `"media-60x40-gap"`;
+        `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
         `print`: \{
            `heightCorrectionPermille`: `number`;
            `heightMm`: `number`;
@@ -1348,8 +1348,8 @@ spec 格式版本，固定 1。
         \};
      \};
      `size`: \{
-        `heightDots`: `320`;
-        `widthDots`: `480`;
+        `heightDots`: `240` \| `320`;
+        `widthDots`: `320` \| `480`;
      \};
   \};
   `system`: `boolean`;
@@ -1410,7 +1410,7 @@ preview(scope: LabelsScope, input: {
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -1419,8 +1419,8 @@ preview(scope: LabelsScope, input: {
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
   templateId?: string;
@@ -1514,7 +1514,7 @@ spec/templateId/kind/sampleCodeId。
         `y`: `number`;
      \};
      `paper`: `"gap"` \| `"continuous"`;
-     `presetId`: `"media-60x40-gap"`;
+     `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
      `print`: \{
         `heightCorrectionPermille`: `number`;
         `heightMm`: `number`;
@@ -1523,8 +1523,8 @@ spec/templateId/kind/sampleCodeId。
      \};
   \};
   `size`: \{
-     `heightDots`: `320`;
-     `widthDots`: `480`;
+     `heightDots`: `240` \| `320`;
+     `widthDots`: `320` \| `480`;
   \};
 \} = `...`
 
@@ -1719,7 +1719,7 @@ spec 格式版本，固定 1。
      `y`: `number`;
   \};
   `paper`: `"gap"` \| `"continuous"`;
-  `presetId`: `"media-60x40-gap"`;
+  `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
   `print`: \{
      `heightCorrectionPermille`: `number`;
      `heightMm`: `number`;
@@ -1773,9 +1773,9 @@ spec 格式版本，固定 1。
 
 ###### spec.media.presetId
 
-`"media-60x40-gap"` = `LabelMediaPresetId`
+`"media-40x30-gap"` \| `"media-60x40-gap"` = `LabelMediaPresetId`
 
-介质预设 id（唯一 60×40 缝标）。
+介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。
 
 ###### spec.media.print
 
@@ -1815,23 +1815,23 @@ spec 格式版本，固定 1。
 ###### spec.size
 
 \{
-  `heightDots`: `320`;
-  `widthDots`: `480`;
+  `heightDots`: `240` \| `320`;
+  `widthDots`: `320` \| `480`;
 \} = `...`
 
-画布尺寸（整数 dots）：唯一 60×40 = 480×320。
+画布尺寸（整数 dots）：仅允许 40×30 = 320×240 或 60×40 = 480×320，宽高成对。
 
 ###### spec.size.heightDots
 
-`320` = `...`
+`240` \| `320` = `...`
 
-高（dots，固定 320）。
+高（dots）：40×30 为 240，60×40 为 320。
 
 ###### spec.size.widthDots
 
-`480` = `...`
+`320` \| `480` = `...`
 
-宽（dots，固定 480）。
+宽（dots）：40×30 为 320，60×40 为 480。
 
 ###### templateId?
 
@@ -2007,7 +2007,7 @@ setDefault(
            y: number;
         };
         paper: "gap" | "continuous";
-        presetId: "media-60x40-gap";
+        presetId: "media-40x30-gap" | "media-60x40-gap";
         print: {
            heightCorrectionPermille: number;
            heightMm: number;
@@ -2016,8 +2016,8 @@ setDefault(
         };
      };
      size: {
-        heightDots: 320;
-        widthDots: 480;
+        heightDots: 240 | 320;
+        widthDots: 320 | 480;
      };
   };
   system: boolean;
@@ -2094,7 +2094,7 @@ setDefault(
            `y`: `number`;
         \};
         `paper`: `"gap"` \| `"continuous"`;
-        `presetId`: `"media-60x40-gap"`;
+        `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
         `print`: \{
            `heightCorrectionPermille`: `number`;
            `heightMm`: `number`;
@@ -2103,8 +2103,8 @@ setDefault(
         \};
      \};
      `size`: \{
-        `heightDots`: `320`;
-        `widthDots`: `480`;
+        `heightDots`: `240` \| `320`;
+        `widthDots`: `320` \| `480`;
      \};
   \};
   `system`: `boolean`;

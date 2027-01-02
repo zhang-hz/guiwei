@@ -1,6 +1,6 @@
 # Interface: LabelQrGeometry
 
-QR 几何（60×40 唯一尺寸下的固定几何）。
+QR 几何（v5-Q profile 按标签尺寸适配模块点径）。
 
 ## Properties
 
@@ -10,7 +10,7 @@ QR 几何（60×40 唯一尺寸下的固定几何）。
 readonly moduleDots: number;
 ```
 
-单模块 dots（5）。
+单模块 dots（40×30=3，60×40=5）。
 
 ***
 
@@ -20,7 +20,7 @@ readonly moduleDots: number;
 readonly quietZoneDots: number;
 ```
 
-每边静区（dots，10）。
+每边静区（dots，2 模块）。
 
 ***
 
@@ -30,7 +30,7 @@ readonly quietZoneDots: number;
 readonly sizeDots: number;
 ```
 
-含静区盒边长（dots，205）。
+含静区盒边长（dots，40×30=123，60×40=205）。
 
 ***
 

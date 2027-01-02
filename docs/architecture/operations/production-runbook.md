@@ -333,7 +333,7 @@ ops gc --bundles --images
 3. CDN 行为：`/assets/wasm/*.wasm` 返回 `Content-Type: application/wasm`，允许站点 Origin 的 CORS（`Access-Control-Allow-Origin`，无凭据），支持 Brotli/gzip 压缩并回传 `Vary: Accept-Encoding`，缓存为 `public, max-age=31536000, immutable`；宿主 Caddy 的 `precompressed br gzip` 需覆盖 `.wasm.br`。
 4. 发布后验收：用无 `BarcodeDetector` 的 iPhone Safari 打开扫码并识别已知二维码（标签码与商品条码各一），确认控制台无 CSP 违规、网络请求只落在站点与站点 CDN（无 jsDelivr/第三方 CDN）；首次扫码后由 Service Worker 缓存跨源 WASM，离线再次进入扫码仍可识别；同源部署同样验证 `/assets/wasm/**` 直接可读。
 
-包含标签 60×40 与打印历史重置的版本升级还涉及 `0047`/`0048`、标签二维码与站点许可；升级前的备份与回滚边界、迁移顺序和上线验收按[自托管升级指南](./upgrade-guide.md)执行。
+包含标签 60×40、打印历史重置与 40×30 系统模板恢复的版本升级还涉及 `0047`/`0048`/`0050`、标签二维码与站点许可；升级前的备份与回滚边界、迁移顺序和上线验收按[自托管升级指南](./upgrade-guide.md)执行。
 
 ## 8. 故障处置
 

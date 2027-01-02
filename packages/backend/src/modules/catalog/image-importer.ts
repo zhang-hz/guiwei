@@ -49,6 +49,12 @@ export interface CatalogImageArchiveInput {
   readonly mime: CatalogImageMime;
   /** 归档后的原始文件名（仅展示/审计；不得包含源图 URL）。 */
   readonly fileName: string;
+  /**
+   * 来源标记；条码商品图必须原样归档为 `catalog_barcode`。
+   *
+   * @remarks 媒体服务据此跳过 WebP 规范化并写入条码排除证据。
+   */
+  readonly source: 'catalog_barcode';
   /** 关联请求 ID（上传审计使用）。 */
   readonly requestId: string;
 }
@@ -179,6 +185,7 @@ export function createCatalogImageImporter(options: CatalogImageImporterOptions)
           bytes: loaded.bytes,
           mime: loaded.mime,
           fileName: `product-image.${FILE_EXTENSION[loaded.mime]}`,
+          source: 'catalog_barcode',
           requestId: request.requestId,
         });
       } catch (error: unknown) {

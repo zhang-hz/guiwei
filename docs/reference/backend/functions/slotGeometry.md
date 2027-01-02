@@ -39,7 +39,7 @@ function slotGeometry(spec: {
         y: number;
      };
      paper: "gap" | "continuous";
-     presetId: "media-60x40-gap";
+     presetId: "media-40x30-gap" | "media-60x40-gap";
      print: {
         heightCorrectionPermille: number;
         heightMm: number;
@@ -48,8 +48,8 @@ function slotGeometry(spec: {
      };
   };
   size: {
-     heightDots: 320;
-     widthDots: 480;
+     heightDots: 240 | 320;
+     widthDots: 320 | 480;
   };
 }, slot: LabelFieldSlot): LabelSlotGeometry;
 ```
@@ -251,7 +251,7 @@ spec 格式版本，固定 1。
      `y`: `number`;
   \};
   `paper`: `"gap"` \| `"continuous"`;
-  `presetId`: `"media-60x40-gap"`;
+  `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
   `print`: \{
      `heightCorrectionPermille`: `number`;
      `heightMm`: `number`;
@@ -305,9 +305,9 @@ spec 格式版本，固定 1。
 
 #### media.presetId
 
-`"media-60x40-gap"` = `LabelMediaPresetId`
+`"media-40x30-gap"` \| `"media-60x40-gap"` = `LabelMediaPresetId`
 
-介质预设 id（唯一 60×40 缝标）。
+介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。
 
 #### media.print
 
@@ -347,23 +347,23 @@ spec 格式版本，固定 1。
 #### size
 
 \{
-  `heightDots`: `320`;
-  `widthDots`: `480`;
+  `heightDots`: `240` \| `320`;
+  `widthDots`: `320` \| `480`;
 \} = `...`
 
-画布尺寸（整数 dots）：唯一 60×40 = 480×320。
+画布尺寸（整数 dots）：仅允许 40×30 = 320×240 或 60×40 = 480×320，宽高成对。
 
 #### size.heightDots
 
-`320` = `...`
+`240` \| `320` = `...`
 
-高（dots，固定 320）。
+高（dots）：40×30 为 240，60×40 为 320。
 
 #### size.widthDots
 
-`480` = `...`
+`320` \| `480` = `...`
 
-宽（dots，固定 480）。
+宽（dots）：40×30 为 320，60×40 为 480。
 
 ### slot
 
@@ -379,5 +379,6 @@ spec 格式版本，固定 1。
 
 ## Remarks
 
-standard 全部文本槽位与 minimal 名称都用 QR 右侧文本列宽 W−241；
-短码用通栏宽 W−32；所有槽位左/右文本安全边均为 16 dots。
+60×40 standard 全部文本槽位与两尺寸的 minimal 名称都用 QR 右侧文本列宽
+（W − 右列偏移）；40×30 standard 的 name/meta 用右列宽，location/footer 用通栏宽 W−32；
+短码恒为通栏宽 W−32；所有槽位左/右文本安全边均为 16 dots。

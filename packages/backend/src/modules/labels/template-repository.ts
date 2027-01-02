@@ -9,7 +9,8 @@
  * 边界：不解析 spec 业务规则（`spec-policy.ts` 负责）；不访问码/记录表。
  *
  * 关键不变量：
- * - `family_id IS NULL` 为系统模板，只随迁移种子存在，不写/不删；
+ * - `family_id IS NULL` 为系统模板，只随迁移种子存在，不写/不删；每个 kind 有 40×30（默认解析）
+ *   与 60×40（保留）两套，按固定内置名解析，不依赖列表更新时间；
  * - 家庭内名称唯一（`uq_label_templates_family_name` NULLS NOT DISTINCT），每家庭每 kind 至多一个默认；
  * - 删除家庭模板时打印记录 `template_id` 由 FK `ON DELETE SET NULL` 置空、快照保留。
  */
@@ -20,11 +21,20 @@ import type { LabelTemplateKind, LabelTemplateSpec } from '@guiwei/shared';
 import type { SqlExecutor } from '../../db/query.js';
 import type { Tx } from '../../db/uow.js';
 
-/** 系统模板内置名（与迁移种子一致，运行期只读）。 */
-export const SYSTEM_TEMPLATE_NAMES = Object.freeze({
-  item: 'item-standard-60x40',
-  container: 'container-standard-60x40',
+/** 系统模板内置名（与迁移种子一致，运行期只读），按尺寸与 kind 索引。 */
+export const SYSTEM_TEMPLATE_NAMES_BY_SIZE = Object.freeze({
+  '40x30': Object.freeze({
+    item: 'item-standard-40x30',
+    container: 'container-standard-40x30',
+  }),
+  '60x40': Object.freeze({
+    item: 'item-standard-60x40',
+    container: 'container-standard-60x40',
+  }),
 } as const);
+
+/** 默认解析使用的系统模板内置名（无家庭默认时使用 40×30）。 */
+export const SYSTEM_TEMPLATE_NAMES = SYSTEM_TEMPLATE_NAMES_BY_SIZE['40x30'];
 
 /** 模板行。 */
 export interface TemplateRow {
@@ -40,7 +50,7 @@ export interface TemplateRow {
 }
 
 /**
- * 列出家庭可见模板（系统 2 套 + 家庭模板；系统在前，家庭按更新时间倒序）。
+ * 列出家庭可见模板（系统 4 套：每 kind 两尺寸 + 家庭模板；系统在前，家庭按更新时间倒序）。
  *
  * @param executor 池执行器。
  * @param familyId 家庭 id。
@@ -92,12 +102,17 @@ export async function getTemplate(
  *
  * @param executor 池执行器。
  * @param kind 模板种类。
+ * @param size 系统模板尺寸（缺省 40×30，即默认解析目标）。
  * @returns 系统模板行；缺失（迁移异常）null。
  */
-export async function getSystemTemplate(executor: SqlExecutor, kind: LabelTemplateKind): Promise<TemplateRow | null> {
+export async function getSystemTemplate(
+  executor: SqlExecutor,
+  kind: LabelTemplateKind,
+  size: keyof typeof SYSTEM_TEMPLATE_NAMES_BY_SIZE = '40x30',
+): Promise<TemplateRow | null> {
   const result = await executor.query<TemplateRow>(
     'SELECT * FROM label_templates WHERE family_id IS NULL AND name = $1',
-    [SYSTEM_TEMPLATE_NAMES[kind]],
+    [SYSTEM_TEMPLATE_NAMES_BY_SIZE[size][kind]],
   );
   return result.rows[0] ?? null;
 }

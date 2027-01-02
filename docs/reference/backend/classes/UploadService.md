@@ -73,7 +73,8 @@ complete(
    scope: FamilyScope, 
    uploadId: string, 
    sha256Hex: string, 
-   requestId: string
+   requestId: string, 
+   options?: CompleteUploadOptions
 ): Promise<{
   derivativeJobId: string | null;
   derivatives: {
@@ -125,6 +126,12 @@ complete(
 
 请求标识（审计）。
 
+##### options?
+
+[`CompleteUploadOptions`](../interfaces/CompleteUploadOptions.md) = `{}`
+
+服务端来源语义；条码商品图导入必须传 `catalog_barcode` 以跳过 WebP 规范化。
+
 #### Returns
 
 `Promise`\<\{
@@ -169,7 +176,7 @@ createUpload(
      | "cabinet_photo"
      | "room_cover"
      | "reference_source";
-  mime: "image/jpeg" | "image/png" | "image/webp" | "image/avif";
+  mime: "image/webp" | "image/jpeg" | "image/png" | "image/avif";
   referenceContext?: "model_generation";
   sha256?: string;
   sizeBytes: number;
@@ -216,7 +223,7 @@ createUpload(
 
 ###### mime
 
-`"image/jpeg"` \| `"image/png"` \| `"image/webp"` \| `"image/avif"` = `...`
+`"image/webp"` \| `"image/jpeg"` \| `"image/png"` \| `"image/avif"` = `...`
 
 声明 MIME 类型（服务端校验魔数）；首版白名单 jpeg/png/webp/avif（ADR-158，HEIC/HEIF 不接收）。
 
@@ -322,7 +329,7 @@ importImage(scope: FamilyScope, input: ImportImageInput): Promise<ImportedImage>
 
 [`ImportImageInput`](../interfaces/ImportImageInput.md)
 
-已校验的字节、MIME、文件名与请求 ID。
+已校验的字节、MIME、文件名、来源标记与请求 ID。
 
 #### Returns
 
@@ -338,6 +345,7 @@ importImage(scope: FamilyScope, input: ImportImageInput): Promise<ImportedImage>
 
 供商品图准备等「服务端来源」复用上传协议，不经过 HTTP 上传端点；
 文件流与解码仍在数据库事务外执行，完成事务只写 `files`、审计与缩略图任务。
+`source='catalog_barcode'` 时强制跳过 WebP 规范化，原样归档并写入条码来源标记。
 
 ***
 

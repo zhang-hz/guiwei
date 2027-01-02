@@ -19,7 +19,11 @@ import {
   UploadStatusResponse,
   UPLOAD_MIME_LABELS,
   UPLOAD_MIME_TYPES,
+  UPLOAD_IMAGE_MAX_EDGE,
+  UPLOAD_IMAGE_OUTPUT_MIME,
+  UPLOAD_IMAGE_WEBP_QUALITY,
   formatUploadMimeList,
+  toWebpFileName,
 } from './media.js';
 import { expectRejects, expectShapeKeys, parseSample } from './__fixtures__/contract-helpers.js';
 
@@ -84,6 +88,16 @@ describe('媒体域样例与边界', () => {
         }).success,
       ).toBe(true);
     }
+  });
+
+  it('新上传输出契约：WebP、长边 ≤2560、质量 0.82，文件名归一', () => {
+    expect(UPLOAD_IMAGE_OUTPUT_MIME).toBe('image/webp');
+    expect(UPLOAD_IMAGE_MAX_EDGE).toBe(2560);
+    expect(UPLOAD_IMAGE_WEBP_QUALITY).toBe(0.82);
+    expect(toWebpFileName('IMG_0001.JPG')).toBe('IMG_0001.webp');
+    expect(toWebpFileName('photo')).toBe('photo.webp');
+    expect(toWebpFileName('archive.tar.png')).toBe('archive.tar.webp');
+    expect(toWebpFileName('  ')).toBe('');
   });
 
 

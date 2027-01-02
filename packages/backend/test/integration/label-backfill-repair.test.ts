@@ -327,7 +327,7 @@ describe('部署/回滚窗口补码（ops labels-backfill）', () => {
     const stageTwo = await applyMigrations(pool, { embeddingEnabled: false, directory });
     expect(stageTwo.applied).toEqual(['0028']);
 
-    // 推进到当前迁移版本：后续 reconcile 按当前系统模板名/规格（60×40）对账，
+    // 推进到当前迁移版本：后续 reconcile 按当前系统模板名/规格（40×30 与 60×40）对账，
     // 补码 SQL 与窗口实体仍按当前库结构验证。
     const remainingMigrations = (await readdir(MIGRATIONS_DIRECTORY))
       .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/u.test(name) && name > '0028')

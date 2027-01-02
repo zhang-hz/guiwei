@@ -135,6 +135,7 @@ E2E 门禁的实际覆盖范围与产品目标范围分开维护；不得用 pro
 | 纯领域：作用域归一、发布门禁、目录投影、状态机、canonical 摘要与计划映射 | unit；被测包同目录单测与 `tests/unit` | `fast`/`ci`/`release`（`unit`） | 不启动数据库、浏览器或真实端口 |
 | 端口契约：内容链回调、绑定端口事务参与、媒体资产端口、身份端口 | unit；契约替身 | `fast`/`ci`/`release`（`unit`） | 只断言入参、回调与失败映射，不模拟内容链内部阶段 |
 | 数据库事务、约束与并发：行锁、锁序、级联、删除守卫、导入与 cutover 原子性 | integration；`tests/integration`、`apps/*/test/integration` | `db`/`release`（`db`） | 一次性 PostgreSQL；串行；不连接共享库 |
+| 媒体上传/派生/GC/历史 WebP 迁移：新上传规范化、条码跳过、引用迁移、旧文件保留与 GC 防护 | integration；`packages/backend/test/media` | `db`/`release`（`db`） | 真实 sharp + 测试专用本地 MediaStore + 一次性 PostgreSQL；含 0049 迁移、映射与审计断言 |
 | API 与授权：端点、Problem+JSON、`If-Match`、幂等键、ETag/304、分页、家庭隔离 | integration；应用集成测试 | `db`/`release`（`db`） | 真实应用与一次性库；错误码按注册表断言 |
 | 发行链往返与 RuntimeProfile cutover | integration | `db`/`release`（`db`） | 每个方向以夹具重建起点状态；校验和、计划与映射纳入证据 |
 | UI 组件：目录、工作台、详情、预览、删除阻塞、提升、发行计划、Profile 计划 | unit；`apps/web` 组件测试（jsdom） | `fast`/`ci`/`release`（`unit`） | 七态与权限态断言；不渲染历史入口 |

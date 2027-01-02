@@ -40,22 +40,29 @@ import { LabelsSheet } from "./LabelsSheet";
 
 const harness = vi.hoisted(() => ({
   apple: false,
+  canShare: true,
   saveBlob: vi.fn(),
-  shareFiles: vi.fn(async () => "shared" as const),
+  shareFiles: vi.fn(async (_files: File[]): Promise<"shared" | "cancelled" | "blocked"> => "shared"),
 }));
 
-vi.mock("../file-actions", () => ({
-  isAppleMobile: () => harness.apple,
-  saveBlob: harness.saveBlob,
-  shareFiles: harness.shareFiles,
-}));
+vi.mock("../file-actions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../file-actions")>();
+  return {
+    ...actual,
+    isAppleMobile: () => harness.apple,
+    canShareFiles: () => harness.canShare,
+    saveBlob: harness.saveBlob,
+    shareFiles: harness.shareFiles,
+  };
+});
 
 beforeEach(() => {
   document.body.innerHTML = '<div class="app"></div>';
   harness.apple = false;
+  harness.canShare = true;
   harness.saveBlob.mockClear();
   harness.shareFiles.mockReset();
-  harness.shareFiles.mockResolvedValue("shared");
+  harness.shareFiles.mockResolvedValue("shared" as const);
 });
 
 afterEach(() => {
@@ -363,8 +370,7 @@ function photoBatchDataSource(count: number) {
 }
 
 describe("单件标签 Sheet：位置打印选项", () => {
-  it("默认选中默认；切换后旧字节作废，预览与生成/记录携带同一模式", async () => {
-    harness.apple = true;
+  it("默认选中默认；切换后旧 PDF 作废，预览与预生成/记录携带同一模式", async () => {
     const { dataSource } = sheetDataSource();
     renderInApp(
       <LabelsSheet
@@ -381,21 +387,27 @@ describe("单件标签 Sheet：位置打印选项", () => {
     expect(screen.getByTestId("labels-location-print-auto").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(dataSource.labelTemplates.preview).toHaveBeenCalled());
 
-    // 先生成待分享图片（默认模式）。
-    fireEvent.click(await screen.findByTestId("labels-share"));
-    await waitFor(() => expect(dataSource.labelRenders.png).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),
-    );
+    // 打开即按默认模式后台预生成 PDF。
+    await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(dataSource.labelRenders.pdf).mock.calls[0]![1]).toEqual({
+      templateId: "tpl-default",
+      locationPrint: "auto",
+    });
+    await waitFor(() => expect(screen.getByTestId("labels-print").hasAttribute("disabled")).toBe(false));
 
-    // 切换位置模式：旧字节作废，主操作回到生成。
+    // 切换位置模式：旧 PDF 作废并按新模式重新准备。
     fireEvent.click(screen.getByTestId("labels-location-print-off"));
     await waitFor(() =>
       expect(screen.getByTestId("labels-sheet-notice").textContent).toContain("已切换位置显示方式"),
     );
     expect(screen.getByTestId("labels-location-print-off").getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByTestId("labels-share").textContent).toContain("生成标签图片");
     expect(harness.shareFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(dataSource.labelRenders.pdf).mock.calls[1]![1]).toEqual({
+      templateId: "tpl-default",
+      locationPrint: "off",
+    });
+    expect(dataSource.labelRenders.png).not.toHaveBeenCalled();
 
     // 预览随新模式刷新。
     await waitFor(
@@ -407,22 +419,16 @@ describe("单件标签 Sheet：位置打印选项", () => {
       { timeout: 3000 },
     );
 
-    // 重新生成：渲染与记录使用同一模式。
-    fireEvent.click(screen.getByTestId("labels-share"));
-    await waitFor(() => expect(dataSource.labelRenders.png).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(dataSource.labelRenders.png).mock.calls[1]![1]).toEqual({
-      scale: 2,
-      templateId: "tpl-default",
-      locationPrint: "off",
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),
-    );
-    fireEvent.click(screen.getByTestId("labels-share"));
+    // 新 PDF 准备好后单击分享：记录使用生成时模式。
+    await waitFor(() => expect(screen.getByTestId("labels-print").hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByTestId("labels-print"));
+    expect(harness.shareFiles).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(dataSource.labelPrints.create).toHaveBeenCalledTimes(1));
     const createInput = vi.mocked(dataSource.labelPrints.create).mock
       .calls[0]![0] as CreateLabelPrintRequest;
     expect(createInput.action).toBe("shared");
+    expect(createInput.variant).toBe("label_pdf");
+    expect(createInput.templateId).toBe("tpl-default");
     expect(createInput.locationPrint).toBe("off");
   });
 

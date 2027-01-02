@@ -145,7 +145,7 @@ infra/prod/scripts/
 
 每个变更命令追加一条审计记录：`auditId`、UTC 时间、操作者、命令、目标环境、runId、release/backup 标识、变更前后摘要、结果、错误分类与证据摘要。操作者取自 root SSH 会话或固定 systemd 单元身份，不接受调用方传入的任意字符串；审计写入 `ops/audit/`，不可由管理台修改。`summary` 与 `target` 在落盘前经 `redact.py` 脱敏（连接串 userinfo、Bearer/Cookie、私钥块、JWT、供应商 key 与密钥类键值），调用方仍不得主动传入 secrets。
 
-变更锁覆盖 `deploy`、`rollback`、`restore`、`drill`、`backup`、`gc`、`maintenance` 与 CDN 证书续期；`gc` 以 `.gc.lock` 与部署/回滚/恢复/备份/演练/维护互斥，发现其它变更被持有时跳过清理且不视为失败（timer 场景），部署钩子在部署锁释放后执行；锁由宿主进程以 `flock` 持有，进程退出即释放，`.lock` 文件保留作失败现场。`.lock.info` 是诊断文件，记录 `lockId`、环境、进程号、开始时间、所在步骤，并标注 `stateSource=flock` 与“锁是否被持有以对应 `.lock` 的 flock 状态为准”；其中的 `state=held` 只表示写入时的持有者，进程异常退出后文件可能残留，不能单独作为锁被持有的证据。`deploy`/`rollback`/`maintenance`/`bootstrap`/`restore`/`backup lifecycle` 在退出路径调用 `ops_lock_release` 删除信息文件并关闭锁 fd（不改变 flock 的互斥语义）。fresh 部署同时持有 `.deploy.lock` 与 `.maintenance.lock`（附加锁 fd 8），`maintenance resume` 会先取维护锁再检查其它变更锁，避免重建窗口内启动应用。`status`、`doctor` 与只读查询不持锁。
+变更锁覆盖 `deploy`、`rollback`、`restore`、`drill`、`backup`、`gc`、`maintenance`、`labels-backfill`、`db-repair` 与 CDN 证书续期；`gc` 以 `.gc.lock` 与部署/回滚/恢复/备份/演练/维护互斥，发现其它变更被持有时跳过清理且不视为失败（timer 场景），部署钩子在部署锁释放后执行；锁由宿主进程以 `flock` 持有，进程退出即释放，`.lock` 文件保留作失败现场。`.lock.info` 是诊断文件，记录 `lockId`、环境、进程号、开始时间、所在步骤，并标注 `stateSource=flock` 与“锁是否被持有以对应 `.lock` 的 flock 状态为准”；其中的 `state=held` 只表示写入时的持有者，进程异常退出后文件可能残留，不能单独作为锁被持有的证据。`deploy`/`rollback`/`maintenance`/`bootstrap`/`restore`/`backup lifecycle` 在退出路径调用 `ops_lock_release` 删除信息文件并关闭锁 fd（不改变 flock 的互斥语义）。fresh 部署同时持有 `.deploy.lock` 与 `.maintenance.lock`（附加锁 fd 8），`maintenance resume` 会先取维护锁再检查其它变更锁，避免重建窗口内启动应用。`status`、`doctor` 与只读查询不持锁。
 
 ## 4. 子命令
 

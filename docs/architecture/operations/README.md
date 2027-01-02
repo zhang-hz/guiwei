@@ -132,7 +132,7 @@ CDN（交付面）：阿里云 CDN，源站为主站 https://abcde.example.inval
 | 任务 | 阅读顺序 |
 |---|---|
 | 执行一次发布或回滚 | [deployment-design.md](./deployment-design.md) → [production-runbook.md](./production-runbook.md) |
-| 执行包含标签 60×40、打印历史重置与扫码回退的升级 | [upgrade-guide.md](./upgrade-guide.md) → [production-runbook.md](./production-runbook.md) |
+| 执行包含标签 60×40、打印历史重置、40×30 系统模板恢复与扫码回退的升级 | [upgrade-guide.md](./upgrade-guide.md) → [production-runbook.md](./production-runbook.md) |
 | 调整构建、发布产物或 tag 规则 | [ci-release-design.md](./ci-release-design.md) → [release-and-trust.md](./release-and-trust.md) |
 | 增加、调整或排查测试 | [ci-test-strategy.md](./ci-test-strategy.md) → [测试与质量](../backend/testing-and-quality.md) |
 | 部署或排查开发环境预览站点 | [preview-environment.md](./preview-environment.md) → [宿主 ops 实现](../implementation/host-ops.md) |

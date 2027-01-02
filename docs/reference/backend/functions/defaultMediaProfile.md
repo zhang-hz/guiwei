@@ -1,7 +1,10 @@
 # Function: defaultMediaProfile()
 
 ```ts
-function defaultMediaProfile(): {
+function defaultMediaProfile(size?: {
+  heightDots: number;
+  widthDots: number;
+}): {
   calibratedAt: string | null;
   material: "thermal" | "synthetic";
   note: string;
@@ -10,7 +13,7 @@ function defaultMediaProfile(): {
      y: number;
   };
   paper: "gap" | "continuous";
-  presetId: "media-60x40-gap";
+  presetId: "media-40x30-gap" | "media-60x40-gap";
   print: {
      heightCorrectionPermille: number;
      heightMm: number;
@@ -22,9 +25,23 @@ function defaultMediaProfile(): {
 
 按尺寸生成默认介质档案。
 
+## Parameters
+
+### size?
+
+标签画布尺寸（dots）；缺省为 40×30。
+
+#### heightDots
+
+`number`
+
+#### widthDots
+
+`number`
+
 ## Returns
 
-60×40 毫米缝标介质档案；`print` 为未校准的标称指引值。
+对应尺寸的缝标介质档案；`print` 为未校准的标称指引值。
 
 ### calibratedAt
 
@@ -84,10 +101,10 @@ paper: "gap" | "continuous";
 ### presetId
 
 ```ts
-presetId: "media-60x40-gap" = LabelMediaPresetId;
+presetId: "media-40x30-gap" | "media-60x40-gap" = LabelMediaPresetId;
 ```
 
-介质预设 id（唯一 60×40 缝标）。
+介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。
 
 ### print
 
@@ -133,3 +150,7 @@ widthMm: number;
 ```
 
 指引中在汉码 App 输入的标签宽（mm，= 标称 mm × 校准修正，1 位小数；范围见 LABEL\_PRINT\_GUIDE\_MM\_LIMITS）。
+
+## Throws
+
+RangeError 尺寸不在支持预设内。

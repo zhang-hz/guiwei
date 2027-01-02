@@ -33,6 +33,20 @@ export const UPLOAD_MIME_TYPES = [
 /** {@link UPLOAD_MIME_TYPES} 的 TypeScript 类型。 */
 export type UploadMime = (typeof UPLOAD_MIME_TYPES)[number];
 
+/** 新上传图片的最终格式（服务端强制、客户端优先转换）。 */
+export const UPLOAD_IMAGE_OUTPUT_MIME = 'image/webp' as const;
+
+/** 新上传图片的长边上限（像素）；相册、历史图与参考图都不裁切，只按长边等比缩小。 */
+export const UPLOAD_IMAGE_MAX_EDGE = 2560;
+
+/**
+ * 新上传图片的 WebP 质量（0–1）。
+ *
+ * @remarks 浏览器 `canvas.toBlob` 直接使用本值；服务端 sharp 使用对应的 1–100 整数。
+ * 客户端与服务端必须共用该常量，避免两端画质漂移。
+ */
+export const UPLOAD_IMAGE_WEBP_QUALITY = 0.82;
+
 /**
  * 上传 MIME 类型的展示名（前端预检错误文案与服务端 415 文案共用，避免文案漂移）。
  *
@@ -56,6 +70,23 @@ export function formatUploadMimeList(conjunction = '或'): string {
   const labels = UPLOAD_MIME_TYPES.map((mime) => UPLOAD_MIME_LABELS[mime]);
   const head = labels.slice(0, -1).join('、');
   return labels.length > 1 ? `${head} ${conjunction} ${labels[labels.length - 1] as string}` : head;
+}
+
+/**
+ * 把上传文件名归一为 WebP 输出文件名（仅展示/审计，不参与存储路径）。
+ *
+ * @param fileName 已通过服务端清洗的展示文件名。
+ * @returns 替换或追加 `.webp` 扩展名后的文件名；空文件名返回空字符串，由调用方决定是否存 null。
+ * @remarks 只替换最后一个扩展名，保留其余点号与大小写；不解析路径、不访问文件系统。
+ */
+export function toWebpFileName(fileName: string): string {
+  const trimmed = fileName.trim();
+  if (trimmed.length === 0) {
+    return '';
+  }
+  const dot = trimmed.lastIndexOf('.');
+  const base = dot > 0 ? trimmed.slice(0, dot) : trimmed;
+  return `${base}.webp`;
 }
 
 /** 上传会话创建请求（幂等键必填；`reference_source` 需携带 `referenceContext='model_generation'`）。 */

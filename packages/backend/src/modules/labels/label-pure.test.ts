@@ -30,7 +30,7 @@ import {
  * `docs/design/pages/label-template-editor.md`。
  */
 
-/** 默认物品标准模板 spec（与系统模板一致）。 */
+/** 60×40 物品标准模板 spec（保留尺寸的系统模板口径；回归用）。 */
 function itemSpec(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateSpec {
   return {
     format: 1,
@@ -58,12 +58,40 @@ function itemSpec(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateSpec
   };
 }
 
-/** 容器标准模板 spec（系统默认 meta 开启，用于显示颜色名）。 */
+/** 40×30 物品标准模板 spec（默认尺寸的系统模板口径）。 */
+function itemSpec40(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateSpec {
+  return itemSpec({
+    size: { widthDots: 320, heightDots: 240 },
+    media: {
+      presetId: 'media-40x30-gap',
+      paper: 'gap',
+      material: 'thermal',
+      print: { widthMm: 40, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      offsetDots: { x: 0, y: 0 },
+      calibratedAt: null,
+      note: '',
+    },
+    ...overrides,
+  });
+}
+
+/** 60×40 容器标准模板 spec（meta 开启，用于显示颜色名）。 */
 function containerSpec(metaEnabled = true): LabelTemplateSpec {
   return itemSpec({
     kind: 'container',
     fields: {
       ...itemSpec().fields,
+      meta: { enabled: metaEnabled, sizePt: 5.5 },
+    },
+  });
+}
+
+/** 40×30 容器标准模板 spec（meta 开启，用于显示颜色名）。 */
+function containerSpec40(metaEnabled = true): LabelTemplateSpec {
+  return itemSpec40({
+    kind: 'container',
+    fields: {
+      ...itemSpec40().fields,
       meta: { enabled: metaEnabled, sizePt: 5.5 },
     },
   });
@@ -120,6 +148,15 @@ describe('显示宽度与截断', () => {
     expect(slotGeometry(spec, 'meta')).toEqual({ widthDots: 239, columnsPerLine: 30 });
     expect(slotGeometry(spec, 'footer')).toEqual({ widthDots: 239, columnsPerLine: 30 });
     expect(slotGeometry(spec, 'shortCode')).toEqual({ widthDots: 448, columnsPerLine: 57 });
+  });
+
+  it('40×30 标准模板槽位几何：名称/meta 右列 161、位置/footer/短码通栏 288', () => {
+    const spec = itemSpec40();
+    expect(slotGeometry(spec, 'name')).toEqual({ widthDots: 161, columnsPerLine: 14 });
+    expect(slotGeometry(spec, 'meta')).toEqual({ widthDots: 161, columnsPerLine: 20 });
+    expect(slotGeometry(spec, 'location')).toEqual({ widthDots: 288, columnsPerLine: 31 });
+    expect(slotGeometry(spec, 'footer')).toEqual({ widthDots: 288, columnsPerLine: 37 });
+    expect(slotGeometry(spec, 'shortCode')).toEqual({ widthDots: 288, columnsPerLine: 37 });
   });
 
   it('按显示列截断并加省略号；不超 maxLines 容量', () => {
@@ -260,17 +297,94 @@ describe('版式几何（v5 QR 与右列字段）', () => {
     }
   });
 
-  it('非 60×40 尺寸由布局校验明确阻断', () => {
+  it('非支持尺寸（如 360×240）由布局校验明确阻断', () => {
     const spec = {
       ...itemSpec(),
-      size: { widthDots: 320, heightDots: 240 },
+      size: { widthDots: 360, heightDots: 240 },
     } as unknown as LabelTemplateSpec;
     const plan = buildLabelLayout(spec, snapshot());
     expect(
       plan.issues.some(
-        (issue) => issue.code === 'LABEL_SIZE_UNSUPPORTED' && issue.message.includes('60×40'),
+        (issue) => issue.code === 'LABEL_SIZE_UNSUPPORTED' && issue.message.includes('40×30'),
       ),
     ).toBe(true);
+  });
+
+  it('40×30 标准版式 QR 在 (12,12) 且 123/3/6，右列 x=143 宽 161，位置在 QR 下方通栏', () => {
+    const spec = itemSpec40();
+    const plan = buildLabelLayout(spec, snapshot());
+    expect(plan.issues).toEqual([]);
+    expect(plan.qr).toMatchObject({ x: 12, y: 12, sizeDots: 123, moduleDots: 3, quietZoneDots: 6 });
+    expect(plan.qr.x + plan.qr.quietZoneDots).toBe(18);
+    expect(plan.qr.y + plan.qr.quietZoneDots).toBe(18);
+    const nameSlot = plan.slots.find((slot) => slot.id === 'name');
+    const locationSlot = plan.slots.find((slot) => slot.id === 'location');
+    expect(nameSlot).toMatchObject({ x: 143, y: 18, w: 161, h: 28 });
+    expect(locationSlot).toMatchObject({ x: 16, y: 141, w: 288, h: 23 });
+    expect(plan.shortCode).toMatchObject({ x: 16, y: 205, w: 288, h: 19, fontPt: 5.5 });
+  });
+
+  it('40×30 名称/meta 在右列紧接着，位置/分隔线/页脚在 QR 下方通栏', () => {
+    const spec = containerSpec40();
+    const fields = snapshot({ name: '大收纳箱', location: '书房', meta: '浅咖', footer: '归位' });
+    const withExtras: LabelTemplateSpec = {
+      ...spec,
+      fields: {
+        ...spec.fields,
+        footer: { enabled: true, text: '归位', sizePt: 5.5 },
+        separator: true,
+      },
+    };
+    const plan = buildLabelLayout(withExtras, fields);
+    expect(plan.issues).toEqual([]);
+    expect(plan.slots.find((slot) => slot.id === 'name')).toMatchObject({ x: 143, y: 18, w: 161, h: 28 });
+    expect(plan.slots.find((slot) => slot.id === 'meta')).toMatchObject({ x: 143, y: 50, w: 161, h: 19 });
+    expect(plan.slots.find((slot) => slot.id === 'location')).toMatchObject({ x: 16, y: 141, w: 288, h: 23 });
+    expect(plan.slots.find((slot) => slot.id === 'separator')).toMatchObject({ x: 16, y: 168, w: 288, h: 1 });
+    expect(plan.slots.find((slot) => slot.id === 'footer')).toMatchObject({ x: 16, y: 173, w: 288, h: 19 });
+    expect(plan.shortCode).toMatchObject({ y: 205, h: 19, fontPt: 5.5 });
+  });
+
+  it('40×30 系统可读字段（名称 4 行 + 颜色 + 两行位置）完整排下', () => {
+    const spec = containerSpec40();
+    const name = '一二三四五六七八九十'.repeat(2) + '一二三四五六七八';
+    const location = '一'.repeat(30);
+    const fields = buildLabelFields(spec, {
+      name,
+      location,
+      meta: '浅咖',
+      footer: null,
+      shortCode: 'GW-0001-2000001-3',
+    });
+    expect(fields.warnings).toEqual([]);
+    const plan = buildLabelLayout(spec, fields.snapshot);
+    expect(plan.issues).toEqual([]);
+    expect(plan.slots.find((slot) => slot.id === 'name')).toMatchObject({ y: 18, h: 112 });
+    expect(plan.slots.find((slot) => slot.id === 'meta')).toMatchObject({ y: 134, h: 19 });
+    expect(plan.slots.find((slot) => slot.id === 'location')).toMatchObject({ y: 157, h: 46 });
+    expect(plan.shortCode).toMatchObject({ y: 205, h: 19, fontPt: 5.5 });
+  });
+
+  it('40×30 全槽位最大字号/最大行数越界明确阻断', () => {
+    const spec = itemSpec40({
+      fields: {
+        name: { enabled: true, sizePt: 9, maxLines: 4, align: 'left' },
+        location: { enabled: true, sizePt: 8, maxLines: 2, align: 'left' },
+        meta: { enabled: true, sizePt: 6 },
+        footer: { enabled: true, text: '归位', sizePt: 6 },
+        separator: true,
+      },
+    });
+    const plan = buildLabelLayout(
+      spec,
+      snapshot({
+        name: '超长物品名称'.repeat(12),
+        location: '超长位置描述'.repeat(16),
+        meta: '浅咖',
+        footer: '归位',
+      }),
+    );
+    expect(plan.issues.some((issue) => issue.code === 'LABEL_SIZE_UNSUPPORTED')).toBe(true);
   });
 
   it('极简版式 QR 共用 (12,12)，名称在右列 22..H−37 内居中', () => {
@@ -328,11 +442,116 @@ describe('版式几何（v5 QR 与右列字段）', () => {
     expect(nameSlot?.lines).toHaveLength(4);
     expect(plan.shortCode).toMatchObject({ y: 285, h: 19, fontPt: 5.5 });
   });
+
+  it('40×30 极简版式 QR 共用 (12,12)，名称在右列 18..H−37 内居中', () => {
+    const spec = itemSpec40({
+      layout: 'minimal',
+      fields: {
+        ...itemSpec40().fields,
+        name: { enabled: true, sizePt: 7, maxLines: 1, align: 'left' },
+        location: { ...itemSpec40().fields.location, enabled: false },
+        meta: { enabled: false, sizePt: 5.5 },
+        footer: { enabled: false, text: '', sizePt: 5.5 },
+        separator: false,
+      },
+    });
+    const fields = buildLabelFields(spec, {
+      name: '备用钥匙',
+      location: null,
+      meta: null,
+      footer: null,
+      shortCode: 'GW-0123-1000123-0',
+    });
+    const plan = buildLabelLayout(spec, fields.snapshot);
+    expect(plan.issues).toEqual([]);
+    expect(plan.qr).toMatchObject({ x: 12, y: 12, sizeDots: 123, moduleDots: 3, quietZoneDots: 6 });
+    expect(plan.slots.find((slot) => slot.id === 'name')).toMatchObject({ x: 143, y: 98, w: 161, h: 24 });
+    expect(plan.shortCode).toMatchObject({ y: 205, h: 19, fontPt: 5.5 });
+  });
+
+  it('40×30 极简四行名称在右列名称区居中，短码仍保留', () => {
+    const spec = itemSpec40({
+      layout: 'minimal',
+      fields: {
+        ...itemSpec40().fields,
+        name: { enabled: true, sizePt: 7, maxLines: 4, align: 'left' },
+        location: { ...itemSpec40().fields.location, enabled: false },
+        meta: { enabled: false, sizePt: 5.5 },
+        footer: { enabled: false, text: '', sizePt: 5.5 },
+        separator: false,
+      },
+    });
+    const name = '一二三四五六七八九十'.repeat(3) + '一二';
+    const fields = buildLabelFields(spec, {
+      name,
+      location: null,
+      meta: null,
+      footer: null,
+      shortCode: 'GW-0123-1000123-0',
+    });
+    expect(fields.warnings).toEqual([]);
+    const plan = buildLabelLayout(spec, fields.snapshot);
+    expect(plan.issues).toEqual([]);
+    expect(plan.qr).toMatchObject({ x: 12, y: 12, sizeDots: 123 });
+    const nameSlot = plan.slots.find((slot) => slot.id === 'name');
+    expect(nameSlot).toMatchObject({ x: 143, y: 62, w: 161, h: 96 });
+    expect(nameSlot?.lines).toHaveLength(4);
+    expect(plan.shortCode).toMatchObject({ y: 205, h: 19, fontPt: 5.5 });
+  });
+
+  it('40×30 系统模板默认字段样本 0 阻断/0 警告', () => {
+    const cases = [
+      {
+        spec: itemSpec40(),
+        values: {
+          name: '示例物品',
+          location: '书房 · 抽屉柜 · 左区',
+          meta: null,
+          footer: null,
+          shortCode: 'GW-0123-1000123-0',
+        },
+      },
+      {
+        spec: containerSpec40(),
+        values: {
+          name: '示例收纳盒',
+          location: '书房 · 抽屉柜 · 第 1 层',
+          meta: '浅咖',
+          footer: null,
+          shortCode: 'GW-0001-2000001-3',
+        },
+      },
+    ];
+    for (const { spec, values } of cases) {
+      expect(specIssues(spec, spec.kind)).toEqual([]);
+      const built = buildLabelFields(spec, values);
+      expect(built.warnings).toEqual([]);
+      const plan = buildLabelLayout(spec, built.snapshot);
+      expect(plan.issues).toEqual([]);
+      expect(plan.warnings).toEqual([]);
+    }
+  });
 });
 
 describe('字段快照与警告', () => {
   it('60×40 默认物品模板短内容 0 警告；槽位显示宽度正确', () => {
     const result = buildLabelFields(itemSpec(), {
+      name: '示例物品',
+      location: '书房 · 抽屉柜 · 左区',
+      meta: null,
+      footer: null,
+      shortCode: 'GW-0123-1000123-0',
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.snapshot.name).toBe('示例物品');
+    expect(result.snapshot.shortCode).toBe('GW-0123-1000123-0');
+    expect(result.snapshot.displayWidths.name).toBe(8);
+    expect(result.snapshot.location).toBe('书房·抽屉柜·左区');
+    expect(result.snapshot.displayWidths.location).toBe(16);
+  });
+
+  it('40×30 默认物品模板短内容 0 警告；槽位显示宽度正确', () => {
+    const result = buildLabelFields(itemSpec40(), {
       name: '示例物品',
       location: '书房 · 抽屉柜 · 左区',
       meta: null,
@@ -676,7 +895,9 @@ describe('renderKey 稳定性与介质剔除', () => {
 });
 
 describe('spec 业务校验', () => {
-  it('默认 60×40 标准模板通过；介质预设与尺寸对应', () => {
+  it('40×30 与 60×40 标准模板均通过；默认介质档案为 40×30；介质预设与尺寸成对', () => {
+    expect(specIssues(itemSpec40())).toEqual([]);
+    expect(specIssues(containerSpec40(), 'container')).toEqual([]);
     expect(specIssues(itemSpec())).toEqual([]);
     expect(specIssues(containerSpec(), 'container')).toEqual([]);
     expect(itemSpec().fields.name.sizePt).toBe(8);
@@ -686,6 +907,11 @@ describe('spec 业务校验', () => {
     expect(itemSpec().fields.meta.enabled).toBe(false);
     expect(containerSpec().fields.meta.enabled).toBe(true);
     expect(defaultMediaProfile()).toMatchObject({
+      presetId: 'media-40x30-gap',
+      paper: 'gap',
+      print: { widthMm: 40, heightMm: 30 },
+    });
+    expect(defaultMediaProfile({ widthDots: 480, heightDots: 320 })).toMatchObject({
       presetId: 'media-60x40-gap',
       paper: 'gap',
       print: { widthMm: 60, heightMm: 40 },
@@ -706,25 +932,32 @@ describe('spec 业务校验', () => {
     ).toBe(true);
   });
 
-  it('kind 不符 / minimal 槽位 / 非 60×40 尺寸 / 打印值不符 / footer 超长 均阻断', () => {
+  it('kind 不符 / minimal 槽位 / 非支持尺寸 / 介质不配对 / 打印值不符 / footer 超长 均阻断', () => {
     expect(specIssues(itemSpec(), 'container').some((issue) => issue.code === 'LABEL_TEMPLATE_INVALID')).toBe(true);
     const minimal = itemSpec({
       layout: 'minimal',
       fields: { ...itemSpec().fields, meta: { enabled: true, sizePt: 5.5 } },
     });
     expect(specIssues(minimal).some((issue) => issue.code === 'LABEL_TEMPLATE_INVALID' && issue.field === 'spec.fields.meta')).toBe(true);
-    const oldSize = {
+    const unsupportedSize = {
       ...itemSpec(),
-      size: { widthDots: 320, heightDots: 240 },
-      media: {
-        ...itemSpec().media,
-        presetId: 'media-40x30-gap',
-        print: { ...itemSpec().media.print, widthMm: 40, heightMm: 30 },
-      },
+      size: { widthDots: 360, heightDots: 240 },
     } as unknown as LabelTemplateSpec;
     expect(
-      specIssues(oldSize).some(
+      specIssues(unsupportedSize).some(
         (issue) => issue.code === 'LABEL_SIZE_UNSUPPORTED' && issue.field === 'spec.size',
+      ),
+    ).toBe(true);
+    const mismatchedMedia = itemSpec40({
+      media: {
+        ...itemSpec40().media,
+        presetId: 'media-60x40-gap',
+        print: { ...itemSpec40().media.print, widthMm: 60, heightMm: 40 },
+      },
+    });
+    expect(
+      specIssues(mismatchedMedia).some(
+        (issue) => issue.code === 'LABEL_SIZE_UNSUPPORTED' && issue.field === 'spec.media.presetId',
       ),
     ).toBe(true);
     const badPrint = itemSpec({
@@ -738,17 +971,20 @@ describe('spec 业务校验', () => {
     expect(specIssues(longFooter).some((issue) => issue.code === 'LABEL_TEMPLATE_INVALID' && issue.field === 'spec.fields.footer.text')).toBe(true);
   });
 
-  it('极简版式在唯一 60×40 尺寸内允许名称 1–4 行', () => {
-    for (const maxLines of [1, 2, 3, 4]) {
-      const minimal = itemSpec({
-        layout: 'minimal',
-        fields: {
-          ...itemSpec().fields,
-          name: { enabled: true, sizePt: 9, maxLines, align: 'left' },
-          location: { ...itemSpec().fields.location, enabled: false },
-        },
-      });
-      expect(specIssues(minimal)).toEqual([]);
+  it('极简版式在 40×30 与 60×40 尺寸内均允许名称 1–4 行', () => {
+    for (const base of [itemSpec40(), itemSpec()]) {
+      for (const maxLines of [1, 2, 3, 4]) {
+        const minimal = {
+          ...base,
+          layout: 'minimal' as const,
+          fields: {
+            ...base.fields,
+            name: { enabled: true, sizePt: 9, maxLines, align: 'left' as const },
+            location: { ...base.fields.location, enabled: false },
+          },
+        };
+        expect(specIssues(minimal)).toEqual([]);
+      }
     }
   });
 
@@ -810,6 +1046,47 @@ describe('spec 业务校验', () => {
     expect(specIssues(spec)).toEqual([]);
     // 共享 schema 边界与业务校验同口径：合法校准值不得在结构层被拒。
     expect(LabelTemplateSpec.safeParse(spec).success).toBe(true);
+  });
+
+  it('40×30 校准后打印宽高可保存（±10%），与 permille 派生值不一致仍阻断', () => {
+    // 40×30 标称 40/30；宽 +50‰ → 指引 42.0；高 -20‰ → 29.4。
+    const calibrated = itemSpec40({
+      media: {
+        ...itemSpec40().media,
+        print: { widthMm: 42, heightMm: 29.4, widthCorrectionPermille: 50, heightCorrectionPermille: -20 },
+      },
+    });
+    expect(specIssues(calibrated)).toEqual([]);
+    const boundary = itemSpec40({
+      media: {
+        ...itemSpec40().media,
+        print: { widthMm: 44, heightMm: 27, widthCorrectionPermille: 100, heightCorrectionPermille: -100 },
+      },
+    });
+    expect(specIssues(boundary)).toEqual([]);
+    expect(LabelTemplateSpec.safeParse(boundary).success).toBe(true);
+    const inconsistent = itemSpec40({
+      media: {
+        ...itemSpec40().media,
+        print: { widthMm: 40.4, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      },
+    });
+    expect(
+      specIssues(inconsistent).some(
+        (issue) => issue.code === 'LABEL_TEMPLATE_INVALID' && issue.field === 'spec.media.print.widthMm',
+      ),
+    ).toBe(true);
+    const outOfRange = itemSpec40({
+      media: {
+        ...itemSpec40().media,
+        print: { widthMm: 44.1, heightMm: 30, widthCorrectionPermille: 101, heightCorrectionPermille: 0 },
+      },
+    });
+    expect(
+      specIssues(outOfRange).some(
+        (issue) => issue.code === 'LABEL_TEMPLATE_INVALID' && issue.field === 'spec.media.print',
+      ),
+    ).toBe(true);
   });
 });
 

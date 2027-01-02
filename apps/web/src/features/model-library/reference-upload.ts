@@ -17,10 +17,12 @@ import {
   createUploadTask,
   createXhrContentWriter,
   isAppError,
+  normalizeUploadImage,
   precheckUploadFile,
   reduceUploadTask,
   sha256Hex,
   type MediaApi,
+  type PreparedUploadImage,
   type UploadContentWriter,
   type UploadTask,
 } from "../../data/index";
@@ -87,17 +89,24 @@ export function createReferenceUploader(
         options.onTaskChange?.(task);
       };
 
+      let prepared: PreparedUploadImage;
+      try {
+        prepared = await normalizeUploadImage(file);
+      } catch {
+        prepared = { file, converted: false, reason: "encode_failed" };
+      }
+      const uploadFile = prepared.file;
       emit({
         type: "select",
-        fileName: file.name,
-        mime: file.type,
-        sizeBytes: file.size,
+        fileName: uploadFile.name,
+        mime: uploadFile.type,
+        sizeBytes: uploadFile.size,
         kind: "reference_source",
       });
       const precheck = precheckUploadFile({
-        fileName: file.name,
-        mime: file.type,
-        sizeBytes: file.size,
+        fileName: uploadFile.name,
+        mime: uploadFile.type,
+        sizeBytes: uploadFile.size,
         kind: "reference_source",
       });
       if (!precheck.ok) {
@@ -112,12 +121,12 @@ export function createReferenceUploader(
 
       emit({ type: "creating" });
       try {
-        const sha256 = await sha256Hex(file);
+        const sha256 = await sha256Hex(uploadFile);
         const created = await media.createUpload(
           {
-            fileName: file.name,
+            fileName: uploadFile.name,
             mime: precheck.mime,
-            sizeBytes: file.size,
+            sizeBytes: uploadFile.size,
             sha256,
             kind: "reference_source",
             referenceContext: "model_generation",
@@ -134,7 +143,7 @@ export function createReferenceUploader(
         }
         await writer.write({
           url: task.contentUrl,
-          data: file,
+          data: uploadFile,
           signal: options.signal,
           onProgress: (receivedBytes) => emit({ type: "progress", receivedBytes }),
         });

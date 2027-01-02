@@ -1,6 +1,6 @@
 # 标签交互 Pattern 规格
 
-> 本文件登记标签域两条 Pattern：`PAT-CODE-PRINT-01`（单件标签：生成→校验→渠道→分享/导出→记录→贴好确认）与
+> 本文件登记标签域两条 Pattern：`PAT-CODE-PRINT-01`（单件标签：预览/校验→预生成→系统分享/降级下载→记录→贴好确认）与
 > `PAT-CODE-SCAN-01`（取景→本地识别→resolve→结果/异常/手输）。两条均以 Draft 登记，按 Registry
 > 「首个使用页引用 Draft」规则被首个使用页的 Page Spec 引用；首个页面实现并通过状态矩阵/可访问性走查后转 Preview。
 
@@ -20,21 +20,22 @@
 ### 1.2 结构（唯一主路径）
 
 1. **生成**：`POST /label-templates/preview`（0 写）→ 纸面预览 + 校验清单；编辑器与 Sheet 共用同一 preview 调度（300ms 防抖、单在途、550ms 最小间隔、100 次/分、429 暂停）。
-2. **校验**：阻断项聚合展示（服务端 422 `errors[]`），警告可继续；阻断时主操作禁用并解释。
-3. **选渠道**：平台矩阵——iOS/iPadOS 主「分享标签图片」（两步手势）、次「导出 PDF/保存 PNG」；桌面主「下载打印 PDF」、次「下载 PNG」。
-4. **分享/导出**：渲染端点纯读（0 写）；分享取消（AbortError）不写记录不弹错；`NotAllowedError` 给可见降级；下载字节返回并完成保存才写 `exported`。
-5. **记录**：`POST /label-prints`（唯一写入口）在真实动作成功后写 `exported`/`shared`；失败明示「已生成，但记录失败」并可重试。
+2. **校验**：阻断项聚合展示（服务端 422 `errors[]`），警告可继续；阻断时主操作保持不可用并解释（预生成失败给内联错误与重试）。
+3. **预生成与分享**：打开 Sheet 且可写、在线、有活动码、模板可解析时，后台请求当前模板与位置模式的单件 PDF（`GET /label-renders/:codeId/pdf`，0 写），缓存字节、`renderKey`、`templateId` 与 `locationPrint`；准备完成前主按钮加载/禁用。就绪后单击「打印标签」，在同一用户手势链内同步构造 PDF `File` 并调用系统分享；模板或位置切换立即作废旧 PDF 并按新输入重新准备。
+4. **降级与失败**：明确不支持分享文件（`navigator.share` 不存在或 `navigator.canShare` 拒绝 files）时，在同一手势内同步下载同一 PDF；分享取消（AbortError）不写记录不弹错；其它分享失败给可见错误与重试，不写记录也不降级为下载。
+5. **记录**：`POST /label-prints`（唯一写入口）在分享成功后写 `shared + label_pdf`、降级下载后写 `exported + label_pdf`；失败明示「已分享，但记录失败」或「已生成，但记录失败」；`LABEL_RENDER_KEY_STALE` 作废旧 PDF 并给「重新生成」入口。
 6. **贴好确认**：仅在有导出/分享记录时出现；确认写 `stuck`（服务端克隆最近记录快照）；文案「标签贴好了吗？[已贴好] [还没]」。
 
 ### 1.3 状态与失败
 
-- 页面/Sheet 七态：loading（纸面骨架）、error（纸面内联 + 重试）、offline（不请求 preview、不伪造纸面、写禁用）、permission-denied（动作禁用 + 解释）、conflict（模板解析失败 → 系统模板 + 提示；`LABEL_RENDER_KEY_STALE` → 重新生成）。
+- 页面/Sheet 七态：loading（纸面骨架 + 主按钮准备态）、error（纸面内联 + 重试；PDF 准备失败可见错误与重试；分享失败可见错误可重试）、offline（不请求 preview 与 PDF、不伪造纸面、写禁用）、permission-denied（动作禁用 + 解释）、conflict（模板解析失败 → 系统模板 + 提示；`LABEL_RENDER_KEY_STALE` → 作废旧 PDF + 重新生成）。
+- 时序与快照：主按钮在 PDF 准备完成前不可点击；单击时在用户手势内同步调用分享，调用前不 `await`；已准备 PDF 记录生成时的模板与位置模式，切换输入后旧字节与过期响应都不得被分享或写入记录。
 - 记录语义：界面只出现「导出/分享/已贴好」，不出现「打印成功/打印过 N 次」。
-- 批量差异：预检为显式动作；照片路径每批 ≤9 张、每批一次手势；PDF 批量用 batch renderKey；任一不可打印整体 422、不产出。
+- 批量差异：批量页保留预检为显式动作、照片路径每批 ≤9 张、每批一次手势与批量 PDF 路径；批量 PDF 用 batch renderKey；任一不可打印整体 422、不产出。单件 Sheet 只走 PDF 路径。
 
 ### 1.4 可访问性
 
-二维码容器 `role="img"` + `aria-label="标签二维码，可用归位 App 扫描"`；状态 `aria-live="polite"`；错误 `role="alert"`；生成/分享按钮 `aria-busy`；命中区 ≥44×44；对比度 ≥4.5:1；三主题纸面恒白、码恒黑；reduced-motion 静态替代。
+二维码容器 `role="img"` + `aria-label="标签二维码，可用归位 App 扫描"`；状态 `aria-live="polite"`；错误 `role="alert"`；「打印标签」按钮在准备/分享/记录时 `aria-busy`；命中区 ≥44×44；对比度 ≥4.5:1；三主题纸面恒白、码恒黑；reduced-motion 静态替代。
 
 ## 2. PAT-CODE-SCAN-01：标签扫码找物
 
@@ -67,13 +68,12 @@
 | 组件 | 结构 | 真实使用点 |
 |---|---|---|
 | `LabelPaperPreview` | 纸面容器（比例 = 模板 dots）+ 图/骨架/错误三态；纸恒纯白、码恒纯黑、不叠加 App 装饰 | 标签 Sheet、批量缩略图、模板编辑器、记录快照、只读模板 |
-| `PrintGuideSheet` | 步骤清单（动态宽高 mm）+ 介质提示 + 复制清单 + 常见问题折叠 | 标签 Sheet、批量页、记录空态引导 |
 | `CodeChip` | 17 字符等宽码 + 复制（44pt 命中）；复制反馈由调用方走 Toast | 标签行、标签 Sheet、标签扫码结果 |
 | `PrintCheckList` | 阻断/警告聚合（422 `errors[]` + 200 `warnings[]`）+ 字段定位 | 标签 Sheet、模板编辑器、批量预检 |
 | `ScanResultView` | 六类结果卡 + 主/次动作 + 位置路径 | `/scan/code`（扫码与手输同源） |
 
 ## 4. 偏离与例外
 
-- 分享手势在部分浏览器不可用：登记为降级，不算偏离（保存图片/导出 PDF）。
+- 浏览器明确不能分享文件（`navigator.share` 不存在或 `navigator.canShare` 拒绝 files）：降级为下载同一 PDF 并写 `exported + label_pdf`，不算偏离；其它分享失败不降级，给可见错误与重试。
 - 相机 UI 沿用既有扫码视觉例外域（HUD 材质/动效），不新增第二套取景样式。
 - 模板预览 dataURL 只用于显示，不进入分享/导出路径（防止“预览当输出”）。

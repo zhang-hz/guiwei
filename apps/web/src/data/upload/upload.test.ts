@@ -206,4 +206,51 @@ describe("上传编排", () => {
     expect(task.status).toBe("failed");
     expect(createUpload).not.toHaveBeenCalled();
   });
+
+  it("上传前规范化 WebP，创建会话与写入使用转换后的字节与摘要", async () => {
+    const { UploadClient } = await import("./upload-client");
+    const converted = new File([new Uint8Array([9, 8, 7])], "photo.webp", { type: "image/webp" });
+    const normalize = vi.fn(async () => ({ file: converted, converted: true }));
+    const createUpload = vi.fn(async (_input: unknown, _options?: unknown) => ({
+      data: { uploadId: "up_conv", contentUrl: "/api/v1/media/uploads/up_conv/content" },
+      etag: null,
+      replayed: false,
+    }));
+    const completeUpload = vi.fn(async (_uploadId: string, _input: unknown, _options?: unknown) => ({
+      data: { fileId: "fil_conv", kind: "item_photo", state: "committed", derivatives: {} },
+      etag: null,
+      replayed: false,
+    }));
+    const write = vi.fn(async () => undefined);
+    const client = new UploadClient(
+      {
+        createUpload: createUpload as never,
+        completeUpload: completeUpload as never,
+        abortUpload: vi.fn() as never,
+      },
+      { write: write as never },
+      normalize as never,
+    );
+
+    const task = await client.upload(
+      {
+        fileName: "photo.jpg",
+        mime: "image/jpeg",
+        sizeBytes: 10,
+        data: new Blob(["0123456789"], { type: "image/jpeg" }),
+      },
+      { kind: "item_photo", localId: "local-conv" },
+    );
+
+    expect(task.status).toBe("done");
+    expect(normalize).toHaveBeenCalledOnce();
+    expect(createUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: "photo.webp", mime: "image/webp", sizeBytes: 3 }),
+      expect.anything(),
+    );
+    const createInput = createUpload.mock.calls[0]?.[0] as { sha256: string };
+    const completeInput = completeUpload.mock.calls[0]?.[1] as { sha256: string };
+    expect(completeInput.sha256).toBe(createInput.sha256);
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ data: converted }));
+  });
 });

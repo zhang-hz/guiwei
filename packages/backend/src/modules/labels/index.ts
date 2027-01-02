@@ -102,6 +102,7 @@ export {
 export { entityFields, entityFieldsSnapshot, entityFieldValues } from './snapshot.js';
 export {
   SYSTEM_TEMPLATE_NAMES,
+  SYSTEM_TEMPLATE_NAMES_BY_SIZE,
 } from './template-repository.js';
 export {
   SERIAL_EXHAUSTED,

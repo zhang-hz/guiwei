@@ -21,7 +21,7 @@ import { ConfirmDialog } from "../../../components/layout/ConfirmDialog";
 import { LinkButton } from "../../../components/ui/LinkButton";
 import { Button } from "../../../components/ui";
 import { useDataSource } from "../../../data/datasource/context";
-import { createXhrContentWriter, precheckUploadFile, UploadClient } from "../../../data/index";
+import { createXhrContentWriter, UploadClient } from "../../../data/index";
 import {
   createRoomDraft,
   describeRoomWriteError,
@@ -158,32 +158,27 @@ export function RoomEditorSheet({
   };
 
   const uploadCover = async (file: File) => {
-    const precheck = precheckUploadFile({
-      fileName: file.name,
-      mime: file.type,
-      sizeBytes: file.size,
-      kind: "room_cover",
-    });
-    if (!precheck.ok) {
-      setSheetError(precheck.message);
-      return;
-    }
     if (!online) {
       setSheetError("当前离线，上传封面需要联网；恢复网络后再试。");
       return;
     }
     setSheetError(null);
     setCoverState("uploading");
-    const task = await uploadClient.upload(
-      { fileName: file.name, mime: precheck.mime, sizeBytes: file.size, data: file },
-      { kind: "room_cover", localId: `room-cover-${room?.id ?? "new"}` },
-    );
-    setCoverState("idle");
-    if (task.status === "done" && task.fileId) {
-      setCoverFileId(task.fileId);
-      return;
+    try {
+      const task = await uploadClient.upload(
+        { fileName: file.name, mime: file.type, sizeBytes: file.size, data: file },
+        { kind: "room_cover", localId: `room-cover-${room?.id ?? "new"}` },
+      );
+      if (task.status === "done" && task.fileId) {
+        setCoverFileId(task.fileId);
+        return;
+      }
+      setSheetError(task.error?.message ?? "封面上传失败，请重试。");
+    } catch {
+      setSheetError("封面上传失败，请重试。");
+    } finally {
+      setCoverState("idle");
     }
-    setSheetError(task.error?.message ?? "封面上传失败，请重试。");
   };
 
   const save = () => {

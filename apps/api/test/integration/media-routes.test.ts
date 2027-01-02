@@ -93,11 +93,14 @@ describe('媒体端点契约', () => {
       url: `/api/v1/media/${fileId}/content`,
     });
     expect(content.statusCode).toBe(200);
-    expect(content.headers['content-type']).toBe('image/png');
+    expect(content.headers['content-type']).toBe('image/webp');
     expect(content.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     expect(content.headers['x-content-type-options']).toBe('nosniff');
     expect(content.headers['etag']).toMatch(/^W\/"[0-9a-f]{16}"$/);
-    expect(Buffer.from(content.rawPayload).equals(PNG)).toBe(true);
+    const storedBytes = Buffer.from(content.rawPayload);
+    expect(storedBytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
+    expect(storedBytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
+    expect(storedBytes.equals(PNG)).toBe(false);
 
     const notModified = await context.app.inject({
       method: 'GET',

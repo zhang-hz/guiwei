@@ -167,7 +167,7 @@ export function entityFieldsSnapshot(
  *
  * @param entity 实体投影。
  * @param familyName 家庭名称。
- * @param spec 最近导出记录中的模板快照（当前 60×40 格式）。
+ * @param spec 最近导出记录中的模板快照（当前 40×30 / 60×40 格式）。
  * @param code 码串。
  * @param previous 记录中的字段快照。
  * @returns 任一可选位置打印模式重算后内容一致返回 true。
