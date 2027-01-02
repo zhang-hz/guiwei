@@ -194,6 +194,6 @@ describe("字体交付：消费方接入", () => {
   it("Service Worker 按 font destination 缓存字体（离线统一字形）", () => {
     const serviceWorker = read(resolve(WEB, "public", "sw.js"));
     expect(serviceWorker).toContain('request.destination === "font"');
-    expect(serviceWorker).toMatch(/const CACHE_VERSION = "v3"/u);
+    expect(serviceWorker).toMatch(/const CACHE_VERSION = "v4"/u);
   });
 });

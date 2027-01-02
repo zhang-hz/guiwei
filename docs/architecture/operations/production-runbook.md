@@ -67,7 +67,7 @@ ops doctor --json
 
 ## 3. 发布
 
-前置条件：发布顺序固定为开发 → 测试 → 门禁 → 构建 → 发布 → 部署，不得跳过测试，也不得用手动局部结果替代 `ops test --profile release`。tag 已在 master 历史且语义化版本合法；bundle 完整；当前无未完成的变更；回滚点（上一 release 控制面、镜像与站点版本）可用。当前 `e2e` 门禁只有 3 条未登录旅程、61 条断言，不覆盖登录后主链路（见[测试编排实现](../implementation/test-orchestrator.md)）；发布报告只能声明其实际执行范围。
+前置条件：发布顺序固定为开发 → 测试 → 门禁 → 构建 → 发布 → 部署，不得跳过测试，也不得用手动局部结果替代 `ops test --profile release`。tag 已在 master 历史且语义化版本合法；bundle 完整；当前无未完成的变更；回滚点（上一 release 控制面、镜像与站点版本）可用。当前 `e2e` 门禁只有 3 条未登录旅程、67 条断言，不覆盖登录后主链路（见[测试编排实现](../implementation/test-orchestrator.md)）；发布报告只能声明其实际执行范围。
 
 GitHub Release 链未启用期间，生产只使用本地包：在开发/构建机用 `ops ci` 构建同口径 bundle，经受控 SSH 通道暂存到生产根目录 `releases/<release-id>/`，再由 `.51` 受控终端执行 `ops deploy`。
 
@@ -114,7 +114,7 @@ GitHub Release 链启用时，`release` profile 构建的 bundle 就是上传 Re
 
 | 检查 | 通过条件 |
 |---|---|
-| 测试 | `ops test --profile release` 全部必需适配器通过；报告记录实际覆盖范围（当前 e2e 为 3 条未登录旅程 / 61 条断言） |
+| 测试 | `ops test --profile release` 全部必需适配器通过；报告记录实际覆盖范围（当前 e2e 为 3 条未登录旅程 / 67 条断言） |
 | 产物 | 本地包六资产、`SHA256SUMS`、`build-info.json`、`release.json` 完整且摘要一致；GitHub Release 链启用时改为 Release 资产完整 |
 | 环境 | 主机、域名、Compose 项目、卷与 secrets 指向公网环境 |
 | 回滚点 | 上一 release 的控制面、镜像与站点版本可用 |
@@ -184,7 +184,7 @@ ops restore --from-oss --date <id> --target production --yes --allow-production
 
 initial 命令失败后不自动回滚、不恢复控制面，也不自动重试；已安装控制面、容器、数据卷与证据保留，部署历史只记 `failed` 并输出 `OPS_DEPLOY_INITIAL_FAILED=1`。恢复需人工评估后按受控流程处理，不得直接删除数据卷或容器。成功后自动生成基线备份（dev 隔离本地归档 / production OSS），失败只记 WARN，恢复点按常规备份与校验流程补齐。
 
-维护态只属于 fresh 路径；initial 不写 `ops/maintenance.json`。`ops maintenance resume` 只会在当前镜像迁移版本等于数据库版本时启动 api/worker；schema 已重建而镜像不兼容时它会拒绝启动并提示重跑 fresh 或恢复。`ops maintenance pause` 用于受控停写窗口，保留数据库与 renderer；不要以 `docker compose stop/start` 代替。生产 `ops restore` 会自行写入并清理维护态：失败后保持 `paused` 并记录 `lastError`，成功恢复后为 `resolved`（`result=restored`），不需要手工改 `maintenance.json`。
+部署链中的维护态只由 fresh 重建使用；initial 不写 `ops/maintenance.json`。`ops maintenance resume` 只会在当前镜像迁移版本等于数据库版本时启动 api/worker；schema 已重建而镜像不兼容时它会拒绝启动并提示重跑 fresh 或恢复。`ops maintenance pause` 用于受控停写窗口，保留数据库与 renderer；不要以 `docker compose stop/start` 代替。生产 `ops restore` 会自行写入并清理维护态：失败后保持 `paused` 并记录 `lastError`，成功恢复后为 `resolved`（`result=restored`），不需要手工改 `maintenance.json`。
 
 ## 4. 回滚
 
@@ -319,10 +319,21 @@ ops gc --bundles --images
 
 - 入口 TLS 证书由服务器 ops 的宿主 Caddy 签发与续期；`ops doctor`/`ops status` 不检查入口证书、80/443 归属或 Caddy 续期链路，入口异常按服务器 ops 的流程处置。
 - CDN 证书由 certbot 签发，`ops cdn` 上传、部署与续期；其 ACME webroot 由服务器 ops 的宿主 Caddy 响应，guiwei `ops` 不创建或修改该挑战路由。`ops status` 的 `certificate` 段只表示 CDN 证书。`ops cdn` 同时管理 CDN 域名状态、回源与缓存规则：`status`/`verify` 查看状态与一致性，`cert-status` 只读检查证书与续期状态，`set-origin`/`set-cache` 幂等更新回源与缓存，`cert-issue`/`cert-deploy`/`cert-renew` 维护证书，`refresh <url...>` 刷新站点 `/assets/**` 与公开能力 URL；不改 DNS、不删除域名。站点资源基址由构建写入清单，不在主机侧手工改写；API 运行配置 `CDN_BASE_URL` 决定媒体/模型资产能力 URL，空值保持同源私有路径。缓存刷新不通过删改文件绕过版本切换。`verify` 与 `set-origin` 回源自检统一解析入口资源引用：绝对 CDN URL 只提取路径，相对路径按 CDN 基址拼接，非法引用 fail-closed；本地模拟的 `verify` 还校验 `/api/v1/cdn/` 缓存规则存在。
-- 压缩链路：构建为 `/assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求宿主 Caddy 的 `/assets/*` 以 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退；该入口配置由服务器 ops 维护。CDN 必须把 `Accept-Encoding` 传到边缘/源站或自行启用 Brotli，并按编码变体缓存（保留 `Vary: Accept-Encoding`）；`ops cdn verify` 确认 `/assets/**` 缓存为 `immutable`、缓存规则权重正确；br 编码与 `Vary` 需按响应头另行复核。缓存与压缩配置只经 `ops cdn` 变更。
+- 压缩链路：构建为 `/assets/**` 的 JS/CSS/WASM 生成同名 `.br`；入口契约要求宿主 Caddy 的 `/assets/*` 以 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退；该入口配置由服务器 ops 维护。CDN 必须把 `Accept-Encoding` 传到边缘/源站或自行启用 Brotli，并按编码变体缓存（保留 `Vary: Accept-Encoding`）；`ops cdn verify` 确认 `/assets/**` 缓存为 `immutable`、缓存规则权重正确；br 编码与 `Vary` 需按响应头另行复核。缓存与压缩配置只经 `ops cdn` 变更。
 - 磁盘水位以 df 口径 `used/(used+avail)` 判断：≥75% 告警、≥85% 严重、≥88% 阻断部署；部署另要求可用 ≥ max(2×bundle + 4 GiB, 12% 容量)。可用空间不足时先 `ops status --json` 查看构成，再执行 `ops gc --dry-run --bundles --images` 核对计划后执行 `ops gc --bundles --images`；清理只删保留窗口外的 release bundle 与镜像 tag，`current`、容器引用镜像、数据、媒体、secrets 与 OSS 备份永远受保护。
 - 发布产物清理有两道自动触发：每次 `ops deploy` 成功并释放变更锁后执行一次；`ops-gc.timer` 每日 04:15（晚于 03:30 备份、早于 05:10 自检）兜底。清理期间持 `.gc.lock`，其它变更进行中时跳过；结果写入 `ops/gc.json`、审计与 `ops status`。
 - 禁止 `docker system prune` 全局清理、禁止删除基础镜像（pgvector 等）与唯一备份；容量长期不足时按[运维平台](./devops-platform.md)的触发条件扩容，而不是反复手工删文件。
+
+### 7.1 扫码回退 WASM 升级前置
+
+升级到包含 zxing-wasm 扫码回退的站点版本前，按以下顺序确认；宿主入口配置由服务器 ops 维护，不在本仓库：
+
+1. 构建与分发：生产构建携带 `VITE_ASSET_BASE_URL`（站点 CDN）时产出 `<CDN>/assets/wasm/zxing_reader-<hash>.wasm`，并生成同名 `.br`；未配置基址时为同源 `/assets/wasm/**`。CDN 的 `/assets/**` 缓存规则、版本目录与刷新范围必须覆盖 `assets/wasm/`。
+2. 宿主入口 CSP：在现有 `script-src` 追加 `'wasm-unsafe-eval'`，保留站点 CDN 源与既有 nonce/hash，不改成 `'unsafe-eval'`；`connect-src` 保留同源与站点 CDN 源。当前扫码解码在页面主线程执行，不使用 Worker，`worker-src` 不因该能力变化。
+3. CDN 行为：`/assets/wasm/*.wasm` 返回 `Content-Type: application/wasm`，允许站点 Origin 的 CORS（`Access-Control-Allow-Origin`，无凭据），支持 Brotli/gzip 压缩并回传 `Vary: Accept-Encoding`，缓存为 `public, max-age=31536000, immutable`；宿主 Caddy 的 `precompressed br gzip` 需覆盖 `.wasm.br`。
+4. 发布后验收：用无 `BarcodeDetector` 的 iPhone Safari 打开扫码并识别已知二维码（标签码与商品条码各一），确认控制台无 CSP 违规、网络请求只落在站点与站点 CDN（无 jsDelivr/第三方 CDN）；首次扫码后由 Service Worker 缓存跨源 WASM，离线再次进入扫码仍可识别；同源部署同样验证 `/assets/wasm/**` 直接可读。
+
+包含标签 60×40 与打印历史重置的版本升级还涉及 `0047`/`0048`、标签二维码与站点许可；升级前的备份与回滚边界、迁移顺序和上线验收按[自托管升级指南](./upgrade-guide.md)执行。
 
 ## 8. 故障处置
 

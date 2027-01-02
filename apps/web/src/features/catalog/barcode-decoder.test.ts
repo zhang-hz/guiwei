@@ -1,15 +1,23 @@
-import { describe, expect, it, vi } from "vitest";
-import { BarcodeFormat, MultiFormatWriter } from "@zxing/library";
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
-import { ean13Modules } from "./scan-visuals";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  prepareZXingModule as prepareWriterModule,
+  writeBarcode,
+} from "zxing-wasm/writer";
+
+import { barcodeModules } from "./scan-visuals";
 import {
   barcodeFormatLabel,
   createBarcodeDecoderSet,
   createNativeBarcodeDecoder,
   createZxingBarcodeDecoder,
+  createZxingQrDecoder,
   decodeBarcodeFrame,
   decodeBarcodeFromImageFile,
-  toGrayscale,
+  zxingFormatLabel,
   type BarcodeDecoder,
   type DecodedBarcode,
   type DecodeFrame,
@@ -17,6 +25,36 @@ import {
   type NativeBarcodeDetectorLike,
   type NativeBarcodeResult,
 } from "./barcode-decoder";
+
+const require = createRequire(import.meta.url);
+const readerWasm = readFileSync(require.resolve("zxing-wasm/reader/zxing_reader.wasm"));
+const writerWasm = readFileSync(require.resolve("zxing-wasm/writer/zxing_writer.wasm"));
+
+/** Node 读取的 Buffer 转成 Emscripten `wasmBinary` 需要的独立 ArrayBuffer。 */
+function arrayBufferFrom(buffer: Buffer): ArrayBuffer {
+  const copy = new Uint8Array(buffer.byteLength);
+  copy.set(buffer);
+  return copy.buffer;
+}
+
+const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+  const url = String(input);
+  // 回退解码器只能请求本地带 hash 的 WASM 资产，不能回退到包默认的 jsDelivr。
+  expect(url).toContain("zxing_reader");
+  expect(url).not.toMatch(/jsdelivr|fastly/iu);
+  return new Response(new Uint8Array(readerWasm), {
+    status: 200,
+    headers: { "Content-Type": "application/wasm" },
+  });
+});
+
+beforeAll(() => {
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 /** 构造“RGBA 像素”的 ImageData 替身（Node 没有 ImageData）。 */
 function imageData(data: Uint8ClampedArray, width: number, height: number): ImageData {
@@ -53,41 +91,11 @@ function fakeDetector(
   return { ctor: FakeDetector as unknown as NativeBarcodeDetectorConstructor, calls };
 }
 
-/** BitMatrix → RGBA 白底黑条像素。 */
-function matrixToFrame(matrix: {
-  getWidth(): number;
-  getHeight(): number;
-  get(x: number, y: number): boolean;
-}): DecodeFrame {
-  const width = matrix.getWidth();
-  const height = matrix.getHeight();
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const value = matrix.get(x, y) ? 0 : 255;
-      const offset = (y * width + x) * 4;
-      data[offset] = value;
-      data[offset + 1] = value;
-      data[offset + 2] = value;
-      data[offset + 3] = 255;
-    }
-  }
-  return {
-    source: {} as CanvasImageSource,
-    imageData: imageData(data, width, height),
-  };
-}
-
-/** 用 ZXing 自己生成条码图像，验证回退解码器能真实解出内容。 */
-function encode(format: BarcodeFormat, content: string, width: number, height: number) {
-  return new MultiFormatWriter().encode(content, format, width, height, new Map());
-}
-
 /**
  * 把模块串渲染成白底黑条像素（模块宽 3px、上下各留 12 行白边）。
  *
- * ZXing 的 writer 构建只保留二维码编码器；EAN-13/Code 128 用标准编码表生成，
- * 这样可以验证「解码」真实算法而不是只测桩。
+ * EAN/UPC 用 `scan-visuals` 的同一编码表合成；Code 128 用标准宽度表合成，
+ * 这样验证的是真实解码算法而不是桩。
  */
 function modulesToFrame(modules: string, moduleWidth = 3, height = 120): DecodeFrame {
   const quiet = 12;
@@ -106,6 +114,25 @@ function modulesToFrame(modules: string, moduleWidth = 3, height = 120): DecodeF
     }
   }
   return { source: {} as CanvasImageSource, imageData: imageData(data, width, height) };
+}
+
+/** 单通道条码符号 → RGBA 解码帧。 */
+function symbolToFrame(symbol: {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}): DecodeFrame {
+  const { data, width, height } = symbol;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let index = 0; index < width * height; index += 1) {
+    const value = data[index] ?? 0;
+    const offset = index * 4;
+    rgba[offset] = value;
+    rgba[offset + 1] = value;
+    rgba[offset + 2] = value;
+    rgba[offset + 3] = 255;
+  }
+  return { source: {} as CanvasImageSource, imageData: imageData(rgba, width, height) };
 }
 
 /** Code 128 标准条/空宽度表（索引 0–106，最后一项为 7 元素的 Stop）。 */
@@ -143,6 +170,20 @@ function code128Modules(content: string): string {
     }
   }
   return modules;
+}
+
+let writerReady: Promise<unknown> | null = null;
+
+/** 用 zxing-wasm writer 合成二维码像素；只用于测试夹具，不进入生产依赖路径。 */
+async function qrFrame(content: string): Promise<DecodeFrame> {
+  writerReady ??= prepareWriterModule({
+    overrides: { wasmBinary: arrayBufferFrom(writerWasm) },
+    fireImmediately: true,
+  });
+  await writerReady;
+  const encoded = await writeBarcode(content, { format: "QRCode", scale: 3 });
+  if (encoded.error) throw new Error(encoded.error);
+  return symbolToFrame(encoded.symbol);
 }
 
 describe("BarcodeDetector 快路径", () => {
@@ -189,7 +230,7 @@ describe("BarcodeDetector 快路径", () => {
 });
 
 describe("解码器回退顺序", () => {
-  it("原生无结果时继续 ZXing；原生抛错也不阻断回退", async () => {
+  it("原生无结果时继续 zxing-wasm；原生抛错也不阻断回退", async () => {
     const fallback: DecodedBarcode = {
       rawValue: "GUIWEI-1",
       format: "Code 128",
@@ -218,57 +259,87 @@ describe("解码器回退顺序", () => {
   });
 });
 
-describe("像素与制式", () => {
-  it("RGBA 转 BT.601 灰度；单通道数据直接复制", () => {
-    const rgba = imageData(
-      new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]),
-      2,
-      2,
-    );
-    const gray = toGrayscale(rgba);
-    expect(gray).toHaveLength(4);
-    expect(gray[0]).toBe(76); // 红 0.299
-    expect(gray[1]).toBe(150); // 绿 0.587
-    expect(gray[2]).toBe(29); // 蓝 0.114
-    const single = new Uint8ClampedArray([10, 20, 30, 40]);
-    expect(toGrayscale(imageData(single, 2, 2))).toEqual(single);
+describe("制式映射", () => {
+  it("原生与 zxing-wasm 的制式名都映射到现有展示名", () => {
+    expect(barcodeFormatLabel("ean_13")).toBe("EAN-13");
     expect(barcodeFormatLabel("qr_code")).toBe("二维码");
     expect(barcodeFormatLabel("unknown")).toBeNull();
     expect(barcodeFormatLabel(null)).toBeNull();
+
+    expect(zxingFormatLabel("QRCode")).toBe("二维码");
+    expect(zxingFormatLabel("EAN13")).toBe("EAN-13");
+    expect(zxingFormatLabel("EAN8")).toBe("EAN-8");
+    expect(zxingFormatLabel("UPCA")).toBe("UPC-A");
+    expect(zxingFormatLabel("UPCE")).toBe("UPC-E");
+    expect(zxingFormatLabel("Code128")).toBe("Code 128");
+    expect(zxingFormatLabel("DataMatrix")).toBeNull();
+    expect(zxingFormatLabel(undefined)).toBeNull();
   });
 });
 
-describe("ZXing 回退（真实解码）", () => {
-  it("解出 EAN-13、Code 128 与二维码", async () => {
+describe("zxing-wasm 回退（真实解码）", () => {
+  it("通过本地 WASM 初始化运行时，成功后在进程内复用", async () => {
+    const decoder = await createZxingQrDecoder();
+    expect(decoder).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const requested = String(fetchMock.mock.calls[0]?.[0]);
+    expect(requested).toContain("zxing_reader");
+    expect(requested).not.toMatch(/jsdelivr|fastly/iu);
+
+    await createZxingQrDecoder();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("解出 EAN-13、EAN-8、UPC-A、UPC-E、Code 128 与二维码", async () => {
     const decoder = await createZxingBarcodeDecoder();
     expect(decoder).not.toBeNull();
 
-    const eanModules = ean13Modules("4006381333931");
+    const eanModules = barcodeModules("4006381333931", "ean13");
     expect(eanModules).not.toBeNull();
     const ean = await decoder!.decode(modulesToFrame(eanModules!));
-    expect(ean?.rawValue).toBe("4006381333931");
-    expect(ean?.format).toBe("EAN-13");
-    expect(ean?.engine).toBe("zxing");
+    expect(ean).toEqual({ rawValue: "4006381333931", format: "EAN-13", engine: "zxing" });
 
-    const code128 = await decoder!.decode(modulesToFrame(code128Modules("GUIWEI-123")));
-    expect(code128?.rawValue).toBe("GUIWEI-123");
-    expect(code128?.format).toBe("Code 128");
+    const ean8Modules = barcodeModules("96385074", "ean8");
+    expect(ean8Modules).not.toBeNull();
+    const ean8 = await decoder!.decode(modulesToFrame(ean8Modules!));
+    expect(ean8).toEqual({ rawValue: "96385074", format: "EAN-8", engine: "zxing" });
 
-    // UPC-A 以 EAN-13 前导 0 的形态进入 ZXing；两种输出都由 validateBarcode 统一规范化。
-    const upcModules = ean13Modules("0036000291452");
+    // zxing-cpp 将 UPC-A 归一化为 EAN-13 前导 0 文本；共享校验对同一数字串输出同一查询值。
+    const upcModules = barcodeModules("036000291452", "upca");
     expect(upcModules).not.toBeNull();
     const upc = await decoder!.decode(modulesToFrame(upcModules!));
-    expect(upc?.rawValue).toMatch(/^0?36000291452$/);
+    expect(upc?.rawValue).toMatch(/^0{0,2}36000291452$/u);
+    expect(upc?.format).toBe("EAN-13");
+
+    const upceModules = barcodeModules("00000019", "upce");
+    expect(upceModules).not.toBeNull();
+    const upce = await decoder!.decode(modulesToFrame(upceModules!));
+    expect(upce).toEqual({ rawValue: "00000019", format: "UPC-E", engine: "zxing" });
+
+    const code128 = await decoder!.decode(modulesToFrame(code128Modules("GUIWEI-123")));
+    expect(code128).toEqual({ rawValue: "GUIWEI-123", format: "Code 128", engine: "zxing" });
 
     const qrContent = "https://g.cn/p/1";
-    const qr = await decoder!.decode(
-      matrixToFrame(encode(BarcodeFormat.QR_CODE, qrContent, 320, 320)),
-    );
-    expect(qr?.rawValue).toBe(qrContent);
-    expect(qr?.format).toBe("二维码");
-  }, 15000);
+    const qr = await decoder!.decode(await qrFrame(qrContent));
+    expect(qr).toEqual({ rawValue: qrContent, format: "二维码", engine: "zxing" });
+  }, 20000);
 
-  it("解码器组合同时报告原生与 ZXing 可用性", async () => {
+  it("二维码解码器只接受二维码，不误读一维码", async () => {
+    const decoder = await createZxingQrDecoder();
+    expect(decoder).not.toBeNull();
+    const eanModules = barcodeModules("4006381333931", "ean13");
+    expect(eanModules).not.toBeNull();
+    await expect(decoder!.decode(modulesToFrame(eanModules!))).resolves.toBeNull();
+
+    const qrContent = "https://g.cn/p/2";
+    await expect(decoder!.decode(await qrFrame(qrContent))).resolves.toEqual({
+      rawValue: qrContent,
+      format: "二维码",
+      engine: "zxing",
+    });
+  }, 20000);
+
+  it("解码器组合同时报告原生与 zxing-wasm 可用性", async () => {
     const { ctor } = fakeDetector([{ rawValue: "4006381333931", format: "ean_13" }], ["ean_13"]);
     const set = await createBarcodeDecoderSet(ctor);
     expect(set.hasNative).toBe(true);

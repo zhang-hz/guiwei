@@ -1,7 +1,7 @@
 /**
- * 标签渲染验收板块一/二：字体资产与多预设布局容量断言。
+ * 标签渲染验收板块一/二：字体资产与唯一 60×40 布局容量断言。
  *
- * 职责：校验字体构建产物（体积/覆盖/字重/渲染器 fontSha256）与五预设/minimal 坐标、安全边、
+ * 职责：校验字体构建产物（体积/覆盖/字重/渲染器 fontSha256）与 60×40 standard/minimal 坐标、安全边、
  * 容量、拒绝矩阵，返回可写入 fonts.json/layout.json 的证据对象。
  *
  * 边界：不渲染样张、不写证据文件、不做解码/性能断言；断言结果通过共享 `check` 记录。
@@ -10,7 +10,7 @@
  *
  * 关键不变量：
  * - 布局坐标/容量断言使用固定 golden 值，任何几何变化都必须显式更新断言；
- * - 常量 7/6pt 模板仅用于容量与拒绝矩阵验收，不改变渲染实现。
+ * - 容量与拒绝矩阵只使用当前 60×40 标签，不改变渲染实现。
  */
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -109,24 +109,21 @@ export async function verifyFonts(renderer) {
 }
 
 /**
- * 板块二：布局与容量（AC11a：五预设坐标/容量/minimal/拒绝）。
+ * 板块二：布局与容量（60×40 坐标/容量/minimal/拒绝）。
  *
  * @returns 布局证据（presets golden 与 rejects 矩阵）。
  * @throws 布局计算或输入校验抛出意外错误时向上抛出；断言失败只记录。
  */
 export async function verifyLayout() {
-  console.log('\n[2/9] 多预设布局与容量');
+  console.log('\n[2/9] 60×40 布局与容量');
   const report = { presets: [], rejects: [] };
   const allSlots = { meta: { enabled: true }, footer: { enabled: true, text: '归位' }, separator: true };
   const standardCases = [
-    { widthDots: 320, heightDots: 240, columnWidth: 149 },
-    { widthDots: 360, heightDots: 240, columnWidth: 189 },
-    { widthDots: 384, heightDots: 240, columnWidth: 213 },
-    { widthDots: 384, heightDots: 320, columnWidth: 213 },
+    { widthDots: 480, heightDots: 320, columnWidth: 239 },
   ];
   for (const testCase of standardCases) {
     const { widthDots, heightDots, columnWidth } = testCase;
-    const spec = makeSpec({ widthDots, heightDots, fields: allSlots });
+    const spec = makeSpec({ fields: allSlots });
     const fields = fieldsOf(spec, {
       name: '示例物品名称',
       location: '书房 · 抽屉柜 · 左区',
@@ -136,12 +133,12 @@ export async function verifyLayout() {
     }).snapshot;
     const plan = buildLabelLayout(spec, fields);
     check(plan.issues.length === 0, 'layout', `${widthDots}x${heightDots} 全槽位布局无阻断`, JSON.stringify(plan.issues));
-    const expected = { name: 18, location: 153, meta: 46, separator: 178, footer: 183, shortCodeY: heightDots - 35 };
+    const expected = { name: 22, location: 54, meta: 81, separator: 104, footer: 109, shortCodeY: heightDots - 35 };
     const checks = [
-      ['name', 155, expected.name, columnWidth, 24],
-      ['location', 16, expected.location, widthDots - 32, 21],
-      ['meta', 155, expected.meta, columnWidth, 19],
-      ['footer', 16, expected.footer, widthDots - 32, 19],
+      ['name', 225, expected.name, columnWidth, 28],
+      ['location', 225, expected.location, columnWidth, 23],
+      ['meta', 225, expected.meta, columnWidth, 19],
+      ['footer', 225, expected.footer, columnWidth, 19],
     ];
     for (const [id, x, y, w, h] of checks) {
       const slot = slotOf(plan, id);
@@ -154,7 +151,7 @@ export async function verifyLayout() {
     }
     const separator = slotOf(plan, 'separator');
     check(
-      separator !== undefined && separator.x === 16 && separator.y === expected.separator && separator.h === 1 && separator.w === widthDots - 32,
+      separator !== undefined && separator.x === 225 && separator.y === expected.separator && separator.h === 1 && separator.w === columnWidth,
       'layout',
       `${widthDots}x${heightDots} 分隔线坐标 golden`,
       JSON.stringify(separator),
@@ -170,9 +167,9 @@ export async function verifyLayout() {
       JSON.stringify(plan.shortCode),
     );
     check(
-      plan.qr.x === 12 && plan.qr.y === 12 && plan.qr.sizeDots === 135 && plan.qr.moduleDots === 3 && plan.qr.quietZoneDots === 6,
+      plan.qr.x === 12 && plan.qr.y === 12 && plan.qr.sizeDots === 205 && plan.qr.moduleDots === 5 && plan.qr.quietZoneDots === 10,
       'layout',
-      `${widthDots}x${heightDots} QR 几何固定 135/3/6`,
+      `${widthDots}x${heightDots} QR 几何固定 205/5/10`,
       JSON.stringify(plan.qr),
     );
     // 安全边与互不重叠。
@@ -191,19 +188,16 @@ export async function verifyLayout() {
         check(!overlap, 'layout', `${widthDots}x${heightDots} ${a.id}/${b.id} 不重叠`);
       }
     }
-    // 容量（显示列）：40×30 名称 15 列、meta 19 列（右列宽 149）。
+    // 容量（显示列）：全部文本槽位右列 239，短码通栏 448。
     const capacity = {
       name: slotGeometry(spec, 'name').columnsPerLine,
       location: slotGeometry(spec, 'location').columnsPerLine,
       meta: slotGeometry(spec, 'meta').columnsPerLine,
       footer: slotGeometry(spec, 'footer').columnsPerLine,
     };
-    if (widthDots === 320) {
-      check(capacity.name === 15, 'layout', '40×30 名称 7 CJK/行（15 显示列）', JSON.stringify(capacity));
-      check(capacity.meta === 19, 'layout', '40×30 meta 9 CJK/行（19 显示列）', JSON.stringify(capacity));
-    }
-    if (widthDots === 360) check(capacity.name === 19, 'layout', '45×30 名称 9 CJK/行（19 显示列）', JSON.stringify(capacity));
-    if (widthDots === 384) check(capacity.name === 21, 'layout', '48×30/48×40 名称 10 CJK/行（21 显示列）', JSON.stringify(capacity));
+    check(capacity.name === 21, 'layout', '60×40 名称 21 显示列', JSON.stringify(capacity));
+    check(capacity.location === 26, 'layout', '60×40 位置 26 显示列', JSON.stringify(capacity));
+    check(capacity.meta === 30 && capacity.footer === 30, 'layout', '60×40 meta/footer 30 显示列', JSON.stringify(capacity));
     report.presets.push({
       preset: `${widthDots}x${heightDots}`,
       layout: 'standard',
@@ -218,11 +212,9 @@ export async function verifyLayout() {
     });
   }
 
-  // minimal：30×40（240×320）名称 1/2/4 行坐标 + QR 居中 + 短码。
+  // minimal：60×40 名称 1/2/4 行坐标（右列垂直居中）+ 共用 QR + 短码。
   for (const nameLines of [1, 2, 4]) {
     const spec = makeSpec({
-      widthDots: 240,
-      heightDots: 320,
       layout: 'minimal',
       fields: { name: { enabled: true, sizePt: 7, maxLines: nameLines, align: 'left' } },
     });
@@ -231,18 +223,23 @@ export async function verifyLayout() {
     const fields = fieldsOf(spec, { name: minimalName, code: 'GW-0123-1000123-0' }).snapshot;
     const plan = buildLabelLayout(spec, fields);
     const nameSlot = slotOf(plan, 'name');
-    const expectedY = nameLines === 1 ? 207 : nameLines === 2 ? 195 : 171;
+    const expectedY = nameLines === 1 ? 140 : nameLines === 2 ? 128 : 104;
     check(plan.issues.length === 0, 'layout', `minimal ${nameLines} 行无阻断`, JSON.stringify(plan.issues));
     check(
-      nameSlot !== undefined && nameSlot.x === 16 && nameSlot.y === expectedY && nameSlot.w === 208 && nameSlot.h === 24 * nameLines,
+      nameSlot !== undefined && nameSlot.x === 225 && nameSlot.y === expectedY && nameSlot.w === 239 && nameSlot.h === 24 * nameLines,
       'layout',
       `minimal ${nameLines} 行名称槽 golden`,
       JSON.stringify(nameSlot),
     );
-    check(plan.qr.x === 52 && plan.qr.y === 12 && plan.qr.sizeDots === 135, 'layout', 'minimal QR 居中 x=52', JSON.stringify(plan.qr));
-    check(plan.shortCode.y === 285 && plan.shortCode.w === 208 && plan.shortCode.h === 19, 'layout', 'minimal 短码槽 golden', JSON.stringify(plan.shortCode));
+    check(
+      plan.qr.x === 12 && plan.qr.y === 12 && plan.qr.sizeDots === 205,
+      'layout',
+      'minimal QR 与 standard 共用 (12,12)',
+      JSON.stringify(plan.qr),
+    );
+    check(plan.shortCode.y === 285 && plan.shortCode.w === 448 && plan.shortCode.h === 19, 'layout', 'minimal 短码槽 golden', JSON.stringify(plan.shortCode));
     report.presets.push({
-      preset: '240x320',
+      preset: '480x320',
       layout: 'minimal',
       nameLines,
       name: nameSlot,
@@ -266,30 +263,9 @@ export async function verifyLayout() {
     check(matched, 'layout', `拒绝：${name}`, JSON.stringify(actualCodes));
     report.rejects.push({ name, expected: codes, actual: actualCodes });
   };
-  const { payload: _unusedPayload } = { payload: '' };
-  void _unusedPayload;
+  // 最大允许组合：名称 9pt×4 行 + 位置 8pt×2 行 + meta/footer 6pt + 分隔线仍完整排入 60×40。
   {
-    const spec = makeSpec({ widthDots: 300, heightDots: 240 });
-    spec.size.widthDots = 299;
-    spec.media.print.widthMm = 299 / 8;
-    addReject('标准版式宽度 299 dots', spec, ['LABEL_SIZE_UNSUPPORTED']);
-  }
-  addReject(
-    '极简版式开启 location',
-    makeSpec({ widthDots: 240, heightDots: 320, layout: 'minimal', fields: { location: { enabled: true } } }),
-    ['LABEL_TEMPLATE_INVALID'],
-  );
-  addReject(
-    '极简版式四行高度不足 288',
-    makeSpec({ widthDots: 240, heightDots: 287, layout: 'minimal', fields: { name: { enabled: true, sizePt: 7, maxLines: 4 } } }),
-    ['LABEL_SIZE_UNSUPPORTED'],
-    { name: '一二三四五六七八九十'.repeat(4) },
-  );
-  addReject(
-    '自然高超限（300×240 + 9pt 4 行名称 + 全槽位）',
-    makeSpec({
-      widthDots: 300,
-      heightDots: 240,
+    const maxSpec = makeSpec({
       fields: {
         name: { enabled: true, sizePt: 9, maxLines: 4, align: 'left' },
         location: { enabled: true, sizePt: 8, maxLines: 2, align: 'left' },
@@ -297,34 +273,76 @@ export async function verifyLayout() {
         footer: { enabled: true, text: '归位', sizePt: 6 },
         separator: true,
       },
-      media: { print: { widthMm: 37.5, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 } },
-    }),
-    ['LABEL_SIZE_UNSUPPORTED'],
-    {
+    });
+    const maxFields = fieldsOf(maxSpec, {
       name: '超长物品名称'.repeat(12),
       location: '超长位置描述'.repeat(16),
       meta: '浅咖',
-    },
+      footer: '归位',
+      code: 'GW-0123-1000123-0',
+    }).snapshot;
+    const maxPlan = buildLabelLayout(maxSpec, maxFields);
+    const footerSlot = slotOf(maxPlan, 'footer');
+    check(maxPlan.issues.length === 0, 'layout', '60×40 全槽位最大字号/行数无阻断', JSON.stringify(maxPlan.issues));
+    check(
+      footerSlot !== undefined && footerSlot.y + footerSlot.h <= 284,
+      'layout',
+      '60×40 最大组合不越过文本区下界 H−36',
+      JSON.stringify(footerSlot),
+    );
+    report.presets.push({
+      preset: '480x320',
+      layout: 'standard',
+      kind: 'max-fields',
+      coordinates: Object.fromEntries(
+        maxPlan.slots.map((slot) => [slot.id, { x: slot.x, y: slot.y, w: slot.w, h: slot.h }]),
+      ),
+      shortCode: maxPlan.shortCode,
+      qr: maxPlan.qr,
+    });
+  }
+  {
+    const spec = makeSpec();
+    spec.size.widthDots = 479;
+    addReject('非 60×40 尺寸（479×320）', spec, ['LABEL_SIZE_UNSUPPORTED']);
+  }
+  {
+    const spec = makeSpec();
+    spec.size.widthDots = 320;
+    spec.size.heightDots = 240;
+    spec.media.presetId = 'media-40x30-gap';
+    spec.media.print.widthMm = 40;
+    spec.media.print.heightMm = 30;
+    addReject('已下线 40×30 旧尺寸（320×240）', spec, ['LABEL_SIZE_UNSUPPORTED']);
+  }
+  addReject(
+    '极简版式开启 location',
+    makeSpec({ layout: 'minimal', fields: { location: { enabled: true } } }),
+    ['LABEL_TEMPLATE_INVALID'],
   );
   {
-    const spec = makeSpec({ widthDots: 320, heightDots: 240 });
-    spec.media.presetId = 'media-45x30-gap';
+    const spec = makeSpec();
+    spec.media.presetId = 'media-40x30-gap';
     addReject('介质预设与尺寸不匹配', spec, ['LABEL_SIZE_UNSUPPORTED']);
   }
   {
-    const spec = makeSpec({ widthDots: 320, heightDots: 240 });
-    spec.media.print.widthMm = 41;
+    const spec = makeSpec();
+    spec.media.print.widthMm = 61;
     addReject('打印宽度与尺寸不一致', spec, ['LABEL_TEMPLATE_INVALID']);
   }
   {
-    const spec = makeSpec({ widthDots: 320, heightDots: 240 });
+    const spec = makeSpec();
     spec.media.print.widthCorrectionPermille = 200;
     addReject('校准修正越界', spec, ['LABEL_TEMPLATE_INVALID']);
   }
   {
-    const spec = makeSpec({ widthDots: 320, heightDots: 240, fields: { footer: { enabled: true, text: '一二三四五六七八九十一二三四五六七八九十一二三四五', sizePt: 5.5 } } });
+    const spec = makeSpec({
+      fields: {
+        footer: { enabled: true, text: '一二三四五六七八九十一二三四五六七八九十一二三四五', sizePt: 5.5 },
+      },
+    });
     addReject('footer 超过 24 显示列', spec, ['LABEL_TEMPLATE_INVALID']);
   }
-  console.log(`  ✓ 五预设坐标/容量/minimal golden（${report.presets.length} 组）与 ${report.rejects.length} 类拒绝`);
+  console.log(`  ✓ 60×40 标准/极简坐标与容量 golden（${report.presets.length} 组）与 ${report.rejects.length} 类拒绝`);
   return report;
 }

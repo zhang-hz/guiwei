@@ -205,12 +205,7 @@ list(scope: LabelsScope, query: {
               y: number;
            };
            paper: "gap" | "continuous";
-           presetId:   | "custom"
-              | "media-40x30-gap"
-              | "media-45x30-gap"
-              | "media-48x30-gap"
-              | "media-48x40-gap"
-              | "media-30x40-gap";
+           presetId: "media-60x40-gap";
            print: {
               heightCorrectionPermille: number;
               heightMm: number;
@@ -219,8 +214,8 @@ list(scope: LabelsScope, query: {
            };
         };
         size: {
-           heightDots: number;
-           widthDots: number;
+           heightDots: 320;
+           widthDots: 480;
         };
      };
      variant: "png_1x" | "png_2x" | "label_pdf" | "batch_pdf";
@@ -359,12 +354,7 @@ list(scope: LabelsScope, query: {
               `y`: `number`;
            \};
            `paper`: `"gap"` \| `"continuous"`;
-           `presetId`:   \| `"custom"`
-              \| `"media-40x30-gap"`
-              \| `"media-45x30-gap"`
-              \| `"media-48x30-gap"`
-              \| `"media-48x40-gap"`
-              \| `"media-30x40-gap"`;
+           `presetId`: `"media-60x40-gap"`;
            `print`: \{
               `heightCorrectionPermille`: `number`;
               `heightMm`: `number`;
@@ -373,8 +363,8 @@ list(scope: LabelsScope, query: {
            \};
         \};
         `size`: \{
-           `heightDots`: `number`;
-           `widthDots`: `number`;
+           `heightDots`: `320`;
+           `widthDots`: `480`;
         \};
      \};
      `variant`: `"png_1x"` \| `"png_2x"` \| `"label_pdf"` \| `"batch_pdf"`;

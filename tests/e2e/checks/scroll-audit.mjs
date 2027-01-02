@@ -100,7 +100,7 @@ const DEVICES = {
  * - w3 由 scripts/scroll-audit-w3.mjs 消费：列表壳层槽位、批量操作条、沉浸 HUD。
  */
 const PAGES = [
-  { id: 'home', path: '/', firstBlock: '.home-head', scaffoldKind: 'tab' },
+  { id: 'home', path: '/', firstBlock: '.page-head', scaffoldKind: 'tab' },
   { id: 'spaces', path: '/spaces', firstBlock: '.spaces-overview', scaffoldKind: 'tab' },
   { id: 'rooms', path: '/rooms', firstBlock: '.rooms-list > *', scaffoldKind: 'pushed', required: ['[data-testid^="room-row-"]'], allStops: true },
   {

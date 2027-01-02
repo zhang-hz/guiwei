@@ -426,9 +426,9 @@ describe('18 端点端到端契约', () => {
     expect(preview.body.previewDataUrl.startsWith('data:image/png;base64,')).toBe(true);
     // 预览以 png_2x（406dpi）展示，避免 1× 位图在浏览器中被放大成像素块。
     const previewPng = Buffer.from(preview.body.previewDataUrl.slice(preview.body.previewDataUrl.indexOf(',') + 1), 'base64');
-    expect(previewPng.readUInt32BE(16)).toBe(640);
-    expect(previewPng.readUInt32BE(20)).toBe(480);
-    expect(preview.body.qrBoxDots).toBe(135);
+    expect(previewPng.readUInt32BE(16)).toBe(960);
+    expect(previewPng.readUInt32BE(20)).toBe(640);
+    expect(preview.body.qrBoxDots).toBe(205);
     expect(preview.body.previewKey).toHaveLength(64);
     const after = await context.pool.query<{ count: string }>('SELECT count(*)::text AS count FROM label_prints');
     expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
@@ -443,7 +443,42 @@ describe('18 端点端到端契约', () => {
           dpi: 203,
           kind: 'item',
           layout: 'minimal',
-          size: { widthDots: 320, heightDots: 320 },
+          size: { widthDots: 480, heightDots: 320 },
+          media: {
+            presetId: 'media-60x40-gap',
+            paper: 'gap',
+            material: 'thermal',
+            print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+            offsetDots: { x: 0, y: 0 },
+            calibratedAt: null,
+            note: '',
+          },
+          fields: {
+            name: { enabled: true, sizePt: 7, maxLines: 1, align: 'left' },
+            location: { enabled: true, sizePt: 6, maxLines: 2, align: 'left' },
+            meta: { enabled: false, sizePt: 5.5 },
+            footer: { enabled: false, text: '', sizePt: 5.5 },
+            separator: false,
+          },
+        },
+      },
+    });
+    expect(invalid.statusCode).toBe(422);
+    const problem = Problem.parse(invalid.body as never);
+    expect(problem.code).toBe('LABEL_TEMPLATE_INVALID');
+    expect(Array.isArray((invalid.body as { errors?: unknown[] }).errors)).toBe(true);
+
+    // 已下线的 40×30 尺寸在共享 schema 层即被拒绝（422 VALIDATION_FAILED），不进入业务校验。
+    const legacy = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: '/api/v1/label-templates/preview',
+      payload: {
+        spec: {
+          format: 1,
+          dpi: 203,
+          kind: 'item',
+          layout: 'standard',
+          size: { widthDots: 320, heightDots: 240 },
           media: {
             presetId: 'media-40x30-gap',
             paper: 'gap',
@@ -463,10 +498,8 @@ describe('18 端点端到端契约', () => {
         },
       },
     });
-    expect(invalid.statusCode).toBe(422);
-    const problem = Problem.parse(invalid.body as never);
-    expect(problem.code).toBe('LABEL_TEMPLATE_INVALID');
-    expect(Array.isArray((invalid.body as { errors?: unknown[] }).errors)).toBe(true);
+    expect(legacy.statusCode).toBe(422);
+    expect(Problem.parse(legacy.body as never).code).toBe('VALIDATION_FAILED');
   }, 60_000);
 
   it('渲染 3 端点：PNG/PDF 响应头与纯读；批量 dryRun/生成', async () => {
@@ -479,13 +512,13 @@ describe('18 端点端到端契约', () => {
     const png1 = await injectBinary(context, 'GET', `/api/v1/label-renders/${codeId}/png?scale=1`);
     expect(png1.statusCode).toBe(200);
     expect(png1.headers['content-type']).toContain('image/png');
-    expect(binaryHeader(png1.headers, 'X-Label-Width-Dots')).toBe('320');
+    expect(binaryHeader(png1.headers, 'X-Label-Width-Dots')).toBe('480');
     expect(binaryHeader(png1.headers, 'X-Label-Render-Key')).toHaveLength(64);
     expect(binaryHeader(png1.headers, 'cache-control')).toBe('private, no-store');
     expect(binaryHeader(png1.headers, 'content-disposition')).toContain('.png');
     const png2 = await injectBinary(context, 'GET', `/api/v1/label-renders/${codeId}/png?scale=2`);
     expect(png2.statusCode).toBe(200);
-    expect(binaryHeader(png2.headers, 'X-Label-Width-Dots')).toBe('320');
+    expect(binaryHeader(png2.headers, 'X-Label-Width-Dots')).toBe('480');
     expect(binaryHeader(png2.headers, 'X-Label-Variant')).toBe('png_2x');
 
     const pdf = await injectBinary(context, 'GET', `/api/v1/label-renders/${codeId}/pdf`);

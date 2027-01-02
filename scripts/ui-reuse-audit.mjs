@@ -321,7 +321,7 @@ function scanInlineVisualStyles() {
 
 /** L3/L4 CSS 中与公共块同职责的页面私有选择器。 */
 const SHARED_BLOCK_ROLE = [
-  { role: "card", pattern: /(?:^|[-_])card(?:__|--|$)|(?:^|[-_])tile(?:__|--|$)/u, shared: "CardSection / EntryCard / MediaCard / list-row" },
+  { role: "card", pattern: /(?:^|[-_])card(?:__|--|$)|(?:^|[-_])tile(?:__|--|$)/u, shared: "CardSection / MediaCard / list-row" },
   { role: "stat", pattern: /(?:^|[-_])stat(?:__|s|-)|summary__num|usage-row|metric/u, shared: "StatBlock" },
   { role: "empty", pattern: /empty/u, shared: "PageState empty / list empty" },
   { role: "error", pattern: /(?:^|[-_])error|missing|failure/u, shared: "PageState error / FormField error" },
@@ -391,7 +391,7 @@ function scanScreens() {
       kind: text.match(/<ScreenScaffold[\s\S]{0,300}?kind="([^"]+)"/u)?.[1] ?? null,
       measure: text.match(/<ScreenScaffold[\s\S]{0,300}?measure="([^"]+)"/u)?.[1] ?? null,
       pageState: /<PageState\b/u.test(text),
-      primitives: ["CardSection", "SettingsRow", "FormField", "ChipsScroller", "ActionBar", "Toolbar", "Sheet", "PageHeader", "StatBlock", "ListRow", "TileGrid", "EntryCard", "MediaCard", "ReminderRow", "ActionTile"]
+      primitives: ["CardSection", "SettingsRow", "FormField", "ChipsScroller", "ActionBar", "Toolbar", "Sheet", "PageHeader", "StatBlock", "ListRow", "TileGrid", "MediaCard", "ReminderRow", "ActionTile"]
         .filter((name) => new RegExp(`<${name}\\b`, "u").test(text)),
       sharedPure: [...text.matchAll(/from\s+"@guiwei\/shared\/pure\/(\w+)"/gu)].map((match) => match[1]),
       coreLayout: [...text.matchAll(/from\s+"[^"]*core\/(?:layout|capacity|location|cell|structure)[^"]*"/gu)].map((match) => match[0]),

@@ -1,7 +1,7 @@
 /**
  * 模板 spec 的服务端业务校验与规范化（共享 Zod 之外的第二层）。
  *
- * 职责：校验共享 Zod 无法表达的业务规则：kind 一致性、minimal 槽位白名单、尺寸/layout 下限、
+ * 职责：校验共享 Zod 无法表达的业务规则：kind 一致性、minimal 槽位白名单、唯一 60×40 尺寸、
  * 介质预设与尺寸对应关系、介质打印宽高与「标称 mm × 校准修正」一致、footer 显示列上限；
  * 并产出 `LABEL_TEMPLATE_INVALID` / `LABEL_SIZE_UNSUPPORTED` 的聚合阻断项。
  *
@@ -18,9 +18,9 @@
  */
 import type { LabelMediaProfile, LabelTemplateKind, LabelTemplateSpec } from '@guiwei/shared';
 import {
-  LABEL_MAX_WIDTH_DOTS,
-  LABEL_SIZE_LIMITS,
+  LABEL_HEIGHT_DOTS,
   LABEL_SIZE_PRESETS,
+  LABEL_WIDTH_DOTS,
   MEDIA_PRESETS,
   calibratedMmFromDots,
   nominalMmFromDots,
@@ -28,35 +28,6 @@ import {
 
 import { displayWidth } from './fields.js';
 import type { LabelFieldIssue } from './errors.js';
-
-/** 标准版式最小宽（dots）：右列需容纳 QR 外的文本列。 */
-const STANDARD_MIN_WIDTH_DOTS = 300;
-
-/** 标准版式最小高（dots）。 */
-const STANDARD_MIN_HEIGHT_DOTS = 240;
-
-/** minimal 版式最小宽（dots）。 */
-const MINIMAL_MIN_WIDTH_DOTS = 212;
-
-/** minimal 单行最小高（dots）：名称区顶 155 + 默认 7pt 行高 24 + 内容下界 37。 */
-const MINIMAL_MIN_HEIGHT_ONE_LINE = 216;
-
-/** minimal 两行名称最小高（dots）：名称区顶 155 + 两行 48 + 内容下界 37。 */
-const MINIMAL_MIN_HEIGHT_TWO_LINES = 240;
-
-/** minimal 三行名称最小高（dots）：名称区顶 155 + 三行 72 + 内容下界 37。 */
-const MINIMAL_MIN_HEIGHT_THREE_LINES = 264;
-
-/** minimal 四行名称最小高（dots）：名称区顶 155 + 四行 96 + 内容下界 37。 */
-const MINIMAL_MIN_HEIGHT_FOUR_LINES = 288;
-
-/** minimal 最小高度按名称上限行数查表（默认 7pt 行高；实际字号仍由布局校验）。 */
-const MINIMAL_MIN_HEIGHTS = Object.freeze({
-  1: MINIMAL_MIN_HEIGHT_ONE_LINE,
-  2: MINIMAL_MIN_HEIGHT_TWO_LINES,
-  3: MINIMAL_MIN_HEIGHT_THREE_LINES,
-  4: MINIMAL_MIN_HEIGHT_FOUR_LINES,
-} as const);
 
 /** footer 静态文本最大显示列。 */
 const FOOTER_MAX_COLUMNS = 24;
@@ -74,23 +45,16 @@ function presetDots(presetId: string): { widthDots: number; heightDots: number }
 /**
  * 按尺寸生成默认介质档案。
  *
- * @param widthDots 画布宽（dots）。
- * @param heightDots 画布高（dots）。
- * @returns 与尺寸对应的介质预设档案；非预设尺寸返回 `custom`。
+ * @returns 60×40 毫米缝标介质档案；`print` 为未校准的标称指引值。
  */
-export function defaultMediaProfile(widthDots: number, heightDots: number): LabelMediaProfile {
-  const preset = MEDIA_PRESETS.find(
-    (item) => Math.round(item.widthMm * 8) === widthDots && Math.round(item.heightMm * 8) === heightDots,
-  );
-  const widthMm = nominalMmFromDots(widthDots);
-  const heightMm = nominalMmFromDots(heightDots);
+export function defaultMediaProfile(): LabelMediaProfile {
   return {
-    presetId: preset?.presetId ?? 'custom',
-    paper: preset?.paper ?? 'gap',
+    presetId: 'media-60x40-gap',
+    paper: 'gap',
     material: 'thermal',
     print: {
-      widthMm,
-      heightMm,
+      widthMm: nominalMmFromDots(LABEL_WIDTH_DOTS),
+      heightMm: nominalMmFromDots(LABEL_HEIGHT_DOTS),
       widthCorrectionPermille: 0,
       heightCorrectionPermille: 0,
     },
@@ -141,33 +105,14 @@ export function specIssues(spec: LabelTemplateSpec, expectedKind?: LabelTemplate
     }
   }
 
-  // 尺寸/layout 下限（共享 schema 保证 212–384 / 240–800 的硬边界）。
+  // 唯一尺寸 60×40（当前模板 schema 已收紧到 480×320；此处保留业务层的明确错误）。
   const { widthDots, heightDots } = spec.size;
-  if (widthDots > LABEL_MAX_WIDTH_DOTS) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.widthDots', message: '标签宽度超过打印头最大宽度' });
-  }
-  if (widthDots < LABEL_SIZE_LIMITS.widthDots.min || widthDots > LABEL_SIZE_LIMITS.widthDots.max) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.widthDots', message: '标签宽度超出支持范围' });
-  }
-  if (heightDots < LABEL_SIZE_LIMITS.heightDots.min || heightDots > LABEL_SIZE_LIMITS.heightDots.max) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.heightDots', message: '标签高度超出支持范围' });
-  }
-  if (spec.layout === 'standard') {
-    if (widthDots < STANDARD_MIN_WIDTH_DOTS) {
-      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.widthDots', message: '标准版式至少需要 37.5 毫米宽' });
-    }
-    if (heightDots < STANDARD_MIN_HEIGHT_DOTS) {
-      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.heightDots', message: '标准版式至少需要 30 毫米高' });
-    }
-  } else {
-    if (widthDots < MINIMAL_MIN_WIDTH_DOTS) {
-      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.widthDots', message: '极简版式至少需要 26.5 毫米宽' });
-    }
-    const minimumHeight =
-      MINIMAL_MIN_HEIGHTS[spec.fields.name.maxLines as 1 | 2 | 3 | 4] ?? MINIMAL_MIN_HEIGHT_ONE_LINE;
-    if (heightDots < minimumHeight) {
-      issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'spec.size.heightDots', message: '极简版式高度不足' });
-    }
+  if (widthDots !== LABEL_WIDTH_DOTS || heightDots !== LABEL_HEIGHT_DOTS) {
+    issues.push({
+      code: 'LABEL_SIZE_UNSUPPORTED',
+      field: 'spec.size',
+      message: '标签尺寸仅支持 60×40 毫米（480×320 dots）',
+    });
   }
 
   // footer 静态文本显示列上限（超长必须用户改短，不静默截断）。
@@ -178,17 +123,15 @@ export function specIssues(spec: LabelTemplateSpec, expectedKind?: LabelTemplate
   // 介质档案：预设与尺寸必须对应；打印宽高必须等于「标称 mm × 校准修正」派生值（±0.05）；
   // 修正必须在 ±10%（±100‰）。
   const media = spec.media;
-  if (media.presetId !== 'custom') {
-    const expected = presetDots(media.presetId);
-    if (expected === null) {
-      issues.push({ code: 'LABEL_TEMPLATE_INVALID', field: 'spec.media.presetId', message: '未知介质预设' });
-    } else if (expected.widthDots !== widthDots || expected.heightDots !== heightDots) {
-      issues.push({
-        code: 'LABEL_SIZE_UNSUPPORTED',
-        field: 'spec.media.presetId',
-        message: '介质预设与标签尺寸不一致',
-      });
-    }
+  const expected = presetDots(media.presetId);
+  if (expected === null) {
+    issues.push({ code: 'LABEL_TEMPLATE_INVALID', field: 'spec.media.presetId', message: '未知介质预设' });
+  } else if (expected.widthDots !== widthDots || expected.heightDots !== heightDots) {
+    issues.push({
+      code: 'LABEL_SIZE_UNSUPPORTED',
+      field: 'spec.media.presetId',
+      message: '介质预设与标签尺寸不一致',
+    });
   }
   if (Math.abs(media.print.widthCorrectionPermille) > 100 || Math.abs(media.print.heightCorrectionPermille) > 100) {
     issues.push({ code: 'LABEL_TEMPLATE_INVALID', field: 'spec.media.print', message: '校准修正超出范围（±100‰）' });
@@ -252,11 +195,11 @@ export function renderPrecheckIssues(
 }
 
 /**
- * 判断尺寸是否命中共享预设（供 UI/测试展示；不阻断自定义尺寸）。
+ * 判断尺寸是否命中唯一共享预设 60×40（供 UI/测试展示）。
  *
  * @param widthDots 宽（dots）。
  * @param heightDots 高（dots）。
- * @returns 预设 id；自定义尺寸返回 null。
+ * @returns 预设 id；非 60×40 返回 null。
  */
 export function matchedSizePreset(widthDots: number, heightDots: number): string | null {
   return sizePresetName(widthDots, heightDots);

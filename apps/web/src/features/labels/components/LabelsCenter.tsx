@@ -176,7 +176,7 @@ function PrintSnapshotSheet({
             preview={null}
             sizeDots={{ widthDots: record.widthDots, heightDots: record.heightDots }}
             compact
-            placeholderText="历史快照只保存字段，不保存纸面图片。"
+            placeholderText="快照只保存字段，不保存纸面图片。"
           />
           <dl className={styles.snapshotList}>
             <dt>实体</dt>
@@ -562,7 +562,7 @@ export function LabelsCenter({ canWrite, timeZone, initialTab = "templates", onT
       <ConfirmDialog
         open={deleteTarget !== null}
         title={`删除模板「${deleteTarget?.name ?? ""}」？`}
-        description="删除后不能恢复；如果它是默认模板，会回退到系统模板。历史打印记录里的内容仍保留。"
+        description="删除后不能恢复；如果它是默认模板，会回退到系统模板。打印记录里的内容仍保留。"
         confirmLabel="删除模板"
         tone="danger"
         pending={removeTemplate.isPending}

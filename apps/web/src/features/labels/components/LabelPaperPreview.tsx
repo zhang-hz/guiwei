@@ -22,13 +22,13 @@ export interface LabelPaperPreviewProps {
   errorText?: string | null;
   /** 重试回调（错误态）。 */
   onRetry?: () => void;
-  /** 尺寸说明覆盖（如模板编辑器的自定义尺寸）；缺省用 preview 的 dots。 */
+  /** 尺寸覆盖（打印记录/只读模板按各自 widthDots/heightDots 展示）；缺省用 preview 的 dots。 */
   sizeDots?: { widthDots: number; heightDots: number } | null;
   /** 紧凑模式（批量缩略图/记录快照）。 */
   compact?: boolean;
   /** 纸面替代文本（默认「标签纸预览」）。 */
   alt?: string;
-  /** 无预览数据时的说明文案（只读模板/历史快照等不加载纸面的场景）。 */
+  /** 无预览数据时的说明文案（只读模板/打印记录快照等不加载纸面的场景）。 */
   placeholderText?: string;
   testId?: string;
 }
@@ -53,7 +53,7 @@ export function LabelPaperPreview({
   testId = "label-paper-preview",
 }: LabelPaperPreviewProps) {
   const dots = sizeDots ?? (preview ? { widthDots: preview.widthDots, heightDots: preview.heightDots } : null);
-  const aspectRatio = dots ? `${dots.widthDots} / ${dots.heightDots}` : "4 / 3";
+  const aspectRatio = dots ? `${dots.widthDots} / ${dots.heightDots}` : "3 / 2";
 
   return (
     <div className={styles.paperFrame} data-testid={testId}>

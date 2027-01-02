@@ -27423,14 +27423,12 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "integer",
-                          "minimum": 212,
-                          "maximum": 384
+                          "type": "number",
+                          "const": 480
                         },
                         "heightDots": {
-                          "type": "integer",
-                          "minimum": 240,
-                          "maximum": 800
+                          "type": "number",
+                          "const": 320
                         }
                       },
                       "required": [
@@ -27445,12 +27443,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
-                            "media-40x30-gap",
-                            "media-45x30-gap",
-                            "media-48x30-gap",
-                            "media-48x40-gap",
-                            "media-30x40-gap",
-                            "custom"
+                            "media-60x40-gap"
                           ]
                         },
                         "paper": {
@@ -27474,13 +27467,13 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 23.9,
-                              "maximum": 52.8
+                              "minimum": 54,
+                              "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 27,
-                              "maximum": 110
+                              "minimum": 36,
+                              "maximum": 44
                             },
                             "widthCorrectionPermille": {
                               "default": 0,
@@ -27883,14 +27876,12 @@
                     "type": "object",
                     "properties": {
                       "widthDots": {
-                        "type": "integer",
-                        "minimum": 212,
-                        "maximum": 384
+                        "type": "number",
+                        "const": 480
                       },
                       "heightDots": {
-                        "type": "integer",
-                        "minimum": 240,
-                        "maximum": 800
+                        "type": "number",
+                        "const": 320
                       }
                     },
                     "required": [
@@ -27905,12 +27896,7 @@
                       "presetId": {
                         "type": "string",
                         "enum": [
-                          "media-40x30-gap",
-                          "media-45x30-gap",
-                          "media-48x30-gap",
-                          "media-48x40-gap",
-                          "media-30x40-gap",
-                          "custom"
+                          "media-60x40-gap"
                         ]
                       },
                       "paper": {
@@ -27934,13 +27920,13 @@
                         "properties": {
                           "widthMm": {
                             "type": "number",
-                            "minimum": 23.9,
-                            "maximum": 52.8
+                            "minimum": 54,
+                            "maximum": 66
                           },
                           "heightMm": {
                             "type": "number",
-                            "minimum": 27,
-                            "maximum": 110
+                            "minimum": 36,
+                            "maximum": 44
                           },
                           "widthCorrectionPermille": {
                             "default": 0,
@@ -31701,14 +31687,12 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "integer",
-                          "minimum": 212,
-                          "maximum": 384
+                          "type": "number",
+                          "const": 480
                         },
                         "heightDots": {
-                          "type": "integer",
-                          "minimum": 240,
-                          "maximum": 800
+                          "type": "number",
+                          "const": 320
                         }
                       },
                       "required": [
@@ -31723,12 +31707,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
-                            "media-40x30-gap",
-                            "media-45x30-gap",
-                            "media-48x30-gap",
-                            "media-48x40-gap",
-                            "media-30x40-gap",
-                            "custom"
+                            "media-60x40-gap"
                           ]
                         },
                         "paper": {
@@ -31752,13 +31731,13 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 23.9,
-                              "maximum": 52.8
+                              "minimum": 54,
+                              "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 27,
-                              "maximum": 110
+                              "minimum": 36,
+                              "maximum": 44
                             },
                             "widthCorrectionPermille": {
                               "default": 0,
@@ -32168,14 +32147,12 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "integer",
-                    "minimum": 212,
-                    "maximum": 384
+                    "type": "number",
+                    "const": 480
                   },
                   "heightDots": {
-                    "type": "integer",
-                    "minimum": 240,
-                    "maximum": 800
+                    "type": "number",
+                    "const": 320
                   }
                 },
                 "required": [
@@ -32190,12 +32167,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
-                      "media-40x30-gap",
-                      "media-45x30-gap",
-                      "media-48x30-gap",
-                      "media-48x40-gap",
-                      "media-30x40-gap",
-                      "custom"
+                      "media-60x40-gap"
                     ]
                   },
                   "paper": {
@@ -32219,13 +32191,13 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 23.9,
-                        "maximum": 52.8
+                        "minimum": 54,
+                        "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 27,
-                        "maximum": 110
+                        "minimum": 36,
+                        "maximum": 44
                       },
                       "widthCorrectionPermille": {
                         "default": 0,
@@ -41224,13 +41196,13 @@
         "properties": {
           "widthMm": {
             "type": "number",
-            "minimum": 23.9,
-            "maximum": 52.8
+            "minimum": 54,
+            "maximum": 66
           },
           "heightMm": {
             "type": "number",
-            "minimum": 27,
-            "maximum": 110
+            "minimum": 36,
+            "maximum": 44
           },
           "widthCorrectionPermille": {
             "default": 0,
@@ -41258,12 +41230,7 @@
           "presetId": {
             "type": "string",
             "enum": [
-              "media-40x30-gap",
-              "media-45x30-gap",
-              "media-48x30-gap",
-              "media-48x40-gap",
-              "media-30x40-gap",
-              "custom"
+              "media-60x40-gap"
             ]
           },
           "paper": {
@@ -41287,13 +41254,13 @@
             "properties": {
               "widthMm": {
                 "type": "number",
-                "minimum": 23.9,
-                "maximum": 52.8
+                "minimum": 54,
+                "maximum": 66
               },
               "heightMm": {
                 "type": "number",
-                "minimum": 27,
-                "maximum": 110
+                "minimum": 36,
+                "maximum": 44
               },
               "widthCorrectionPermille": {
                 "default": 0,
@@ -41500,14 +41467,12 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "integer",
-                    "minimum": 212,
-                    "maximum": 384
+                    "type": "number",
+                    "const": 480
                   },
                   "heightDots": {
-                    "type": "integer",
-                    "minimum": 240,
-                    "maximum": 800
+                    "type": "number",
+                    "const": 320
                   }
                 },
                 "required": [
@@ -41522,12 +41487,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
-                      "media-40x30-gap",
-                      "media-45x30-gap",
-                      "media-48x30-gap",
-                      "media-48x40-gap",
-                      "media-30x40-gap",
-                      "custom"
+                      "media-60x40-gap"
                     ]
                   },
                   "paper": {
@@ -41551,13 +41511,13 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 23.9,
-                        "maximum": 52.8
+                        "minimum": 54,
+                        "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 27,
-                        "maximum": 110
+                        "minimum": 36,
+                        "maximum": 44
                       },
                       "widthCorrectionPermille": {
                         "default": 0,
@@ -42019,14 +41979,12 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "integer",
-                          "minimum": 212,
-                          "maximum": 384
+                          "type": "number",
+                          "const": 480
                         },
                         "heightDots": {
-                          "type": "integer",
-                          "minimum": 240,
-                          "maximum": 800
+                          "type": "number",
+                          "const": 320
                         }
                       },
                       "required": [
@@ -42041,12 +41999,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
-                            "media-40x30-gap",
-                            "media-45x30-gap",
-                            "media-48x30-gap",
-                            "media-48x40-gap",
-                            "media-30x40-gap",
-                            "custom"
+                            "media-60x40-gap"
                           ]
                         },
                         "paper": {
@@ -42070,13 +42023,13 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 23.9,
-                              "maximum": 52.8
+                              "minimum": 54,
+                              "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 27,
-                              "maximum": 110
+                              "minimum": 36,
+                              "maximum": 44
                             },
                             "widthCorrectionPermille": {
                               "default": 0,
@@ -42582,14 +42535,12 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "integer",
-                    "minimum": 212,
-                    "maximum": 384
+                    "type": "number",
+                    "const": 480
                   },
                   "heightDots": {
-                    "type": "integer",
-                    "minimum": 240,
-                    "maximum": 800
+                    "type": "number",
+                    "const": 320
                   }
                 },
                 "required": [
@@ -42604,12 +42555,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
-                      "media-40x30-gap",
-                      "media-45x30-gap",
-                      "media-48x30-gap",
-                      "media-48x40-gap",
-                      "media-30x40-gap",
-                      "custom"
+                      "media-60x40-gap"
                     ]
                   },
                   "paper": {
@@ -42633,13 +42579,13 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 23.9,
-                        "maximum": 52.8
+                        "minimum": 54,
+                        "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 27,
-                        "maximum": 110
+                        "minimum": 36,
+                        "maximum": 44
                       },
                       "widthCorrectionPermille": {
                         "default": 0,
@@ -43131,14 +43077,12 @@
                       "type": "object",
                       "properties": {
                         "widthDots": {
-                          "type": "integer",
-                          "minimum": 212,
-                          "maximum": 384
+                          "type": "number",
+                          "const": 480
                         },
                         "heightDots": {
-                          "type": "integer",
-                          "minimum": 240,
-                          "maximum": 800
+                          "type": "number",
+                          "const": 320
                         }
                       },
                       "required": [
@@ -43153,12 +43097,7 @@
                         "presetId": {
                           "type": "string",
                           "enum": [
-                            "media-40x30-gap",
-                            "media-45x30-gap",
-                            "media-48x30-gap",
-                            "media-48x40-gap",
-                            "media-30x40-gap",
-                            "custom"
+                            "media-60x40-gap"
                           ]
                         },
                         "paper": {
@@ -43182,13 +43121,13 @@
                           "properties": {
                             "widthMm": {
                               "type": "number",
-                              "minimum": 23.9,
-                              "maximum": 52.8
+                              "minimum": 54,
+                              "maximum": 66
                             },
                             "heightMm": {
                               "type": "number",
-                              "minimum": 27,
-                              "maximum": 110
+                              "minimum": 36,
+                              "maximum": 44
                             },
                             "widthCorrectionPermille": {
                               "default": 0,
@@ -43466,14 +43405,12 @@
             "type": "object",
             "properties": {
               "widthDots": {
-                "type": "integer",
-                "minimum": 212,
-                "maximum": 384
+                "type": "number",
+                "const": 480
               },
               "heightDots": {
-                "type": "integer",
-                "minimum": 240,
-                "maximum": 800
+                "type": "number",
+                "const": 320
               }
             },
             "required": [
@@ -43488,12 +43425,7 @@
               "presetId": {
                 "type": "string",
                 "enum": [
-                  "media-40x30-gap",
-                  "media-45x30-gap",
-                  "media-48x30-gap",
-                  "media-48x40-gap",
-                  "media-30x40-gap",
-                  "custom"
+                  "media-60x40-gap"
                 ]
               },
               "paper": {
@@ -43517,13 +43449,13 @@
                 "properties": {
                   "widthMm": {
                     "type": "number",
-                    "minimum": 23.9,
-                    "maximum": 52.8
+                    "minimum": 54,
+                    "maximum": 66
                   },
                   "heightMm": {
                     "type": "number",
-                    "minimum": 27,
-                    "maximum": 110
+                    "minimum": 36,
+                    "maximum": 44
                   },
                   "widthCorrectionPermille": {
                     "default": 0,
@@ -43798,14 +43730,12 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "integer",
-                    "minimum": 212,
-                    "maximum": 384
+                    "type": "number",
+                    "const": 480
                   },
                   "heightDots": {
-                    "type": "integer",
-                    "minimum": 240,
-                    "maximum": 800
+                    "type": "number",
+                    "const": 320
                   }
                 },
                 "required": [
@@ -43820,12 +43750,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
-                      "media-40x30-gap",
-                      "media-45x30-gap",
-                      "media-48x30-gap",
-                      "media-48x40-gap",
-                      "media-30x40-gap",
-                      "custom"
+                      "media-60x40-gap"
                     ]
                   },
                   "paper": {
@@ -43849,13 +43774,13 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 23.9,
-                        "maximum": 52.8
+                        "minimum": 54,
+                        "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 27,
-                        "maximum": 110
+                        "minimum": 36,
+                        "maximum": 44
                       },
                       "widthCorrectionPermille": {
                         "default": 0,
@@ -50261,14 +50186,12 @@
                 "type": "object",
                 "properties": {
                   "widthDots": {
-                    "type": "integer",
-                    "minimum": 212,
-                    "maximum": 384
+                    "type": "number",
+                    "const": 480
                   },
                   "heightDots": {
-                    "type": "integer",
-                    "minimum": 240,
-                    "maximum": 800
+                    "type": "number",
+                    "const": 320
                   }
                 },
                 "required": [
@@ -50283,12 +50206,7 @@
                   "presetId": {
                     "type": "string",
                     "enum": [
-                      "media-40x30-gap",
-                      "media-45x30-gap",
-                      "media-48x30-gap",
-                      "media-48x40-gap",
-                      "media-30x40-gap",
-                      "custom"
+                      "media-60x40-gap"
                     ]
                   },
                   "paper": {
@@ -50312,13 +50230,13 @@
                     "properties": {
                       "widthMm": {
                         "type": "number",
-                        "minimum": 23.9,
-                        "maximum": 52.8
+                        "minimum": 54,
+                        "maximum": 66
                       },
                       "heightMm": {
                         "type": "number",
-                        "minimum": 27,
-                        "maximum": 110
+                        "minimum": 36,
+                        "maximum": 44
                       },
                       "widthCorrectionPermille": {
                         "default": 0,

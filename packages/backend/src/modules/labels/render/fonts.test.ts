@@ -2,7 +2,7 @@
  * 标签字体覆盖与真实字体布局回归测试。
  *
  * 职责：用真实字体资产验证位置分隔符 U+00B7 被 CJK 子集覆盖、仅 mono 有的字符不会让缺字预检假通过，
- * 以及位置槽位在真实 CJK 度量下按紧凑分隔一行放下、更长位置仍自然换行为两行。
+ * 以及位置槽位在真实 CJK 度量下按紧凑分隔在右列一行放下、更长位置仍自然换行为两行。
  *
  * 边界：只读字体资产与纯函数布局；不访问数据库/网络，不渲染 PNG/PDF，不写文件。
  * 依赖方向：`fonts.ts`、`fields.ts`、`layout.ts`；渲染运行时不得依赖本测试模块。
@@ -16,15 +16,15 @@ import { defaultMediaProfile } from '../spec-policy.js';
 import { createLabelFontContext, createLabelGlyphChecker } from './fonts.js';
 import { buildLabelLayout, type LabelTextSlot } from './layout.js';
 
-/** 40×30 系统默认物品模板 spec（名称 8pt、位置 6.5pt、meta 关闭）。 */
+/** 60×40 系统默认物品模板 spec（名称 8pt、位置 6.5pt、meta 关闭）。 */
 function defaultSpec(): LabelTemplateSpec {
   return {
     format: 1,
     dpi: 203,
     kind: 'item',
     layout: 'standard',
-    size: { widthDots: 320, heightDots: 240 },
-    media: defaultMediaProfile(320, 240),
+    size: { widthDots: 480, heightDots: 320 },
+    media: defaultMediaProfile(),
     fields: {
       name: { enabled: true, sizePt: 8, maxLines: 4, align: 'left' },
       location: { enabled: true, sizePt: 6.5, maxLines: 2, align: 'left' },
@@ -64,21 +64,22 @@ describe('位置槽位真实字体布局', () => {
     const context = createLabelFontContext();
     const result = buildLabelFields(spec, {
       name: '咖啡豆',
-      location: '书房 · 收纳柜 · 左区 · 第 3 层 · 右',
+      location: '书房 · 收纳柜 · 左区',
       meta: null,
       footer: null,
       shortCode: 'GW-0123-1000123-0',
     });
     expect(result.warnings).toEqual([]);
-    expect(result.snapshot.location).toBe('书房·收纳柜·左区·第 3 层·右');
-    expect(context.measureText('书房·收纳柜·左区·第 3 层·右', 6.5, 'cjk')).toBeLessThanOrEqual(288);
+    expect(result.snapshot.location).toBe('书房·收纳柜·左区');
+    expect(context.measureText('书房·收纳柜·左区', 6.5, 'cjk')).toBeLessThanOrEqual(239);
 
     const plan = buildLabelLayout(spec, result.snapshot, {
       measure: (text, sizePt, family) => context.measureText(text, sizePt, family),
     });
     expect(plan.issues).toEqual([]);
     const locationSlot = plan.slots.find((slot): slot is LabelTextSlot => slot.id === 'location');
-    expect(locationSlot?.lines).toEqual(['书房·收纳柜·左区·第 3 层·右']);
+    expect(locationSlot).toMatchObject({ x: 225, w: 239 });
+    expect(locationSlot?.lines).toEqual(['书房·收纳柜·左区']);
     expect(locationSlot?.truncated).toBe(false);
     expect(locationSlot?.lines.join('')).toContain('·');
     expect(context.missingGlyphs(locationSlot?.lines.join('') ?? '')).toEqual([]);

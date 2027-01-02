@@ -3,7 +3,7 @@
  *
  * 真实相机是唯一画面来源：没有 getUserMedia / 权限被拒 / 设备不可用时给出可读原因并
  * 保留手动输入，不渲染演示包装或伪造识别结果。打开相机后持续取景，只裁取扫描框
- * （ROI）做解码：先走浏览器 BarcodeDetector，失败再走 ZXing 回退；识别成功立即停止
+ * （ROI）做解码：先走浏览器 BarcodeDetector，失败再走 zxing-wasm 回退；识别成功立即停止
  * 扫描、触发震动/提示音，并把规范化条码与本地制式交给页面打开「条码商品」对话框。
  *
  * 边界：本模块只负责取流、轨道清理、ROI 解码、节流/去重与成功回调，不发起商品目录
@@ -62,7 +62,7 @@ export function describeCameraError(error: unknown): CameraState {
   return describeLiveCameraError(error, "手动输入条码");
 }
 
-/** 条码识别器状态：loading 准备中，native 原生快路径，fallback ZXing，unavailable 不可用。 */
+/** 条码识别器状态：loading 准备中，native 原生快路径，fallback zxing-wasm，unavailable 不可用。 */
 export type DecoderStatus = "loading" | "native" | "fallback" | "unavailable";
 
 /** 扫码命中结果：查询值、展示值与本地制式。 */

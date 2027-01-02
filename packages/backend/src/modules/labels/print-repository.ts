@@ -17,7 +17,12 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { LabelFieldsSnapshot, LabelPrintAction, LabelTemplateSpec, LabelVariant } from '@guiwei/shared';
+import type {
+  LabelFieldsSnapshot,
+  LabelPrintAction,
+  LabelTemplateSpec,
+  LabelVariant,
+} from '@guiwei/shared';
 
 import type { SqlExecutor } from '../../db/query.js';
 import type { Tx } from '../../db/uow.js';

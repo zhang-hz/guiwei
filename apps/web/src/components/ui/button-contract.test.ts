@@ -139,8 +139,7 @@ describe("页面不再新增直接 <button>（棘轮只降不升）", () => {
 
   it("基线冻结：删除已迁移条目后数量只允许下降", () => {
     // 基线内容变化必须通过显式评审；这里锁住目录范围与文件数量上限。
-    // 3 个已登记的合理例外（自定义覆盖层/整行操作/折叠标题）见基线 note，
-    // 其余新增页面必须使用共享按钮组件，不得再扩基线。
+    // 合理例外见基线 note；其余新增页面必须使用共享按钮组件，不得再扩基线。
     expect(baseline.directories).toEqual(["screens/", "features/", "admin/", "app/", "platform/"]);
     expect(baseline.files.length).toBeLessThanOrEqual(126);
   });

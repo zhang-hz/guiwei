@@ -2,8 +2,8 @@
 
 ```ts
 const SYSTEM_TEMPLATE_NAMES: Readonly<{
-  container: "container-standard-40x30";
-  item: "item-standard-40x30";
+  container: "container-standard-60x40";
+  item: "item-standard-60x40";
 }>;
 ```
 

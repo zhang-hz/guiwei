@@ -114,15 +114,16 @@ describe('origin 规范化', () => {
   });
 });
 
-describe('QR 几何常量（固定 v6/M）', () => {
-  it('41+每边 2 模块静区=45 模块 × 3 dots → 135 dots = 16.875mm', () => {
-    expect(QR_VERSION).toBe(6);
-    expect(QR_ERROR_CORRECTION).toBe('M');
-    expect(QR_MODULE_COUNT).toBe(41);
+describe('QR 几何常量（固定 v5/Q）', () => {
+  it('37+每边 2 模块静区=41 模块 × 5 dots → 205 dots = 25.625mm', () => {
+    expect(QR_VERSION).toBe(5);
+    expect(QR_ERROR_CORRECTION).toBe('Q');
+    expect(QR_MODULE_COUNT).toBe(37);
     expect(QR_QUIET_ZONE_MODULES).toBe(2);
-    expect(QR_TOTAL_MODULES).toBe(45);
-    expect(QR_DOTS_PER_MODULE).toBe(3);
-    expect(QR_BOX_DOTS).toBe(135);
-    expect(QR_BOX_MM).toBe(16.875);
+    expect(QR_TOTAL_MODULES).toBe(41);
+    expect(QR_DOTS_PER_MODULE).toBe(5);
+    expect(QR_BOX_DOTS).toBe(205);
+    expect(QR_BOX_MM).toBe(25.625);
+    expect(QR_PAYLOAD_MAX_BYTES).toBe(60);
   });
 });

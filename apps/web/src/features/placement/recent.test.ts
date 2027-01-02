@@ -37,7 +37,15 @@ const TREE = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "box-1", name: "证件盒", depth: 0, itemCount: 1 }],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "证件盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "box-child", name: "小格", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
             {
               key: "cell-2",
@@ -122,6 +130,22 @@ describe("最近位置记忆", () => {
         (option) => option.path,
       ),
     ).toEqual(["书房 / 抽屉柜 / 第 2 层", "书房 / 抽屉柜 / 第 1 层 / 证件盒"]);
+  });
+
+  it("子盒目标可记忆并按完整路径恢复", () => {
+    const storage = memoryStorage();
+    expect(rememberPlacementSelection({ containerId: "box-child" }, storage)).toEqual([
+      "container:box-child",
+    ]);
+    const options = flattenPlacementTargets(TREE);
+    const restored = recentPlacementOptions(options, ["container:box-child"]);
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({
+      containerId: "box-child",
+      containerName: "小格",
+      parentContainerName: "证件盒",
+      path: "书房 / 抽屉柜 / 第 1 层 / 证件盒 / 小格",
+    });
   });
 
   it("存储不可用时安静退回空列表", () => {

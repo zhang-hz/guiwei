@@ -1,0 +1,51 @@
+zxing-cpp 3.2.2 reader copyright notices
+
+This file lists the distinct copyright notices retained in the zxing-cpp
+sources compiled into the zxing-wasm v3.1.9 reader build, plus the zxing-wasm
+ZXingWasm.cpp wrapper. The pinned zxing-cpp commit is
+16f1d281f280700abb73ea14b16f6af197a98a09; upstream zxing-cpp provides the
+Apache License 2.0 in LICENSE but no NOTICE file. The full Apache-2.0 text is
+distributed separately as zxing-cpp-Apache-2.0.txt.
+
+zxing-cpp reader target sources (including internal modules such as librscpp):
+
+Copyright 2006 Jeremias Maerki
+Copyright 2016 Huy Cuong Nguyen
+Copyright 2016 Nu-book Inc.
+Copyright 2016 ZXing authors
+Copyright 2017 Axel Waggershauser
+Copyright 2017 Huy Cuong Nguyen
+Copyright 2017-2026 Axel Waggershauser
+Copyright 2018 Axel Waggershauser
+Copyright 2019 Axel Waggershauser
+Copyright 2020 Axel Waggersauser
+Copyright 2020 Axel Waggershauser
+Copyright 2020-2026 Axel Waggershauser
+Copyright 2021 Axel Waggershauser
+Copyright 2021 gitlost
+Copyright 2022 Axel Waggershauser
+Copyright 2022 gitlost
+Copyright 2023 Antoine Mérino
+Copyright 2023 Axel Waggershauser
+Copyright 2023 gitlost
+Copyright 2024 Axel Waggershauser
+Copyright 2025 Axel Waggershauser
+Copyright 2025 gitlost
+Copyright 2025 wooyechan
+Copyright 2026 Axel Waggershauser
+
+zxing-wasm v3.1.9 src/cpp/ZXingWasm.cpp (Apache-2.0):
+
+Copyright 2016 Nu-book Inc.
+Copyright 2023 Axel Waggershauser
+Copyright 2023 Ze-Zheng Wu
+
+Also included in the reader, with separate license files:
+
+- libzueci (BSD-3-Clause; zueci-BSD-3-Clause.txt)
+- Bjoern Hoehrmann UTF-8 decoder tables (MIT; hoehrmann-UTF8-MIT.txt),
+  embedded in core/src/Utf.cpp and core/src/libzueci/zueci.c
+- stb_image (MIT; stb-MIT.txt)
+
+The zint writer backend is not compiled into the reader; its declaration is
+retained because zint is listed for the upstream zxing-wasm package.

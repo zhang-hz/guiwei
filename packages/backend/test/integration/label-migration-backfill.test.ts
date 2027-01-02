@@ -21,7 +21,8 @@ import {
  *
  * 覆盖：先应用 0001–0027 并插入样例（物品/收纳盒含软删、多家庭、空家庭），再应用 0028；
  * 断言命名空间确定性分配、回填码/绑定完整（L1–L7）、计数器=max(serial)+1、系统模板 2 套、
- * 幂等复跑 0 行、reconcile 13 个检查文件全 0（AC4/AC17）。
+ * 幂等复跑 0 行；随后推进到当前迁移版本，验证系统模板升级为 60×40/新名称，
+ * reconcile 13 个检查文件全 0（AC4/AC17）。
  *
  * 依据：设计 §6.4 第 2–5 条；不变量 L1–L8。
  */
@@ -166,12 +167,11 @@ describe('迁移 0028 两段式回填', () => {
     );
     expect(counters.rows[0]).toMatchObject({ next_item_serial: 3, next_container_serial: 2 });
 
-    // 系统模板 2 套、family_id NULL、不设默认。
+    // 0028 播种系统模板 2 套、family_id NULL、不设默认；升级到当前版本后的名称与规格见下方。
     const templates = await pool.query<{ kind: string; name: string; is_default: boolean; family_id: string | null }>(
       'SELECT kind, name, is_default, family_id FROM label_templates ORDER BY kind',
     );
     expect(templates.rows).toHaveLength(2);
-    expect(templates.rows.map((row) => row.name)).toEqual(['container-standard-40x30', 'item-standard-40x30']);
     expect(templates.rows.every((row) => row.family_id === null && row.is_default === false)).toBe(true);
 
     // 回填不写记录、不改实体列。
@@ -186,11 +186,41 @@ describe('迁移 0028 两段式回填', () => {
     const renamespaces = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM code_namespaces');
     expect(Number(renamespaces.rows[0]?.count)).toBe(3);
 
+    // 推进到当前迁移版本：系统模板升级为唯一 60×40 与最终名称/字段，然后才满足当前 reconcile 口径。
+    const remainingNames = (await migrationFileNames()).filter((name) => name > '0028');
+    for (const name of remainingNames) {
+      await cp(join(MIGRATIONS_DIRECTORY, name), join(fullDirectory, name));
+    }
+    const stageThree = await applyMigrations(pool, { embeddingEnabled: false, directory: fullDirectory });
+    expect(stageThree.applied).toContain('0047');
+    const migratedTemplates = await pool.query<{
+      kind: string;
+      name: string;
+      spec: {
+        size: { widthDots: number; heightDots: number };
+        media: { presetId: string };
+        fields: { name: Record<string, unknown>; location: Record<string, unknown>; meta: { enabled: boolean } };
+      };
+    }>(
+      'SELECT kind, name, spec FROM label_templates WHERE family_id IS NULL ORDER BY kind',
+    );
+    expect(migratedTemplates.rows.map((row) => row.name)).toEqual([
+      'container-standard-60x40',
+      'item-standard-60x40',
+    ]);
+    for (const row of migratedTemplates.rows) {
+      expect(row.spec.size).toEqual({ widthDots: 480, heightDots: 320 });
+      expect(row.spec.media.presetId).toBe('media-60x40-gap');
+      expect(row.spec.fields.name).toMatchObject({ sizePt: 8, maxLines: 4 });
+      expect(row.spec.fields.location).toMatchObject({ sizePt: 6.5, maxLines: 2 });
+      expect(row.spec.fields.meta.enabled).toBe(row.kind === 'container');
+    }
+
     // reconcile：13 个只读检查文件全 0（退出码 0、无差异输出）。
     const { stdout } = await execFileAsync(process.execPath, ['scripts/db/reconcile.mjs', '--verbose'], {
       cwd: REPO_ROOT,
       env: { ...process.env, DATABASE_URL: resolveTestDatabaseUrl() },
     });
     expect(stdout.trim()).toBe('');
-  }, 120_000);
+  }, 240_000);
 });

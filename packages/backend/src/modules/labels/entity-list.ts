@@ -308,8 +308,6 @@ function deriveRow(
  * @remarks 用最近导出记录的模板 spec 重新生成当前快照，隔离「模板尺寸变化」误判。
  * 打印记录不保存位置打印模式；按所有可选模式（auto/off/full/relative）重算当前快照，
  * 任一模式与最近记录内容一致即视为未更新，避免用户以覆盖模式打印后被误报。
- * 边界：历史记录若使用位置打印模式引入前的旧位置文本（例如盒内物品的“房间·柜体·收纳盒”），
- * 当前没有任何模式会再生成该文本，因此会显示“内容有更新”，直到重新打印。
  */
 function computeContentUpdated(row: DerivedRow, familyName: string, state: FamilyLabelState): boolean {
   const activeCode = row.activeCode;

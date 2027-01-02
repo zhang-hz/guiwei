@@ -48,8 +48,8 @@ describe('渲染与批量预检', () => {
     await context.codes.retire(context.scope, retired.codeId, { reason: 'manual' }, testMeta());
     const png = await context.renders.renderPng(context.scope, printable.codeId, { scale: 2 });
     expect(png.contentType).toBe('image/png');
-    expect(png.widthDots).toBe(320);
-    expect(png.heightDots).toBe(240);
+    expect(png.widthDots).toBe(480);
+    expect(png.heightDots).toBe(320);
     expect(png.variant).toBe('png_2x');
     expect(png.renderKey).toMatch(/^[0-9a-f]{64}$/u);
     const pdf = await context.renders.renderPdf(context.scope, printable.codeId, {});
@@ -147,6 +147,8 @@ describe('模板', () => {
     const systemTemplates = list.items.filter((item) => item.system);
     expect(systemTemplates).toHaveLength(2);
     for (const template of systemTemplates) {
+      expect(template.spec.size).toEqual({ widthDots: 480, heightDots: 320 });
+      expect(template.spec.media.presetId).toBe('media-60x40-gap');
       expect(template.spec.fields.name).toMatchObject({ sizePt: 8, maxLines: 4 });
       expect(template.spec.fields.location).toMatchObject({ sizePt: 6.5, maxLines: 2 });
       expect(template.spec.fields.meta.enabled).toBe(template.kind === 'container');
@@ -171,19 +173,22 @@ describe('模板', () => {
     const patched = await context.templates.patch(
       context.scope,
       copied.id,
-      { name: '我的物品模板', spec: templateSpec({ size: { widthDots: 360, heightDots: 240 }, media: {
-        presetId: 'media-45x30-gap',
-        paper: 'gap',
-        material: 'thermal',
-        print: { widthMm: 45, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
-        offsetDots: { x: 0, y: 0 },
-        calibratedAt: null,
-        note: '',
-      } }) },
+      {
+        name: '我的物品模板',
+        spec: templateSpec({
+          fields: {
+            name: { enabled: true, sizePt: 8, maxLines: 3, align: 'left' },
+            location: { enabled: true, sizePt: 6.5, maxLines: 2, align: 'left' },
+            meta: { enabled: false, sizePt: 5.5 },
+            footer: { enabled: false, text: '', sizePt: 5.5 },
+            separator: false,
+          },
+        }),
+      },
       testMeta(),
     );
     expect(patched.name).toBe('我的物品模板');
-    expect(patched.spec.size.widthDots).toBe(360);
+    expect(patched.spec.fields.name.maxLines).toBe(3);
 
     const resolved = await context.templates.resolve(context.family.familyId, 'item');
     expect(resolved.id).toBe(copied.id);
@@ -202,7 +207,7 @@ describe('模板', () => {
     calibrated.media = {
       ...calibrated.media,
       material: 'synthetic',
-      print: { widthMm: 42, heightMm: 29.4, widthCorrectionPermille: 50, heightCorrectionPermille: -20 },
+      print: { widthMm: 63, heightMm: 39.2, widthCorrectionPermille: 50, heightCorrectionPermille: -20 },
       calibratedAt: '2026-01-01T00:00:00Z',
       note: '首张测量修正',
     };
@@ -212,8 +217,8 @@ describe('模板', () => {
       testMeta(),
     );
     expect(created.spec.media.print).toMatchObject({
-      widthMm: 42,
-      heightMm: 29.4,
+      widthMm: 63,
+      heightMm: 39.2,
       widthCorrectionPermille: 50,
       heightCorrectionPermille: -20,
     });
@@ -223,8 +228,8 @@ describe('模板', () => {
       templateId: created.id,
     });
     // 校准只影响指引数值，不改变渲染尺寸/字节/ renderKey。
-    expect(calibratedRender.widthDots).toBe(320);
-    expect(calibratedRender.heightDots).toBe(240);
+    expect(calibratedRender.widthDots).toBe(480);
+    expect(calibratedRender.heightDots).toBe(320);
     const defaultRender = await context.renders.renderPng(context.scope, item.codeId, { scale: 1 });
     expect(calibratedRender.renderKey).toBe(defaultRender.renderKey);
     expect(calibratedRender.bytes.equals(defaultRender.bytes)).toBe(true);
@@ -233,7 +238,7 @@ describe('模板', () => {
     const inconsistent = templateSpec();
     inconsistent.media = {
       ...inconsistent.media,
-      print: { widthMm: 40.4, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      print: { widthMm: 60.4, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
     };
     await expect(
       context.templates.create(
@@ -264,7 +269,6 @@ describe('模板', () => {
 
     const minimalInvalid = templateSpec({
       layout: 'minimal',
-      size: { widthDots: 320, heightDots: 320 },
       fields: {
         name: { enabled: true, sizePt: 7, maxLines: 1, align: 'left' },
         location: { enabled: true, sizePt: 6, maxLines: 2, align: 'left' },
@@ -291,15 +295,15 @@ describe('模板', () => {
     expect(context.renderer.renderCalls.at(-1)?.variant).toBe('png_2x');
     const previewB = await context.templates.preview(context.scope, { kind: 'item', sampleCodeId: itemB.codeId });
     expect(previewA.previewDataUrl.startsWith('data:image/png;base64,')).toBe(true);
-    expect(previewA.qrBoxDots).toBe(135);
+    expect(previewA.qrBoxDots).toBe(205);
     expect(previewA.previewKey).not.toBe(previewB.previewKey);
     // 介质不参与 previewKey：仅改校准值 key 不变。
     const spec = templateSpec();
     const withMedia = templateSpec();
-    // 校准后 print 宽高 = 标称 × (1 + permille/1000)：40mm +20‰ → 40.8mm。
+    // 校准后 print 宽高 = 标称 × (1 + permille/1000)：60mm +20‰ → 61.2mm。
     withMedia.media = {
       ...withMedia.media,
-      print: { ...withMedia.media.print, widthMm: 40.8, widthCorrectionPermille: 20 },
+      print: { ...withMedia.media.print, widthMm: 61.2, widthCorrectionPermille: 20 },
     };
     const p1 = await context.templates.preview(context.scope, { spec });
     const p2 = await context.templates.preview(context.scope, { spec: withMedia });
@@ -314,7 +318,7 @@ describe('模板', () => {
 
   it('容器预览样例带已知颜色：meta 显示中文色名', async () => {
     const preview = await context.templates.preview(context.scope, { kind: 'container' });
-    expect(preview.qrBoxDots).toBe(135);
+    expect(preview.qrBoxDots).toBe(205);
     expect(context.renderer.renderCalls.at(-1)?.fields.meta).toBe('浅咖');
   });
 });

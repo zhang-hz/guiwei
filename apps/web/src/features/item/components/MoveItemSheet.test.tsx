@@ -49,7 +49,15 @@ const TREE = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "box-1", name: "证件盒", depth: 0, itemCount: 1 }],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "证件盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "box-child", name: "内格", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
             {
               key: "cell-2",
@@ -85,9 +93,15 @@ function renderSheet(
     canWrite?: boolean;
     moveReject?: unknown;
     onCreateCabinet?: () => void;
+    itemOverrides?: Parameters<typeof makeItemDTO>[0];
   } = {},
 ) {
-  const item = makeItemDTO({ cellKey: null, containerId: null, status: "stored" });
+  const item = makeItemDTO({
+    cellKey: null,
+    containerId: null,
+    status: "stored",
+    ...options.itemOverrides,
+  });
   const move = vi.fn(async (): Promise<{ data: ItemMoveResponse; etag: null; replayed: boolean }> => {
     if (options.moveReject) throw options.moveReject;
     return { data: {} as ItemMoveResponse, etag: null, replayed: false };
@@ -164,6 +178,57 @@ describe("归位/移动 Sheet", () => {
     );
   });
 
+  it("格位层级显示子盒并可选中；当前位置在子盒时只标记子盒", async () => {
+    const { move, onClose } = renderSheet({
+      itemOverrides: { cellKey: "cell-1", containerId: "box-child" },
+    });
+    await screen.findByTestId("inbox-move-sheet");
+    fireEvent.click(screen.getByTestId("inbox-move-room-room-1"));
+    fireEvent.click(await screen.findByTestId("inbox-move-cabinet-cab-1"));
+    fireEvent.click(await screen.findByTestId("inbox-move-cell-cell-1"));
+
+    expect(screen.getByTestId("inbox-move-children-box-1").textContent).toContain("内格");
+    const child = screen.getByTestId("inbox-move-container-box-child");
+    expect(child.textContent).toContain("当前");
+    expect(screen.getByTestId("inbox-move-container-box-1").textContent).not.toContain("当前");
+
+    fireEvent.click(child);
+    expect(
+      (screen.getByTestId("inbox-move-confirm") as HTMLButtonElement).textContent,
+    ).toContain("确认归位到「内格」");
+    expect(screen.getByTestId("inbox-move-notice").textContent).toContain(
+      "书房 / 抽屉柜 / 第 1 层 / 证件盒 / 内格",
+    );
+    fireEvent.click(screen.getByTestId("inbox-move-confirm"));
+    await waitFor(() =>
+      expect(move).toHaveBeenCalledWith(
+        "item-1",
+        { to: { containerId: "box-child" } },
+        { ifMatch: 3 },
+      ),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(readRecentPlacementKeys()).toEqual(["container:box-child"]);
+  });
+
+  it("搜索子盒命中完整父子路径并提交子盒 id", async () => {
+    const { move } = renderSheet();
+    await screen.findByTestId("inbox-move-sheet");
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "内格" } });
+    const result = await screen.findByTestId("inbox-move-result-container-box-child");
+    expect(result.getAttribute("data-path")).toBe("书房 / 抽屉柜 / 第 1 层 / 证件盒 / 内格");
+    fireEvent.click(result);
+    fireEvent.click(screen.getByTestId("inbox-move-confirm"));
+    await waitFor(() =>
+      expect(move).toHaveBeenCalledWith(
+        "item-1",
+        { to: { containerId: "box-child" } },
+        { ifMatch: 3 },
+      ),
+    );
+  });
+
   it("待归位是显式选择，确认后提交 inbox", async () => {
     const { move } = renderSheet();
     await screen.findByTestId("inbox-move-sheet");
@@ -193,12 +258,16 @@ describe("归位/移动 Sheet", () => {
   it("最近位置从本地记忆恢复，且只展示当前树里仍存在的目标", async () => {
     window.localStorage.setItem(
       RECENT_PLACEMENT_STORAGE_KEY,
-      JSON.stringify(["cell:cell-2", "cell:gone"]),
+      JSON.stringify(["cell:cell-2", "container:box-child", "cell:gone"]),
     );
     renderSheet();
     await screen.findByTestId("inbox-move-sheet");
     expect(screen.getByTestId("inbox-move-recent")).toBeTruthy();
     expect(screen.getByTestId("inbox-move-recent-cell:cell-2").textContent).toContain("第 2 层");
+    const childRecent = screen.getByTestId("inbox-move-recent-container:box-child");
+    expect(childRecent.getAttribute("data-path")).toBe(
+      "书房 / 抽屉柜 / 第 1 层 / 证件盒 / 内格",
+    );
     expect(screen.queryByTestId("inbox-move-recent-cell:gone")).toBeNull();
   });
 

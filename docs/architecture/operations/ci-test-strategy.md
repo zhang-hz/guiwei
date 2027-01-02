@@ -38,7 +38,7 @@
 | `preview` | 开发环境预览构建（`ops preview build` 调用）、人工 | 全仓 typecheck/lint + UI 框架硬门禁 + 同源站点构建；局部结果 | ≤4 分钟 |
 | `db` | 数据库面 PR（`db-pr.yml`）、重型 tag、人工手动 | 一次性 PostgreSQL、空库迁移、结构快照与 13 个只读对账 SQL（01–06 + 07a–07g）、旧 schema 兼容（含 0024/0028 版本门控）、后端集成 | ≤15 分钟 |
 | `render` | 重型 tag、人工手动 | Clay 编译/渲染回归 21 canonical、Worker/Harness | ≤20 分钟 |
-| `e2e` | 重型 tag、人工手动 | 生产构建 + 隔离浏览器；当前 3 条无登录旅程 / 61 条断言 | ≤30 分钟 |
+| `e2e` | 重型 tag、人工手动 | 生产构建 + 隔离浏览器；当前 3 条无登录旅程 / 67 条断言 | ≤30 分钟 |
 | `docs` | PR、直推 master、tag | 知识文档相对链接与时效/进度措辞审计 | ≤3 分钟 |
 | `docs-full` | 推送 GitHub 前、发布前 | 代码参考生成同步（`docs:code:check`）与 VitePress 站点构建 | ≤10 分钟 |
 | `release` | 重型 tag（`release-heavy.yml`） | `ci`（含 UI 框架硬门禁）+ `db` + `render` + `e2e` + `docs` + `docs-full` + 安全 + 构建产物 + `SHA256SUMS` | ≤40 分钟 |

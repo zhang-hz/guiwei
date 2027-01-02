@@ -45,7 +45,7 @@
 
 ### 2.2 结构
 
-1. **取景**：BarcodeDetector 优先、ZXing 回退，仅 `qr_code`；单帧在途、同文本 1.5s 去重、成功即停相机；离开释放轨道。
+1. **取景**：BarcodeDetector 优先、zxing-wasm 回退，仅 `qr_code`；单帧在途、同文本 1.5s 去重、成功即停相机；离开释放轨道。
 2. **本地预检（0 请求）**：trim + 可打印字符 → URL origin 严格等于部署 origin、pathname `/s/CODE`、无 query/hash/userinfo → CODE 正则 + 校验位；失败只提示「不是归位标签」，不发请求、不跳转、不打开外链、不记录原文。
 3. **resolve**：`POST /codes/resolve`（服务端重新解析；扫码 120/分、手输 20/分）；结果 union：hit item / hit container / target_deleted / retired / unknown。
 4. **结果页**：第一屏回答「是什么、在哪、怎么去」；位置路径完整；主操作底部；写动作只在 editor 显示；同样结果 UI 不复制第二套。

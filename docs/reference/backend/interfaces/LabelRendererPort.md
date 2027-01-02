@@ -29,7 +29,7 @@ readonly fontSha256: string;
 readonly version: string;
 ```
 
-渲染器版本（如 `label-renderer/5`）；参与 renderKey，行为变化必须升版。
+渲染器版本（如 `label-renderer/7`）；参与 renderKey，行为变化必须升版。
 
 ## Methods
 

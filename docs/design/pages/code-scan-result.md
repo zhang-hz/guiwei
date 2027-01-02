@@ -18,7 +18,7 @@
 
 | 区域 | 内容 | 数据口径 |
 |---|---|---|
-| 取景 | 相机画面 + 扫描框 + 状态句；识别成功即停相机 | `useQrScanner`（BarcodeDetector 优先 / ZXing 回退，仅 qr_code） |
+| 取景 | 相机画面 + 扫描框 + 状态句；识别成功即停相机 | `useQrScanner`（BarcodeDetector 优先 / zxing-wasm 回退，仅 qr_code） |
 | 本地预检 | origin/`/s/CODE`/无 query/hash/userinfo/CODE 正则+校验位；否则「不是归位标签」 | `parseCodeQrPayload` + `parseLabelCode`（与服务端同一纯函数） |
 | 手输 | 常驻「输入标签码」；规范化（trim/去空白连字符/大写/O→0、I/L→1）后预检，通过才 `POST /codes/resolve {code}` | 20/分、只读 0 写 |
 | 结果 | hit item/container、target_deleted、retired、unknown、非标签、网络失败 | `POST /codes/resolve`（扫码 120/分） |

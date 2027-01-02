@@ -1,7 +1,8 @@
 /**
- * 位置选择器内容区：待归位 / 最近位置 / 房间 → 柜体 → 格位 → 收纳盒 / 搜索。
+ * 位置选择器内容区：待归位 / 最近位置 / 房间 → 柜体 → 格位 → 收纳盒 → 子盒 / 搜索。
  *
- * 职责：把服务端位置树呈现为稳定的四级层级，并允许用完整路径搜索跨级选择；
+ * 职责：把服务端位置树呈现为稳定的五级层级，并允许用完整路径搜索跨级选择；
+ * 子盒紧随父盒展示，仍以容器 id 作为目标；
  * 只产出选择结果，提交按钮与错误反馈由调用方（移动 Sheet / 添加页）承担，
  * 因此单个 Sheet 底部只有一个确认按钮，不会在列表里散落即时提交动作。
  *
@@ -10,7 +11,7 @@
  * - 位置树加载中不误报空态；位置树为空时同时引导建柜与加收纳盒；
  * - 最近位置来自本地记忆，失效目标在渲染前已按当前树过滤。
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import type { LocationTreeResponse } from "@guiwei/shared";
 
 import { SearchField } from "../../../components/GlassSearch";
@@ -69,7 +70,11 @@ function TargetRow({
         </span>
         <span className={placementStyles.rowCaption}>
           {option.kind === "container"
-            ? `${option.roomName} / ${option.cabinetName} / ${option.cellLabel} · ${option.capacityText}`
+            ? `${
+                option.parentContainerName
+                  ? `${option.roomName} / ${option.cabinetName} / ${option.cellLabel} / ${option.parentContainerName}`
+                  : `${option.roomName} / ${option.cabinetName} / ${option.cellLabel}`
+              } · ${option.capacityText}`
             : `${option.roomName} / ${option.cabinetName} · ${option.capacityText} · ${option.itemCount} 件物品`}
         </span>
       </span>
@@ -154,7 +159,7 @@ export function PlacementPicker({
       <SearchField
         value={query}
         onChange={setQuery}
-        placeholder="搜索房间、柜子、格位或收纳盒"
+        placeholder="搜索房间、柜子、格位、收纳盒或子盒"
         testId={`${testIdPrefix}-search`}
         autoFocus={false}
       />
@@ -480,18 +485,48 @@ export function PlacementPicker({
                   );
                   if (!option) return null;
                   return (
-                    <TargetRow
-                      key={container.id}
-                      option={option}
-                      selected={
-                        selected !== null &&
-                        placementSelectionKey(selected) === placementTargetKey(option.target)
-                      }
-                      current={currentKey === placementTargetKey(option.target)}
-                      disabled={disabled}
-                      onClick={() => pick(option.target)}
-                      testId={`${testIdPrefix}-container-${container.id}`}
-                    />
+                    <Fragment key={container.id}>
+                      <TargetRow
+                        option={option}
+                        selected={
+                          selected !== null &&
+                          placementSelectionKey(selected) === placementTargetKey(option.target)
+                        }
+                        current={currentKey === placementTargetKey(option.target)}
+                        disabled={disabled}
+                        onClick={() => pick(option.target)}
+                        testId={`${testIdPrefix}-container-${container.id}`}
+                      />
+                      {container.children.length > 0 && (
+                        <div
+                          className={placementStyles.children}
+                          data-testid={`${testIdPrefix}-children-${container.id}`}
+                        >
+                          {container.children.map((child) => {
+                            const childOption = options.find(
+                              (item) =>
+                                item.kind === "container" && item.containerId === child.id,
+                            );
+                            if (!childOption) return null;
+                            return (
+                              <TargetRow
+                                key={child.id}
+                                option={childOption}
+                                selected={
+                                  selected !== null &&
+                                  placementSelectionKey(selected) ===
+                                    placementTargetKey(childOption.target)
+                                }
+                                current={currentKey === placementTargetKey(childOption.target)}
+                                disabled={disabled}
+                                onClick={() => pick(childOption.target)}
+                                testId={`${testIdPrefix}-container-${child.id}`}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </Fragment>
                   );
                 })}
               </section>

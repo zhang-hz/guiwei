@@ -25,13 +25,13 @@ afterEach(() => {
   cleanup();
 });
 
-/** 预览响应夹具（40×30 dots）。 */
+/** 预览响应夹具（60×40 dots）。 */
 const preview: LabelPreviewResponse = {
   previewDataUrl: "data:image/png;base64,AAA",
   warnings: [],
-  widthDots: 320,
-  heightDots: 240,
-  qrBoxDots: 135,
+  widthDots: 480,
+  heightDots: 320,
+  qrBoxDots: 205,
   previewKey: "preview-key",
 };
 
@@ -40,7 +40,7 @@ describe("LabelPaperPreview", () => {
     render(<LabelPaperPreview preview={preview} />);
     const img = screen.getByRole("img", { name: /标签纸预览/ });
     expect(img.getAttribute("src")).toBe(preview.previewDataUrl);
-    expect(screen.getByText(/40 × 30 毫米/)).toBeTruthy();
+    expect(screen.getByText(/60 × 40 毫米/)).toBeTruthy();
   });
 
   it("加载中给骨架、失败时给内联错误与重试（不发占位图）", async () => {

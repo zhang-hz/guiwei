@@ -98,7 +98,7 @@
 
 `docs` 适配器只运行知识文档链接/措辞审计，用于每次 PR 与本地测试。`docs-full` 适配器运行 `docs:code:check` 与 VitePress 构建：`docs:code:check` 调用官方 TypeDoc 生成器重建 `docs/reference`，要求生成物与 Git 记录无差异；工作树中未提交的生成物变更会明确失败。`docs-full` 只在推送 GitHub 前执行一次，并作为 `release` profile 的组成；生成页只能由脚本产生，禁止手改。
 
-`e2e` 适配器由 `e2e-session.mjs` 编排：先用现有 `tests/e2e/run.mjs --server preview` 构建生产站点并启动 `vite preview`（动态回环端口，不复用开发/预览默认端口），再经 `launchIsolatedBrowser()` 启动唯一 WebKit headless 实例，串行运行 `smoke`（PWA 壳层/未认证会话引导）、`isolation`（网络白名单运行时验证）与 `bundle`（生产构建扫描）。当前门禁固定为 3 条旅程、61 条断言，全部在登录前且不连接后端或数据库；登录后的页面与主链路、认证/注册/邀请接受、Passkey 注册与登录成功链均不在门禁内。隔离浏览器尚未提供虚拟认证器（virtual authenticator），因此不能用 headless WebKit 冒充平台认证器成功链；需要认证器的旅程必须显式引入虚拟认证器、一次性后端与合成账号后才能进入本 profile。`isolation` 在非白名单回环地址 `127.0.0.2` 上启动探测服务器，断言页面请求被隔离层阻断、探测服务器零命中、同源本机请求放行，并用保留域名验证外部目标不触达外部网络。旅程不输入凭据、不连接后端或数据库；需要登录凭据的真实 API 旅程不进入该 profile。运行结束后核对端口释放、浏览器锁释放、WebKit 进程与一次性容器无残留，并扫描运行日志与所选旅程源码中的凭据模式；任一核对失败即适配器失败。Playwright WebKit headless 为软件渲染，只提供壳层、路由语义、网络隔离与构建证据，不能替代真机帧时间。前置缺失（WebKit 未安装、端口或浏览器锁被占用）以 `precondition:` 记录并退出码 4，由入口汇总为检查失败。
+`e2e` 适配器由 `e2e-session.mjs` 编排：先用现有 `tests/e2e/run.mjs --server preview` 构建生产站点并启动 `vite preview`（动态回环端口，不复用开发/预览默认端口），再经 `launchIsolatedBrowser()` 启动唯一 WebKit headless 实例，串行运行 `smoke`（PWA 壳层/未认证会话引导）、`isolation`（网络白名单运行时验证）与 `bundle`（生产构建扫描）。当前门禁固定为 3 条旅程、67 条断言，全部在登录前且不连接后端或数据库；登录后的页面与主链路、认证/注册/邀请接受、Passkey 注册与登录成功链均不在门禁内。隔离浏览器尚未提供虚拟认证器（virtual authenticator），因此不能用 headless WebKit 冒充平台认证器成功链；需要认证器的旅程必须显式引入虚拟认证器、一次性后端与合成账号后才能进入本 profile。`isolation` 在非白名单回环地址 `127.0.0.2` 上启动探测服务器，断言页面请求被隔离层阻断、探测服务器零命中、同源本机请求放行，并用保留域名验证外部目标不触达外部网络。旅程不输入凭据、不连接后端或数据库；需要登录凭据的真实 API 旅程不进入该 profile。运行结束后核对端口释放、浏览器锁释放、WebKit 进程与一次性容器无残留，并扫描运行日志与所选旅程源码中的凭据模式；任一核对失败即适配器失败。Playwright WebKit headless 为软件渲染，只提供壳层、路由语义、网络隔离与构建证据，不能替代真机帧时间。前置缺失（WebKit 未安装、端口或浏览器锁被占用）以 `precondition:` 记录并退出码 4，由入口汇总为检查失败。
 
 `release` 适配器在全部前序适配器之后串行执行两步：先调用 `ops ci --allow-dirty` 构建本地 release bundle（API/Worker 与 renderer 镜像、站点、迁移包、控制面归档、`SHA256SUMS`、`build-info.json`、`release.json`），再由 `release-summary.mjs` 读取同一 run 的 `report.json` 与构建结果指针 `release-build.json`，按 ci/db/render/e2e/docs 分组汇总状态、退出码与耗时，独立复算全部可部署资产（含控制面归档）的摘要，写入 `release-summary.json` 并在日志中输出逐适配器失败定位。该 profile 聚合 `ci`、`db`、`render`、`e2e`、`docs` 五个 profile 与 `secrets` 扫描；任一前序适配器失败、超时或阻塞性跳过时，构建步骤在写产物前拒绝执行，聚合步骤退出 1，release profile 随之为失败。构建只在本机执行：`.51`/生产宿主、并发构建与未显式允许的脏工作树都会被拒绝；干净树是正式发布前提，`--allow-dirty` 只记录 `artifactsDirty=true`，不能作为正式发布来源。`release-summary.json` 记录 `artifactsBuilt`、bundle 路径、`artifactsDirty`、产物摘要与校验结果；deferred 只保留「GitHub Release 上传」与「部署与回滚」两类边界，不伪造上传或部署结果。
 
@@ -119,7 +119,7 @@ E2E 门禁的实际覆盖范围与产品目标范围分开维护；不得用 pro
 
 | 范围 | 内容 | 事实来源 |
 |---|---|---|
-| 当前 `e2e` 门禁 | `smoke` 21 条、`isolation` 18 条、`bundle` 22 条断言，共 3 条旅程 / 61 条断言 | 每次 `ops test --profile e2e` 的 `journeysPassed=3`、`assertionsPassed=61` |
+| 当前 `e2e` 门禁 | `smoke` 25 条、`isolation` 18 条、`bundle` 24 条断言，共 3 条旅程 / 67 条断言 | 每次 `ops test --profile e2e` 的 `journeysPassed=3`、`assertionsPassed=67` |
 | 当前不覆盖 | 登录后页面与主链路；密码登录、Passkey/FaceID 登录、首次注册、邀请接受、半注册恢复；虚拟认证器；真实后端/一次性数据库 | 旅程命令仅注册 `smoke`/`isolation`/`bundle`，且源码扫描禁止凭据输入 |
 | 目标覆盖 | 注册/登录/邀请 → 建空间/柜子 → 添加物品与库存 → 找物/3D 定位 → 收件箱/回收站 → 模型 Run → 管理台关键流；布局、遮挡与安全区审查 | 前端验收清单与 P0 主链路 |
 | 组件测试归属 | `apps/web` 的 `.test.tsx` 由根 Vitest 收集，属于 `unit` 适配器；不是 `e2e` 的替代证据 | 根 `vitest.config.ts` 收集范围 |

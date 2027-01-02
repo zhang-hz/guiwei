@@ -13,6 +13,7 @@ import {
 } from '@guiwei/shared';
 
 import { createItemLocationReader } from '../../src/modules/spaces/location-reader';
+import { entityLocationText, resolveLabelLocationPrint } from '../../src/modules/labels/snapshot';
 import { closeTestPool, prepareMigratedDatabase } from '../support/database-fixture';
 import { createLabelTestContext, testMeta, type LabelTestContext } from '../support/label-fixtures';
 
@@ -245,6 +246,11 @@ describe('容器一层嵌套', () => {
       { name: '子盒里的物品', quantity: 1, placement: { containerId: child.container.id } } as never,
       meta(),
     )) as { item: { id: string } };
+    const itemRow = await pool.query<{ cell_id: string | null; container_id: string | null }>(
+      'SELECT cell_id, container_id FROM items WHERE id = $1',
+      [item.item.id],
+    );
+    expect(itemRow.rows[0]).toEqual({ cell_id: null, container_id: child.container.id });
     const location = await createItemLocationReader({ uow: context.uow }).describeLocation(
       context.family.familyId,
       {
@@ -265,6 +271,101 @@ describe('容器一层嵌套', () => {
       limit: 1,
     });
     expect(itemCodePage.items[0]?.locationShort).toContain('标签子盒');
+  });
+
+  it('物品创建并移动到子盒：只写 container_id、cell_id 为空，列表/位置/标签包含父盒与子盒', async () => {
+    const fixture = await createCellFixture();
+    const parent = CreateContainerResponse.parse(
+      await context.containers.createInCell(
+        context.scope,
+        fixture.cellKey,
+        { kind: 'box', name: '移动父盒' } as never,
+        meta(),
+      ),
+    );
+    const child = CreateContainerResponse.parse(
+      await context.containers.createInCell(
+        context.scope,
+        fixture.cellKey,
+        { kind: 'divider', name: '移动子盒', parentContainerId: parent.container.id } as never,
+        meta(),
+      ),
+    );
+
+    // 创建即落入子盒：格位由父盒派生，物品行不写 cell_id。
+    const created = (await context.items.create(
+      context.scope,
+      { name: '子盒直达物品', quantity: 1, placement: { containerId: child.container.id } } as never,
+      meta(),
+    )) as { item: { id: string; version: number; cellKey: string | null; containerId: string | null } };
+    expect(created.item.containerId).toBe(child.container.id);
+    expect(created.item.cellKey).toBe(fixture.cellKey);
+
+    // 从格位移动到子盒：同样只落容器引用，不写格位。
+    const atCell = (await context.items.create(
+      context.scope,
+      { name: '待移入子盒物品', quantity: 1, placement: { cellKey: fixture.cellKey } } as never,
+      meta(),
+    )) as { item: { id: string; version: number } };
+    const moved = (await context.items.move(
+      context.scope,
+      atCell.item.id,
+      { to: { containerId: child.container.id } } as never,
+      atCell.item.version,
+      meta(),
+    )) as { item: { id: string; cellKey: string | null; containerId: string | null } };
+    expect(moved.item.containerId).toBe(child.container.id);
+    expect(moved.item.cellKey).toBe(fixture.cellKey);
+
+    const rows = await pool.query<{
+      id: string;
+      cell_id: string | null;
+      container_id: string | null;
+      cabinet_id: string | null;
+    }>(
+      'SELECT id, cell_id, container_id, cabinet_id FROM items WHERE id = ANY($1) ORDER BY id',
+      [[created.item.id, moved.item.id]],
+    );
+    expect(rows.rows).toHaveLength(2);
+    for (const row of rows.rows) {
+      expect(row).toMatchObject({
+        cell_id: null,
+        container_id: child.container.id,
+        cabinet_id: fixture.cabinetId,
+      });
+    }
+
+    const detail = (await context.items.get(context.scope, moved.item.id)) as {
+      item: { cellKey: string | null; containerId: string | null };
+    };
+    expect(detail.item.containerId).toBe(child.container.id);
+    expect(detail.item.cellKey).toBe(fixture.cellKey);
+
+    const location = await createItemLocationReader({ uow: context.uow }).describeLocation(
+      context.family.familyId,
+      { cabinetId: fixture.cabinetId, cellId: null, containerId: child.container.id },
+    );
+    expect(location.pathText).toContain('移动父盒');
+    expect(location.pathText).toContain('移动子盒');
+    expect(location.containerId).toBe(child.container.id);
+
+    const codePage = await context.codes.list(context.scope, {
+      entityType: 'item',
+      entityId: moved.item.id,
+      limit: 1,
+    });
+    expect(codePage.items[0]?.locationShort).toContain('移动子盒');
+    const labelEntity = await context.entities.get(
+      context.family.familyId,
+      'item',
+      moved.item.id,
+    );
+    expect(labelEntity?.containerChain).toEqual(['移动父盒', '移动子盒']);
+    expect(
+      labelEntity === null
+        ? null
+        : entityLocationText(labelEntity, resolveLabelLocationPrint(labelEntity)),
+    ).toBe('移动父盒 · 移动子盒');
   });
 
   it('标签实体列表与批量打印筛选都能查到子盒', async () => {

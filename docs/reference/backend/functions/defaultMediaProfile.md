@@ -1,7 +1,7 @@
 # Function: defaultMediaProfile()
 
 ```ts
-function defaultMediaProfile(widthDots: number, heightDots: number): {
+function defaultMediaProfile(): {
   calibratedAt: string | null;
   material: "thermal" | "synthetic";
   note: string;
@@ -10,12 +10,7 @@ function defaultMediaProfile(widthDots: number, heightDots: number): {
      y: number;
   };
   paper: "gap" | "continuous";
-  presetId:   | "custom"
-     | "media-40x30-gap"
-     | "media-45x30-gap"
-     | "media-48x30-gap"
-     | "media-48x40-gap"
-     | "media-30x40-gap";
+  presetId: "media-60x40-gap";
   print: {
      heightCorrectionPermille: number;
      heightMm: number;
@@ -27,23 +22,9 @@ function defaultMediaProfile(widthDots: number, heightDots: number): {
 
 按尺寸生成默认介质档案。
 
-## Parameters
-
-### widthDots
-
-`number`
-
-画布宽（dots）。
-
-### heightDots
-
-`number`
-
-画布高（dots）。
-
 ## Returns
 
-与尺寸对应的介质预设档案；非预设尺寸返回 `custom`。
+60×40 毫米缝标介质档案；`print` 为未校准的标称指引值。
 
 ### calibratedAt
 
@@ -103,16 +84,10 @@ paper: "gap" | "continuous";
 ### presetId
 
 ```ts
-presetId: 
-  | "custom"
-  | "media-40x30-gap"
-  | "media-45x30-gap"
-  | "media-48x30-gap"
-  | "media-48x40-gap"
-  | "media-30x40-gap";
+presetId: "media-60x40-gap" = LabelMediaPresetId;
 ```
 
-介质预设 id；`custom` 表示自定义纸张。
+介质预设 id（唯一 60×40 缝标）。
 
 ### print
 

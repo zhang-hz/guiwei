@@ -12,11 +12,11 @@
  * 渲染器依赖本模块，本模块不反向依赖 canvas/PNG。
  *
  * 关键不变量：
- * - 页面尺寸误差 0：40×30→113.385827×85.039370pt；45×30→127.559055×85.039370；48×40→136.062992×113.385827；
+ * - 页面尺寸误差 0：60×40→170.078740×113.385827pt；
  * - 字体按「本文档实际字符集」预子集后 `embedFont(bytes,{subset:false})`（绕过 pdf-lib 1.17.1
  *   `subset:true` 对本字体族的字形映射缺陷）；字体字节按字符集 SHA-256 缓存（LRU ≤16）；
  * - 文档不含运行时间戳：CreationDate/ModDate 固定 epoch，元数据固定，保证同输入同字节；
- * - QR 模块 = 0.375mm 精确（3 dots × 页面 pt/dot），静区不绘制（保持页白）。
+ * - QR 模块 = 0.625mm 精确（5 dots × 页面 pt/dot），静区不绘制（保持页白）。
  */
 import { createHash } from 'node:crypto';
 
@@ -107,7 +107,7 @@ async function subsetFontsForDocument(
 export interface LabelPdfPage {
   /** 版式计划（坐标 1× dots）。 */
   readonly plan: LabelLayoutPlan;
-  /** QR 矩阵（v6-M 41×41；与 PNG 渲染使用同一矩阵）。 */
+  /** QR 矩阵（v5-Q 37×37；与 PNG 渲染使用同一矩阵）。 */
   readonly matrix: { readonly modules: Uint8Array; readonly moduleCount: number };
 }
 
@@ -179,7 +179,7 @@ function drawShortCode(
   });
 }
 
-/** 绘制矢量 QR（逐深色模块 3×3 dots 矩形；静区保持页白）。 */
+/** 绘制矢量 QR（逐深色模块 5×5 dots 矩形；静区保持页白）。 */
 function drawQrVector(
   page: Awaited<ReturnType<PDFDocument['addPage']>>,
   plan: LabelLayoutPlan,

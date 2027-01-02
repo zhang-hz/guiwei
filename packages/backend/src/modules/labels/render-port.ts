@@ -12,7 +12,7 @@
  *
  * 关键不变量：
  * - 同一输入（spec + fields + payload + variant + 尺寸 + rendererVersion + fontSha256）必须产出同字节；
- * - `version`/`fontSha256` 是 renderKey 的组成部分，实现变更必须同时变更它们，历史记录靠快照解释；
+ * - `version`/`fontSha256` 是 renderKey 的组成部分，实现变更必须同时变更它们，打印记录靠快照解释；
  * - 渲染失败抛 `LabelRenderError`（映射 500 `LABEL_RENDER_FAILED`），禁止返回占位图；
  * - 缺字抛 `code='LABEL_FONT_MISSING_GLYPH'` 的 422 错误，detail 列字符（≤3 个），不渲染 tofu。
  */
@@ -87,7 +87,7 @@ export class LabelRenderError extends Error {
  * 不得依赖请求上下文（位置无关），不得写 DB。
  */
 export interface LabelRendererPort {
-  /** 渲染器版本（如 `label-renderer/5`）；参与 renderKey，行为变化必须升版。 */
+  /** 渲染器版本（如 `label-renderer/7`）；参与 renderKey，行为变化必须升版。 */
   readonly version: string;
 
   /** 字体资产 SHA-256（十六进制）；参与 renderKey，字体资产变化必须同步。 */

@@ -4,15 +4,15 @@
  * 布局（容器查询，200% 缩放同一规则）：≥1100 三栏（模板列表｜纸面预览｜表单）；
  * 720–1099 两栏（预览｜表单，模板列表收进页头「选择模板」Sheet）；<720 单列（预览 → 表单）。
  *
- * 职责：草稿编辑（名称/版式/尺寸/介质与校准/槽位）、预览调度、保存、设为默认、复制、删除；
+ * 职责：草稿编辑（名称/版式/固定尺寸展示/介质与校准/槽位）、预览调度、保存、设为默认、复制、删除；
  * 系统模板只读 + 复制并编辑；离开未保存确认。
  *
  * 边界：不在端内复制校验规则（服务端 422 聚合为准；本地只做按钮禁用与就地提示）；
  * 不做版本/草稿/分配/导入导出/自由画布。
- * 单位位置：可编辑数值框的单位在框内（校准修正用千分比后缀、自定义尺寸用毫米后缀），
+ * 单位位置：可编辑数值框的单位在框内（校准修正用千分比后缀），
  * 标签不带单位；只读打印宽高、预览尺寸与打印指南保留单位文本。
  * 数值编辑：整数校准字段由共享 NumberStepper 承担（本地草稿允许负号、清空与中间态，
- * 失焦或 Enter 按 [-100, 100] 收敛提交）；自定义尺寸仍保留小数毫米草稿，不经过整数 stepper。
+ * 失焦或 Enter 按 [-100, 100] 收敛提交）。
  */
 import { useEffect, useId, useMemo, useState } from "react";
 import type { LabelTemplateSpec } from "@guiwei/shared";
@@ -34,20 +34,12 @@ import {
   useSetDefaultLabelTemplateMutation,
 } from "../mutations";
 import {
-  applyCustomSize,
   applyLayout,
-  applyMediaPreset,
-  applySizePreset,
   copyTemplateName,
-  dotsToMm,
+  DEFAULT_LABEL_SIZE_MM,
   formatMm,
   LAYOUT_TEXT,
   localSpecIssues,
-  mediaPresetMismatchText,
-  mediaPresetText,
-  mediaPresetsForSize,
-  mmToDots,
-  presetSizeText,
   printGuideSize,
   setFieldAlign,
   setFieldEnabled,
@@ -70,14 +62,6 @@ import feedbackStyles from "./labels-feedback.module.css";
 import sheetStyles from "./labels-sheets.module.css";
 import { Button, ChipButton, RowButton } from "../../../components/ui";
 
-/** 尺寸预设选项（编辑器）。 */
-const SIZE_OPTIONS = [
-  { value: "size-40x30", label: "40 × 30 毫米（默认）" },
-  { value: "size-45x30", label: "45 × 30 毫米" },
-  { value: "size-48x30", label: "48 × 30 毫米" },
-  { value: "size-48x40", label: "48 × 40 毫米" },
-  { value: "size-30x40", label: "30 × 40 毫米（极简）" },
-] as const;
 /** 打印校准可编辑字段（千分比，范围由共享 schema 固定为 -100..100）。 */
 const CALIBRATION_FIELDS = [
   { key: "width", label: "宽修正", ariaLabel: "宽度修正千分比", valueKey: "widthCorrectionPermille" },
@@ -114,9 +98,6 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
   /** 保存失败的内联错误（422 逐项聚合），不只闪一下就消失的 Toast。 */
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [customSizeOpen, setCustomSizeOpen] = useState(false);
-  const [widthMmDraft, setWidthMmDraft] = useState("40");
-  const [heightMmDraft, setHeightMmDraft] = useState("30");
 
   // 服务端数据到达/切换模板时重置草稿基准。
   useEffect(() => {
@@ -126,8 +107,6 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
     setBaseKey(key);
     setName(template.name);
     setSpec(template.spec);
-    setWidthMmDraft(String(dotsToMm(template.spec.size.widthDots)));
-    setHeightMmDraft(String(dotsToMm(template.spec.size.heightDots)));
   }, [template, baseKey]);
 
   const dirty = useMemo(() => {
@@ -154,10 +133,9 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
   const previewError = preview.state.status === "error" ? describeLabelError(preview.state.error).title : null;
   const localIssues = spec ? localSpecIssues(spec) : [];
   /** 打印指引宽高：由尺寸 + 校准 permille 派生，与服务端/渲染校验同一口径。 */
-  const guideSize = spec ? printGuideSize(spec) : { widthMm: 40, heightMm: 30 };
-  /** 介质下拉只列与当前尺寸一致的预设（服务端要求二者一致，避免保存/预览 422）。 */
-  const matchingMediaPresets = spec ? mediaPresetsForSize(spec.size) : [];
-  const mediaMismatch = spec ? mediaPresetMismatchText(spec) : null;
+  const guideSize = spec
+    ? printGuideSize(spec)
+    : { widthMm: DEFAULT_LABEL_SIZE_MM.width, heightMm: DEFAULT_LABEL_SIZE_MM.height };
   const issues = useMemo(
     () => (preview.state.error?.fieldErrors ?? []).map((issue) => ({ code: "LABEL_TEMPLATE_INVALID" as const, message: issue.message, field: issue.path })),
     [preview.state.error],
@@ -238,14 +216,6 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
     );
   };
 
-  const applyCustom = () => {
-    const width = Number(widthMmDraft);
-    const height = Number(heightMmDraft);
-    if (!Number.isFinite(width) || !Number.isFinite(height)) return;
-    update((current) => applyCustomSize(current, { widthDots: mmToDots(width), heightDots: mmToDots(height) }));
-    setCustomSizeOpen(false);
-  };
-
   const form = spec && template && (
     <div className={styles.editorFormCol} data-testid="template-editor-form">
       <section className={styles.formGroup}>
@@ -291,28 +261,12 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         )}
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>尺寸</span>
-          <span className={styles.fieldRowControls}>
-            <select
-              className={controlStyles.inlineSelect}
-              value={sizeOptionFor(spec)}
-              onChange={(event) => update((current) => applySizePreset(current, event.target.value))}
-              data-testid="template-size-select"
-            >
-              {SIZE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-              <option value="custom">自定义…</option>
-            </select>
-            <ChipButton tone="choice" onClick={() => setCustomSizeOpen(true)}>
-              自定义
-            </ChipButton>
+          <span className={styles.fieldRowControls} data-testid="template-size-fixed">
+            {sizeText(spec)}（{spec.size.widthDots} × {spec.size.heightDots} dots）
           </span>
         </div>
         <p className={styles.formHint}>
-          当前纸面：{sizeText(spec)}（像素 {spec.size.widthDots} × {spec.size.heightDots}）
-          {spec.size.widthDots === 240 && spec.size.heightDots === 320 ? "；30 × 40 使用极简版式" : ""}
+          标签固定为 60 × 40 毫米（480 × 320 dots）；不支持其它尺寸或自定义尺寸。
         </p>
       </section>
 
@@ -320,35 +274,13 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
         <h2 className={styles.formGroupTitle}>介质与校准</h2>
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>介质预设</span>
-          <select
-            className={controlStyles.inlineSelect}
-            value={spec.media.presetId}
-            data-testid="template-media-preset"
-            onChange={(event) =>
-              update((current) => applyMediaPreset(current, event.target.value))
-            }
-          >
-            {matchingMediaPresets.map((preset) => (
-              <option key={preset.presetId} value={preset.presetId}>
-                {mediaPresetText(preset)}
-              </option>
-            ))}
-            {spec.media.presetId !== "custom" &&
-              !matchingMediaPresets.some((preset) => preset.presetId === spec.media.presetId) && (
-                <option value={spec.media.presetId}>当前介质（与尺寸不一致）</option>
-              )}
-            <option value="custom">自定义</option>
-          </select>
+          <span className={styles.fieldRowControls} data-testid="template-media-preset">
+            60 × 40 毫米缝标
+          </span>
         </div>
-        {mediaMismatch ? (
-          <p className={feedbackStyles.inlineNoteError} role="alert" data-testid="template-media-mismatch">
-            {mediaMismatch}保存或预览会被服务端拒绝（422）。
-          </p>
-        ) : (
-          <p className={styles.formHint}>
-            介质预设只列与当前尺寸一致的纸张；换尺寸或自定义尺寸时会自动同步或改为「自定义」。
-          </p>
-        )}
+        <p className={styles.formHint}>
+          标签固定使用 60 × 40 毫米缝标介质；可调整纸张形态、材质与校准修正。
+        </p>
         <div className={styles.fieldRow}>
           <span className={styles.fieldRowLabel}>纸张</span>
           <span className={styles.fieldRowControls}>
@@ -638,7 +570,7 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
       <ConfirmDialog
         open={deleteOpen}
         title="删除这个模板？"
-        description="删除后不能恢复；默认模板会回退到系统模板；历史打印记录仍保留。"
+        description="删除后不能恢复；默认模板会回退到系统模板；打印记录仍保留。"
         confirmLabel="删除模板"
         tone="danger"
         pending={removeTemplate.isPending}
@@ -678,59 +610,8 @@ export function LabelTemplateEditor({ templateId }: LabelTemplateEditorProps) {
           ))}
         </div>
       </Sheet>
-      <ConfirmDialog
-        open={customSizeOpen}
-        title="自定义尺寸"
-        description={
-          <div className={sheetStyles.sheetSection}>
-            <label className="form-row">
-              <span className="form-label">宽</span>
-              <span className="field-affix">
-                <input
-                  className="field-affix__input"
-                  type="number"
-                  step="0.1"
-                  value={widthMmDraft}
-                  onChange={(event) => setWidthMmDraft(event.target.value)}
-                  aria-label="宽度（毫米）"
-                />
-                <span className="field-affix__suffix" aria-hidden="true">
-                  毫米
-                </span>
-              </span>
-            </label>
-            <label className="form-row">
-              <span className="form-label">高</span>
-              <span className="field-affix">
-                <input
-                  className="field-affix__input"
-                  type="number"
-                  step="0.1"
-                  value={heightMmDraft}
-                  onChange={(event) => setHeightMmDraft(event.target.value)}
-                  aria-label="高度（毫米）"
-                />
-                <span className="field-affix__suffix" aria-hidden="true">
-                  毫米
-                </span>
-              </span>
-            </label>
-            <p className={styles.formHint}>宽 26.5–48 毫米、高 30–100 毫米；超出会被服务端拒绝。</p>
-          </div>
-        }
-        confirmLabel="使用这个尺寸"
-        onConfirm={applyCustom}
-        onCancel={() => setCustomSizeOpen(false)}
-        testId="template-custom-size"
-      />
     </>
   );
-}
-
-/** 当前 spec 对应尺寸预设 id（用于 select 回显）。 */
-function sizeOptionFor(spec: LabelTemplateSpec): string {
-  const found = SIZE_OPTIONS.find((option) => presetSizeText(option.value) === sizeText(spec));
-  return found?.value ?? "custom";
 }
 
 type FieldRowProps = {

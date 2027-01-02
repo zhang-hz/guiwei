@@ -217,7 +217,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | 包 | 版本 | 许可 | 用途 / 说明 |
 |---|---|---|---|
 | `@napi-rs/canvas` | 1.2.1 | MIT | 标签版式/中文/QR 逐模块栅格化（Skia 原生绑定；平台二进制随 npm 可选依赖分发） |
-| `qrcode` | 1.5.4 | MIT | 生成固定 v6-M QR 模块矩阵（逐模块整数 dots 绘制） |
+| `qrcode` | 1.5.4 | MIT | 生成固定 v5-Q QR 模块矩阵（逐模块整数 dots 绘制） |
 | `pdf-lib` | 1.17.1 | MIT | 标签 PDF 页面/矢量 QR/嵌入字体 |
 | `@pdf-lib/fontkit` | 1.1.1 | MIT | pdf-lib 的 TTF 解析/嵌入适配 |
 | `fontkit` | 3.0.0 | MIT | 字体 cmap 缺字预检与文本度量 |
@@ -233,3 +233,59 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 > 说明：以上依赖的完整许可正文可由 lockfile 定位的包内 `LICENSE` 文件取得；标签字体许可正文
 > 随资产入库（`packages/backend/src/modules/labels/render/assets/OFL-*.txt`）。
+
+## 4. Web 扫码运行时依赖（站点分发）
+
+站点在浏览器 `BarcodeDetector` 不可用或失败时使用 zxing-wasm reader 回退解码。构建只打包
+`zxing-wasm/reader` 的 JS 胶水与 `assets/wasm/zxing_reader-<hash>.wasm`；许可正文与版权声明随站点分发到
+`/licenses/`。根 devDependency `@zxing/library` 只用于渲染样张 QR 解码验收（见 §3），不进入
+Web 扫码运行时，也不随站点分发。
+
+### zxing-wasm 3.1.9
+
+- 包来源：npm `zxing-wasm@3.1.9`，发布 tag `v3.1.9`（commit
+  `2c002980a06a7159f30965837ad8fe91ce060101`，<https://github.com/Sec-ant/zxing-wasm/tree/v3.1.9>）。
+- 用途：Web 端商品条码与标签二维码回退解码；站点加载 `zxing-wasm/reader` 的 JS 胶水与 reader
+  WASM。reader WASM 只在首次扫码或相册解码时请求，首次成功后由 Service Worker 缓存复用。
+- 上游组成、版权与许可：
+
+| 组件 | 上游版本 / 固定点 | 用途 | 许可 | 版权声明 | 许可正文 |
+|---|---|---|---|---|---|
+| zxing-wasm 自有代码 | 3.1.9 | JS/TS 模块 API、WASM 加载与绑定胶水 | MIT | Copyright (c) 2023 Ze-Zheng Wu | `/licenses/zxing-wasm-MIT.txt` |
+| zxing-cpp 核心（reader 编译输入） | 3.2.2（`ZXING_CPP_COMMIT=16f1d281f280700abb73ea14b16f6af197a98a09`，<https://github.com/zxing-cpp/zxing-cpp/tree/16f1d281f280700abb73ea14b16f6af197a98a09>） | 条码/二维码读取与解码核心；内部模块（含 `librscpp`）随 reader 目标编译 | Apache-2.0 | 各源码文件头版权（含 Copyright 2016 Nu-book Inc.、Copyright 2017-2026 Axel Waggershauser、ZXing authors 等），完整列表见 `/licenses/zxing-cpp-NOTICE.txt` | `/licenses/zxing-cpp-Apache-2.0.txt` |
+| ZXingWasm.cpp 等 zxing-wasm `src/cpp/` 封装 | v3.1.9 | Emscripten/embind 封装与图像输入适配 | Apache-2.0 | Copyright 2016 Nu-book Inc.; Copyright 2023 Axel Waggershauser; Copyright 2023 Ze-Zheng Wu | `/licenses/zxing-cpp-Apache-2.0.txt`（版权行见 `/licenses/zxing-cpp-NOTICE.txt`；`src/cpp/LICENSE` 列出相同版权行） |
+| libzueci（zxing-cpp `core/src/libzueci/` 内嵌副本） | 1.0.1（`zueci.h` 标注；zxing-cpp `16f1…` 副本含本地修正） | reader 的 UTF-8/ECI 字符集转换；`ZXING_ENABLE_UNICODE=ON` 默认启用后编入 | BSD-3-Clause | Copyright (C) 2022 gitlost；`zueci_sb.h` 为 Copyright (C) 2022-2026 gitlost | `/licenses/zueci-BSD-3-Clause.txt` |
+| Bjoern Hoehrmann UTF-8 DFA | 2008-2009 实现（zxing-cpp `16f1…` 内嵌） | `core/src/Utf.cpp` 与 `core/src/libzueci/zueci.c` 中的 UTF-8 解码状态表 | MIT | Copyright (c) 2008-2009 Bjoern Hoehrmann <bjoern@hoehrmann.de> | `/licenses/hoehrmann-UTF8-MIT.txt` |
+| stb_image | 2.32（zxing-cpp `zxing.cmake` 的 FetchContent `GIT_TAG 9f755b6`；<https://github.com/nothings/stb/blob/9f755b6/stb_image.h>） | reader 的图片字节输入解码（`StbImage.cpp`） | MIT（上游该头文件同时提供 MIT 与 Unlicense 两种许可） | Copyright (c) 2017 Sean Barrett | `/licenses/stb-MIT.txt` |
+| zint（libzint，zxing-cpp 的 zint 子模块） | 2.16.0（commit `55541e139e62b9209b71cd9b0ba9010cec28b1d9`，<https://github.com/zint/zint/tree/55541e139e62b9209b71cd9b0ba9010cec28b1d9>） | zxing-wasm 上游清单中的写入/创建后端；reader WASM 未编译 zint | BSD-3-Clause | Copyright (C) 2008-2025 Robin Stuart <rstuart114@gmail.com> 及各文件头所列贡献者 | `/licenses/zint-BSD-3-Clause.txt` |
+
+- **实际 reader 编译范围**：zxing-wasm 的 reader 目标以 `ZXING_READERS=ON`、`ZXING_WRITERS=OFF` 构建，
+  zxing-cpp 默认 `ZXING_ENABLE_UNICODE=ON`。reader 编译输入包括 zxing-cpp reader/common
+  源文件、`core/src/Utf.cpp`、`librscpp` 头文件、`libzueci`（`zueci.c` 与其包含的头文件）、
+  zxing-wasm 的 `ZXingWasm.cpp`/`StbImage.cpp` 及 `stb_image`。`libzint` 只在 `ZXING_WRITERS_NEW`
+  构建中加入，**reader WASM 未编译 zint**；zint 行保留用于 zxing-wasm 上游包组件清单。
+- `zxing-cpp` 内部模块（如 `librscpp` 的 Reed-Solomon 头文件实现）由 zxing-cpp 的 Apache-2.0
+  覆盖，版权行已并入 `/licenses/zxing-cpp-NOTICE.txt`。
+- `libzueci`：zxing-cpp 将 libzueci 1.0.1 的 `zueci.c` 与头文件直接内嵌，并在 `zueci.c`、
+  `zueci_sb.h` 上做了本地修正；文件头 `SPDX-License-Identifier: BSD-3-Clause`，版权行
+  `Copyright (C) 2022 gitlost`（`zueci_sb.h` 为 2022-2026）。上游项目：
+  <https://sourceforge.net/projects/libzueci/>。
+- Bjoern Hoehrmann UTF-8：同一 DFA/状态表同时出现在 `core/src/Utf.cpp` 与
+  `core/src/libzueci/zueci.c`，版权行 `Copyright (c) 2008-2009 Bjoern Hoehrmann <bjoern@hoehrmann.de>`；
+  许可正文取自官方页面 License 段：<https://bjoern.hoehrmann.de/utf-8/decoder/dfa/>。
+- 所需 NOTICE：以上固定版本的上游（zxing-wasm、zxing-cpp、libzueci、zint、stb）均未提供
+  `NOTICE` 文件。站点侧以 `/licenses/zxing-cpp-NOTICE.txt` 补充汇总 reader 实际编译输入中
+  zxing-cpp 与 ZXingWasm.cpp 的版权行（不是上游 NOTICE）；Apache-2.0 正文保持
+  `/licenses/zxing-cpp-Apache-2.0.txt` 完整不变。`zxing-wasm` 的 `src/cpp/LICENSE` 为
+  Apache-2.0 正文并包含 ZXingWasm.cpp 的版权行。
+- zxing-cpp 上游 `LICENSE` 未附单一版权行；zxing-wasm 通过 `zxing_add_package_stb()` 以
+  `FetchContent` 引入 `nothings/stb`，reader 目标编译 `StbImage.cpp`，故 reader WASM 含 stb_image；
+  `stb_image_write` 只用于 writer 构建，当前站点不加载 writer 产物。
+- zint 上游 `LICENSE` 记录其后端与 ZINT 共享库于 2013 年由 GPL 改为 BSD-3-Clause，并要求保留
+  Robin Stuart 与贡献者姓名；zint 前端与 Qt 后端仍为 GPL，本站点不分发 zint 前端。
+- 许可正文来源：zxing-wasm 使用已安装 npm 包的 `LICENSE`；zxing-cpp 使用固定 commit 的
+  `LICENSE`；libzueci 的许可由源文件 `SPDX-License-Identifier: BSD-3-Clause` 确定，正文采用 SPDX
+  BSD-3-Clause 标准文本；Bjoern Hoehrmann 的许可正文取自其官方 UTF-8 DFA 页面 License 段；
+  zint 使用固定 commit 的 `backend/common.c` 文件头（BSD-3-Clause 文本与版权行）；stb_image 使用
+  固定 commit 的 `stb_image.h` 中 MIT 许可文本。`zxing-cpp-NOTICE.txt` 由本项目从固定 commit 的
+  reader 目标源文件头与 `src/cpp/LICENSE` 汇总生成。

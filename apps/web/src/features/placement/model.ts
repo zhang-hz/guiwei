@@ -5,7 +5,7 @@
  * 供待归位单件/批量移动、添加物品位置选择与空态行动共用；不依赖 React。
  *
  * 约束：
- * - 目标只来自服务端位置树（房间 → 柜体 → 格位 → 顶层收纳盒），不在客户端拼物理位置；
+ * - 目标只来自服务端位置树（房间 → 柜体 → 格位 → 收纳盒 → 子盒），不在客户端拼物理位置；
  * - 容量只展示不裁决（ADR-131），件位已满仍是合法目标；
  * - 「待归位」不是位置树节点，只能作为显式清空位置的选择。
  */
@@ -28,7 +28,7 @@ export const EMPTY_PLACEMENT_ACTION = "去新建柜子";
 /** 空态里的收纳盒引导文案。 */
 export const EMPTY_CONTAINER_ACTION = "去添加收纳盒";
 
-/** 位置树里的可选目标总数（格位 + 顶层容器）。 */
+/** 位置树里的可选目标总数（格位 + 顶层容器 + 子盒）。 */
 export function countPlacementTargets(tree: LocationTreeResponse | undefined): number {
   if (!tree) return 0;
   let count = 0;
@@ -36,6 +36,9 @@ export function countPlacementTargets(tree: LocationTreeResponse | undefined): n
     for (const cabinet of room.cabinets) {
       for (const cell of cabinet.cells) {
         count += 1 + cell.containers.length;
+        for (const container of cell.containers) {
+          count += container.children.length;
+        }
       }
     }
   }
@@ -47,7 +50,7 @@ export function hasPlacementTargets(tree: LocationTreeResponse | undefined): boo
   return countPlacementTargets(tree) > 0;
 }
 
-/** 目标的可读路径：房间 / 柜体 / 格位（/ 收纳盒）。 */
+/** 目标的可读路径：房间 / 柜体 / 格位（/ 收纳盒 / 子盒）。 */
 export function placementTargetLabel(target: PlacementTarget, tree: LocationTreeResponse | undefined): string {
   if (!tree) return "已选位置";
   for (const room of tree.rooms) {
@@ -57,8 +60,12 @@ export function placementTargetLabel(target: PlacementTarget, tree: LocationTree
         if (cell) return `${room.name} / ${cabinet.name} / ${cell.label}`;
       } else {
         for (const cell of cabinet.cells) {
-          const container = cell.containers.find((entry) => entry.id === target.containerId);
-          if (container) return `${room.name} / ${cabinet.name} / ${cell.label} / ${container.name}`;
+          for (const container of cell.containers) {
+            const base = `${room.name} / ${cabinet.name} / ${cell.label}`;
+            if (container.id === target.containerId) return `${base} / ${container.name}`;
+            const child = container.children.find((entry) => entry.id === target.containerId);
+            if (child) return `${base} / ${container.name} / ${child.name}`;
+          }
         }
       }
     }
@@ -71,7 +78,7 @@ export interface PlacementTargetOption {
   target: PlacementTarget;
   /** `cell`/`container`，用于图标与副文案。 */
   kind: "cell" | "container";
-  /** 房间 / 柜体 / 格位（/ 收纳盒）。 */
+  /** 房间 / 柜体 / 格位（/ 收纳盒 / 子盒）。 */
   path: string;
   roomId: string;
   roomName: string;
@@ -81,12 +88,20 @@ export interface PlacementTargetOption {
   cellLabel: string;
   containerId: string | null;
   containerName: string | null;
+  /** 子盒的父容器；格位与顶层容器为 null。 */
+  parentContainerId: string | null;
+  parentContainerName: string | null;
   /** 件位展示：格位 `已用 / 容量 件位`；收纳盒 `已放 N 件`。 */
   capacityText: string;
   itemCount: number;
 }
 
-/** 把位置树展平为可搜索目标；格位在前、其收纳盒在后，与空间层级一致。 */
+/**
+ * 把位置树展平为可搜索目标；格位在前，其下依次为顶层收纳盒和该盒的直接子盒。
+ *
+ * 子盒紧随父盒出现，父盒行之后是子盒行，顺序与空间层级一致；
+ * 子盒仍以 `{ containerId }` 作为写入目标，父盒路径只用于展示与搜索。
+ */
 export function flattenPlacementTargets(
   tree: LocationTreeResponse | undefined,
 ): PlacementTargetOption[] {
@@ -110,6 +125,8 @@ export function flattenPlacementTargets(
           path: `${room.name} / ${cabinet.name} / ${cell.label}`,
           containerId: null,
           containerName: null,
+          parentContainerId: null,
+          parentContainerName: null,
           capacityText: `${cell.capacity.usedPoints}/${cell.capacity.capacityPoints} 件位`,
           itemCount: cell.itemCount,
         });
@@ -121,9 +138,25 @@ export function flattenPlacementTargets(
             path: `${room.name} / ${cabinet.name} / ${cell.label} / ${container.name}`,
             containerId: container.id,
             containerName: container.name,
+            parentContainerId: null,
+            parentContainerName: null,
             capacityText: `已放 ${container.itemCount} 件`,
             itemCount: container.itemCount,
           });
+          for (const child of container.children) {
+            options.push({
+              ...base,
+              target: { containerId: child.id },
+              kind: "container",
+              path: `${room.name} / ${cabinet.name} / ${cell.label} / ${container.name} / ${child.name}`,
+              containerId: child.id,
+              containerName: child.name,
+              parentContainerId: container.id,
+              parentContainerName: container.name,
+              capacityText: `已放 ${child.itemCount} 件`,
+              itemCount: child.itemCount,
+            });
+          }
         }
       }
     }

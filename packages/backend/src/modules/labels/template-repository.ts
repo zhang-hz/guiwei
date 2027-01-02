@@ -11,7 +11,7 @@
  * 关键不变量：
  * - `family_id IS NULL` 为系统模板，只随迁移种子存在，不写/不删；
  * - 家庭内名称唯一（`uq_label_templates_family_name` NULLS NOT DISTINCT），每家庭每 kind 至多一个默认；
- * - 删除家庭模板时历史记录 `template_id` 由 FK `ON DELETE SET NULL` 置空、快照保留。
+ * - 删除家庭模板时打印记录 `template_id` 由 FK `ON DELETE SET NULL` 置空、快照保留。
  */
 import { randomUUID } from 'node:crypto';
 
@@ -22,8 +22,8 @@ import type { Tx } from '../../db/uow.js';
 
 /** 系统模板内置名（与迁移种子一致，运行期只读）。 */
 export const SYSTEM_TEMPLATE_NAMES = Object.freeze({
-  item: 'item-standard-40x30',
-  container: 'container-standard-40x30',
+  item: 'item-standard-60x40',
+  container: 'container-standard-60x40',
 } as const);
 
 /** 模板行。 */
@@ -202,7 +202,7 @@ export async function updateTemplate(
  * @param familyId 家庭 id。
  * @param templateId 模板 id。
  * @returns 是否删除（false=不存在/系统模板）。
- * @remarks 历史记录 `template_id` 由外键 `ON DELETE SET NULL` 置空，快照不受影响。
+ * @remarks 打印记录 `template_id` 由外键 `ON DELETE SET NULL` 置空，快照不受影响。
  */
 export async function deleteTemplate(tx: Tx, familyId: string, templateId: string): Promise<boolean> {
   const result = await tx.query('DELETE FROM label_templates WHERE id = $1 AND family_id = $2', [

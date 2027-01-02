@@ -273,15 +273,11 @@ describe("页面与 feature 样式禁止任意 px 字号", () => {
   });
 
   it("代表页面的标题不小于输入框，短输入使用同一 inline 宽度", () => {
-    const layoutWide = read("styles/layout-wide.css");
     const blocks = read("styles/content-blocks.css");
     const adminBase = read("admin/styles/base.css");
     const layout = read("styles/layout-primitives.css");
 
-    expect(ruleBody(layoutWide, ".dashboard-tools .entry-card__title")).toContain(
-      "font: var(--t-headline)",
-    );
-    expect(ruleBody(layoutWide, ".reminder-row__title")).toContain(
+    expect(ruleBody(blocks, ".reminder-row__title")).toContain(
       "font: var(--t-headline)",
     );
     expect(ruleBody(blocks, ".setup-guide__title")).toContain("font: var(--t-headline)");
@@ -437,12 +433,17 @@ describe("首页相关文本角色收敛", () => {
     expect(ruleBody(controls, ".section-header__title")).toContain("min-width: 0");
   });
 
-  it("宽屏快捷瓦片继承 Label 而非表头角色；提醒说明使用 Caption 400", () => {
-    expect(ruleBody(layoutWide, ".tile")).not.toContain("--type-table-header");
-    const caption = ruleBody(layoutWide, ".reminder-row__caption");
-    expect(caption).toContain("font: var(--type-caption)");
-    expect(caption).toContain("letter-spacing: var(--tracking-role-caption)");
+  it("快捷瓦片与提醒说明在共享内容块保持 Label / Caption 角色，不因宽屏换档", () => {
+    const tile = ruleBody(blocks, ".tile");
+    expect(tile).toContain("font: var(--t-label)");
+    expect(tile).not.toContain("--type-table-header");
+    const caption = ruleBody(blocks, ".reminder-row__caption");
+    expect(caption).toContain("font: var(--t-caption)");
+    expect(caption).toContain("letter-spacing: var(--tracking-caption)");
     expect(caption).not.toContain("--t-caption-2");
+    // 宽屏层不再改写内容块字体角色。
+    expect(layoutWide).not.toContain(".tile");
+    expect(layoutWide).not.toContain(".reminder-row");
   });
 
   it("提醒空态卡使用 Value + Caption 两行角色，总览数值使用 Page title", () => {

@@ -135,34 +135,22 @@ export function stats(samples) {
   };
 }
 
-/** 尺寸预设与介质预设映射。 */
-const MEDIA_BY_SIZE = new Map([
-  ['320x240', 'media-40x30-gap'],
-  ['360x240', 'media-45x30-gap'],
-  ['384x240', 'media-48x30-gap'],
-  ['384x320', 'media-48x40-gap'],
-  ['240x320', 'media-30x40-gap'],
-]);
-
 /**
- * 构造模板 spec（布局容量验收固定 7/6pt 以便全槽位排入 30mm；可覆盖槽位）。
+ * 构造 60×40 模板 spec（布局容量验收使用系统模板字段 8/6.5pt；可覆盖槽位与介质）。
  *
- * @param options 尺寸/版式/种类/槽位覆盖/介质覆盖。
+ * @param options 版式/种类/槽位覆盖/介质覆盖；画布固定 480×320 dots。
  * @returns 完整 `LabelTemplateSpec`。
  */
-export function makeSpec(options) {
+export function makeSpec(options = {}) {
   const {
-    widthDots,
-    heightDots,
     kind = 'item',
     layout = 'standard',
     fields = {},
     media = {},
   } = options;
-  const presetId = MEDIA_BY_SIZE.get(`${widthDots}x${heightDots}`) ?? 'custom';
   const baseFields = {
-    name: { enabled: true, sizePt: 7, maxLines: 4, align: 'left' },
-    location: { enabled: layout !== 'minimal', sizePt: 6, maxLines: 2, align: 'left' },
+    name: { enabled: true, sizePt: 8, maxLines: 4, align: 'left' },
+    location: { enabled: layout !== 'minimal', sizePt: 6.5, maxLines: 2, align: 'left' },
     meta: { enabled: false, sizePt: 5.5 },
     footer: { enabled: false, text: '', sizePt: 5.5 },
     separator: false,
@@ -172,14 +160,14 @@ export function makeSpec(options) {
     dpi: 203,
     kind,
     layout,
-    size: { widthDots, heightDots },
+    size: { widthDots: 480, heightDots: 320 },
     media: {
-      presetId,
+      presetId: 'media-60x40-gap',
       paper: 'gap',
       material: 'thermal',
       print: {
-        widthMm: widthDots / 8,
-        heightMm: heightDots / 8,
+        widthMm: 60,
+        heightMm: 40,
         widthCorrectionPermille: 0,
         heightCorrectionPermille: 0,
       },

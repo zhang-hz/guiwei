@@ -2,11 +2,11 @@
 /**
  * 统一宽屏层（L2）入口。
  *
- * 宽度适配只允许出现在这里：子文件按壳层/侧栏/找物/推入页等职责拆分。
+ * 宽度适配只允许出现在这里：子文件按壳层/侧栏/推入页等职责拆分。
  * 宽屏设备档（iPad 横屏 / PC 应用）由设备档媒体查询表达、宽度由 `@container app` 收口，
- * 子文件不按页面/路由命名新增变体；
- * `.dashboard-*` 是仪表盘组合的语义作用域，`.recent-scroll` / `.room-grid` /
- * `.tile-grid` / `.media-card` / `.room-card` 属于内容块自身，Home 与 Spaces 共用。
+ * 子文件不按页面/路由命名新增变体。
+ * 页面内容块（最近归位、房间、快捷、提醒、总览等）的列数由共享内容网格按可用宽度推导，
+ * 本层不写页面选择器、固定列数或隐藏规则。
  * `.app` 命名容器（容器查询来源）唯一在 styles/responsive.css。
  *
  * 说明：本文件只负责按职责引入子样式；子文件顺序即原文件中的书写顺序，
@@ -41,292 +41,20 @@
 }
 
 @layer responsive {
-/* =========================================================================
-   宽屏仪表盘：内容块与组合钩子
-   ========================================================================= */
 @container app (min-width: 700px) {
-  .dashboard-head {
-    padding-top: 16px;
-  }
-
-  /* 宽屏改为四列网格：取消通栏滚动容器的出血/吸附，视觉边距由网格自己承担。 */
-  .recent-scroll {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    overflow: visible;
-    margin: 0;
-    padding: 2px 0 8px;
-    scroll-snap-type: none;
-    scroll-padding-inline: 0;
-  }
-
-  .media-card,
-  .media-card__meta {
-    width: auto;
-    min-width: 0;
-  }
-
-  .room-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .tile-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-    scroll-snap-type: none;
-    scroll-padding-inline: 0;
-  }
-
   /* 容器 ≥700 才在图标后补可见短标签；窄屏保持纯图标胶囊。 */
   .search-scan__label {
     display: inline;
   }
-
-  .room-card {
-    height: 170px;
-  }
 }
 
+/*
+ * 宽屏设备档：iPad 横屏 / PC 应用。
+ * Family 只调概览卡密度；页面内容块的网格由各自的共享原语按容器宽度排布。
+ */
 @media (min-width: 1100px) and (pointer: fine), (min-width: 700px) and (pointer: coarse) and (orientation: landscape), (min-width: 700px) and (display-mode: standalone) and (orientation: landscape) {
   @container app (min-width: 700px) {
-    /* 页头字号属于共享 page-title 角色，宽屏只改留白，不再切换字号档。 */
-
-    /* =========================================================================
-       宽屏横向仪表盘（iPad 横屏 / PC）
-       ========================================================================= */
-    .dashboard-head {
-      padding: 2px 2px 14px;
-    }
-
-    .dashboard-head .page-head__caption {
-      margin-bottom: 4px;
-    }
-
-    /* 工具行只有「搜索 + 扫码」一个组合：宽屏也保持一行，不再留空的第二列。 */
-    .dashboard-tools {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--card-gap);
-      align-items: stretch;
-    }
-
-    .dashboard-tools .search-launcher {
-      height: 50px;
-      border-radius: 16px;
-    }
-
-    .dashboard-tools .entry-card {
-      margin-top: 0;
-      height: 50px;
-      padding: 7px 14px;
-      border-radius: 16px;
-    }
-
-    .dashboard-tools .entry-card__icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 11px;
-    }
-
-    .dashboard-tools .entry-card__title {
-      font: var(--t-headline);
-    }
-
-    .dashboard-tools .entry-card__hint {
-      font: var(--t-caption-2);
-    }
-
-    /*
-     * 宽屏只是把同一组内容换成横向仪表盘；间距仍由页面容器 gap 决定，
-     * 不再用 4/18px 的区块 margin 制造第二套节奏。
-     */
-    .dashboard-grid {
-      margin-top: var(--section-gap);
-    }
-
-    .dash-block {
-      margin-top: 0;
-      min-width: 0;
-    }
-
-    .dash-block--stock,
-    .dash-block--stats {
-      display: block;
-    }
-
-    .dash-block .section-header {
-      margin: 0 2px;
-    }
-
-    /* 最近归位：横屏 4 列，卡片宽度交给网格 */
-    .recent-scroll {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--card-gap);
-      margin: 0;
-      padding: 0;
-      overflow: visible;
-      scroll-snap-type: none;
-      scroll-padding-inline: 0;
-    }
-
-    .media-card {
-      width: auto;
-      min-width: 0;
-      gap: 4px;
-    }
-
-    /* 媒体缩略图消费服务端图片（ADR-148）或等距插画，宽度交给网格列。 */
-    .media-card__thumb,
-    .media-card__thumb-fallback {
-      width: 100%;
-      height: 132px;
-      border-radius: 18px;
-    }
-
-    .media-card__name {
-      margin-top: 4px;
-      font: var(--t-headline);
-    }
-
-    .media-card__meta {
-      width: auto;
-      min-width: 0;
-    }
-
-    /* 房间：4 列；Home 与 Spaces 的房间网格共用 */
-    .room-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--card-gap);
-    }
-
-    .room-card {
-      height: 142px;
-      padding: 13px;
-      border-radius: 20px;
-    }
-
-    .room-card__glyph {
-      width: 116px;
-      height: 116px;
-      right: -14px;
-      bottom: -12px;
-    }
-
-    /* 快捷 / 提醒 / 总览：横向三分区 */
-    .dashboard-bottom {
-      display: grid;
-      grid-template-columns: minmax(0, 1.28fr) minmax(0, 1.02fr) minmax(0, 0.82fr);
-      gap: var(--section-gap);
-      align-items: start;
-    }
-
-    .tile-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--card-gap);
-      margin: 0;
-      padding: 0;
-      overflow: visible;
-      scroll-snap-type: none;
-      scroll-padding-inline: 0;
-    }
-
-    .tile {
-      flex: none;
-      min-width: 0;
-      flex-direction: row;
-      justify-content: flex-start;
-      gap: 9px;
-      padding: 10px 11px;
-      border-radius: 16px;
-      text-align: left;
-    }
-
-    .tile__icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      flex: none;
-    }
-
-    /* 提醒行：宽屏是列表形态（点 + 两行文字），不是卡片里的小块。 */
-    .reminder-row {
-      gap: 10px;
-      padding: 9px 12px;
-      border-radius: 14px;
-      background: var(--surface);
-      box-shadow: var(--shadow-sm);
-    }
-
-    /* Sheet 内提醒行沿用 --card-gap；仪表盘提醒行落在共享网格里，间距只由网格 gap 承担。 */
-    .sheet .reminder-row + .reminder-row {
-      margin-top: var(--card-gap);
-    }
-
-    /* 清零基础提醒行的列表 margin：仪表盘里提醒行与空态卡都是共享网格的普通项。 */
-    .dashboard-bottom .tile-grid > .reminder-row + .reminder-row {
-      margin-top: 0;
-    }
-
-    button.reminder-row:active {
-      background: var(--surface-2);
-    }
-
-    .reminder-row__title {
-      font: var(--t-headline);
-    }
-
-    .reminder-row__caption {
-      font: var(--type-caption);
-      letter-spacing: var(--tracking-role-caption);
-      color: var(--label-3);
-    }
-
-    /* 竖屏：房间 2×2，底部三分区改两列，提醒独占一行 */
-    @container app (max-width: 899px) {
-      .media-card__thumb,
-      .media-card__thumb-fallback {
-        height: 118px;
-      }
-
-      .room-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .room-card {
-        height: 150px;
-      }
-
-      .dashboard-bottom {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--section-gap);
-      }
-
-      /* 竖屏排成两行：快捷 + 总览并列，提醒通栏，避免三行浪费高度 */
-      .dashboard-bottom .dash-block--quick {
-        grid-column: 1;
-        grid-row: 1;
-      }
-
-      .dashboard-bottom .dash-block--stats {
-        grid-column: 2;
-        grid-row: 1;
-      }
-
-      .dashboard-bottom .dash-block--stock {
-        grid-column: 1 / -1;
-        grid-row: 2;
-      }
-    }
-
-    /* =========================================================================
-       Family：宽屏只调密度；标题始终使用语义字号，不因宽屏缩小
-       ========================================================================= */
-    /* 概览卡密度按 tab 页语义作用域，不再用 `.family` 页面选择器。 */
+    /* 概览卡密度按 tab 页语义作用域，不按页面命名。 */
     .screen--tab .card {
       padding: var(--sp-5);
     }
@@ -334,8 +62,8 @@
 }
 
 /* =========================================================================
-   空间：房间图例的宽屏组合（原逐页宽屏文件并入 L2；只按内容块语义选择，
-   不写页面选择器）。内容容器达到宽屏档时改为纵向图例列。
+   空间：房间图例的宽屏组合（只按内容块语义选择，不写页面选择器）。
+   内容容器达到宽屏档时改为纵向图例列。
    ========================================================================= */
 @container app (min-width: 900px) {
   .room-legend {

@@ -93,12 +93,7 @@ const LabelPrintView: ZodObject<{
            gap: "gap";
         }>>;
         presetId: ZodEnum<{
-           custom: "custom";
-           "media-30x40-gap": "media-30x40-gap";
-           "media-40x30-gap": "media-40x30-gap";
-           "media-45x30-gap": "media-45x30-gap";
-           "media-48x30-gap": "media-48x30-gap";
-           "media-48x40-gap": "media-48x40-gap";
+           "media-60x40-gap": "media-60x40-gap";
         }>;
         print: ZodObject<{
            heightCorrectionPermille: ZodDefault<ZodNumber>;
@@ -108,8 +103,8 @@ const LabelPrintView: ZodObject<{
         }, $strict>;
      }, $strict>;
      size: ZodObject<{
-        heightDots: ZodNumber;
-        widthDots: ZodNumber;
+        heightDots: ZodLiteral<320>;
+        widthDots: ZodLiteral<480>;
      }, $strict>;
   }, $strict>;
   variant: ZodEnum<{
@@ -122,4 +117,4 @@ const LabelPrintView: ZodObject<{
 }, $strip>;
 ```
 
-记录视图：动作/变体/快照 + 重打门禁；快照为历史冻结副本。
+记录视图：动作/变体/快照 + 重打门禁；快照为写入时冻结副本。

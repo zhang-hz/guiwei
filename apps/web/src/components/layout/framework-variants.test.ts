@@ -159,15 +159,15 @@ describe("框架通用组件的使用点", () => {
     expect(countVariantFiles("PageHeader", 'density="regular"')).toBeGreaterThanOrEqual(2);
   });
 
-  it("EntryCard 为首页私有卡片：单消费页不得留在框架出口", () => {
-    // 找物页空态由「浏览全部物品」大卡改为 hero + 文字动作后，EntryCard 只剩首页
-    // 「模型库」一个消费点；按框架内部禁止单页 DIY 的约束，下沉到首页特性目录，
-    // 不留在 components/layout 出口。
+  it("首页不保留单页 EntryCard：模型库入口使用共享 RowButton/ListRow 组合", () => {
     expect(source(join(LAYOUT, "index.ts"))).not.toContain('from "./EntryCard"');
     expect(existsSync(join(LAYOUT, "EntryCard.tsx"))).toBe(false);
-    expect(existsSync(join(SRC, "features/home/components/EntryCard.tsx"))).toBe(true);
-    expect(countFiles("EntryCard")).toBe(1);
-    expect(source(join(SRC, "screens/Home.tsx"))).toContain("<EntryCard");
+    expect(existsSync(join(SRC, "features/home/components/EntryCard.tsx"))).toBe(false);
+    expect(countFiles("EntryCard")).toBe(0);
+    const home = source(join(SRC, "screens/Home.tsx"));
+    expect(home).not.toContain("<EntryCard");
+    expect(home).toContain("<CardSection");
+    expect(home).toContain("<RowButton");
   });
 
   it("ListRow 至少 Rooms/Find/Notifications 三个消费页，旧手写行不回流", () => {

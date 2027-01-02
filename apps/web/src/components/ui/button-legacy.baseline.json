@@ -1,5 +1,5 @@
 {
-  "note": "按钮系统迁移棘轮基线：这些文件是存量直接 <button> 调用点，迁移时只允许减少；新增页面/功能文件不得再直接渲染原生按钮，必须使用 components/ui 的 Button/IconButton/LinkButton/TableRowAction。当前保留的合理例外：OpsActivityList（整行可点操作）、OpsCliReference（整行折叠标题）、EntryCard（首页模型库整卡，自 components/layout 下沉到 features/home/components 后整卡仍可点，无等价共享按钮原语）。AddItemFormFields / ItemActionsSection 是 093 从基线文件 AddItemForm / ItemDetail 拆分出的随迁整行调用点（表单行与操作行需要图标+双行+尾部动作的整行命中结构，共享 Button/IconButton 没有等价原语）；ModelEditSheet 承接原 ItemModelPanel 的模型颜色圆点调用点（093 拆分随迁；色板按钮沿用 L1 .model-swatch 视觉与 44pt 命中区，共享按钮组件没有等价色板原语）。同波次已清掉 19 个不再直接渲染 <button> 的过期条目，净数量下降。其余条目只降不升。",
+  "note": "按钮系统迁移棘轮基线：这些文件是存量直接 <button> 调用点，迁移时只允许减少；新增页面/功能文件不得再直接渲染原生按钮，必须使用 components/ui 的 Button/IconButton/LinkButton/TableRowAction。当前保留的合理例外：OpsActivityList（整行可点操作）、OpsCliReference（整行折叠标题）。AddItemFormFields / ItemActionsSection 是 093 从基线文件 AddItemForm / ItemDetail 拆分出的随迁整行调用点（表单行与操作行需要图标+双行+尾部动作的整行命中结构，共享 Button/IconButton 没有等价原语）；ModelEditSheet 承接原 ItemModelPanel 的模型颜色圆点调用点（093 拆分随迁；色板按钮沿用 L1 .model-swatch 视觉与 44pt 命中区，共享按钮组件没有等价色板原语）。其余条目只降不升。",
   "directories": [
     "screens/",
     "features/",
@@ -54,7 +54,6 @@
     "features/family/components/AccountSecurityForms.tsx",
     "features/family/components/MembersInvitationsSection.tsx",
     "features/family/components/OwnershipTransferSection.tsx",
-    "features/home/components/EntryCard.tsx",
     "features/inventory/components/InventoryPanel.tsx",
     "features/inventory/components/StockLogList.tsx",
     "features/item/components/AddItemFormFields.tsx",
@@ -78,7 +77,6 @@
     "platform/DeviceSwitcher.tsx",
     "platform/shells/TabletTopBar.tsx",
     "platform/shells/WideSidebar.tsx",
-    "screens/Home.tsx",
     "screens/Inbox.tsx",
     "screens/ItemDetail.tsx",
     "screens/Join.tsx",

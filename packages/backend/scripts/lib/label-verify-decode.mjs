@@ -1,7 +1,7 @@
 /**
  * 标签渲染验收板块五/六/七：二维码解码、重采样鲁棒性与 CJK 缺字拦截。
  *
- * 职责：生成 20 张干净样本用 ZXing/jsQR 双解码，验证 11 类重采样 × 3 样本双解码，
+ * 职责：生成 20 张 60×40 干净样本（标准/收纳盒 meta/极简）用 ZXing/jsQR 双解码，验证 11 类重采样 × 3 样本双解码，
  * 以及扩展 B/emoji/PUA 必须报 `LabelRenderError('glyph')`，返回 decode/resample/missing-glyph 证据。
  *
  * 边界：不做 PNG/PDF 尺寸断言、不做缓存/性能断言；样本写入与断言收集经共享上下文。
@@ -22,8 +22,18 @@ import { LabelRenderError, QR_PROFILE } from '../../src/modules/labels/render/in
 import { buildResampleVariants, decodeBoth } from './label-verify-lib.mjs';
 import { PUBLIC_ORIGIN, REPO_ROOT, check, fieldsOf, makeSpec, writeBinary } from './label-verify-context.mjs';
 
+/** 60×40 当前样张组合：标准物品、收纳盒 meta、极简名称（不再覆盖已下线尺寸）。 */
+const PRESETS = [
+  { preset: '60x40', spec: makeSpec() },
+  { preset: '60x40-container', spec: makeSpec({ kind: 'container', fields: { meta: { enabled: true } } }) },
+  {
+    preset: '60x40-minimal',
+    spec: makeSpec({ layout: 'minimal', fields: { name: { enabled: true, sizePt: 8, maxLines: 1, align: 'left' } } }),
+  },
+];
+
 /**
- * 板块五：20 张干净样本双解码器 + 截断/多预设覆盖。
+ * 板块五：20 张干净样本双解码器 + 截断/标准与极简覆盖。
  *
  * @param renderer 已初始化的标签渲染器。
  * @returns 解码证据（clean、cases 与 ZXing 已知限制）。
@@ -55,19 +65,7 @@ export async function verifyDecode(renderer) {
     '换季衣物收纳盒',
     '重要证件文件夹',
   ];
-  const presets = [
-    { preset: '40x30', spec: makeSpec({ widthDots: 320, heightDots: 240 }) },
-    { preset: '45x30', spec: makeSpec({ widthDots: 360, heightDots: 240 }) },
-    { preset: '48x30', spec: makeSpec({ widthDots: 384, heightDots: 240 }) },
-    {
-      preset: '48x40',
-      spec: makeSpec({ widthDots: 384, heightDots: 320, kind: 'container', fields: { meta: { enabled: true } } }),
-    },
-    {
-      preset: '30x40',
-      spec: makeSpec({ widthDots: 240, heightDots: 320, layout: 'minimal', fields: { name: { enabled: true, sizePt: 7, maxLines: 1, align: 'left' } } }),
-    },
-  ];
+  const presets = PRESETS;
   let attempts = 0;
   while (accepted.length < 20 && attempts < 80) {
     const position = accepted.length;
@@ -102,7 +100,13 @@ export async function verifyDecode(renderer) {
       });
     } else {
       // 记录解码器限制证据：对同一载荷用 qrcode 库直出 PNG 再解一次，证明与渲染无关。
-      const libPng = await QRCode.toBuffer(payload, { version: QR_PROFILE.version, errorCorrectionLevel: 'M', margin: 4, scale: 4, type: 'png' });
+      const libPng = await QRCode.toBuffer(payload, {
+        version: QR_PROFILE.version,
+        errorCorrectionLevel: QR_PROFILE.errorCorrectionLevel,
+        margin: 4,
+        scale: 4,
+        type: 'png',
+      });
       const libDecoded = await decodeBoth(libPng, payload);
       rejected.push({
         preset: preset.preset,
@@ -157,19 +161,7 @@ export async function verifyDecode(renderer) {
  */
 export async function verifyResample(renderer, decodeReport) {
   console.log('\n[5/9] 11 类重采样鲁棒性');
-  const presets = [
-    { preset: '40x30', spec: makeSpec({ widthDots: 320, heightDots: 240 }) },
-    { preset: '45x30', spec: makeSpec({ widthDots: 360, heightDots: 240 }) },
-    { preset: '48x30', spec: makeSpec({ widthDots: 384, heightDots: 240 }) },
-    {
-      preset: '48x40',
-      spec: makeSpec({ widthDots: 384, heightDots: 320, kind: 'container', fields: { meta: { enabled: true } } }),
-    },
-    {
-      preset: '30x40',
-      spec: makeSpec({ widthDots: 240, heightDots: 320, layout: 'minimal', fields: { name: { enabled: true, sizePt: 7, maxLines: 1, align: 'left' } } }),
-    },
-  ];
+  const presets = PRESETS;
   const samples = [];
   const skipped = [];
   for (const decodeCase of decodeReport.cases) {
@@ -228,7 +220,7 @@ export async function verifyResample(renderer, decodeReport) {
  */
 export async function verifyMissingGlyph(renderer) {
   console.log('\n[6/9] CJK 缺字预检');
-  const spec = makeSpec({ widthDots: 320, heightDots: 240 });
+  const spec = makeSpec();
   const cases = [];
   /** 单次渲染尝试。 */
   const attempt = async (name) => {

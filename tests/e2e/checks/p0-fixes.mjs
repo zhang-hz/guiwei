@@ -67,13 +67,25 @@ async function checkModelStudio(page, baseUrl, checker) {
 /** 首页「模型生成」入口：owner/editor 可见、viewer 不可见。 */
 async function checkHomeModelStudio(page, baseUrl, checker) {
   await gotoApp(page, baseUrl, { path: '/', device: 'iphone' });
-  await page.waitForSelector('.home-greeting', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="home-screen"] [data-testid="home-quick"]', {
+    timeout: 20_000,
+  });
   const entry = page.locator('[data-testid="home-model-studio"]');
   checker.check('home：模型生成入口存在', (await entry.count()) === 1);
-  checker.check('home：模型生成入口目标 /import', (await entry.getAttribute('data-to')) === '/import');
+  await entry.click();
+  await page.waitForURL(
+    (url) =>
+      url.pathname === '/models' &&
+      url.searchParams.get('tab') === 'workbench' &&
+      url.searchParams.get('compose') === '1',
+    { timeout: 20_000 },
+  );
+  checker.check('home：模型生成入口跳转生成工作台', (await currentPathname(page)) === '/models');
 
   await gotoApp(page, baseUrl, { path: '/', device: 'iphone', extraQuery: { viewer: '1' } });
-  await page.waitForSelector('.home-greeting', { timeout: 20_000 });
+  await page.waitForSelector('[data-testid="home-screen"] [data-testid="home-quick"]', {
+    timeout: 20_000,
+  });
   checker.check('home viewer：模型生成入口不可见', (await page.locator('[data-testid="home-model-studio"]').count()) === 0);
 }
 

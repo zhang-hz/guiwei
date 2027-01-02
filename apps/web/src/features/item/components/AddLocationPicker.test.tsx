@@ -41,7 +41,15 @@ const TREE = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "box-1", name: "证件盒", depth: 0, itemCount: 1 }],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "证件盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "box-child", name: "内格", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
           ],
         },
@@ -113,6 +121,48 @@ describe("添加物品位置选择器", () => {
     expect(onSelect).toHaveBeenCalledWith({
       kind: "container",
       containerId: "box-1",
+      cellKey: "cell-1",
+    });
+  });
+
+  it("格位层级显示子盒并可单独选择，回传子盒 id 与所在格位键", async () => {
+    const { onSelect, onClose } = renderPicker();
+    await screen.findByTestId("add-location-sheet");
+    fireEvent.click(screen.getByTestId("add-location-room-room-1"));
+    fireEvent.click(await screen.findByTestId("add-location-cabinet-cab-1"));
+    fireEvent.click(await screen.findByTestId("add-location-cell-cell-1"));
+
+    expect(screen.getByTestId("add-location-children-box-1").textContent).toContain("内格");
+    fireEvent.click(screen.getByTestId("add-location-container-box-child"));
+    expect((screen.getByTestId("add-location-confirm") as HTMLButtonElement).textContent).toContain(
+      "确认选择「内格」",
+    );
+    fireEvent.click(screen.getByTestId("add-location-confirm"));
+
+    expect(onSelect).toHaveBeenCalledWith({
+      kind: "container",
+      containerId: "box-child",
+      cellKey: "cell-1",
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("当前在子盒时预选并展示完整父子路径", async () => {
+    const { onSelect } = renderPicker({
+      current: { kind: "container", containerId: "box-child", cellKey: "cell-1" },
+    });
+    await screen.findByTestId("add-location-sheet");
+
+    expect(screen.getByTestId("add-location-selected").textContent).toContain(
+      "书房 / 抽屉柜 / 第 1 层 / 证件盒 / 内格",
+    );
+    expect(
+      (screen.getByTestId("add-location-confirm") as HTMLButtonElement).textContent,
+    ).toContain("确认选择「内格」");
+    fireEvent.click(screen.getByTestId("add-location-confirm"));
+    expect(onSelect).toHaveBeenCalledWith({
+      kind: "container",
+      containerId: "box-child",
       cellKey: "cell-1",
     });
   });

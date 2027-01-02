@@ -631,7 +631,7 @@ export function resolveLocation(
   return null;
 }
 
-/** 位置文案：待归位 / 房间 / 柜体 / 格位（/ 收纳盒）。 */
+/** 位置文案：待归位 / 房间 / 柜体 / 格位（/ 收纳盒 / 子盒）。 */
 export function locationLabel(
   location: AddItemLocation,
   tree: LocationTreeLike | undefined,

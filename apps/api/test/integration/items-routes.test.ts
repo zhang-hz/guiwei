@@ -5,6 +5,7 @@ import {
   ItemListResponse,
   ItemMoveResponse,
   ItemResponse,
+  LocationTreeResponse,
   Problem,
   SplitItemResponse,
 } from '@guiwei/shared';
@@ -444,6 +445,82 @@ describe('物品域端点：完整旅程与并发（L3）', () => {
       headers: { 'if-match': String(inContainer.version), 'idempotency-key': 'items-split-with-ifmatch' },
     });
     expect([200, 422]).toContain(split.statusCode);
+  });
+
+  it('子盒位置：创建与移动物品到子盒，位置树回读父盒与子盒层级', async () => {
+    const context = await createContext();
+    const cellKey = await firstCellKey(context);
+    const parentResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: `/api/v1/cells/${cellKey}/containers`,
+      payload: { kind: 'box', name: '路由父盒' },
+      headers: { 'idempotency-key': `subbox-parent-${crypto.randomUUID()}` },
+    });
+    expect(parentResponse.statusCode).toBe(201);
+    const parentId = (parentResponse.body['container'] as { id: string }).id;
+
+    const childResponse = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
+      method: 'POST',
+      url: `/api/v1/cells/${cellKey}/containers`,
+      payload: { kind: 'divider', name: '路由子盒', parentContainerId: parentId },
+      headers: { 'idempotency-key': `subbox-child-${crypto.randomUUID()}` },
+    });
+    expect(childResponse.statusCode).toBe(201);
+    const childId = (childResponse.body['container'] as { id: string }).id;
+
+    const created = await createItem(context, {
+      name: '路由子盒物品',
+      placement: { containerId: childId },
+    });
+    expect(created.containerId).toBe(childId);
+    expect(created.cellKey).toBe(cellKey);
+
+    const cellItem = await createItem(context, {
+      name: '路由待移入子盒',
+      placement: { cellKey },
+    });
+    const movedResponse = await injectJson<Record<string, unknown>>(
+      asInjectable(context.app),
+      {
+        method: 'POST',
+        url: `/api/v1/items/${cellItem.id}/move`,
+        payload: { to: { containerId: childId } },
+        headers: {
+          'if-match': String(cellItem.version),
+          'idempotency-key': `subbox-move-${crypto.randomUUID()}`,
+        },
+      },
+    );
+    expect(movedResponse.statusCode).toBe(200);
+    const moved = ItemMoveResponse.parse(movedResponse.body);
+    expect(moved.item.containerId).toBe(childId);
+    expect(moved.item.cellKey).toBe(cellKey);
+
+    const rows = await context.pool.query<{
+      id: string;
+      cell_id: string | null;
+      container_id: string | null;
+    }>('SELECT id, cell_id, container_id FROM items WHERE id = ANY($1)', [
+      [created.id, moved.item.id],
+    ]);
+    expect(rows.rows).toHaveLength(2);
+    for (const row of rows.rows) {
+      expect(row).toMatchObject({ cell_id: null, container_id: childId });
+    }
+
+    const treeResponse = await injectJson<Record<string, unknown>>(
+      asInjectable(context.app),
+      { method: 'GET', url: '/api/v1/locations/tree?withContainers=1' },
+    );
+    expect(treeResponse.statusCode).toBe(200);
+    const tree = LocationTreeResponse.parse(treeResponse.body);
+    const treeCell = tree.rooms
+      .flatMap((room) => room.cabinets)
+      .flatMap((cabinet) => cabinet.cells)
+      .find((cell) => cell.key === cellKey);
+    expect(treeCell?.containers.find((container) => container.id === parentId)?.children).toEqual([
+      { id: childId, name: '路由子盒', depth: 1, itemCount: 2 },
+    ]);
   });
 });
 

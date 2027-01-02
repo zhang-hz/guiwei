@@ -17,10 +17,6 @@
  */
 import {
   DOTS_PER_MM as SHARED_DOTS_PER_MM,
-  LABEL_SIZE_PRESETS,
-  MEDIA_PRESETS,
-  calibratedMmFromDots,
-  nominalMmFromDots,
   printGuideMm,
   type BatchPreflightResponse,
   type CodesSummaryView,
@@ -43,7 +39,7 @@ import { PRINT_ACTION_TEXT, VARIANT_TEXT } from "../codes/model";
 export const DOTS_PER_MM = SHARED_DOTS_PER_MM;
 
 /** 打印指引的默认标签尺寸（mm）。 */
-export const DEFAULT_LABEL_SIZE_MM = { width: 40, height: 30 } as const;
+export const DEFAULT_LABEL_SIZE_MM = { width: 60, height: 40 } as const;
 
 /** 批量选择上限（设计：一次 ≤100）。 */
 export const BATCH_MAX_SELECTION = 100;
@@ -96,12 +92,7 @@ export function dotsToMm(dots: number): number {
   return Math.round((dots / DOTS_PER_MM) * 10) / 10;
 }
 
-/** mm → dots（整数；调用方负责范围校验）。 */
-export function mmToDots(mm: number): number {
-  return Math.round(mm * DOTS_PER_MM);
-}
-
-/** 尺寸展示：`40 × 30 毫米`。 */
+/** 尺寸展示：`60 × 40 毫米`。 */
 export function sizeText(spec: Pick<LabelTemplateSpec, "size">): string {
   return `${formatMm(dotsToMm(spec.size.widthDots))} × ${formatMm(
     dotsToMm(spec.size.heightDots),
@@ -195,139 +186,12 @@ export function copyTemplateName(baseName: string, existingNames: readonly strin
   return `${trimmed.slice(0, 52)} ${Date.now()}`;
 }
 
-/** 尺寸预设 id → 展示名。 */
-export function presetSizeText(presetId: string): string {
-  const preset = LABEL_SIZE_PRESETS.find((item) => item.presetId === presetId);
-  if (!preset) return "自定义";
-  return `${formatMm(dotsToMm(preset.widthDots))} × ${formatMm(
-    dotsToMm(preset.heightDots),
-  )} 毫米`;
-}
-
-/** 介质预设 type（共享常量元素）。 */
-export type MediaPreset = (typeof MEDIA_PRESETS)[number];
-
-/**
- * 与当前尺寸「标称毫米」一致的介质预设。
- *
- * 服务端要求介质预设与 `size` 一致（`spec-policy`），编辑器下拉只列这些预设，
- * 避免选到 45×30 介质配 40×30 尺寸、保存/预览才 422。
- *
- * @param size 布局尺寸（dots）。
- * @returns 匹配的介质预设（可能为空：自定义尺寸没有对应预设）。
- */
-export function mediaPresetsForSize(size: {
-  widthDots: number;
-  heightDots: number;
-}): readonly MediaPreset[] {
-  const widthMm = nominalMmFromDots(size.widthDots);
-  const heightMm = nominalMmFromDots(size.heightDots);
-  return MEDIA_PRESETS.filter(
-    (preset) =>
-      Math.abs(preset.widthMm - widthMm) < 0.05 && Math.abs(preset.heightMm - heightMm) < 0.05,
-  );
-}
-
-/**
- * 当前 spec 的介质预设是否与尺寸一致（`custom` 不约束）。
- *
- * @returns 不一致时返回用户可读原因；一致/自定义返回 null。
- */
-export function mediaPresetMismatchText(spec: LabelTemplateSpec): string | null {
-  if (spec.media.presetId === "custom") return null;
-  const matching = mediaPresetsForSize(spec.size);
-  if (matching.some((preset) => preset.presetId === spec.media.presetId)) return null;
-  return "介质预设与标签尺寸不一致，请换成匹配的介质预设（或选「自定义」）。";
-}
-
-/** 介质预设展示名：`45 × 30 毫米缝标`。 */
-export function mediaPresetText(preset: MediaPreset): string {
-  return `${formatMm(preset.widthMm)} × ${formatMm(preset.heightMm)} 毫米缝标`;
-}
-
-/**
- * 介质预设 → spec.media 派生值（保持校准修正与备注）。
- *
- * `print.widthMm/heightMm` 存的是「指引实际输入值」，因此要按既有 permille 把预设标称毫米
- * 换算成校准后数值；否则换介质后保存会被服务端判为宽高不一致。
- */
-export function mediaForPreset(media: LabelMediaProfile, presetId: string): LabelMediaProfile {
-  const preset = MEDIA_PRESETS.find((item) => item.presetId === presetId);
-  if (!preset) return { ...media, presetId: "custom", };
-  return {
-    ...media,
-    presetId: preset.presetId,
-    paper: preset.paper,
-    print: {
-      ...media.print,
-      widthMm: calibratedMmFromDots(
-        Math.round(preset.widthMm * DOTS_PER_MM),
-        media.print.widthCorrectionPermille,
-      ),
-      heightMm: calibratedMmFromDots(
-        Math.round(preset.heightMm * DOTS_PER_MM),
-        media.print.heightCorrectionPermille,
-      ),
-    },
-  };
-}
-
-/**
- * 选择介质预设（编辑器）：同步介质档案并按当前尺寸重算打印宽高。
- *
- * 打印宽高是派生值，不能沿用上一预设的毫米数；否则选「自定义」或换预设后保存会被
- * 服务端判“打印宽度应为…”。校准修正保留。
- *
- * @param spec 当前 spec。
- * @param presetId 目标介质预设 id（含 `custom`）。
- * @returns 新 spec（不修改入参）。
- */
-export function applyMediaPreset(spec: LabelTemplateSpec, presetId: string): LabelTemplateSpec {
-  return withDerivedPrintMm({ ...spec, media: mediaForPreset(spec.media, presetId) });
-}
-
 /** 不可变更新模板 spec（编辑器唯一提交形状；服务端仍整体校验）。 */
 export function updateSpec(
   spec: LabelTemplateSpec,
   patch: (current: LabelTemplateSpec) => LabelTemplateSpec,
 ): LabelTemplateSpec {
   return patch(spec);
-}
-
-/**
- * 切换尺寸预设（同步介质预设与打印宽高）。
- *
- * `size-30x40` 是极简版式专用纸：切到该尺寸时同步版式为 minimal，避免标准版式
- * 排不下内容后被服务端判不可用；切回其它尺寸不自动恢复标准版式（由用户显式选择）。
- */
-export function applySizePreset(spec: LabelTemplateSpec, presetId: string): LabelTemplateSpec {
-  const preset = LABEL_SIZE_PRESETS.find((item) => item.presetId === presetId);
-  if (!preset) return spec;
-  const mediaPreset = `media-${preset.presetId.replace("size-", "")}-gap`;
-  const nextMedia = MEDIA_PRESETS.some((item) => item.presetId === mediaPreset)
-    ? mediaForPreset(spec.media, mediaPreset)
-    : spec.media;
-  const next = withDerivedPrintMm({
-    ...spec,
-    size: { widthDots: preset.widthDots, heightDots: preset.heightDots },
-    media: nextMedia,
-  });
-  return preset.presetId === "size-30x40" ? applyLayout(next, "minimal") : next;
-}
-
-/** 自定义尺寸（dots 整数；mm 输入已由调用方换算，范围由服务端校验）。 */
-export function applyCustomSize(
-  spec: LabelTemplateSpec,
-  size: { widthDots: number; heightDots: number },
-): LabelTemplateSpec {
-  return withDerivedPrintMm({
-    ...spec,
-    size: {
-      widthDots: Math.round(size.widthDots),
-      heightDots: Math.round(size.heightDots),
-    },
-    media: { ...spec.media, presetId: "custom" },
-  });
 }
 
 /**
@@ -468,8 +332,6 @@ export function localSpecIssues(spec: LabelTemplateSpec): string[] {
   if (spec.media.print.widthMm <= 0 || spec.media.print.heightMm <= 0) {
     issues.push("标签宽高需要大于 0 毫米。");
   }
-  const mediaIssue = mediaPresetMismatchText(spec);
-  if (mediaIssue) issues.push(mediaIssue);
   return issues;
 }
 

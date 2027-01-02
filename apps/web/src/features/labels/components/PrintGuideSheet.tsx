@@ -11,7 +11,7 @@ import { useState } from "react";
 import type { LabelTemplateSpec } from "@guiwei/shared";
 
 import { Sheet } from "../../../components/layout/Sheet";
-import { formatMm, mediaHints, printGuideSize } from "../model";
+import { DEFAULT_LABEL_SIZE_MM, formatMm, mediaHints, printGuideSize } from "../model";
 import styles from "./labels-feedback.module.css";
 import { Button } from "../../../components/ui";
 
@@ -21,7 +21,7 @@ export type PrintGuideContext = "iphone" | "desktop" | "batch";
 export interface PrintGuideSheetProps {
   open: boolean;
   onClose: () => void;
-  /** 模板 spec（含介质档案）；null 时用默认 40×30。 */
+  /** 模板 spec（含介质档案）；null 时用默认 60×40。 */
   spec: LabelTemplateSpec | null;
   context?: PrintGuideContext;
   /** 复制成功回调（Toast 由调用方决定）。 */
@@ -47,8 +47,8 @@ export function PrintGuideSheet({
   const [copied, setCopied] = useState(false);
   const size = spec
     ? printGuideSize(spec)
-    : { widthMm: 40, heightMm: 30 };
-  const hints = spec ? mediaHints(spec) : ["需要 40 毫米宽的标签纸。"];
+    : { widthMm: DEFAULT_LABEL_SIZE_MM.width, heightMm: DEFAULT_LABEL_SIZE_MM.height };
+  const hints = spec ? mediaHints(spec) : ["需要 60 毫米宽的标签纸。"];
   const steps =
     context === "desktop"
       ? [

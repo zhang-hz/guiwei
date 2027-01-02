@@ -152,7 +152,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 资产组 | 位置 | 保留方式 |
 |---|---|---|
 | 按钮系统 | `components/ui/`（Button/IconButton/LinkButton/TableRowAction，单一出口 `index.ts`） | 导出名与 props 稳定；只补组件 token 与样式封闭，页面逐步从手写按钮迁移到组件 |
-| 布局原语 | `components/layout/`（20+ 个：ScreenScaffold、PageHeader、ActionBar、CardSection、SettingsRow、FormField、Sheet、Toolbar、ListRow、StatBlock、MediaCard、RoomCard 等） | 结构与视觉保留；差异走受控 props/variant，不新增页面专属变体；单页内容卡（如 EntryCard）按特性归属、不进布局出口 |
+| 布局原语 | `components/layout/`（20+ 个：ScreenScaffold、PageHeader、ActionBar、CardSection、SettingsRow、FormField、Sheet、Toolbar、ListRow、StatBlock、MediaCard、RoomCard 等） | 结构与视觉保留；差异走受控 props/variant，不新增页面专属变体；页面内容块按角色复用既有行/区块原语，不新增单页卡片 |
 | 桌面复合组件 | `components/desktop/`（DataTable、FilterBar、Dialog、Inspector、CommandPalette、ShortcutHelp、KeyCap、ToastHost、overlay-stack） | 管理台与 PC 应用共享；视图只组合 |
 | 领域字段组件 | `components/fields/`（Input/Textarea/SearchField/Checkbox/Radio/Switch 与 ColorPicker、DimensionGroup、PackagingEditor、QuantityStepper、SpecRows、StatusField、TagEditor） | 保留；受控/a11y 契约统一，私有视觉在各自 `<Name>.module.css`，表单输入外观仍由 `styles/fields.css` 提供 |
 | 页面七态 | `app/states/`（PageState、page-state-copy）与 `components/layout/`（StatePanel、Banner、ConfirmDialog） | 作为所有页面状态的唯一入口；状态面板与细条视觉分别在组件私有 Module（Banner 为 `components/layout/Banner.module.css`），Banner 的 `role` 只负责读屏语义，视觉统一使用提示底色 |
@@ -194,7 +194,7 @@ UI 的混乱很少来自“某个页面画错”，而来自**同一件事有很
 | 组件 API | 页面不拼样式、组件可预测 | 有限枚举、状态显式、data 属性变体、无 `className`/`style` 逃生口、导出名稳定 | 领域字段组件可保留领域 props；共享组件按通用维度扩展 | [设计系统实现契约](./design-system.md) §6 |
 | 状态（七态） | 失败与边界状态不被遗漏 | loading/ready/empty/error/offline-readonly/permission-denied/conflict；文案与图标唯一来源 | 卡内状态可用局部空态，但语义与文案仍来自同一映射 | [设计系统实现契约](./design-system.md) §7.2、[系统流程](../../design/05-system-flows.md) §2 |
 | 消息与反馈 | 信息进入正确通道、可预期关闭、失败可处理 | 五类消息（事件/提醒/反馈/任务/环境）；成功 2.6–3.6s Toast 不入历史；失败必须有持久通道；常驻表面声明消失方式 | 通知入口常驻内容按需弹出；失败不得只用 Toast | [通知与反馈 Pattern](../../design/patterns/notify-feedback.md)、[UI 文案与术语规范](../../design/ui-vocabulary.md) §6 |
-| 统计与摘要 | 数字回答明确问题、可下钻、0/未知不误导 | 有标题/有来源/有行动；裸统计卡与无主分割线禁止；同事实不在同导航表面主展示两次；0 值与未知值区分 | 概览页/宽屏总览/身份卡摘要行 | [统计与摘要 Pattern](../../design/patterns/stats-summary.md) |
+| 统计与摘要 | 数字回答明确问题、可下钻、0/未知不误导 | 有标题/有来源/有行动；裸统计卡与无主分割线禁止；同事实不在同导航表面主展示两次；0 值与未知值区分 | 概览页/总览/身份卡摘要行 | [统计与摘要 Pattern](../../design/patterns/stats-summary.md) |
 | 设置行/表单字段 | 设置页每行可预测，依赖关系可见 | 父子设置缩进+禁用解释；label 左控件右；可编辑数据框的单位在控件框内（或滑杆读数内），label 不带单位，不设行尾单位列；范围/说明在整行下方；错误替换说明并 `aria-describedby` | 家庭设置、账号安全、管理台设置复用同一规则 | [设置行 Pattern](../../design/patterns/settings-row.md)、[UI 布局系统](./ui-layout-system.md) §5 |
 | 可关闭表面 | 不允许不可消除的常驻干扰 | 消失方式五选一（condition/timed/user/ack/navigate）；关闭状态持久化；关闭≠已处理 | 通知面板/Toast/任务胶囊/公告 | [通知与反馈 Pattern](../../design/patterns/notify-feedback.md) §5 |
 | 内容与零值 | 同一事实一种表达，空/零/未知可区分 | 0 值按语义弱化或给行动；未知显示「—」不显示 0；重复计数与重复入口视为缺陷 | 全部页面 | [统计与摘要 Pattern](../../design/patterns/stats-summary.md)、[系统流程](../../design/05-system-flows.md) §2.1 |

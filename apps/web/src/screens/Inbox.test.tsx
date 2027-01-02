@@ -8,6 +8,7 @@ import {
   LocationTreeResponse,
   type ItemMoveResponse,
   type ItemSummaryDTO,
+  type MoveItemRequest,
 } from "@guiwei/shared";
 
 import { createAppQueryClient } from "../data/query/query-client";
@@ -72,7 +73,15 @@ const TREE = LocationTreeResponse.parse({
               containerCount: 0,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [],
+              containers: [
+                {
+                  id: "box-1",
+                  name: "证件盒",
+                  depth: 0,
+                  itemCount: 0,
+                  children: [{ id: "box-child", name: "内格", depth: 1, itemCount: 0 }],
+                },
+              ],
             },
           ],
         },
@@ -208,6 +217,28 @@ describe("待归位多选与批量归位", () => {
     );
     expect(screen.getByTestId("inbox-batch-result-success").textContent).toContain("2");
     expect(screen.queryByTestId("inbox-batch-result-retry")).toBeNull();
+  });
+
+  it("批量归位可选子盒，逐项提交子盒 containerId", async () => {
+    const move = vi.fn(async (_itemId: string, _input: MoveItemRequest) => ({
+      data: {} as ItemMoveResponse,
+      etag: null,
+      replayed: false,
+    }));
+    renderInbox({ move });
+    await screen.findByTestId("inbox-row-item-a");
+
+    fireEvent.click(screen.getByTestId("inbox-select-item-a"));
+    fireEvent.click(screen.getByTestId("inbox-select-item-b"));
+    fireEvent.click(screen.getByTestId("inbox-batch-primary"));
+    const child = await screen.findByTestId("inbox-batch-container-box-child");
+    expect(child.textContent).toContain("父盒 证件盒");
+    fireEvent.click(child);
+
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(2));
+    for (const call of move.mock.calls) {
+      expect(call[1]).toEqual({ to: { containerId: "box-child" } });
+    }
   });
 
   it("空位置树的批量选择器展示空态与「去新建柜子」行动", async () => {

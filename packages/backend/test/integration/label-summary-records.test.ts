@@ -159,15 +159,12 @@ describe('打印记录写入口', () => {
       custom.id,
       {
         spec: templateSpec({
-          size: { widthDots: 360, heightDots: 240 },
-          media: {
-            presetId: 'media-45x30-gap',
-            paper: 'gap',
-            material: 'thermal',
-            print: { widthMm: 45, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
-            offsetDots: { x: 0, y: 0 },
-            calibratedAt: null,
-            note: '',
+          fields: {
+            name: { enabled: true, sizePt: 8, maxLines: 3, align: 'left' },
+            location: { enabled: true, sizePt: 6.5, maxLines: 2, align: 'left' },
+            meta: { enabled: false, sizePt: 5.5 },
+            footer: { enabled: false, text: '', sizePt: 5.5 },
+            separator: false,
           },
         }),
       },
@@ -188,7 +185,7 @@ describe('打印记录写入口', () => {
       testMeta(),
     );
     expect(written.items[0]?.templateId).toBe(patched.id);
-    expect(written.items[0]?.widthDots).toBe(360);
+    expect(written.items[0]?.widthDots).toBe(480);
 
     // 同一快照键在缺省模板下不匹配（服务端按默认模板重算）→ 409 且不写。
     const before = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM label_prints');

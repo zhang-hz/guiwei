@@ -28,5 +28,5 @@ function calibratedMmFromDots(dots: number, correctionPermille: number): number;
 
 ## Remarks
 
-与 [nominalMmFromDots](nominalMmFromDots.md) 的关系：`dots=320, permille=0 → 40`；
-`dots=320, permille=50 → 42`（40 × 1.05）。
+与 [nominalMmFromDots](nominalMmFromDots.md) 的关系：`dots=480, permille=0 → 60`；
+`dots=480, permille=50 → 63`（60 × 1.05）。

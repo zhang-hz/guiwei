@@ -511,6 +511,25 @@
   box-shadow: none;
 }
 
+/* ---- 内容区块网格：多个 CardSection 按可用宽度并排 ----
+ * 列数由 auto-fit 与最小轨宽推导，不写固定列数或页面断点。
+ * CardSection 自带相邻 margin，进入网格后由 gap 统一节奏，故在这里归零。 */
+.section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--section-gap);
+  align-items: start;
+  min-width: 0;
+}
+
+.section-grid > * {
+  min-width: 0;
+}
+
+.section-grid > .card-section + .card-section {
+  margin-top: 0;
+}
+
 /* ---- ActionBar：页面/Sheet 的操作区 ---- */
 .action-bar {
   display: grid;

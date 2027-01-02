@@ -327,6 +327,16 @@ describe('部署/回滚窗口补码（ops labels-backfill）', () => {
     const stageTwo = await applyMigrations(pool, { embeddingEnabled: false, directory });
     expect(stageTwo.applied).toEqual(['0028']);
 
+    // 推进到当前迁移版本：后续 reconcile 按当前系统模板名/规格（60×40）对账，
+    // 补码 SQL 与窗口实体仍按当前库结构验证。
+    const remainingMigrations = (await readdir(MIGRATIONS_DIRECTORY))
+      .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/u.test(name) && name > '0028')
+      .sort();
+    for (const name of remainingMigrations) {
+      await cp(join(MIGRATIONS_DIRECTORY, name), join(directory, name));
+    }
+    await applyMigrations(pool, { embeddingEnabled: false, directory });
+
     const migrated = await pool.query<{ next_item_serial: number; next_container_serial: number }>(
       'SELECT next_item_serial, next_container_serial FROM code_namespaces WHERE family_id = $1',
       [IDS.family],
@@ -551,5 +561,5 @@ describe('部署/回滚窗口补码（ops labels-backfill）', () => {
     // 卫兵先于写语句：拒绝后码域行不变（即使其他家庭有候选也不会部分提交）。
     expect(await countLabelRows(pool)).toEqual(beforeGap);
     expect(await countWindowEntities(pool, IDS.gapFamily)).toBe(1);
-  }, 120_000);
+  }, 240_000);
 });

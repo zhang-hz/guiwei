@@ -311,12 +311,13 @@ iPhone/iPad/PC 是同一个 B/S 客户端的三个平台外壳，不是三套客
 
 | 资源 | 缓存策略 |
 |------|----------|
-| 带内容哈希的 JS/CSS 及其 `.br` 变体（`/assets/js`、`/assets/css`） | `Cache-Control: public, max-age=31536000, immutable`；按 `Accept-Encoding` 提供 br/gzip |
+| 带内容哈希的 JS/CSS/WASM 及其 `.br` 变体（`/assets/js`、`/assets/css`、`/assets/wasm`） | `Cache-Control: public, max-age=31536000, immutable`；按 `Accept-Encoding` 提供 br/gzip |
 | `public` 目录直出的静态图片（`/static/img/*`，无 hash） | 短缓存或协商缓存（如 `public, max-age=86400` + ETag），重新生成后允许最长一天延迟 |
 | `index.html` | `no-cache`（保证拿到新版本入口） |
 | Service Worker 脚本 | `no-cache`，更新即生效 |
 | 业务 API | `private`，按资源给 ETag；不进入共享缓存 |
 | 自托管字体（`/assets/fonts/*.woff2`，带内容 hash） | 长期缓存（immutable）；同源与 CDN 响应都进入 Service Worker 缓存（cache-first），受运行时 LRU 上限约束 |
+| 扫码 WASM（`/assets/wasm/*.wasm`，带内容 hash） | 长期缓存（immutable）；构建生成同名 `.br` 并随 `/assets/**` 分发；首次扫码按需获取，同源与 CDN 响应都进入 Service Worker 缓存（cache-first），不进入首屏预载 |
 | 公开媒体/模型资产能力 URL（`/api/v1/cdn/*`） | `public, max-age=31536000, immutable`；CDN 边缘缓存至 TTL，删除后经 `ops cdn refresh` 失效；浏览器按内容寻址缓存，Service Worker 对跨域资产不写入会话或凭据 |
 | 私有媒体/模型资产路由（`/api/v1/media/*`、`/api/v1/model-assets/*`） | `private, max-age=31536000, immutable`；只进入浏览器缓存，不经共享 CDN；导出归档走私有路由 |
 | 缩略图/五视图（内容寻址） | 长期缓存；客户端可存 Cache Storage/OPFS，容量有上限与 LRU |
@@ -341,23 +342,24 @@ iPhone/iPad/PC 是同一个 B/S 客户端的三个平台外壳，不是三套客
 
 | 目录 | 内容 | 命名 |
 |------|------|------|
-| `assets/js/` | 入口、模块运行时、`three-vendor` 与 `zxing-vendor` chunk（随首屏一次加载） | `[name]-[hash].js`（同名 `.br`） |
+| `assets/js/` | 入口、模块运行时、`three-vendor` 与 `zxing-vendor` chunk（`zxing-vendor` 为 zxing-wasm 的 JS 胶水，随首屏一次加载） | `[name]-[hash].js`（同名 `.br`） |
 | `assets/` | 渲染 Worker 脚本（独立 chunk，入口 `modulepreload`） | `render-client.worker-[hash].js`（同名 `.br`） |
 | `assets/css/` | 提取后的 CSS | `[name]-[hash].css`（同名 `.br`） |
 | `assets/fonts/` | 自托管 Noto Sans SC 三层 woff2（core/ui/ext） | `noto-sans-sc-<layer>-[hash].woff2`（woff2 内建 Brotli，不生成 `.br`） |
+| `assets/wasm/` | 扫码回退的 zxing-wasm reader WASM（入口 HTML 不预载，首次扫码按需获取） | `zxing_reader-[hash].wasm` |
 | `assets/img/` | 构建期导入的图片 | `[name]-[hash].webp` 等 |
 | `assets/misc/` | 其它类型兜底 | `[name]-[hash][extname]` |
 | `static/` | `public/` 原样拷贝的静态图片（首屏快照） | 无 hash，按语义命名 |
 
-**首屏加载策略**：入口 HTML 一次引用全部静态构建资源——全部页面 JS（含 3D、扫码、模型工作室与管理台）、入口 CSS、图标与首屏必需静态图；路由切换只做渲染与数据查询，不产生代码请求；字体仅在命中尚未下载的层时按需请求，不使用路由级 `lazy()`/按页动态 `import()`。生产构建保留入口、模块运行时、三方 vendor、按域拆分的应用 chunk 与渲染 Worker 脚本，CSS 合并为 1 个文件；字体为 `assets/fonts` 下 3 个 woff2（core 由入口 HTML preload，ui/ext 按 `unicode-range` 按需），JS/CSS 生成 `.br`。图片与运行时数据不做全量 preload，首页不预取海报，只有柜体深链按路由注入单张海报。首屏预算、资源数与切换时延由包体/性能门禁验证，目标值不作为已取得收益表述。
+**首屏加载策略**：入口 HTML 一次引用全部首屏代码与样式——全部页面 JS（含 3D、扫码、模型工作室与管理台）、入口 CSS、图标与首屏必需静态图；路由切换只做渲染与数据查询，不产生代码请求；字体仅在命中尚未下载的层时按需请求，扫码回退的 WASM 二进制只在首次打开扫码或相册解码时按需获取（`prepareZXingModule` 注入本地 `wasmBinary`，不请求第三方 CDN），不使用路由级 `lazy()`/按页动态 `import()`。生产构建保留入口、模块运行时、三方 vendor、按域拆分的应用 chunk 与渲染 Worker 脚本，CSS 合并为 1 个文件；字体为 `assets/fonts` 下 3 个 woff2（core 由入口 HTML preload，ui/ext 按 `unicode-range` 按需），JS/CSS/WASM 生成 `.br`，扫码 WASM 为 `assets/wasm/zxing_reader-[hash].wasm`。图片与运行时数据不做全量 preload，首页不预取海报，只有柜体深链按路由注入单张海报。首屏预算、资源数与切换时延由包体/性能门禁验证，目标值不作为已取得收益表述。
 
-**部署边界**：入口文档 `index.html`、Service Worker `sw.js`、Web App Manifest `manifest.webmanifest`、品牌图标与 `static/` 静态图片必须由主站根路径提供——Service Worker 要求同源、manifest 的 `scope`/`start_url` 以站点为基准、无 hash 图片由 HTML 以根路径引用。CDN 承载两类资源：`assets/**` 这类带 hash 的构建产物，以及公开媒体/模型资产能力 URL `/api/v1/cdn/**`。自托管字体位于 `assets/fonts/**`（带内容 hash、一年 immutable），随 `/assets/**` 由 CDN 分发；公开能力 URL 以 fileId/sha256 为身份，不进入站点版本目录。CSP 的 `font-src`、`script-src`、`style-src` 放行本站与 CDN 源，`img-src` 与 `connect-src` 还必须放行 CDN 源以加载图片与模型资产。Service Worker 对字体请求例外地做跨源 cache-first 缓存；公开能力 URL 的图片与模型资产由 `<img>`、manifest `fetch` 直接消费，不依赖会话 Cookie。
+**部署边界**：入口文档 `index.html`、Service Worker `sw.js`、Web App Manifest `manifest.webmanifest`、品牌图标与 `static/` 静态图片必须由主站根路径提供——Service Worker 要求同源、manifest 的 `scope`/`start_url` 以站点为基准、无 hash 图片由 HTML 以根路径引用。CDN 承载两类资源：`assets/**` 这类带 hash 的构建产物，以及公开媒体/模型资产能力 URL `/api/v1/cdn/**`。自托管字体位于 `assets/fonts/**`（带内容 hash、一年 immutable），随 `/assets/**` 由 CDN 分发；扫码 WASM 位于 `assets/wasm/**`，同样随 `/assets/**` 分发，首次扫码时才由浏览器获取；公开能力 URL 以 fileId/sha256 为身份，不进入站点版本目录。CSP 的 `font-src`、`script-src`、`style-src` 放行本站与 CDN 源，`script-src` 还需包含 `'wasm-unsafe-eval'` 以允许站点自托管的扫码 WASM 编译（不使用 `'unsafe-eval'`），`img-src` 与 `connect-src` 还必须放行 CDN 源以加载图片、模型资产与扫码 WASM。Service Worker 对字体请求与 `/assets/wasm/*.wasm` 请求例外地做跨源 cache-first 缓存；公开能力 URL 的图片与模型资产由 `<img>`、manifest `fetch` 直接消费，不依赖会话 Cookie。
 
-**压缩边界**：构建为 `assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退。CDN 需把 `Accept-Encoding` 传到边缘/源站或自行启用 Brotli，并按编码变体缓存（保留 `Vary: Accept-Encoding`）；CDN 配置由 `ops cdn` 管理，入口压缩配置由服务器 ops 维护。
+**压缩边界**：构建为 `assets/**` 的 JS/CSS/WASM 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退。CDN 需把 `Accept-Encoding` 传到边缘/源站或自行启用 Brotli，并按编码变体缓存（保留 `Vary: Accept-Encoding`）；CDN 配置由 `ops cdn` 管理，入口压缩配置由服务器 ops 维护。
 
 **CDN 基址注入**：构建期环境变量 `VITE_ASSET_BASE_URL`（http(s) 绝对 URL 或以 `/` 开头的路径，末尾 `/` 自动补全）写入 Vite `base`；默认空值即 `/`，同源部署行为不变。自定义 base 下，`public` 目录资源通过 `renderBuiltUrl` 固定为主站根路径，不会被错误地指向 CDN。开发/预览服务器始终使用 `/`，避免本地联调被跨域资源干扰。API 运行配置 `CDN_BASE_URL` 独立于该构建键：非空时服务端生成公开媒体/模型资产能力 URL，空值时回落同源私有路由；两者可指向同一 CDN 域名，但互不推导。
 
-**CDN 侧要求**：`assets/**` 与 `/api/v1/cdn/**` 设 `Cache-Control: public, max-age=31536000, immutable` 并正确回源；模块脚本与图片按 CORS 抓取，站点 `/assets/**` 需 `Access-Control-Allow-Origin` 精确允许站点域名（不需要 credentials），公开媒体/模型资产能力 URL 使用 `Access-Control-Allow-Origin: *`（无凭据）；两类资源均需 `Cross-Origin-Resource-Policy: cross-origin` 与 `X-Content-Type-Options: nosniff`。主站 `index.html` 与 `sw.js` 保持 `no-cache`。Service Worker 对跨域字体请求做 cache-first；公开能力 URL 的图片与模型资产按前端内容寻址缓存策略处理，不写入会话或凭据。CDN 需保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）或按编码变体建缓存键，使 br 优先、gzip 回退；压缩与回源策略由 `ops cdn` 管理。
+**CDN 侧要求**：`assets/**` 与 `/api/v1/cdn/**` 设 `Cache-Control: public, max-age=31536000, immutable` 并正确回源；模块脚本、扫码 WASM 与图片按 CORS 抓取，扫码 WASM 以 `Content-Type: application/wasm` 返回，站点 `/assets/**` 需 `Access-Control-Allow-Origin` 精确允许站点域名（不需要 credentials），公开媒体/模型资产能力 URL 使用 `Access-Control-Allow-Origin: *`（无凭据）；两类资源均需 `Cross-Origin-Resource-Policy: cross-origin` 与 `X-Content-Type-Options: nosniff`。主站 `index.html` 与 `sw.js` 保持 `no-cache`。Service Worker 对跨域字体请求与 `/assets/wasm/*.wasm` 请求做 cache-first；公开能力 URL 的图片与模型资产按前端内容寻址缓存策略处理，不写入会话或凭据。CDN 需保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）或按编码变体建缓存键，使 br 优先、gzip 回退；压缩与回源策略由 `ops cdn` 管理。
 
 **CDN 与版本管理（部署契约）**：
 

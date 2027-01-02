@@ -7,4 +7,4 @@ const LabelLayout: ZodEnum<{
 }>;
 ```
 
-版式：`standard`（QR 左 + 右列 + 底部短码）/ `minimal`（QR 居中 + 名称 + 短码）。
+版式：`standard`（QR 左 + 右列字段与短码）/ `minimal`（QR 左 + 右侧名称 + 底部短码）。

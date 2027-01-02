@@ -5,10 +5,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * CSS 架构收敛的静态契约：Home / Family 样板。
+ * CSS 架构收敛的静态契约：首页无页面专属样式、家庭页页面样式只剩布局。
  *
- * 运行时视觉由 docs/progress/shots/css-convergence 的隔离 WebKit 前后截图验证；
- * 这里锁定「一页一文件、页面只布局、宽屏统一进 L2」的结构不再退化。
+ * 这里锁定「首页无页面 CSS、一页一文件、页面只布局、宽屏统一进 L2、
+ * 共享内容网格承担列数」的结构不再退化；运行时几何由隔离 WebKit 布局审计验证。
  */
 const SRC = resolve(import.meta.dirname, "..");
 
@@ -23,9 +23,10 @@ function stripComments(css: string): string {
 const VISUAL_DECLARATION =
   /(?:^|\n)\s*(?:font(?:-.+)?|color|background(?:-.+)?|backdrop-filter|box-shadow|border(?:-.+)?|border-radius|opacity|filter|text-shadow|letter-spacing|line-height)\s*:/u;
 
-describe("Home / Family 页面样式只剩布局", () => {
-  it("一页一文件：重复的 feature 页面样式与 per-page wide 已删除", () => {
+describe("首页无页面样式 / 家庭页页面样式只剩布局", () => {
+  it("首页页面样式、重复的 feature 页面样式与 per-page wide 已删除", () => {
     for (const file of [
+      "styles/home.css",
       "features/home/home.css",
       "features/family/family.css",
       "styles/wide-home.css",
@@ -35,29 +36,60 @@ describe("Home / Family 页面样式只剩布局", () => {
     }
   });
 
-  it("home.css / family.css 不再声明视觉属性", () => {
-    for (const file of ["styles/home.css", "styles/family.css"]) {
-      const css = stripComments(read(file));
-      const violations = css
-        .split("\n")
-        .filter((line) => VISUAL_DECLARATION.test(line))
-        .map((line) => line.trim());
-      expect(violations, `${file} 出现视觉声明`).toEqual([]);
-    }
+  it("family.css 不再声明视觉属性", () => {
+    const file = "styles/family.css";
+    const css = stripComments(read(file));
+    const violations = css
+      .split("\n")
+      .filter((line) => VISUAL_DECLARATION.test(line))
+      .map((line) => line.trim());
+    expect(violations, `${file} 出现视觉声明`).toEqual([]);
   });
 
-  it("首页搜索行只保留布局：扫码入口视觉在 L1，快捷与提醒共用瓦片网格", () => {
-    const home = stripComments(read("styles/home.css"));
-    expect(home).not.toContain("home-search__scan");
-    expect(home).not.toContain("@media");
-    expect(home).toContain(".tile-grid {");
-    expect(home).toMatch(/\.tile-grid\s*\{[^}]*gap:\s*var\(--card-gap\);/u);
+  it("首页布局由共享组件与共享网格承担，页面不写 CSS、类名钩子或断点", () => {
+    expect(read("styles/screens.css")).not.toContain('"./home.css"');
+    const home = read("screens/Home.tsx");
+    expect(home).not.toContain('className="home');
+    expect(home).not.toContain("data-hscroll");
+    expect(home).not.toContain("data-to=");
+    expect(home).not.toContain("data-href");
+
     const navigation = read("styles/navigation.css");
     expect(navigation).toContain(".search-scan {");
     expect(read("styles/controls.css")).not.toContain(".icon-circle--pill");
+
+    const primitives = stripComments(read("styles/layout-primitives.css"));
+    expect(primitives).toMatch(
+      /\.section-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(/u,
+    );
+    expect(primitives).toMatch(/\.section-grid\s*\{[^}]*gap:\s*var\(--section-gap\);/u);
+
+    const blocks = stripComments(read("styles/content-blocks.css"));
+    expect(blocks).toMatch(
+      /\.room-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(/u,
+    );
+    expect(blocks).not.toContain(".entry-card");
+
     const wide = stripComments(read("styles/layout-wide.css"));
-    expect(wide).toContain(".tile-grid {");
-    expect(wide).toMatch(/\.tile-grid\s*\{[^}]*grid-template-columns:\s*repeat\(/u);
+    for (const selector of [
+      ".dashboard-",
+      ".dash-block",
+      ".recent-scroll",
+      ".tile-grid",
+      ".room-grid",
+      ".entry-card",
+      ".tile {",
+      ".tile__icon",
+      ".reminder-row",
+      ".media-card",
+      ".room-card",
+    ]) {
+      expect(wide, `layout-wide.css 不应保留首页/内容块宽屏规则 ${selector}`).not.toContain(
+        selector,
+      );
+    }
+    expect(wide).toContain(".search-scan__label");
+    expect(wide).toContain(".screen--tab .card");
     expect(wide).not.toContain(".stock-card");
     expect(wide).not.toContain(":has(");
   });
@@ -67,7 +99,7 @@ describe("Home / Family 页面样式只剩布局", () => {
     const wide = stripComments(read("styles/layout-wide.css"));
     expect(wide).toContain("(min-width: 700px) and (pointer: coarse) and (orientation: landscape)");
     expect(wide).toContain("@container app (min-width: 700px)");
-    expect(wide).toContain(".dashboard-tools");
+    expect(wide).toContain(".search-scan__label");
     expect(wide).toContain(".screen--tab .card");
     expect(wide).not.toContain("data-wide");
     expect(wide).not.toContain(".home");
@@ -120,21 +152,21 @@ describe("Home / Family 页面样式只剩布局", () => {
 });
 
 describe("可复用内容块进入 L1", () => {
-  it("EntryCard / MediaCard / ActionTile / StatBlock / ReminderRow 有唯一视觉实现", () => {
+  it("MediaCard / RoomCard / ActionTile / StatBlock / ReminderRow 有唯一视觉实现", () => {
     const blocks = read("styles/content-blocks.css");
     for (const selector of [
-      ".entry-card {",
       ".media-card {",
+      ".room-card {",
       ".tile {",
       ".stat-block {",
       ".reminder-row {",
     ]) {
       expect(blocks).toContain(selector);
     }
-    // EntryCard 由布局出口下沉到首页特性（找物页空态改造后仅剩单消费）；视觉仍必须
-    // 只有 content-blocks.css 一份，不得在特性目录重写第二套视觉。
+    // 首页模型库入口由共享 RowButton/ListRow 承担；单页 EntryCard 与其视觉已删除。
+    expect(blocks).not.toContain(".entry-card");
+    expect(existsSync(resolve(SRC, "features/home/components/EntryCard.tsx"))).toBe(false);
     expect(read("components/layout/index.ts")).not.toContain('from "./EntryCard"');
-    expect(existsSync(resolve(SRC, "features/home/components/EntryCard.tsx"))).toBe(true);
     expect(read("components/layout/index.ts")).toContain('from "./MediaCard"');
     expect(read("components/layout/index.ts")).toContain('from "./ReminderRow"');
     expect(read("components/layout/index.ts")).toContain('from "./RoomCard"');

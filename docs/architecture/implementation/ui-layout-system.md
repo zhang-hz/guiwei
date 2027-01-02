@@ -554,7 +554,7 @@ function findScrollContainer(routeKey: string): HTMLElement | null {
 | 设备档 | 壳层 | 页面网格 |
 |----------|------|----------|
 | phone | 手机：底部 TabBar、FAB | 单列；`--gutter: 20px`；阅读宽度不限制（满宽减 gutter） |
-| tablet-portrait | iPad 竖屏：顶部标签栏（`.app-top`），无侧栏 | 单列为主；首页/空间 2–3 列；设置两列 |
+| tablet-portrait | iPad 竖屏：顶部标签栏（`.app-top`），无侧栏 | 单列为主；首页/空间使用共享响应式网格；设置两列 |
 | tablet-landscape | iPad 横屏：常驻侧栏 | 两栏（主内容 + 辅助区）；表单上限 820 |
 | desktop | PC 应用：常驻侧栏 + 全屏工作台 | 仪表盘多列；表单上限 820；列表两列 |
 
@@ -1025,13 +1025,17 @@ return (
 
 ```tsx
 <ScreenScaffold kind="tab" measure="page" testId="home-screen">
-  <header className="home-head">
-    <div>
-      <div className="home-date">11 月 10 日 · 周二</div>
-      <h1 className="page-title">夜深了，测试成员</h1>
-    </div>
-    <AvatarButton />
-  </header>
+  <PageHeader
+    density="compact"
+    caption="11 月 10 日 · 周二"
+    title="夜深了，测试成员"
+    actions={
+      <>
+        <NotificationBell unread={unread} />
+        <AccountMenu initial={initial} />
+      </>
+    }
+  />
   <HomeSections />
 </ScreenScaffold>
 ```
@@ -1785,6 +1789,20 @@ export interface StatePanelProps {
 - 紧凑密度同样覆盖静默态，避免紧凑静默骨架继承静默态的大块最小高度。
 - 页面级 `PageState` 保持 regular；嵌入 Sheet/卡片的空态（如收纳盒详情的「盒内物品」空态）传 `density="compact"`，不得在调用点写局部样式或另造空态组件。
 
+### 5.13 共享内容网格
+
+**用于**：把同组内容项按可用宽度排成多列，避免页面各自写 grid/flex 与断点。网格是 L1 布局原语类，页面只组合内容块，不新增页面名网格。
+
+| 类 | 位置 | 行为 |
+|---|---|---|
+| `.media-grid` | `styles/content-blocks.css` | 媒体卡 / 内容卡网格；最小卡宽 148px，auto-fill，间距 `--sp-3` |
+| `.room-grid` | `styles/content-blocks.css` | 房间卡网格；首页与空间页共用；最小卡宽 148px，auto-fill，间距 `--card-gap` |
+| `.section-grid` | `styles/layout-primitives.css` | 多个 `CardSection` 并排；最小轨宽 280px，auto-fit，间距 `--section-gap`；网格内相邻 CardSection 的 margin 清零 |
+
+- 三者都用 `minmax(min(100%, 最小宽度), 1fr)`，窄容器自然回落单列，不写固定列数或页面断点；
+- 它们只决定列与间距；卡片的视觉、文字角色和交互仍由对应内容块负责；
+- 页面不得覆盖这些选择器，也不得为某一页另建同职责网格；需要新的内容网格时先补本表，再供消费页复用。
+
 ---
 
 ## 6. 全局不变量
@@ -1978,7 +1996,7 @@ apps/web/src/perf/PerformanceHud.tsx     （仅 --z-dev）
 | 域 | 页面 | 依赖的布局能力 |
 |---|---|---|
 | 认证/引导 | `/onboarding`、`/join/:token` | auth 变体、ActionBar |
-| 首页 | `/` | 壳层导航、CardSection、ChipsScroller |
+| 首页 | `/` | 壳层导航、PageHeader、Stack、CardSection、共享内容网格 |
 | 空间/柜体 | `/spaces`、`/cabinets/:id`、`/rooms`、`/new-cabinet` | Tab、immersive 变体、ActionDock（form 变体）、FormField |
 | 物品/添加 | `/items/:id`、`/add` | pushed 脚手架、ActionDock（form 变体）、FormField、OverlayRoot |
 | 找物/扫码 | `/find`、`/scan` | Tab、immersive 变体、Toolbar |

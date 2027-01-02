@@ -4,19 +4,19 @@
   "note": "UI 框架硬门禁存量违规基线：按文件/规则计数冻结；默认只降不升。新增违规不在基线内，门禁直接失败。",
   "totals": {
     "rules": {
-      "CSS-05": 1111,
-      "CSS-06": 52,
-      "CSS-07": 2,
+      "CSS-05": 1063,
+      "CSS-06": 49,
+      "CSS-07": 1,
       "CSS-09": 9,
-      "TSX-01": 9,
+      "TSX-01": 5,
       "TSX-02": 6,
-      "TSX-03": 12,
-      "TSX-04": 398,
-      "TSX-05": 38,
-      "TSX-06": 24
+      "TSX-03": 8,
+      "TSX-04": 294,
+      "TSX-05": 21,
+      "TSX-06": 18
     },
-    "violations": 1661,
-    "files": 143
+    "violations": 1474,
+    "files": 112
   },
   "files": {
     "admin/styles/views/cabinets.css": {
@@ -37,7 +37,7 @@
       "CSS-06": 2
     },
     "admin/styles/views/members.css": {
-      "CSS-05": 38
+      "CSS-05": 37
     },
     "admin/styles/views/models.css": {
       "CSS-05": 31
@@ -109,40 +109,13 @@
       "TSX-06": 1
     },
     "features/borrow/components/BorrowSheet.tsx": {
-      "TSX-04": 5
+      "TSX-04": 4
     },
     "features/cabinet/CabinetLayoutDesigner.tsx": {
-      "TSX-04": 12
-    },
-    "features/cabinet/components/CabinetActionsSheet.tsx": {
-      "TSX-04": 3
-    },
-    "features/cabinet/components/CellDetailSheet.tsx": {
-      "TSX-01": 1,
-      "TSX-04": 5
-    },
-    "features/cabinet/components/CellMovePicker.tsx": {
-      "TSX-04": 3
-    },
-    "features/cabinet/components/ContainerDetailSheet.tsx": {
-      "TSX-01": 1,
-      "TSX-04": 5
-    },
-    "features/cabinet/components/ContainerEditorFields.tsx": {
-      "TSX-01": 1,
       "TSX-04": 8
-    },
-    "features/cabinet/components/ContainerMoveSheet.tsx": {
-      "TSX-04": 5
-    },
-    "features/cabinet/components/CreateContainerSheet.tsx": {
-      "TSX-04": 2
     },
     "features/cabinet/components/FocusOverlay.tsx": {
       "TSX-04": 6
-    },
-    "features/cabinet/components/ItemGroupSheet.tsx": {
-      "TSX-04": 1
     },
     "features/cabinet/definition.css": {
       "CSS-05": 12
@@ -194,15 +167,11 @@
     "features/family/components/SettingsEntryCard.tsx": {
       "TSX-06": 1
     },
-    "features/home/components/EntryCard.tsx": {
-      "TSX-04": 1,
-      "TSX-06": 1
-    },
     "features/inbox/inbox.css": {
       "CSS-05": 3
     },
     "features/inventory/components/InventoryPanel.tsx": {
-      "TSX-04": 29,
+      "TSX-04": 15,
       "TSX-06": 1
     },
     "features/inventory/components/LotManageSheet.tsx": {
@@ -212,7 +181,7 @@
       "TSX-04": 2
     },
     "features/inventory/inventory.css": {
-      "CSS-05": 69,
+      "CSS-05": 66,
       "CSS-06": 4,
       "CSS-09": 1
     },
@@ -269,9 +238,6 @@
     "features/item/components/ItemMediaSwitch.tsx": {
       "TSX-06": 1
     },
-    "features/item/components/ItemModelSummary.tsx": {
-      "TSX-01": 1
-    },
     "features/item/components/ItemPhotoGallery.tsx": {
       "TSX-04": 9
     },
@@ -283,12 +249,6 @@
     },
     "features/item/components/ModelEditSheet.tsx": {
       "TSX-01": 1,
-      "TSX-04": 1
-    },
-    "features/item/components/ModelPickerSheet.tsx": {
-      "TSX-04": 5
-    },
-    "features/item/components/ModelSuggestion.tsx": {
       "TSX-04": 1
     },
     "features/item/components/UnitField.tsx": {
@@ -310,11 +270,10 @@
       "CSS-06": 1
     },
     "features/item/model-panel.css": {
-      "CSS-05": 48
+      "CSS-05": 47
     },
     "features/item/photo-gallery.css": {
-      "CSS-05": 25,
-      "CSS-06": 1
+      "CSS-05": 20
     },
     "features/labels/components/BatchEntityList.tsx": {
       "TSX-04": 1
@@ -326,7 +285,7 @@
       "TSX-06": 1
     },
     "features/labels/components/LabelTemplateEditor.tsx": {
-      "TSX-04": 20,
+      "TSX-04": 18,
       "TSX-05": 3,
       "TSX-06": 1
     },
@@ -340,63 +299,6 @@
     "features/media/CameraCapture.tsx": {
       "TSX-03": 1,
       "TSX-04": 5
-    },
-    "features/model/clay-library.css": {
-      "CSS-05": 6,
-      "CSS-06": 1
-    },
-    "features/model/components/ClayModelLibrary.tsx": {
-      "TSX-04": 4,
-      "TSX-05": 1,
-      "TSX-06": 3
-    },
-    "features/model/components/ModelBindSheet.tsx": {
-      "TSX-03": 1,
-      "TSX-04": 3,
-      "TSX-06": 1
-    },
-    "features/model/components/ModelCreateItemSheet.tsx": {
-      "TSX-04": 2
-    },
-    "features/model/components/ModelDetailPanel.tsx": {
-      "TSX-03": 1,
-      "TSX-04": 4,
-      "TSX-05": 3
-    },
-    "features/model/components/ModelJobCancelButton.tsx": {
-      "TSX-06": 1
-    },
-    "features/model/components/ModelPreviewPanel.tsx": {
-      "TSX-03": 1,
-      "TSX-05": 1
-    },
-    "features/model/components/ModelReferenceUploader.tsx": {
-      "TSX-04": 2
-    },
-    "features/model/components/ModelReviewForm.tsx": {
-      "TSX-04": 10
-    },
-    "features/model/components/ModelRollbackForm.tsx": {
-      "TSX-04": 2
-    },
-    "features/model/components/ModelRunSheet.tsx": {
-      "TSX-04": 4,
-      "TSX-05": 6
-    },
-    "features/model/components/ModelRunSheetParts.tsx": {
-      "TSX-04": 3,
-      "TSX-05": 2
-    },
-    "features/model/components/ModelStage.tsx": {
-      "TSX-04": 2
-    },
-    "features/model/components/ModelStudio.tsx": {
-      "TSX-04": 3,
-      "TSX-05": 1
-    },
-    "features/model/model.css": {
-      "CSS-05": 7,
-      "CSS-07": 1
     },
     "features/notify/components/NotificationPreferencesSheet.tsx": {
       "TSX-04": 1
@@ -420,7 +322,7 @@
       "CSS-05": 2
     },
     "features/scan/scan-page.css": {
-      "CSS-05": 13,
+      "CSS-05": 11,
       "CSS-06": 2
     },
     "features/taxonomy/components/TaxonomyFields.tsx": {
@@ -452,13 +354,6 @@
     "screens/AddItem.tsx": {
       "TSX-02": 2
     },
-    "screens/Home.tsx": {
-      "TSX-04": 1
-    },
-    "screens/ImportScreen.tsx": {
-      "TSX-03": 1,
-      "TSX-05": 1
-    },
     "screens/Inbox.tsx": {
       "TSX-03": 1,
       "TSX-04": 6
@@ -473,10 +368,6 @@
     "screens/Join.tsx": {
       "TSX-04": 1
     },
-    "screens/ModelsScreen.tsx": {
-      "TSX-04": 3,
-      "TSX-05": 1
-    },
     "screens/NewCabinet.tsx": {
       "TSX-01": 1,
       "TSX-02": 2,
@@ -489,8 +380,7 @@
       "TSX-04": 2
     },
     "screens/Scan.tsx": {
-      "TSX-04": 2,
-      "TSX-05": 1
+      "TSX-04": 1
     },
     "screens/ScanCode.tsx": {
       "TSX-04": 2
@@ -512,15 +402,11 @@
     "styles/find.css": {
       "CSS-05": 8
     },
-    "styles/home.css": {
-      "CSS-05": 22,
-      "CSS-06": 1
-    },
     "styles/install.css": {
       "CSS-05": 1
     },
     "styles/item.css": {
-      "CSS-05": 17
+      "CSS-05": 16
     }
   }
 }

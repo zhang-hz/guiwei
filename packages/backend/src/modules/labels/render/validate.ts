@@ -18,6 +18,8 @@
  * - 缺字只报告字符，不渲染 tofu；detail 字符数在渲染错误里截到 ≤3。
  */
 import {
+  LABEL_HEIGHT_DOTS,
+  LABEL_WIDTH_DOTS,
   calibratedMmFromDots,
   parseLabelCode,
   type LabelFieldsSnapshot,
@@ -27,7 +29,7 @@ import {
 import type { LabelFieldIssue } from '../errors.js';
 import { displayWidth } from '../fields.js';
 import type { LabelGlyphCheckerPort } from '../render-port.js';
-import { LABEL_SIZE_LIMITS, MEDIA_PRESET_BY_SIZE, RENDER_SIZE_PRESETS, lineHeightDotsFor } from './constants.js';
+import { MEDIA_PRESET_BY_SIZE, RENDER_SIZE_PRESETS, lineHeightDotsFor } from './constants.js';
 import { buildLabelLayout, type LabelTextMeasure } from './layout.js';
 
 /** 渲染前校验输入。 */
@@ -93,18 +95,19 @@ function validateSpecShape(spec: LabelTemplateSpec, issues: LabelFieldIssue[]): 
   }
 }
 
-/** 校验尺寸范围（与布局的几何下限互补）。 */
+/** 校验尺寸：唯一 60×40（480×320 dots）。 */
 function validateSize(spec: LabelTemplateSpec, issues: LabelFieldIssue[]): void {
   const { widthDots, heightDots } = spec.size ?? ({} as LabelTemplateSpec['size']);
   if (!isInteger(widthDots) || !isInteger(heightDots)) {
     issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '标签尺寸必须是整数 dots' });
     return;
   }
-  if (widthDots < LABEL_SIZE_LIMITS.widthDots.min || widthDots > LABEL_SIZE_LIMITS.widthDots.max) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '标签宽度超出打印头范围（26.5–48mm）' });
-  }
-  if (heightDots < LABEL_SIZE_LIMITS.heightDots.min || heightDots > LABEL_SIZE_LIMITS.heightDots.max) {
-    issues.push({ code: 'LABEL_SIZE_UNSUPPORTED', field: 'size', message: '标签高度超出允许范围（30–100mm）' });
+  if (widthDots !== LABEL_WIDTH_DOTS || heightDots !== LABEL_HEIGHT_DOTS) {
+    issues.push({
+      code: 'LABEL_SIZE_UNSUPPORTED',
+      field: 'size',
+      message: '标签尺寸仅支持 60×40 毫米（480×320 dots）',
+    });
   }
 }
 
@@ -130,13 +133,11 @@ function validateMedia(spec: LabelTemplateSpec, issues: LabelFieldIssue[]): void
   const expectedPreset = MEDIA_PRESET_BY_SIZE[presetKey];
   const presetId = media.presetId;
   if (expectedPreset === undefined) {
-    if (presetId !== 'custom') {
-      issues.push({
-        code: 'LABEL_SIZE_UNSUPPORTED',
-        field: 'media.presetId',
-        message: '自定义尺寸必须使用自定义介质预设',
-      });
-    }
+    issues.push({
+      code: 'LABEL_SIZE_UNSUPPORTED',
+      field: 'media.presetId',
+      message: '标签尺寸仅支持 60×40 毫米（480×320 dots）',
+    });
   } else if (presetId !== expectedPreset) {
     issues.push({
       code: 'LABEL_SIZE_UNSUPPORTED',
@@ -286,7 +287,7 @@ export function validateLabelRenderInput(
   return issues;
 }
 
-/** 模板尺寸是否命中内置预设（供测试/诊断使用）。 */
+/** 模板尺寸是否为 60×40 内置预设（供测试/诊断使用）。 */
 export function isPresetSize(widthDots: number, heightDots: number): boolean {
   return RENDER_SIZE_PRESETS.some((preset) => preset.widthDots === widthDots && preset.heightDots === heightDots);
 }

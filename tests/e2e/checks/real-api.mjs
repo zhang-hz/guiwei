@@ -164,9 +164,12 @@ async function checkRealApi(browser, baseUrl, checker) {
 
     // 首页：真实聚合非空引导（有房间/柜体/物品后不再是空家庭引导）。
     await gotoApp(page, baseUrl, { path: '/', device: 'iphone' });
-    await page.waitForSelector('.home-greeting', { timeout: 20_000 });
+    await page.waitForSelector('[data-testid="home-screen"] [data-testid="home-recent"]', { timeout: 20_000 });
     await waitForAppSettled(page, 1200);
-    checker.check('real-api：首页真实聚合渲染问候', (await page.locator('.home-greeting').count()) === 1);
+    checker.check(
+      'real-api：首页真实聚合渲染问候',
+      (await page.locator('[data-testid="home-screen"] .page-head__title').count()) === 1,
+    );
     checker.check('real-api：首页不再是空家庭引导', (await page.locator('.setup-guide').count()) === 0);
     // 首页卡片渲染以汇总计数为准（房间名不一定在首屏出现）；叠加真实 API 聚合断言。
     const summaryResponse = await api(page, baseUrl, 'GET', '/home/summary');

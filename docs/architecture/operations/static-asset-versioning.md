@@ -73,7 +73,7 @@ ops deploy 下载站点 tar → 解包到 staging → 校验归档摘要与入�
 - `ops gc` 在 dry-run 与引用检查后删除站点保留策略之外的旧版本目录，并更新 `releases.json`；`current`/`previous` 永远受保护，失效 `previous-*` 链接与中断 staging 一并清理。站点版本目录体积小且静态资源按内容寻址硬链接共享，保留 `keep=5`/`days=14` 即可；更早版本不构成回滚点。清理结果写入 `ops/gc.json` 与审计摘要（`ops/audit/audit.jsonl`）。
 - `ops gc --bundles --images` 清理保留窗口外的 release bundle 目录与 release 镜像 tag：保护 `current`、最近 `keep` 个 release（默认 1）、`current` 发布后 24 小时宽限期内的 `previous`、宽限期内新产生的产物、未成功部署且未满 7 天的失败/实验产物，以及运行中/Created 容器引用的镜像；清单缺失或无 `current` 时拒绝清理（fail-closed）。部署成功后自动执行一次，每日 04:15 timer 兜底。
 - CDN 由受支持的 `ops cdn` 管理：`status`/`verify` 检查域名、回源与资源一致性，`set-origin`/`set-cache` 幂等更新回源与缓存规则，`cert-issue`/`cert-deploy`/`cert-renew` 维护证书，`refresh <url...>` 刷新站点 `/assets/**` 与公开能力 URL。CDN 分发面包括站点 `/assets/**` 与公开媒体/模型资产能力 URL `/api/v1/cdn/**`；后者由 API 按 `CDN_BASE_URL` 生成，不进入站点版本目录，也不随 `current` 切换。站点切换后执行 `ops cdn verify`：用浏览器风格 `Accept-Encoding` 对入口首个 `/assets/**` 连续发起 3 次 GET，首次允许 MISS，后续必须 `X-Cache` HIT 且 `Age` 增长；响应必须为 200（拒绝 206/`Content-Range`）并带正的 `X-Swift-CacheTime`，解压后 SHA-256 与源站一致；同时校验入口 HTML 保持 `no-cache`。br 编码与 `Vary` 由同一响应头断言，不使用 HEAD/identity 代替浏览器请求。站点资源基址由部署预检从已校验入口推导后写入站点清单，不在主机侧改写站点入口或猜测基址；缓存刷新不通过删改文件绕过版本切换。缓存规则按路径优先级生效：阿里云 `path_based_ttl_set` 的权重 1–99 数值越大优先级越高，具体路径（如 `/assets/`）必须高于兜底 `/`，更长路径必须高于其前缀；`/assets/` 权重 99，`/api/v1/cdn/` 权重 98，两者均为一年 immutable。`set-cache` 从唯一规则表派生写入载荷并在写入前后回读对账，`verify` 输出权重摘要并在规则漂移时失败；本地模拟还校验 `/api/v1/cdn/` 规则存在，生产 verify 以入口首个 `/assets/**` 摘要为主。删除物品、家庭或模型并解除全部引用后源站 404；已缓存的能力 URL 可能继续命中至 TTL，`ops cdn refresh` 按 `/assets/` 或 `/api/v1/cdn/` URL 提交失效，传播完成前边缘仍可能返回旧副本。
-- 构建为 `/assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求宿主 Caddy 的 `/assets/*` 文件服务以 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退。源站必须把无 Range 请求作为 200 完整对象返回：`/assets/*` 不得删除或改写 `Range`，也不得在命中 `.br` 且请求无 Range 时返回 206。CDN 需保留 `Vary: Accept-Encoding` 或按编码变体缓存，并把 br 能力传到边缘；CDN 侧压缩与回源策略由 `ops cdn` 管理，入口压缩规则由服务器 ops 维护，不得写死到单一发布流程。
+- 构建为 `/assets/**` 的 JS/CSS/WASM 生成同名 `.br`；入口契约要求宿主 Caddy 的 `/assets/*` 文件服务以 `precompressed br gzip` 优先直出 Brotli，未命中时由站点级 `encode zstd gzip` 回退。源站必须把无 Range 请求作为 200 完整对象返回：`/assets/*` 不得删除或改写 `Range`，也不得在命中 `.br` 且请求无 Range 时返回 206。CDN 需保留 `Vary: Accept-Encoding` 或按编码变体缓存，并把 br 能力传到边缘；CDN 侧压缩与回源策略由 `ops cdn` 管理，入口压缩规则由服务器 ops 维护，不得写死到单一发布流程。
 - 入口资源引用口径：站点入口中的资源可以是构建期 CDN 基址的绝对 URL，也可以是站内 `/assets/...` 相对路径。`ops cdn verify` 与 `set-origin` 回源自检共用同一解析规则：绝对 URL 只校验协议/主机并提取路径，不再拼接 CDN 域名；相对路径按清单 `cdnBase` 拼接；只接受 `/assets/**`，空值、协议相对 URL、跨主机或跨协议绝对 URL、query/fragment、显式端口与路径穿越一律拒绝（fail-closed），诊断包含原始引用。
 - `ops doctor` 检查 `current`/`previous` 指向有效目录、清单与目录内容一致、无悬空符号链接。
 
@@ -100,14 +100,14 @@ ops deploy 下载站点 tar → 解包到 staging → 校验归档摘要与入�
 | 资源 | 缓存策略 |
 |---|---|
 | 入口 `index.html`、站点清单、Service Worker | 短缓存并带版本标识 |
-| 带内容 hash 的 JS/CSS/图片 | 长期缓存（不可变） |
+| 带内容 hash 的 JS/CSS/WASM/图片 | 长期缓存（不可变） |
 | 公开媒体/模型资产能力 URL | `public, max-age=31536000, immutable`；CDN 边缘缓存至 TTL，删除后经 `ops cdn refresh` 失效 |
 | 私有媒体/模型资产路由 | `private, max-age=31536000, immutable`；只进入浏览器缓存，不经共享 CDN |
 | CDN 路径规则 | 按权重生效；具体路径与更长路径高于兜底 `/`；`/assets/` 与 `/api/v1/cdn/` 均为一年 immutable |
 | 文档站与静态文档 | 独立目录 `/srv/example-prod/docs`，由服务器 ops 的宿主 Caddy 读取；不共享产品站点目录 |
 
-- 入口 `index.html`、站点清单与 Service Worker 使用短缓存，并在响应中带可校验的版本标识；带内容 hash 的 JS/CSS/图片/字体与公开媒体/模型资产能力 URL 可长期缓存，CDN 对 `/assets/**` 与 `/api/v1/cdn/**` 返回 `Cache-Control: public, max-age=31536000, immutable`。自托管字体与其它 hash 资产同级：`/assets/fonts/noto-sans-sc-<layer>-<hash>.woff2`，首屏只 preload core 1 个（≤120 KiB），ui/ext 由 `unicode-range` 按需；woff2 内建 Brotli，不生成 `.br`。
-- 首屏加载为一次加载全部构建 JS/CSS：生产构建的代码 chunk 由入口、模块运行时、三方 vendor、按域拆分的应用 chunk 与独立渲染 Worker 脚本组成，CSS 合并为 1 个文件，字体为 `assets/fonts` 下 3 个 woff2（core 由入口 HTML preload，ui/ext 按 `unicode-range` 按需）；路由切换不产生新的代码请求。带 hash 的 JS/CSS 产物都生成同名 `.br`，由 `/assets/*` 的 `precompressed br gzip` 优先直出；woff2 已内建 Brotli，不重复生成。版本切换后，旧标签页仍可从 `previous` 与硬链接资源取得旧 chunk，新入口只引用新版本 hash 资源。
+- 入口 `index.html`、站点清单与 Service Worker 使用短缓存，并在响应中带可校验的版本标识；带内容 hash 的 JS/CSS/图片/字体/扫码 WASM 与公开媒体/模型资产能力 URL 可长期缓存，CDN 对 `/assets/**` 与 `/api/v1/cdn/**` 返回 `Cache-Control: public, max-age=31536000, immutable`。自托管字体与其它 hash 资产同级：`/assets/fonts/noto-sans-sc-<layer>-<hash>.woff2`，首屏只 preload core 1 个（≤120 KiB），ui/ext 由 `unicode-range` 按需；woff2 内建 Brotli，不生成 `.br`。扫码回退 WASM 位于 `/assets/wasm/zxing_reader-<hash>.wasm`，不属于首屏代码，只在首次打开扫码或相册解码时获取，首次之后由 Service Worker 对同源与 CDN 响应做 cache-first 缓存。
+- 首屏加载为一次加载全部构建 JS/CSS：生产构建的代码 chunk 由入口、模块运行时、三方 vendor、按域拆分的应用 chunk 与独立渲染 Worker 脚本组成，CSS 合并为 1 个文件，字体为 `assets/fonts` 下 3 个 woff2（core 由入口 HTML preload，ui/ext 按 `unicode-range` 按需）；路由切换不产生新的代码请求。带 hash 的 JS/CSS/WASM 产物都生成同名 `.br`，由 `/assets/*` 的 `precompressed br gzip` 优先直出；woff2 已内建 Brotli，不重复生成。扫码回退 WASM 不参与首屏加载，首次扫码时才请求并进入 Service Worker 缓存。版本切换后，旧标签页仍可从 `previous` 与硬链接资源取得旧 chunk，新入口只引用新版本 hash 资源。
 - CDN 规则权重表示优先级而非规则顺序：同一请求命中多条路径规则时权重高者生效；兜底 `/` 权重最低，具体路径与更长路径必须更高。`ops cdn set-cache` 以单一规则表生成写入载荷并在回读一致后才算成功；存在未受管或重复规则时拒绝写入。
 - 资源引用解析与缓存规则解耦：引用规范化只决定“校验/请求哪个 URL”，缓存 TTL 与权重仍由路径规则决定；引用无法规范化时校验直接失败，不降级为跳过 CDN 校验。
 - 新旧版本不共享可变资源路径；切换是目录级原子操作，避免出现“新入口引用旧资源”或“旧入口引用新资源”。

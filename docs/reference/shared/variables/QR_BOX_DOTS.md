@@ -4,4 +4,4 @@
 const QR_BOX_DOTS: number;
 ```
 
-QR 盒边长（dots）：45 × 3 = 135。
+QR 盒边长（dots）：41 × 5 = 205。
