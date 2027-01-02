@@ -10,6 +10,8 @@
  * - 对焦/曝光/白平衡使用 `advanced` 约束：Safari 只接受 advanced 形式，且不支持的高级
  *   约束会被忽略，不会让整次 getUserMedia 因 OverconstrainedError 失败；
  * - 分辨率按 1920×1080 ideal 请求，设备不支持时由浏览器选择最接近的档位；
+ * - 所有新拍照产物（应用内 ImageCapture / canvas 与系统 capture 文件输入）中心裁切为
+ *   1:1 JPEG；相册文件不裁切，历史图片不处理；
  * - `captureFrameFile` 可注入 canvas 工厂、`captureCameraFile` 可注入 ImageCapture 工厂，
  *   便于在没有真实解码器的测试环境验证尺寸、优先级与错误分支。
  */
@@ -408,14 +410,15 @@ export class CameraCaptureError extends Error {
 }
 
 /**
- * 抓帧目标尺寸：长边不超过 2560px。
+ * 抓帧目标尺寸：中心裁切为 1:1，边长不超过 2560px。
  *
  * 1600px 在近摄条码/小字时细节不足；2560px 保留包装文字与条码模块，同时把 canvas
- * JPEG 控制在可上传范围内。ImageCapture 可用时优先走完整照片，不受此上限影响。
+ * JPEG 控制在可上传范围内。ImageCapture 可用时优先走完整照片，在解码后按原始分辨率
+ * 中心裁切，不受此上限影响。
  */
 export const CAPTURE_MAX_EDGE = 2560;
 
-/** 计算等比缩放后的画布尺寸（至少 1px）。 */
+/** 计算中心裁切后的正方形画布尺寸（至少 1px）。 */
 export function captureFrameSize(
   width: number,
   height: number,
@@ -424,11 +427,10 @@ export function captureFrameSize(
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new CameraCaptureError("CAMERA_NOT_READY", "相机画面还没有准备好，请稍等一秒再拍。");
   }
-  const scale = Math.min(1, maxEdge / Math.max(width, height));
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  };
+  const side = Math.min(width, height);
+  const scale = Math.min(1, maxEdge / side);
+  const edge = Math.max(1, Math.round(side * scale));
+  return { width: edge, height: edge };
 }
 
 /** 相机帧 → File 的文件名（仅本地展示/上传声明使用，不作为服务端文件名）。 */
@@ -441,7 +443,17 @@ export interface CaptureCanvas {
   width: number;
   height: number;
   getContext(type: "2d"): {
-    drawImage(image: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;
+    drawImage(
+      image: CanvasImageSource,
+      sx: number,
+      sy: number,
+      sw: number,
+      sh: number,
+      dx: number,
+      dy: number,
+      dw: number,
+      dh: number,
+    ): void;
   } | null;
   toBlob(callback: (blob: Blob | null) => void, type?: string, quality?: number): void;
 }
@@ -455,8 +467,120 @@ export interface CaptureFrameOptions {
   now?: () => number;
 }
 
+/** 已解码的拍照来源。 */
+export interface DecodedCaptureImage {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  /** 释放 ImageBitmap 或 object URL。 */
+  release?: () => void;
+}
+
+/** 图片解码器（测试注入）。 */
+export type CaptureImageLoader = (blob: Blob) => Promise<DecodedCaptureImage | null>;
+
+/** 需要解码的相机文件选项（ImageCapture 与系统 capture 文件输入共用）。 */
+export interface CapturePhotoOptions extends CaptureFrameOptions {
+  loadImage?: CaptureImageLoader;
+}
+
+function createBrowserCaptureCanvas(): CaptureCanvas {
+  if (typeof document === "undefined") {
+    throw new CameraCaptureError("CAPTURE_UNSUPPORTED", "当前环境无法生成照片，请从相册选择。");
+  }
+  const canvas = document.createElement("canvas");
+  return canvas as unknown as CaptureCanvas;
+}
+
+async function encodeSquareJpeg(
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  targetSide: number,
+  options: CaptureFrameOptions,
+): Promise<File> {
+  if (
+    !Number.isFinite(sourceWidth) ||
+    !Number.isFinite(sourceHeight) ||
+    sourceWidth <= 0 ||
+    sourceHeight <= 0 ||
+    targetSide <= 0
+  ) {
+    throw new CameraCaptureError("CAMERA_NOT_READY", "相机画面还没有准备好，请稍等一秒再拍。");
+  }
+  const createCanvas = options.createCanvas ?? createBrowserCaptureCanvas;
+  const canvas = createCanvas();
+  canvas.width = targetSide;
+  canvas.height = targetSide;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new CameraCaptureError("CAPTURE_UNSUPPORTED", "当前浏览器无法生成照片，请从相册选择。");
+  }
+  const side = Math.min(sourceWidth, sourceHeight);
+  const sx = Math.floor((sourceWidth - side) / 2);
+  const sy = Math.floor((sourceHeight - side) / 2);
+  context.drawImage(source, sx, sy, side, side, 0, 0, targetSide, targetSide);
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((value) => resolve(value), "image/jpeg", options.quality ?? 0.86);
+  });
+  if (!blob) {
+    throw new CameraCaptureError("CAPTURE_FAILED", "照片生成失败，请重试或从相册选择。");
+  }
+  return new File([blob], options.fileName ?? captureFileName(options.now?.() ?? Date.now()), {
+    type: "image/jpeg",
+    lastModified: Date.now(),
+  });
+}
+
 /**
- * 抓取当前视频帧并生成 JPEG File。
+ * 浏览器图片加载：优先 createImageBitmap，失败回退 `<img>` + object URL。
+ *
+ * 系统相机文件与 ImageCapture 照片都只在页面内解码裁切，不上传原始 blob。
+ */
+async function loadBrowserCaptureImage(blob: Blob): Promise<DecodedCaptureImage | null> {
+  const createBitmap = (
+    globalThis as { createImageBitmap?: (value: Blob) => Promise<ImageBitmap> }
+  ).createImageBitmap;
+  if (typeof createBitmap === "function") {
+    try {
+      const bitmap = await createBitmap(blob);
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        release: () => bitmap.close(),
+      };
+    } catch {
+      // Safari 部分版本对 HEIC/大图 createImageBitmap 失败，继续走 `<img>`。
+    }
+  }
+  if (typeof document === "undefined" || typeof URL === "undefined") return null;
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("image load failed"));
+      image.src = url;
+    });
+    if (image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+      URL.revokeObjectURL(url);
+      return null;
+    }
+    return {
+      source: image,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      release: () => URL.revokeObjectURL(url),
+    };
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
+}
+
+/**
+ * 抓取当前视频帧，中心裁切为 1:1 并生成 JPEG File。
  *
  * @param video 正在播放的 `<video>`（或结构相同的测试替身）。
  * @param options 画布工厂、最大边、压缩质量与文件名。
@@ -471,35 +595,43 @@ export async function captureFrameFile(
     throw new CameraCaptureError("CAMERA_NOT_READY", "相机画面还没有准备好，请稍等一秒再拍。");
   }
   const size = captureFrameSize(video.videoWidth, video.videoHeight, options.maxEdge);
-  const createCanvas =
-    options.createCanvas ??
-    (() => {
-      if (typeof document === "undefined") {
-        throw new CameraCaptureError("CAPTURE_UNSUPPORTED", "当前环境无法生成照片，请从相册选择。");
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = size.width;
-      canvas.height = size.height;
-      return canvas as unknown as CaptureCanvas;
-    });
-  const canvas = createCanvas();
-  canvas.width = size.width;
-  canvas.height = size.height;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new CameraCaptureError("CAPTURE_UNSUPPORTED", "当前浏览器无法生成照片，请从相册选择。");
+  return encodeSquareJpeg(
+    video as unknown as CanvasImageSource,
+    video.videoWidth,
+    video.videoHeight,
+    size.width,
+    options,
+  );
+}
+
+/**
+ * 把系统 `capture` 文件（或其它相机来源）中心裁切为 1:1 JPEG。
+ *
+ * 保持原始分辨率，只保留中心方形区域；不拉伸、不旋转。解码失败时抛出错误，
+ * 调用方可以选择保留原文件。相册文件不应调用本函数。
+ *
+ * @throws {@link CameraCaptureError} 图片无法解码或 JPEG 编码失败。
+ */
+export async function centerCropSquarePhoto(
+  file: File,
+  options: CapturePhotoOptions = {},
+): Promise<File> {
+  const loadImage = options.loadImage ?? loadBrowserCaptureImage;
+  const image = await loadImage(file);
+  if (!image || image.width <= 0 || image.height <= 0) {
+    throw new CameraCaptureError("CAPTURE_UNSUPPORTED", "照片无法处理，请从相册选择。");
   }
-  context.drawImage(video as unknown as CanvasImageSource, 0, 0, size.width, size.height);
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob((value) => resolve(value), "image/jpeg", options.quality ?? 0.86);
-  });
-  if (!blob) {
-    throw new CameraCaptureError("CAPTURE_FAILED", "照片生成失败，请重试或从相册选择。");
+  try {
+    return await encodeSquareJpeg(
+      image.source,
+      image.width,
+      image.height,
+      Math.min(image.width, image.height),
+      { ...options, quality: options.quality ?? 0.92 },
+    );
+  } finally {
+    image.release?.();
   }
-  return new File([blob], options.fileName ?? captureFileName(options.now?.() ?? Date.now()), {
-    type: "image/jpeg",
-    lastModified: Date.now(),
-  });
 }
 
 /** ImageCapture 的最小结构（Safari 等浏览器可能只有部分实现）。 */
@@ -530,7 +662,7 @@ function createBrowserImageCapture(track: MediaStreamTrack): ImageCaptureLike | 
 const CAPTURE_IMAGE_MIME = new Set<string>(UPLOAD_MIME_TYPES);
 
 /** 拍照选项：可注入轨道、ImageCapture 工厂与 canvas 回退参数。 */
-export interface CaptureCameraOptions extends CaptureFrameOptions {
+export interface CaptureCameraOptions extends CapturePhotoOptions {
   /** 当前视频轨道；`ImageCapture` 需要它生成完整照片。 */
   videoTrack?: MediaStreamTrack | null;
   /** 测试注入的 ImageCapture 工厂。 */
@@ -538,11 +670,12 @@ export interface CaptureCameraOptions extends CaptureFrameOptions {
 }
 
 /**
- * 拍一张真实照片：优先 `ImageCapture.takePhoto`，失败/不支持时回退 canvas 抓帧。
+ * 拍一张真实照片：优先 `ImageCapture.takePhoto`，失败/不支持时回退 canvas 抓帧；
+ * 两条路径都中心裁切为 1:1 JPEG。
  *
  * ImageCapture 能绕过视频流的分辨率限制，在 iPhone 上得到细节更完整的照片；但部分浏览器
  * 只实现了 API 外壳（调用报错）或返回 HEIC 等不可上传格式，因此必须保留 canvas 回退，
- * 且只有 MIME 在上传白名单内才接受。
+ * 且只有 MIME 在上传白名单内才接受。可接受的完整照片解码后按原始分辨率中心裁切。
  *
  * @throws {@link CameraCaptureError} 两条路径都失败时抛出可读错误。
  */
@@ -559,11 +692,21 @@ export async function captureCameraFile(
         const blob = await capture.takePhoto();
         const mime = blob.type.toLowerCase();
         if (blob.size > 0 && CAPTURE_IMAGE_MIME.has(mime)) {
-          return new File(
-            [blob],
-            options.fileName ?? captureFileName(options.now?.() ?? Date.now()),
-            { type: mime, lastModified: Date.now() },
-          );
+          const loadImage = options.loadImage ?? loadBrowserCaptureImage;
+          const image = await loadImage(blob);
+          if (image && image.width > 0 && image.height > 0) {
+            try {
+              return await encodeSquareJpeg(
+                image.source,
+                image.width,
+                image.height,
+                Math.min(image.width, image.height),
+                { ...options, quality: options.quality ?? 0.92 },
+              );
+            } finally {
+              image.release?.();
+            }
+          }
         }
       } catch {
         // ImageCapture 有 API 但调用失败：回退视频帧，不把失败伪装成拍照成功。

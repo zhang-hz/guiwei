@@ -26,6 +26,7 @@ import {
   type RecognizeOutcome,
 } from "../ai/recognize";
 import type { AddItemStage } from "./add-route-state";
+import { centerCropSquarePhoto } from "../media/live-camera";
 
 /** 照片上传器（`createPhotoUploader` 的返回形状，避免依赖具体实现）。 */
 interface PhotoUploader {
@@ -76,6 +77,8 @@ export interface AddItemPhotoFlow {
   runRecognize: (fileId: string) => Promise<void>;
   handleFile: (file: File) => void;
   onFileInput: (event: { target: { files?: FileList | null; value: string } }) => void;
+  /** 系统相机文件入口：先中心裁切为 1:1，再走同一上传流程；相册入口不裁切。 */
+  onCameraFileInput: (event: { target: { files?: FileList | null; value: string } }) => void;
   retryFromRecognizing: () => void;
   retryRecognitionFailure: () => void;
   manualFromRecognition: () => void;
@@ -197,6 +200,15 @@ export function useAddItemPhotoFlow(deps: AddItemPhotoFlowDeps): AddItemPhotoFlo
     if (file) handleFile(file);
   };
 
+  const onCameraFileInput: AddItemPhotoFlow["onCameraFileInput"] = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    void centerCropSquarePhoto(file)
+      .then((photo) => handleFile(photo))
+      .catch(() => handleFile(file));
+  };
+
   const retryUpload = () => {
     if (selectedFile) void startUpload(selectedFile, upload ?? undefined);
   };
@@ -244,6 +256,7 @@ export function useAddItemPhotoFlow(deps: AddItemPhotoFlowDeps): AddItemPhotoFlo
     runRecognize,
     handleFile,
     onFileInput,
+    onCameraFileInput,
     retryFromRecognizing,
     retryRecognitionFailure,
     manualFromRecognition,
