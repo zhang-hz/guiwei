@@ -63,7 +63,7 @@ const CLIENT_ROLES = {
   "page-title": [".page-head__title", ".item-title"],
   "nav-title": [".screen__nav-title"],
   "section-title": [".card-section__title", ".section-header__title"],
-  "card-title": [".media-card__name", ".entry-card__title", ".room-card__name"],
+  "card-title": [".media-card__name", ".room-card__name"],
   body: [".page-head__description"],
   value: [".settings-row__value", ".meta-row__value"],
   "field-label": [".form-field__label", ".form-label"],

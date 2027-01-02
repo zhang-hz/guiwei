@@ -77,8 +77,8 @@ export function createFakeLabelRenderer(): FakeLabelRenderer {
       return {
         bytes: Buffer.from(`%PDF-1.7\n%pages=${inputs.length}\n%%EOF\n`, 'latin1'),
         contentType: 'application/pdf',
-        widthDots: inputs[0]?.spec.size.widthDots ?? 320,
-        heightDots: inputs[0]?.spec.size.heightDots ?? 240,
+        widthDots: inputs[0]?.spec.size.widthDots ?? 480,
+        heightDots: inputs[0]?.spec.size.heightDots ?? 320,
         warnings: [],
       };
     },
@@ -210,12 +210,12 @@ export function templateSpec(overrides: Partial<LabelTemplateSpec> = {}): LabelT
     dpi: 203,
     kind: 'item',
     layout: 'standard',
-    size: { widthDots: 320, heightDots: 240 },
+    size: { widthDots: 480, heightDots: 320 },
     media: {
-      presetId: 'media-40x30-gap',
+      presetId: 'media-60x40-gap',
       paper: 'gap',
       material: 'thermal',
-      print: { widthMm: 40, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
       offsetDots: { x: 0, y: 0 },
       calibratedAt: null,
       note: '',

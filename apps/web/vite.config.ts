@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { brotliCompressSync, constants as zlibConstants } from 'node:zlib'
 
 /**
- * CDN 构建期开关：设置 VITE_ASSET_BASE_URL 后，带 hash 的构建产物（JS/CSS/图片）
+ * CDN 构建期开关：设置 VITE_ASSET_BASE_URL 后，带 hash 的构建产物（JS/CSS/WASM/图片）
  * 输出为 `<CDN 基址>/assets/...` 的绝对 URL；默认 "/" 保持同源根路径行为不变。
  *
  * 只允许 http(s) 绝对 URL 或以 "/" 开头的路径：协议相对形式与其它 scheme 无法保证
@@ -42,6 +42,7 @@ function assetOutputDirectory(assetInfo: { names?: readonly string[]; name?: str
   const fileName = assetInfo.names?.[0] ?? assetInfo.name ?? ''
   const extension = path.extname(fileName).toLowerCase()
   if (extension === '.css') return 'css'
+  if (extension === '.wasm') return 'wasm'
   if (IMAGE_EXTENSIONS.has(extension)) return 'img'
   if (FONT_EXTENSIONS.has(extension)) return 'fonts'
   return 'misc'
@@ -267,7 +268,8 @@ function htmlTimingPlugin(assetBase: string): Plugin {
  *
  * Vite 只为「入口静态 import 图」自动生成 `modulepreload`；有两类首屏代码不在这个图里：
  * - 渲染 Worker：`new Worker(new URL(...))` 的独立入口，构建器不会为它生成 link；
- * - 延迟求值的动态 chunk：ZXing 的字节必须首屏预取，但模块求值延迟到第一次扫码。
+ * - 延迟求值的动态 chunk：扫码解码器的 JS 胶水首屏预取但模块求值延迟到第一次扫码；
+ *   reader WASM 二进制不属于代码 chunk，不在此处预载，首次扫码时按需获取。
  *
  * 这里扫描 `dist/assets` 下全部 JS chunk，把入口 HTML 尚未引用的补成 `modulepreload`，
  * 让「首屏全部代码加载、路由/扫码零代码请求」对静态、Worker 与延迟求值 chunk 都成立。
@@ -387,9 +389,10 @@ async function walkFiles(directory: string): Promise<string[]> {
  * 构建产物 Brotli 预压缩（只在构建期运行）。
  *
  * 为什么在 Vite 内生成：站点包由 `ops ci` 直接打包 `apps/web/dist`，外置脚本容易漏跑；
- * `closeBundle` 保证每次构建后 `assets/**` 的 JS/CSS 都有同名 `.br`。
+ * `closeBundle` 保证每次构建后 `assets/**` 的 JS/CSS/WASM 都有同名 `.br`。
  * 宿主入口 Caddy 的文件服务用 `precompressed br gzip` 优先直出 `.br`，没有 `.br` 或客户端不声明
- * br 时回退动态 gzip/zstd。HTML、海报与图片不在这里压缩：前者不走 CDN，后者本身已压缩。
+ * br 时回退动态 gzip/zstd。扫码 WASM 不在首屏，但同样从站点 CDN 分发，生成 `.br` 让宿主
+ * 入口可按编码直出。HTML、海报与图片不在这里压缩：前者不走 CDN，后者本身已压缩。
  */
 /**
  * 级联层顺序兜底（构建期，零运行时 / 零新依赖）。
@@ -431,7 +434,7 @@ function precompressAssetsPlugin(root: string): Plugin {
       } catch {
         return
       }
-      const targets = files.filter((file) => /\.(?:js|css)$/u.test(file))
+      const targets = files.filter((file) => /\.(?:js|css|wasm)$/u.test(file))
       let rawBytes = 0
       let brBytes = 0
       for (const file of targets) {
@@ -448,7 +451,7 @@ function precompressAssetsPlugin(root: string): Plugin {
       }
       const percent = rawBytes === 0 ? 0 : Math.round((brBytes / rawBytes) * 1000) / 10
       console.log(
-        `[precompress] ${targets.length} 个 JS/CSS 生成 .br：${rawBytes} B → ${brBytes} B（${percent}%）`,
+        `[precompress] ${targets.length} 个 JS/CSS/WASM 生成 .br：${rawBytes} B → ${brBytes} B（${percent}%）`,
       )
     },
   }
@@ -559,7 +562,8 @@ export default defineConfig(({ command, mode }) => {
            * 首屏全量 eager 不等于把所有代码塞进一个入口文件：单个 2 MB 入口的下载、解析与
            * 执行无法与其他文件并行，是最长的一条关键路径。这里按「稳定、低变更、可并行」
            * 的边界拆成多个首屏 chunk，全部由入口 HTML modulepreload，路由切换仍然零请求：
-           * - `three-vendor` / `zxing-vendor`：体量大且版本稳定的第三方运行时；
+           * - `three-vendor` / `zxing-vendor`：体量大且版本稳定的第三方运行时
+           *   （`zxing-vendor` 是 zxing-wasm 的 JS 胶水，WASM 二进制按需加载）；
            * - `react-vendor`：React、路由、查询、动画与 Passkey 浏览器端；
            * - `admin-app`：壳外管理台（只在 /admin 渲染，但代码仍首屏预载）；
            * - `app-features`：领域 features（与页面组件分开，避免入口同时承担两者）。
@@ -578,7 +582,7 @@ export default defineConfig(({ command, mode }) => {
               },
               {
                 name: 'zxing-vendor',
-                test: /node_modules[\\/]@zxing[\\/]/,
+                test: /node_modules[\\/]zxing-wasm[\\/]/,
                 priority: 50,
               },
               {

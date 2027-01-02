@@ -10,6 +10,8 @@
  *   不进入本 Worker 缓存（CDN 边缘缓存负责，避免双份存储与跨域缓存污染）；
  * - 字体（`destination === "font"`）例外：无论同源还是 CDN 跨源都缓存优先，回源成功后写入；
  *   字体是“统一字形”的离线前提，且带内容 hash、不可变，缓存后无需失效逻辑；
+ * - 扫码 WASM（`/assets/wasm/*.wasm`）与字体同样例外：无论同源还是 CDN 跨源都缓存优先，
+ *   首次扫码加载后离线也能识别；资产带内容 hash、不可变，缓存后无需失效逻辑；
  * - `/api/`、健康检查与 `/sw.js` 一律绕过，接口缓存由 TanStack Query 持久化负责；
  * - 激活：删除旧版本缓存并立即接管，配合页面发送 SKIP_WAITING 实现“提示后更新”。
  *
@@ -17,8 +19,8 @@
  * 但旧缓存会继续复用，因此策略变化必须同步提升版本。
  */
 const CACHE_PREFIX = "guiwei-shell";
-// v3：字体按 `destination=font` 缓存（含 CDN 跨源），缓存策略变化必须整代淘汰旧缓存。
-const CACHE_VERSION = "v3";
+// v4：字体与扫码 WASM 均按路径/类型做跨源 cache-first，缓存策略变化必须整代淘汰旧缓存。
+const CACHE_VERSION = "v4";
 const CACHE_NAME = `${CACHE_PREFIX}-${CACHE_VERSION}`;
 const SHELL_URLS = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/icons.svg"];
 const RUNTIME_MAX_ENTRIES = 120;
@@ -131,6 +133,11 @@ async function handleFont(request) {
   return response;
 }
 
+/** 扫码解码器的本地 WASM 资产：同源与 CDN 跨源一致缓存优先。 */
+function isScanWasm(pathname) {
+  return pathname.includes("/assets/wasm/") && pathname.endsWith(".wasm");
+}
+
 /** 静态资源：缓存优先；成功后写入并限制缓存条数。 */
 async function handleStatic(request) {
   const cache = await caches.open(CACHE_NAME);
@@ -160,7 +167,7 @@ function isStaticAsset(pathname) {
   if (pathname === "/boot-poster.js") return false;
   if (pathname.startsWith("/assets/")) return true;
   if (pathname.startsWith("/static/")) return true;
-  return /\.(?:css|js|mjs|woff2?|ttf|png|jpe?g|webp|svg|ico|json|webmanifest)$/i.test(pathname);
+  return /\.(?:css|js|mjs|woff2?|ttf|png|jpe?g|webp|svg|ico|json|webmanifest|wasm)$/i.test(pathname);
 }
 
 self.addEventListener("fetch", (event) => {
@@ -174,6 +181,11 @@ self.addEventListener("fetch", (event) => {
   }
 
   const url = new URL(request.url);
+  // 扫码 WASM 先于跨源放行判断：站点自己的 CDN 上的 WASM 也要在首次扫码后离线可用。
+  if (isScanWasm(url.pathname)) {
+    event.respondWith(handleStatic(request));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/sw.js") return;
   // 接口与运维探针不缓存：查询数据由 TanStack Query 的只读持久化承担。

@@ -213,9 +213,9 @@ describe("HttpClient.read", () => {
     const payload = {
       previewDataUrl: "data:image/png;base64,AAA",
       warnings: [{ code: "LABEL_TEXT_TRUNCATED", field: "name", message: "名称会被截断" }],
-      widthDots: 320,
-      heightDots: 240,
-      qrBoxDots: 135,
+      widthDots: 480,
+      heightDots: 320,
+      qrBoxDots: 205,
       previewKey: "preview-key",
     };
     const { fetchImpl } = recordingFetch(async () => jsonResponse(payload));

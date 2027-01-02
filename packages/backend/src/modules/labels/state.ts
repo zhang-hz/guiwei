@@ -84,7 +84,7 @@ export function deriveCodePrintState(input: LabelStateInput & { readonly retired
  * @param currentSnapshot 用该记录模板 spec 重新生成的当前字段快照。
  * @param hasActiveCode 是否当前有 active 码（reired 实体不叠加）。
  * @returns 需要补打提示时 true。
- * @remarks 用历史记录的模板 spec 生成当前快照，避免「模板尺寸变化」被误判为内容更新；
+ * @remarks 用最近导出记录的模板 spec 生成当前快照，避免「模板尺寸变化」被误判为内容更新；
  * stuck 记录不参与判定。
  */
 export function deriveContentUpdated(

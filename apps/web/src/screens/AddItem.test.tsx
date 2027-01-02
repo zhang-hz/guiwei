@@ -43,7 +43,15 @@ const tree = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "cont-1", name: "零件盒", depth: 0, itemCount: 0 }],
+              containers: [
+                {
+                  id: "cont-1",
+                  name: "零件盒",
+                  depth: 0,
+                  itemCount: 0,
+                  children: [{ id: "cont-child", name: "分隔格", depth: 1, itemCount: 0 }],
+                },
+              ],
             },
           ],
         },
@@ -174,6 +182,12 @@ describe("添加物品页", () => {
     const html = renderAdd("/add?stage=form&container=cont-1");
 
     expect(html).toContain("书房 / 抽屉柜 / 第 1 层 / 零件盒");
+  });
+
+  it("从子盒参数进入表单时路径包含父盒与子盒", () => {
+    const html = renderAdd("/add?stage=form&container=cont-child");
+
+    expect(html).toContain("书房 / 抽屉柜 / 第 1 层 / 零件盒 / 分隔格");
   });
 
   it("默认位置为待归位，不凭空落位", () => {

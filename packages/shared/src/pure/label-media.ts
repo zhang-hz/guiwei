@@ -36,8 +36,8 @@ export function nominalMmFromDots(dots: number): number {
  * @param dots 布局尺寸（整数 dots）。
  * @param correctionPermille 校准修正（千分比，-100..100，即 ±10%）。
  * @returns 指引中输入给打印 App 的毫米值（1 位小数）。
- * @remarks 与 {@link nominalMmFromDots} 的关系：`dots=320, permille=0 → 40`；
- * `dots=320, permille=50 → 42`（40 × 1.05）。
+ * @remarks 与 {@link nominalMmFromDots} 的关系：`dots=480, permille=0 → 60`；
+ * `dots=480, permille=50 → 63`（60 × 1.05）。
  */
 export function calibratedMmFromDots(dots: number, correctionPermille: number): number {
   return roundMm((dots / DOTS_PER_MM) * (1 + correctionPermille / 1000));

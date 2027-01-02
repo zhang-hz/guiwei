@@ -314,7 +314,7 @@ Display > Page title > Section + Dialog > Nav + Card
 
 | 场景 | 规则 |
 |------|------|
-| iPad 横屏（≥~1000 内容宽） | 左侧持久侧边栏（品牌、导航、添加、搜索、3D 沙盘入口、成员、快捷键）；首页为横向仪表盘（最近归位 4 列、房间 4 列；快捷 / 提醒 / 总览按 DOM 顺序并排，容器 700–899 时快捷与总览并排、提醒独占一行且空态跨满三列）；空间 2×2 房间分区；找物/家庭两列；隐藏底部 TabBar |
+| iPad 横屏（≥~1000 内容宽） | 左侧持久侧边栏（品牌、导航、添加、搜索、3D 沙盘入口、成员、快捷键）；首页内容按共享响应式网格排布（最近归位与房间按可用宽度自动分列；快捷 / 提醒 / 总览按 DOM 顺序在共享区块网格中并排，窄容器回到单列，所有区块在所有宽度都可见）；空间 2×2 房间分区；找物/家庭两列；隐藏底部 TabBar |
 | iPad 竖屏（~830 宽） | **不使用侧边栏**；顶部浮动标签栏（图标 + 文字 + 添加按钮，glass 胶囊，高度 52pt），内容为多列仪表盘；推入页面使用自身导航栏 |
 | 导航共用 | TabBar / iPad 顶部标签栏 / iPad 侧边栏都消费 `platform/navigation.ts` 的 `PRIMARY_NAV`；iPhone 底栏、iPad 顶栏、iPad 侧栏只是同一导航的不同表面 |
 | 设备预览 | `.stage[data-device="ipad-landscape"]` / `.stage[data-device="ipad-portrait"]` 使用 1194×834 / 834×1194 外框；桌面右上角三档切换；旧 `device=ipad` 兼容为横屏 |
@@ -409,7 +409,7 @@ Display > Page title > Section + Dialog > Nav + Card
 | 基础重置、设备外框、状态栏、safe area | `src/styles/base.css` |
 | 玻璃材质与三档降级 | `src/styles/glass.css` |
 | 组件样式（按钮/列表/Sheet/Segmented/滑杆/开关/表单控件等） | `src/styles/components.css`（聚合入口）及其子文件、`src/components/**/*.css` |
-| 页面样式与自适应（首页/空间/找物/家庭/3D/物品/添加/导入/引导） | `src/styles/screens.css`、`responsive.css`、`layout-wide.css`、`tablet-navigation.css`、`src/styles/<page>.css` |
+| 页面样式与自适应（空间/找物/家庭/3D/物品/添加/导入/引导；首页只消费共享组件与布局原语） | `src/styles/screens.css`、`responsive.css`、`layout-wide.css`、`tablet-navigation.css`、`src/styles/<page>.css` |
 | 功能层样式（捕获流程 / 柜体浏览 / 容量与柜内列表 / 收纳盒 / 库存 / 可视化编辑器 / 模型库） | 各 feature 的私有 Module CSS（`src/features/**/*.module.css`）与共享能力样式文件（`src/styles/*.css`）；所有权与文件清单见[CSS 所有权与分层规范](../architecture/implementation/css-ownership.md) |
 | 共享桌面组件样式（浮层/对话框/表格/筛选/Inspector/键帽） | `src/components/desktop/*.module.css`、跨组件浮层骨架 `src/styles/desktop.css` |
 | CSS 分层与文件所有权（L0–L4） | [CSS 所有权与分层规范](../architecture/implementation/css-ownership.md) |

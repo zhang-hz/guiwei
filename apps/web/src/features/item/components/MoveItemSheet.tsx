@@ -1,5 +1,5 @@
 /**
- * 物品归位/移动 Sheet：待归位、最近位置与「房间 → 柜体 → 格位 → 收纳盒」四级选择。
+ * 物品归位/移动 Sheet：待归位、最近位置与「房间 → 柜体 → 格位 → 收纳盒 → 子盒」五级选择。
  *
  * 数据来源：`GET /locations`（服务端格位 key 与容器链为唯一位置来源）；
  * 提交：`POST /items/:id/move`（If-Match 版本），成功后按失效矩阵刷新列表与位置树。
@@ -38,15 +38,18 @@ export interface MoveItemFeedback {
   text: string;
 }
 
-/** 物品当前位置（用于「当前」标记）；位置未确认时不把容器内物品标成待归位。 */
+/**
+ * 物品当前位置（用于「当前」标记）；容器内物品优先标记实际容器（含子盒），
+ * 格位内物品才标记格位；位置未确认时不把容器内物品标成待归位。
+ */
 function currentSelectionOf(
   item: ItemSummaryDTO,
   tree: LocationTreeResponse | undefined,
 ): PlacementSelection {
   const placement = itemPlacementView(item, tree);
   if (placement.kind === "placed") {
-    if (item.cellKey) return { cellKey: item.cellKey };
-    return item.containerId ? { containerId: item.containerId } : { inbox: true };
+    if (item.containerId) return { containerId: item.containerId };
+    return item.cellKey ? { cellKey: item.cellKey } : { inbox: true };
   }
   if (placement.kind === "resolving" && item.containerId) {
     return { containerId: item.containerId };
@@ -125,7 +128,7 @@ export function MoveItemSheet({
   const notice = (() => {
     if (blockedReason) return blockedReason;
     if (selectionReason) return selectionReason;
-    if (!selected) return "请选择一个格位、收纳盒，或选择「待归位」。";
+    if (!selected) return "请选择一个格位、收纳盒或子盒，或选择「待归位」。";
     if (isInboxSelection(selected)) return "确认后位置会被清空，物品进入待归位。";
     return `目标：${selectedLabel}`;
   })();

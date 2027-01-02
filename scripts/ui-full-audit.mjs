@@ -104,7 +104,7 @@ async function collectMetrics(page) {
       const box = element.getBoundingClientRect();
       return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width, height: box.height };
     };
-    const title = document.querySelector('.screen__nav-title, .page-head h1, .home-greeting, h1');
+    const title = document.querySelector('.screen__nav-title, .page-head h1, h1');
     const body = document.body;
     const tabbar = rect('nav[aria-label="主导航"], .tabbar');
     const fab = rect('.shell-fab, .fab');

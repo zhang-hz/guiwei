@@ -135,7 +135,7 @@ async function seedLabelDomain(pool: Pool, family: { familyId: string; userId: s
        template_snapshot, entity_type, entity_id, entity_name_snapshot, fields_snapshot,
        action, variant, width_dots, height_dots, render_key, renderer_version)
      VALUES (gen_random_uuid(), $1, $2, $3, '清理模板', '{}'::jsonb, 'item', $4, '清理物品',
-             '{}'::jsonb, 'exported', 'png_1x', 320, 240, $5, 'label-renderer/1')`,
+             '{}'::jsonb, 'exported', 'png_1x', 480, 320, $5, 'label-renderer/1')`,
     [family.familyId, codeId, templateId, itemId, 'a'.repeat(64)],
   );
 }

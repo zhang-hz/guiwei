@@ -1,10 +1,10 @@
 /**
  * 添加物品的位置选择面板。
  *
- * 职责：从 `GET /locations` 的位置树选择唯一位置：待归位、格位或收纳盒；
+ * 职责：从 `GET /locations` 的位置树选择唯一位置：待归位、格位、收纳盒或子盒；
  * 容器属于格位，选中容器时只提交容器 id（可选携带格位键供展示）。
  *
- * 交互：与详情页移动共用 `PlacementPicker`——待归位、最近位置、搜索与四级层级一致；
+ * 交互：与详情页移动共用 `PlacementPicker`——待归位、最近位置、搜索与五级层级一致；
  * 底部只有一颗确认按钮，选位置不再即时关闭；位置树为空时引导建柜/加收纳盒。
  *
  * 约束：容量只用于展示（ADR-131），件位已满不阻止选择；位置树缺失时仍可保存到待归位。
@@ -99,7 +99,7 @@ export function AddLocationPicker({
       open={open}
       onClose={onClose}
       title="选择位置"
-      subtitle="先放待归位，或选择格位 / 收纳盒"
+      subtitle="先放待归位，或选择格位、收纳盒或子盒"
       detent="large"
       footerVariant="flush"
       footer={

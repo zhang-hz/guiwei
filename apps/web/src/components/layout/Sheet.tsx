@@ -28,7 +28,7 @@ export interface SheetProps {
   onClose: () => void;
   title?: string;
   subtitle?: string;
-  /** 面板高度档位；位置选择器需要 large 承载四级层级与搜索。 */
+  /** 面板高度档位；位置选择器需要 large 承载完整层级与搜索。 */
   detent?: SheetDetent;
   /** 内容末端操作区；传 ActionBar 时不再需要页面级类名。 */
   footer?: ReactNode;

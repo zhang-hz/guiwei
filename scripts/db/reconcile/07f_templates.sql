@@ -11,14 +11,14 @@ SELECT * FROM (
     FROM (VALUES (1)) AS probe(value)
    WHERE NOT EXISTS (
      SELECT 1 FROM label_templates t
-      WHERE t.family_id IS NULL AND t.kind = 'item' AND t.name = 'item-standard-40x30'
+      WHERE t.family_id IS NULL AND t.kind = 'item' AND t.name = 'item-standard-60x40'
    )
   UNION ALL
   SELECT 'label_templates.system_container_standard_missing', count(*)
     FROM (VALUES (1)) AS probe(value)
    WHERE NOT EXISTS (
      SELECT 1 FROM label_templates t
-      WHERE t.family_id IS NULL AND t.kind = 'container' AND t.name = 'container-standard-40x30'
+      WHERE t.family_id IS NULL AND t.kind = 'container' AND t.name = 'container-standard-60x40'
    )
   UNION ALL
   SELECT 'label_templates.default_conflict', count(*)

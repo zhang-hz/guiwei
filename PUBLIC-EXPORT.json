@@ -2,14 +2,14 @@
   "schema": 1,
   "exporter": "public-export.sh",
   "exporterVersion": 1,
-  "sourceRef": "9e87ec90979994ea3a19c484427ee24c71e29ddd",
-  "sourceCommit": "9e87ec90979994ea3a19c484427ee24c71e29ddd",
-  "exportedAt": "2027-01-01T15:10:42Z",
+  "sourceRef": "b40d5c9eebbd6789d94bd561ed08308b2090e1a6",
+  "sourceCommit": "b40d5c9eebbd6789d94bd561ed08308b2090e1a6",
+  "exportedAt": "2027-01-02T05:54:42Z",
   "history": {
     "plannedCommits": 1,
     "branch": "master"
   },
-  "files": 6314,
+  "files": 6323,
   "excludeFileSha256": "5405baf0b8d4a0861bd10e896d43d18d952798f59893eab5753db11323d2cfe5",
   "redactionMapSha256": "4997c522ccdcce1fa464614f6b491e4b85e68b9e25bcd4a2e4f7659afcf0996f",
   "literalFileSha256": "80cf3186ab5ee75f2b9e1ed66d5d53c7dc4e808d91c5656815c1bd47f31f6798",
@@ -25,18 +25,18 @@
     "byRisk": {
       "critical": 0,
       "high": 0,
-      "medium": 10,
+      "medium": 13,
       "low": 60
     },
     "byCategory": {
       "ops_evidence": 3,
       "internal_project": 61,
       "private_ip": 2,
-      "personal_email": 6,
+      "personal_email": 9,
       "connection_string_fixture": 2,
       "ops_evidence_fixture": 11,
       "personal_email_placeholder": 2
     }
   },
-  "scanFiles": 6315
+  "scanFiles": 6324
 }

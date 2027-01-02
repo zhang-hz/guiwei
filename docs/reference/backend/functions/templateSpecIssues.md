@@ -39,12 +39,7 @@ function templateSpecIssues(spec: {
         y: number;
      };
      paper: "gap" | "continuous";
-     presetId:   | "custom"
-        | "media-40x30-gap"
-        | "media-45x30-gap"
-        | "media-48x30-gap"
-        | "media-48x40-gap"
-        | "media-30x40-gap";
+     presetId: "media-60x40-gap";
      print: {
         heightCorrectionPermille: number;
         heightMm: number;
@@ -53,8 +48,8 @@ function templateSpecIssues(spec: {
      };
   };
   size: {
-     heightDots: number;
-     widthDots: number;
+     heightDots: 320;
+     widthDots: 480;
   };
 }, expectedKind?: "item" | "container"): LabelFieldIssue[];
 ```
@@ -163,7 +158,7 @@ footer 静态文本。
 
 `number` = `...`
 
-字号（pt）：5–8，字段缺省 6；系统 40×30 模板为 6.5。
+字号（pt）：5–8，字段缺省 6；系统模板为 6.5。
 
 #### fields.meta
 
@@ -219,7 +214,7 @@ meta（container=颜色名、item=家庭名；字段缺省关闭，系统 contai
 
 `number` = `...`
 
-字号（pt）：6–9，字段缺省 7；系统 40×30 模板为 8。
+字号（pt）：6–9，字段缺省 7；系统模板为 8。
 
 #### fields.separator
 
@@ -256,12 +251,7 @@ spec 格式版本，固定 1。
      `y`: `number`;
   \};
   `paper`: `"gap"` \| `"continuous"`;
-  `presetId`:   \| `"custom"`
-     \| `"media-40x30-gap"`
-     \| `"media-45x30-gap"`
-     \| `"media-48x30-gap"`
-     \| `"media-48x40-gap"`
-     \| `"media-30x40-gap"`;
+  `presetId`: `"media-60x40-gap"`;
   `print`: \{
      `heightCorrectionPermille`: `number`;
      `heightMm`: `number`;
@@ -315,14 +305,9 @@ spec 格式版本，固定 1。
 
 #### media.presetId
 
-  \| `"custom"`
-  \| `"media-40x30-gap"`
-  \| `"media-45x30-gap"`
-  \| `"media-48x30-gap"`
-  \| `"media-48x40-gap"`
-  \| `"media-30x40-gap"` = `...`
+`"media-60x40-gap"` = `LabelMediaPresetId`
 
-介质预设 id；`custom` 表示自定义纸张。
+介质预设 id（唯一 60×40 缝标）。
 
 #### media.print
 
@@ -362,23 +347,23 @@ spec 格式版本，固定 1。
 #### size
 
 \{
-  `heightDots`: `number`;
-  `widthDots`: `number`;
+  `heightDots`: `320`;
+  `widthDots`: `480`;
 \} = `...`
 
-画布尺寸（整数 dots）：宽 212–384、高 240–800；layout 下限由服务端校验。
+画布尺寸（整数 dots）：唯一 60×40 = 480×320。
 
 #### size.heightDots
 
-`number` = `...`
+`320` = `...`
 
-高（dots）。
+高（dots，固定 320）。
 
 #### size.widthDots
 
-`number` = `...`
+`480` = `...`
 
-宽（dots）。
+宽（dots，固定 480）。
 
 ### expectedKind?
 

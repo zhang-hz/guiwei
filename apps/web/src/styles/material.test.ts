@@ -202,7 +202,6 @@ describe("功能层禁止实色背景", () => {
       "styles/tablet-navigation.css",
       "styles/wide-sidebar.css",
       "styles/desktop.css",
-      "styles/home.css",
       "styles/page-head.css",
       "styles/primitives.css",
       "styles/controls.css",

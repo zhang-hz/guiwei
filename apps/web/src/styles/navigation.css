@@ -109,6 +109,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-width: 0;
   height: 50px;
   padding: 0 10px 0 16px;
   border-radius: var(--r-pill);

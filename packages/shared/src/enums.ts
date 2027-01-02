@@ -429,7 +429,7 @@ export const LabelTemplateKind = z.enum(['item', 'container']);
 /** {@link LabelTemplateKind} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type LabelTemplateKind = z.infer<typeof LabelTemplateKind>;
 
-/** 版式：`standard`（QR 左 + 右列 + 底部短码）/ `minimal`（QR 居中 + 名称 + 短码）。 */
+/** 版式：`standard`（QR 左 + 右列字段与短码）/ `minimal`（QR 左 + 右侧名称 + 底部短码）。 */
 export const LabelLayout = z.enum(['standard', 'minimal']);
 /** {@link LabelLayout} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type LabelLayout = z.infer<typeof LabelLayout>;
@@ -485,15 +485,8 @@ export const CodeBindingCloseReason = z.enum(['transferred', 'retired', 'entity_
 /** {@link CodeBindingCloseReason} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type CodeBindingCloseReason = z.infer<typeof CodeBindingCloseReason>;
 
-/** 介质预设（shared 常量 `MEDIA_PRESETS` 的键；无表）。 */
-export const LabelMediaPresetId = z.enum([
-  'media-40x30-gap',
-  'media-45x30-gap',
-  'media-48x30-gap',
-  'media-48x40-gap',
-  'media-30x40-gap',
-  'custom',
-]);
+/** 介质预设（shared 常量 `MEDIA_PRESETS` 的唯一键：60×40 毫米缝标；无表）。 */
+export const LabelMediaPresetId = z.enum(['media-60x40-gap']);
 /** {@link LabelMediaPresetId} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type LabelMediaPresetId = z.infer<typeof LabelMediaPresetId>;
 

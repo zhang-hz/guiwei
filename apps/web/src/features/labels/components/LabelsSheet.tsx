@@ -34,6 +34,7 @@ import { isAppleMobile, saveBlob, shareFiles } from "../file-actions";
 import { useLabelPreview, useLabelTemplatesQuery } from "../queries";
 import { useCreateLabelPrintMutation } from "../mutations";
 import {
+  DEFAULT_LABEL_SIZE_MM,
   LABEL_LOCATION_PRINT_DEFAULT,
   mediaHints,
   printGuideSize,
@@ -135,7 +136,9 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const previewData = preview.state.data;
   const previewError =
     preview.state.status === "error" ? describeLabelError(preview.state.error).title : null;
-  const size = template ? printGuideSize(template.spec) : { widthMm: 40, heightMm: 30 };
+  const size = template
+    ? printGuideSize(template.spec)
+    : { widthMm: DEFAULT_LABEL_SIZE_MM.width, heightMm: DEFAULT_LABEL_SIZE_MM.height };
   const platformApple = useMemo(() => isAppleMobile(), []);
   const sourceText = templateSourceText(template);
   /** 预览 422 聚合错误 → 校验清单（不只显示 title）。 */

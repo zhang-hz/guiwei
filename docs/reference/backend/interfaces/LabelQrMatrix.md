@@ -10,7 +10,7 @@ QR 矩阵结果。
 readonly moduleCount: number;
 ```
 
-不含静区的模块数（41）。
+不含静区的模块数（37）。
 
 ***
 
@@ -40,4 +40,4 @@ readonly payloadBytes: number;
 readonly version: number;
 ```
 
-固定为 6。
+固定为 5。

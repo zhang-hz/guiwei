@@ -11,11 +11,25 @@ export interface ActionTileProps extends ButtonHTMLAttributes<HTMLButtonElement>
   tone: ActionTileTone;
   icon: ReactNode;
   children: ReactNode;
+  /** 稳定选择器（测试与自动化用）；映射为 `data-testid`。 */
+  testId?: string;
 }
 
-export function ActionTile({ tone, icon, children, className = "", ...rest }: ActionTileProps) {
+export function ActionTile({
+  tone,
+  icon,
+  children,
+  className = "",
+  testId,
+  ...rest
+}: ActionTileProps) {
   return (
-    <button className={`tile ${className}`.trim()} type="button" {...rest}>
+    <button
+      className={`tile ${className}`.trim()}
+      type="button"
+      data-testid={testId}
+      {...rest}
+    >
       <span className={`tile__icon tile__icon--${tone}`}>{icon}</span>
       <span>{children}</span>
     </button>

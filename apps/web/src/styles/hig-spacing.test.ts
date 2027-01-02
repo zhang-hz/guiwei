@@ -103,15 +103,11 @@ describe("HIG 间距 token", () => {
     expect(tokenValue("--screen-bottom-gap")).toBe("16px");
   });
 
-  it("页面与区块使用 token，而不是局部魔数", () => {
-    const home = read("styles/home.css");
-    expect(ruleBody(home, ".home-tools")).toContain("gap: var(--card-gap)");
-    expect(ruleBody(home, ".home-dash")).toContain("gap: var(--section-gap)");
-    expect(ruleBody(home, ".dash-block")).toContain("gap: var(--card-gap)");
-    expect(ruleBody(home, ".home-inbox")).toContain(
-      "margin-top: var(--section-gap)",
-    );
-    expect(ruleBody(home, ".room-grid")).toContain("gap: var(--card-gap)");
+  it("页面与共享区块使用 token，而不是局部魔数", () => {
+    const primitives = read("styles/layout-primitives.css");
+    expect(ruleBody(primitives, ".section-grid")).toContain("gap: var(--section-gap)");
+    const contentBlocks = read("styles/content-blocks.css");
+    expect(ruleBody(contentBlocks, ".room-grid")).toContain("gap: var(--card-gap)");
 
     const family = read("styles/family.css");
     expect(ruleBody(family, ".family-layout")).toContain("gap: var(--section-gap)");
@@ -185,7 +181,6 @@ describe("语义字体与按压反馈", () => {
 
   it("可点卡片/标签都有按压反馈，不使用位移动画以外的属性", () => {
     expect(ruleBody(read("styles/controls.css"), ".btn:active")).toContain("scale(0.965)");
-    expect(ruleBody(blocks, ".entry-card:active")).toContain("scale(0.99)");
     expect(ruleBody(blocks, ".room-card:active")).toContain("scale(0.985)");
     expect(ruleBody(blocks, ".tile:active")).toContain("scale(0.97)");
     expect(ruleBody(read("styles/glass.css"), ".glass-interactive:active")).toContain(

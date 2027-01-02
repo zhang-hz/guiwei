@@ -3,7 +3,7 @@
  *
  * 职责：把实体数据（名称/位置短路径/meta/footer/短码）按模板 spec 折算为
  * `LabelFieldsSnapshot`（含逐槽位实际显示列数），供渲染/预览、「内容有更新」判定与
- * `label_prints` 历史快照共用；同时产出不阻断警告（截断/隐藏/字号/隐私）。
+ * `label_prints` 记录快照共用；同时产出不阻断警告（截断/隐藏/字号/隐私）。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码）、
  * `docs/design/pages/label-template-editor.md`（默认字段与校验）。
@@ -18,7 +18,7 @@
  * - 位置模式为 `off`（显式选择或 `auto` 解析为不打印）时 location 为空且不产生
  *   `LABEL_TEXT_HIDDEN` 警告；其它模式下的无有效放置仍沿用“位置为空，已隐藏该行”；
  * - 截断只发生在「最后一行的可用列」，末行以 `…` 结束；不自动缩字号、不换用其它字号；
- * - 历史快照的旧式 ` · ` 与紧凑 `·` 在内容比较中等价，分隔空格差异不产生「内容有更新」；
+ * - 字段快照的 location 已收紧为紧凑 `·`；内容比较按字面进行，不再兼容旧分隔写法；
  * - 同一 spec + 同一实体数据 → 同快照（内容有更新判定与 renderKey 稳定的前提）。
  */
 import type { LabelFieldsSnapshot, LabelTemplateSpec } from '@guiwei/shared';
@@ -37,14 +37,11 @@ const ELLIPSIS_COLUMNS = 2;
 /** 标签位置连接符（与实体短路径生成一致）。 */
 const LOCATION_SEPARATOR = '·';
 
-/** 旧式位置分隔写法（连接符两侧保留空格）；历史快照比较时按紧凑形态归一。 */
+/** 实体位置短路径的分隔写法（连接符两侧保留空格）；location 槽位快照收紧为无空格形态。 */
 const SPACED_LOCATION_SEPARATOR = ` ${LOCATION_SEPARATOR} `;
 
-/** 标准版式右列几何：QR 盒（12..147）→ 右列 x=155，宽 = W−171。 */
-const STANDARD_RIGHT_COLUMN_OFFSET = 171;
-
-/** minimal 名称区横向安全边（左右各 16 dots）。 */
-const MINIMAL_HORIZONTAL_MARGIN = 32;
+/** 文本列右缘偏移：QR 盒右沿 217 + 8 后再留右侧安全边 16 → 241；宽 = W−241 = 239。 */
+const RIGHT_COLUMN_OFFSET = 241;
 
 /** 短码槽宽 = W−32（底部通栏，左右各 16 dots）。 */
 const SHORT_CODE_HORIZONTAL_MARGIN = 32;
@@ -136,17 +133,13 @@ export interface LabelSlotGeometry {
  * @param spec 规范化模板 spec。
  * @param slot 槽位。
  * @returns 可用宽（dots）与逐行显示列容量。
- * @remarks 标准版式名称/meta 用右列宽 W−171，位置/页脚/短码用通栏宽 W−32；
- * minimal 名称宽 = W−32；所有槽位左/右文本安全边均为 16 dots。
+ * @remarks standard 全部文本槽位与 minimal 名称都用 QR 右侧文本列宽 W−241；
+ * 短码用通栏宽 W−32；所有槽位左/右文本安全边均为 16 dots。
  */
 export function slotGeometry(spec: LabelTemplateSpec, slot: LabelFieldSlot): LabelSlotGeometry {
   const fullWidth = spec.size.widthDots - SHORT_CODE_HORIZONTAL_MARGIN;
   const widthDots =
-    slot === 'shortCode' || slot === 'location' || slot === 'footer'
-      ? fullWidth
-      : spec.layout === 'minimal'
-        ? spec.size.widthDots - MINIMAL_HORIZONTAL_MARGIN
-        : spec.size.widthDots - STANDARD_RIGHT_COLUMN_OFFSET;
+    slot === 'shortCode' ? fullWidth : spec.size.widthDots - RIGHT_COLUMN_OFFSET;
   const sizePt = slotSizePt(spec, slot);
   const columnsPerLine = Math.max(0, Math.floor(widthDots / (COLUMN_UNIT_PT * sizePt)));
   return { widthDots, columnsPerLine };
@@ -243,7 +236,7 @@ export function truncateToLines(
 /**
  * 收紧标签位置分隔符两侧空格。
  *
- * @param location 位置文本（可含旧式 ` · ` 分隔）。
+ * @param location 位置文本（实体短路径以带空格 ` · ` 分隔）。
  * @returns 分隔符两侧空格收紧为 `·` 的位置文本，其它字符与空格原样保留。
  * @remarks 只用于标签 location 槽位；不改变实体行 `locationShort` 或扫码路径。
  */
@@ -394,18 +387,16 @@ export function fieldsSnapshotOf(spec: LabelTemplateSpec, values: LabelFieldValu
 /**
  * 判断两次字段快照内容是否一致（「内容有更新」判定）。
  *
- * @param previous 历史记录 `fields_snapshot`。
+ * @param previous 记录中的 `fields_snapshot`。
  * @param current 当前字段快照。
  * @returns 内容一致返回 true；比较名称/位置/meta/footer/短码，不比较显示宽度派生值。
- * @remarks location 比较前把旧式 ` · ` 与紧凑 `·` 归一到同一形态，历史快照不会仅因
- * 分隔符两侧空格差异被判为内容有更新；name/meta/footer/短码按字面比较。
+ * @remarks 所有槽位均按字面比较；字段快照生成时 location 已统一为紧凑分隔，
+ * 不兼容旧式带空格快照。
  */
 export function sameFieldContent(previous: LabelFieldsSnapshot, current: LabelFieldsSnapshot): boolean {
-  const previousLocation = previous.location === null ? null : compactLocationSeparators(previous.location);
-  const currentLocation = current.location === null ? null : compactLocationSeparators(current.location);
   return (
     previous.name === current.name &&
-    previousLocation === currentLocation &&
+    previous.location === current.location &&
     previous.meta === current.meta &&
     previous.footer === current.footer &&
     previous.shortCode === current.shortCode

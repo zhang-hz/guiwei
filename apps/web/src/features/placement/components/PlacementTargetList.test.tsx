@@ -39,7 +39,15 @@ const TREE = LocationTreeResponse.parse({
               containerCount: 1,
               structureRevision: 1,
               label: "第 1 层",
-              containers: [{ id: "cont-1", name: "零件盒", depth: 0, itemCount: 1 }],
+              containers: [
+                {
+                  id: "cont-1",
+                  name: "零件盒",
+                  depth: 0,
+                  itemCount: 1,
+                  children: [{ id: "child-1", name: "小格", depth: 1, itemCount: 1 }],
+                },
+              ],
             },
           ],
         },
@@ -87,6 +95,19 @@ describe("位置目标列表", () => {
     expect(onSelect).toHaveBeenLastCalledWith(
       { containerId: "cont-1" },
       "书房 / 抽屉柜 / 第 1 层 / 零件盒",
+    );
+  });
+
+  it("子盒嵌套在父盒之后，回传子盒 id 与完整父子路径", () => {
+    const onSelect = vi.fn();
+    render(<PlacementTargetList tree={TREE} onSelect={onSelect} testIdPrefix="inbox-batch" />);
+    const child = screen.getByTestId("inbox-batch-container-child-1");
+    expect(child.getAttribute("data-parent-container-id")).toBe("cont-1");
+    expect(child.textContent).toContain("父盒 零件盒");
+    fireEvent.click(child);
+    expect(onSelect).toHaveBeenLastCalledWith(
+      { containerId: "child-1" },
+      "书房 / 抽屉柜 / 第 1 层 / 零件盒 / 小格",
     );
   });
 

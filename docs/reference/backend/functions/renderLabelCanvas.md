@@ -23,7 +23,7 @@ function renderLabelCanvas(
 
 [`LabelQrMatrix`](../interfaces/LabelQrMatrix.md)
 
-QR 矩阵（v6-M 41×41）。
+QR 矩阵（v5-Q 37×37）。
 
 ### fonts
 

@@ -44,9 +44,9 @@ function previewFixture(key: string): LabelPreviewResponse {
   return {
     previewDataUrl: `data:image/png;base64,${key}`,
     warnings: [],
-    widthDots: 320,
-    heightDots: 240,
-    qrBoxDots: 135,
+    widthDots: 480,
+    heightDots: 320,
+    qrBoxDots: 205,
     previewKey: key,
   };
 }

@@ -269,12 +269,19 @@ describe('ops labels-backfill 安装态执行面', () => {
     const rerunApply = await runInstalledBackfill({ apply: true, batchLimit: 2 });
     expect(rerunApply).toMatchObject({ codesCreated: 0, bindingsCreated: 0, remainingCandidates: 0 });
 
-    // 4. reconcile 全 0（07c 新口径：无绑定历史异常已补齐）。
+    // 4. 推进到当前迁移版本（系统模板名称/尺寸满足当前 reconcile 口径）后，reconcile 全 0。
+    const remainingMigrations = (await readdir(MIGRATIONS_DIRECTORY))
+      .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/u.test(name) && name > '0028')
+      .sort();
+    for (const name of remainingMigrations) {
+      await cp(join(MIGRATIONS_DIRECTORY, name), join(directory, name));
+    }
+    await applyMigrations(pool, { embeddingEnabled: false, directory });
     await expect(
       execFileAsync(process.execPath, ['scripts/db/reconcile.mjs'], {
         cwd: REPO_ROOT,
         env: { ...process.env, DATABASE_URL: resolveTestDatabaseUrl() },
       }),
     ).resolves.toBeTruthy();
-  }, 120_000);
+  }, 240_000);
 });

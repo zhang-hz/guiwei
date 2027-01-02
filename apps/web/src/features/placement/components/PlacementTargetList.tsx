@@ -1,10 +1,11 @@
 /**
- * 位置目标列表（房间 → 柜体 → 格位 → 收纳盒）。
+ * 位置目标列表（房间 → 柜体 → 格位 → 收纳盒 → 子盒）。
  *
- * 职责：渲染位置树中的可移动目标；位置树已加载但没有目标时渲染空态与「去新建柜子」行动。
+ * 职责：渲染位置树中的可移动目标，子盒缩进显示在父盒之后；位置树已加载但没有目标时
+ * 渲染空态与「去新建柜子」行动。
  * 约束：容量只展示不裁决；位置树未加载完成时显示加载文案，不把「还没取到」误报成空态。
  */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { LocationTreeResponse } from "@guiwei/shared";
 
 import { Button } from "../../../components/ui/Button";
@@ -17,6 +18,60 @@ import {
   type PlacementTarget,
 } from "../model";
 import listsStyles from "../../../components/screens/ItemLists.module.css";
+
+/** 顶层收纳盒或子盒的目标行；子盒带父盒名称供批量归位场景辨认层级。 */
+function ContainerChoice({
+  roomName,
+  cabinetName,
+  cellLabel,
+  container,
+  parentId,
+  parentName,
+  disabled,
+  testIdPrefix,
+  onSelect,
+}: {
+  roomName: string;
+  cabinetName: string;
+  cellLabel: string;
+  container: { id: string; name: string; itemCount: number };
+  parentId: string | null;
+  parentName: string | null;
+  disabled: boolean;
+  testIdPrefix: string;
+  onSelect: (target: PlacementTarget, label: string) => void;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      className="list-row list-row--tap inbox-move-container"
+      onClick={() =>
+        onSelect(
+          { containerId: container.id },
+          parentName === null
+            ? `${roomName} / ${cabinetName} / ${cellLabel} / ${container.name}`
+            : `${roomName} / ${cabinetName} / ${cellLabel} / ${parentName} / ${container.name}`,
+        )
+      }
+      disabled={disabled}
+      data-testid={`${testIdPrefix}-container-${container.id}`}
+      data-container-id={container.id}
+      data-parent-container-id={parentId ?? undefined}
+    >
+      <span className="list-row__icon">
+        <Icon name="box" size={15} strokeWidth={1.9} />
+      </span>
+      <span className="list-row__body">
+        <span className="list-row__title">{container.name}</span>
+        <span className="list-row__caption">
+          {parentName === null
+            ? `收纳盒内 · ${container.itemCount} 件`
+            : `子盒 · 父盒 ${parentName} · ${container.itemCount} 件`}
+        </span>
+      </span>
+    </button>
+  );
+}
 
 export function PlacementTargetList({
   tree,
@@ -93,28 +148,37 @@ export function PlacementTargetList({
                     </span>
                   </button>
                   {cell.containers.map((container) => (
-                    <button
-                      key={container.id}
-                      type="button"
-                      className="list-row list-row--tap inbox-move-container"
-                      onClick={() =>
-                        onSelect(
-                          { containerId: container.id },
-                          `${room.name} / ${cabinet.name} / ${cell.label} / ${container.name}`,
-                        )
-                      }
-                      disabled={disabled}
-                      data-testid={`${testIdPrefix}-container-${container.id}`}
-                      data-container-id={container.id}
-                    >
-                      <span className="list-row__icon">
-                        <Icon name="box" size={15} strokeWidth={1.9} />
-                      </span>
-                      <span className="list-row__body">
-                        <span className="list-row__title">{container.name}</span>
-                        <span className="list-row__caption">收纳盒内 · {container.itemCount} 件</span>
-                      </span>
-                    </button>
+                    <Fragment key={container.id}>
+                      <ContainerChoice
+                        roomName={room.name}
+                        cabinetName={cabinet.name}
+                        cellLabel={cell.label}
+                        container={container}
+                        parentId={null}
+                        parentName={null}
+                        disabled={disabled}
+                        testIdPrefix={testIdPrefix}
+                        onSelect={onSelect}
+                      />
+                      {container.children.length > 0 && (
+                        <div className="inbox-move-cell inbox-move-container">
+                          {container.children.map((child) => (
+                            <ContainerChoice
+                              key={child.id}
+                              roomName={room.name}
+                              cabinetName={cabinet.name}
+                              cellLabel={cell.label}
+                              container={child}
+                              parentId={container.id}
+                              parentName={container.name}
+                              disabled={disabled}
+                              testIdPrefix={testIdPrefix}
+                              onSelect={onSelect}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </Fragment>
                   ))}
                 </div>
               ))}

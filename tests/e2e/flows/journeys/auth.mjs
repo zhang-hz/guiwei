@@ -61,7 +61,7 @@ export const loginHome = {
         action: { type: 'waitFor', urlPath: '/' },
         screenshot: '登录后首页',
         assert: {
-          visible: [css('.home-head .page-head__title'), testId('home-screen')],
+          visible: [css('[data-testid="home-screen"] .page-head__title'), testId('home-screen')],
           notText: [{ contains: '用户名或密码不正确' }],
         },
       },

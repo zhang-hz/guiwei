@@ -42,7 +42,7 @@ import {
  */
 export async function verifyDeterminism(renderer) {
   console.log('\n[7/9] 确定性');
-  const spec = makeSpec({ widthDots: 320, heightDots: 240 });
+  const spec = makeSpec();
   const code = 'GW-0123-1000123-0';
   const payload = formatCodeQrPayload(PUBLIC_ORIGIN, code);
   const { snapshot } = fieldsOf(spec, { name: '咖啡豆', location: '厨房 · 上柜 · 左侧', code });
@@ -115,7 +115,7 @@ export async function verifyDeterminism(renderer) {
  */
 export async function verifyCacheAndExecutor() {
   console.log('\n[8/9] 缓存、单飞、并发、超时、取消');
-  const spec = makeSpec({ widthDots: 320, heightDots: 240 });
+  const spec = makeSpec();
   const code = 'GW-0123-1000123-0';
   const payload = formatCodeQrPayload(PUBLIC_ORIGIN, code);
   const { snapshot } = fieldsOf(spec, { name: '咖啡豆', location: '厨房 · 上柜', code });
@@ -186,7 +186,7 @@ export async function verifyCacheAndExecutor() {
 
   // 渲染器级超时：批量渲染在页间让出事件循环时触发 1ms 超时（单件同步阶段不可中断，故用批量验证）。
   const slowRenderer = createLabelRenderer({ cache: false });
-  const batchSpec = makeSpec({ widthDots: 320, heightDots: 240 });
+  const batchSpec = makeSpec();
   const slowInputs = Array.from({ length: 30 }, (_, index) => {
     const slowCode = formatLabelCode('0123', 1, 700 + index);
     return {
@@ -224,7 +224,7 @@ export async function verifyCacheAndExecutor() {
  */
 export async function verifyPerformance() {
   console.log('\n[9/9] 性能预算');
-  const spec = makeSpec({ widthDots: 320, heightDots: 240 });
+  const spec = makeSpec();
   const codes = Array.from({ length: 100 }, (_, index) => formatLabelCode('0123', 1, 1 + index * 37));
   const makeInput = (index, variant) => {
     const code = codes[index % codes.length];

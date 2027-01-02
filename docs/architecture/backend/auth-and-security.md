@@ -357,7 +357,7 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 | 头 | 值 | 目的 |
 |----|----|------|
 | `Strict-Transport-Security` | 生产 `max-age=31536000; includeSubDomains`；开发在设备完成内部 CA 根证书信任后才启用 | 强制 HTTPS；避免未信任根证书的设备被锁死 |
-| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' [CDN]; style-src 'self' 'unsafe-inline' [CDN]; img-src 'self' data: blob: [CDN]; font-src 'self' data: [CDN]; connect-src 'self' [CDN]; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; report-uri /api/v1/security/csp-report; upgrade-insecure-requests` | 阻断注入与未授权外联；不使用 `unsafe-eval`，页面入口不含内联脚本 |
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' [CDN]; style-src 'self' 'unsafe-inline' [CDN]; img-src 'self' data: blob: [CDN]; font-src 'self' data: [CDN]; connect-src 'self' [CDN]; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; report-uri /api/v1/security/csp-report; upgrade-insecure-requests` | 阻断注入与未授权外联；不使用 `unsafe-eval`，页面入口不含内联脚本；`'wasm-unsafe-eval'` 只允许本站扫码 WASM 编译 |
 | `Content-Security-Policy-Report-Only` | 与强制策略同一策略串，由服务器 ops 的入口配置选择报告模式 | 先收集违规再切强制；报告发往 API 脱敏后写审计；应用不读取入口模式开关 |
 | `X-Content-Type-Options` | `nosniff` | 阻止类型嗅探 |
 | `X-Frame-Options` | `DENY` | 禁止被嵌入框架（与 `frame-ancestors 'none'` 叠加） |
@@ -369,7 +369,9 @@ Cookie：HTTPS 部署名 `__Host-guiwei_sid`（前缀强制 Secure、Path=/、�
 
 `[CDN]` 是站点资源基址与 API `CDN_BASE_URL` 指向的 CDN 源：`img-src`/`connect-src` 覆盖图片与模型资产加载，`script-src`/`style-src`/`font-src` 覆盖站点资源。入口 Caddy 不在本仓库，加入该来源是服务器 ops 入口配置的固定要求；本仓库不生成或校验该配置。
 
-`style-src` 允许 `'unsafe-inline'` 是因为 React 内联样式与首屏关键 CSS 依赖 style 属性；样式注入不能执行脚本，脚本侧仍保持无内联、无 `unsafe-eval`。CSP 只放行应用实际使用的来源，不加载 WebAssembly。
+`style-src` 允许 `'unsafe-inline'` 是因为 React 内联样式与首屏关键 CSS 依赖 style 属性；样式注入不能执行脚本，脚本侧仍保持无内联、无 `unsafe-eval`；`'wasm-unsafe-eval'` 仅用于本站扫码回退的 WebAssembly 编译，不放行字符串求值，也不引入第三方来源。CSP 只放行应用实际使用的来源。
+
+扫码回退使用站点自托管或站点 CDN 的 zxing-wasm reader WASM，不使用 Worker。宿主入口配置升级时在现有 `script-src` 中追加 `'wasm-unsafe-eval'`，保留 CDN 源与既有 nonce/hash，不改成 `'unsafe-eval'`；`connect-src` 保留同源与站点 CDN 源以 fetch WASM；该能力不改变 `worker-src`。CDN 对 `/assets/wasm/*.wasm` 返回 `Content-Type: application/wasm`、精确允许站点 Origin 的 CORS（无凭据）、优先提供 `.br` 或 gzip/Zstd 并回传 `Vary: Accept-Encoding`，缓存为 `public, max-age=31536000, immutable`。
 
 ### 9.3.1 静态资源回退边界
 - `/assets/<path>` 只由文件服务器直出，缺失返回 404；**不回退入口文档**，避免缺失的哈希资源被错误缓存为 HTML。

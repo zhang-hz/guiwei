@@ -163,17 +163,16 @@ export function entityFieldsSnapshot(
 }
 
 /**
- * 判断实体当前内容是否与一条历史字段快照一致（容忍打印时使用的位置打印模式）。
+ * 判断实体当前内容是否与一条记录字段快照一致（容忍打印时使用的位置打印模式）。
  *
  * @param entity 实体投影。
  * @param familyName 家庭名称。
- * @param spec 历史记录中的模板快照。
+ * @param spec 最近导出记录中的模板快照（当前 60×40 格式）。
  * @param code 码串。
- * @param previous 历史记录字段快照。
+ * @param previous 记录中的字段快照。
  * @returns 任一可选位置打印模式重算后内容一致返回 true。
  * @remarks 打印记录不保存位置打印模式；按全部可选模式（auto/off/full/relative）重算当前快照，
- * 任一是历史快照的等价内容（分隔符归一后）即视为未更新。历史模式引入前写下的旧位置文本
- * 不属于当前任一模式，会判为已更新。
+ * 任一与记录中的字段快照一致即视为未更新。
  */
 export function entityContentMatchesAnyLocationPrint(
   entity: LabelEntityRow,

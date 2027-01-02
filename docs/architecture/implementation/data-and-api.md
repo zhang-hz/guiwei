@@ -277,23 +277,23 @@ Run:    queued → running → succeeded / failed / cancelled
 
 ### 4.9 标签域（`labels` 模块拥有）
 
-表：`code_namespaces`、`codes`、`code_bindings`、`label_templates`、`label_prints`；建表与回填：`0028_codes_labels.sql`。
+表：`code_namespaces`、`codes`、`code_bindings`、`label_templates`、`label_prints`；建表与回填：`0028_codes_labels.sql`；模板升级 60×40：`0047_label_60x40.sql`；打印历史清空：`0048_label_print_history_reset.sql`。
 
 - `code_namespaces`：每家庭一行 4 位前缀 + item/container 序列计数器（1–999999，1000000 为耗尽哨兵；只增不复用、不轮换）。
 - `codes`：码实例，码串=`gw_label_format(namespace,type,serial)` 由 CHECK 与共享纯函数同语义；状态 `active→retired` 终态；码行永不删除。
 - `code_bindings`：绑定历史只关闭不删除（`transferred|retired|entity_purged`），两个部分唯一索引保证每码/每实体至多一个开放绑定；实体硬删由 `AFTER DELETE` 触发器退役码并关闭绑定，软删不触发。
-- `label_templates`：系统模板 `family_id IS NULL` 只读（2 套内置名）；家庭模板原地编辑、每家庭每 kind 至多一个默认；历史 `label_prints.template_id` 删除时 SET NULL、快照保留。
-- 系统模板两套均为 40×30 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示 `containerColorLabel` 从收纳盒命名色表识别出的中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。
+- `label_templates`：系统模板 `family_id IS NULL` 只读（2 套内置名 `item-standard-60x40`/`container-standard-60x40`）；家庭模板原地编辑、每家庭每 kind 至多一个默认；打印记录 `label_prints.template_id` 删除时 SET NULL、快照保留。模板画布唯一 60×40（480×320 dots），介质唯一 `media-60x40-gap`（60×40 毫米缝标）；其它尺寸与自定义尺寸不是当前契约。
+- 系统模板两套均为 60×40 标准版式：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 `meta.enabled=true`，只显示 `containerColorLabel` 从收纳盒命名色表识别出的中文色名（颜色缺失/未知隐藏且不提示，不显示件数），物品 `meta.enabled=false`（家庭名可选、默认关闭）。
 - 收纳盒颜色契约：共享 `pure/named-color.ts` 是命名颜色与分组的唯一来源，`CONTAINER_COLOR_TABLE` 是收纳盒视图（常驻 8 色 + 共用常用 6 色 + 收纳盒柔和色 浅咖/灰绿/豆沙/灰蓝/卡其 + 旧数据米色标签 `#D8C7A4`）；收纳盒历史六色继续可选（米色为常驻 `#D9C6A6`）。`containerColorLabel` 只识别收纳盒视图中的命名颜色（含别名）与旧数据标签，物品设计色等非收纳盒颜色返回 `null`，未知/空也返回 `null`，绝不回显 hex；颜色选择器不提供任意 HEX/自定义取色，旧自定义值在选择器当前槽显示「自定义颜色」。
-- 渲染几何固定：`url-v1` 二维码为 v6-M、41×41 模块、每边 2 模块静区（6 dots），单模块 3 dots（0.375mm）、QR 盒 135 dots（16.875mm），独立边距 12 dots、左上角 `(12,12)`，可见符号自 18 dots 起；文本安全边保持 16 dots。标准版式名称/meta 在右列（`x=155`、宽 `W−171`，名称顶部 18），名称按实际 1–4 行计高、meta 紧随其后间隔 4 dots；位置全宽在 QR 下方（`y=max(QR 盒下沿+6, 右列底+4)`、宽 `W−32`、按实际行高最多 2 行）；位置两行止于 `H−37`，separator/footer 在位置之后通栏间隔 4 dots（最多用到 `H−36`）；短码通栏居中、字号 5.5pt、槽高 19 dots、`y=H−35`，不与文本重叠；极简版式 QR 居中（`y=12`）、名称区在 QR 下方按实际 1–4 行居中、短码同上。空余高度不再均分为行距。
+- 渲染几何固定：`url-v1` 二维码为 v5-Q、37×37 模块、每边 2 模块静区（10 dots），单模块 5 dots（0.625mm）、QR 盒 205 dots（25.625mm），载荷上限 60 字节（生产 URL 49 字节），独立边距 12 dots、左上角 `(12,12)`，可见符号自 22 dots 起；文本安全边保持 16 dots。文本槽位位于二维码右侧的文本列（`x=225`、宽 239），standard 按名称→位置→meta→分隔线→footer 在列内紧凑堆叠（名称顶部 22，间隔 4 dots，按实际行数计高）；位置不再在 QR 下方通栏。shortCode 通栏居中、字号 5.5pt、槽高 19 dots、`y=H−35`，文本区下界 `H−36`，不与文本重叠。极简版式与 standard 共用 QR `(12,12)` 与右侧文本列，只显示名称：名称在 `y=22..H−37` 的列内按实际 1–4 行垂直居中；短码同上。空余高度不均分为行距。
 - 标签位置短路径（实体行 `locationShort` 与扫码结果 `location.path`）由服务端生成「房间 · 柜体 · 可读位置」：物品在盒内取盒名，物品/容器在格位取共享 `formatCellLabel` 按真实 `cabinet.structure` 的分区数、行格数与行类型生成的可读格位；无有效放置时 `locationShort` 为 `null`、扫码路径显示「待归位」；不输出 raw `cellKey`。标签读取端一次 JOIN 取格位元数据与柜体结构，不产生 N+1。
-- 标签位置槽位：字段快照只对 location 把位置分隔符 U+00B7 两侧空格收紧为紧凑形态（`书房 · 收纳柜 · 左区 · 第 3 层 · 右` → `书房·收纳柜·左区·第 3 层·右`），`truncateToLines` 与 `displayWidths` 按收紧后的文本计算，仍可自然换行至最多 2 行；`locationShort` 与扫码路径保持 ` · ` 原样。`sameFieldContent` 比较 location 时把 ` · ` 与 `·` 视为相同，历史快照不因分隔空格差异被判为「内容有更新」。
+- 标签位置槽位：字段快照只对 location 把位置分隔符 U+00B7 两侧空格收紧为紧凑形态（`书房 · 收纳柜 · 左区 · 第 3 层 · 右` → `书房·收纳柜·左区·第 3 层·右`），`truncateToLines` 与 `displayWidths` 按收紧后的文本计算，仍可自然换行至最多 2 行；`locationShort` 与扫码路径保持 ` · ` 原样。`sameFieldContent` 按紧凑形态后的快照文本逐字比较，不兼容旧式带空格写法。
 - 位置打印模式（`LabelLocationPrint`：`auto`/`off`/`full`/`relative`，请求缺省 `auto`）只影响预览、渲染、批量预检/生成与打印记录内容，不写入模板 `spec` 或实体位置，不新增表/列/迁移。`auto` 按放置解析：物品在任一收纳盒（顶层盒或子盒）为 `relative`，不在盒内（直接格位或待归位）为 `off`；收纳盒恒为 `relative`。完整位置为「房间 · 柜体 · 可读格位 · 容器链（由外到内）」，只包含祖先收纳盒；相对位置有容器祖先时从最外层收纳盒开始，子盒只作路径片段、不能作根，无容器祖先时与完整位置相同；任何模式在无有效放置时位置为空。位置文本不包含实体自身名称，格位文案与实体行共用 `formatCellLabel`。
 - 位置打印的空值语义由字段快照入口统一：选择 `off` 或 `auto` 解析为 `off` 时 location 置空且不产生 `LABEL_TEXT_HIDDEN`，也不进入缺字预检；显式 `full`/`relative` 在无有效放置时沿用「位置为空，已隐藏该行」警告。位置槽位仍按模板 `spec.fields.location` 启用与排版，不删除字段、不重排字段顺序；不打印时位置文案留空。标签模板编辑器的示例预览不绑定真实实体，忽略 `locationPrint`，保持既有示例字段。
 - 标签实体投影（`LabelEntityRow`）在格位/盒名之外携带 `containerChain`：物品为直接容器 + 父盒，收纳盒为父盒（一层嵌套，由外到内，不含实体自身）。该链只供位置打印路径派生；实体行 `locationShort`、码列表与扫码路径的生成口径不变。
 - 标签共享字体：CJK 静态子集覆盖 GB2312 全量 7445 字、可打印 ASCII 95 字与位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312）；mono 归档专用于短码度量与绘制。字形预检只按 CJK 子集 cmap 判定，短码 ASCII 亦由该子集覆盖，不回退 mono 或系统字体；缺字以 `LABEL_FONT_MISSING_GLYPH` 阻断预览与渲染。
-- `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；实际打印的位置文本已冻结在 `fields_snapshot` 中，记录不保存位置打印模式。`code_id` 复合外键 RESTRICT 保护历史；无 UPDATE/DELETE 代码路径。
-- 实体展示状态由服务端派生（互斥 `retired > stuck > exported > unprinted > noCode`）并叠加 `contentUpdated`；`contentUpdated` 按全部可选位置模式重算当前字段快照，任一模式与最近导出/分享记录一致即视为未更新，不以默认模式作唯一比较口径（记录中不属于任一当前模式的位置文本按内容变化处理）。码/标签数据永久保留，产品不提供家庭硬删（唯一硬删路径是两个 e2e 清理脚本，按码域→业务→家庭→用户固定顺序）。
+- `label_prints`：动作记录只追加（exported/shared/stuck），逐码冻结模板/字段快照、变体、renderKey、尺寸与 rendererVersion；实际打印的位置文本已冻结在 `fields_snapshot` 中，记录不保存位置打印模式。`code_id` 复合外键 RESTRICT 保护记录；应用层无 UPDATE/DELETE 代码路径。迁移 `0048` 一次性清空升级前的全部打印记录；打印记录功能、表、API 与页面全部保留，升级后只存在按当前 60×40 `LabelTemplateSpec` 格式写入的记录，当前记录视图不再解析旧尺寸/旧介质/旧版快照。
+- 实体展示状态由服务端派生（互斥 `retired > stuck > exported > unprinted > noCode`）并叠加 `contentUpdated`；`contentUpdated` 按全部可选位置模式重算当前字段快照，任一模式与最近导出/分享记录一致即视为未更新，不以默认模式作唯一比较口径（记录中不属于任一当前模式的位置文本按内容变化处理）。码与模板数据永久保留，产品不提供家庭硬删（唯一硬删路径是两个 e2e 清理脚本，按码域→业务→家庭→用户固定顺序）；打印记录功能保留，升级由 0048 清空旧记录，之后的新记录不提供业务删除入口。
 - **补码执行面**：`scripts/db/repair/backfill_label_codes.sql`（纯 SQL，参数经 GUC `guiwei.backfill_apply`/`guiwei.backfill_source`/`guiwei.backfill_batch_limit` 注入）只为**没有任何绑定历史**的实体补码（切换窗口旧镜像创建；与 07c 同口径）；有绑定历史但当前无开放绑定的 retired/转移源实体是合法状态，不自动补码、只在输出 `skipped_needs_code` 计数。序列从命名空间计数器续号（`max(serial)+1` 兜底），不再按无码行从 1 重排，因此老码家庭窗口补码不会撞唯一约束；单批上限默认 5000（`--batch-limit` 可调），`ops labels-backfill --apply` 按 `remaining_candidates` 循环到 0；缺 `code_namespaces` 行时 apply 前 `RAISE` 拒绝（fail-closed），dry-run 输出 `missing_namespaces`。迁移 0028 的回填同样只处理缺绑定实体并推进计数器。
 - **锁序与并发**：写路径与硬删触发器统一 `codes`（按 id 升序 `FOR UPDATE`）→ `code_bindings`；转移先锁目标实体 `FOR KEY SHARE`、再按 id 升序锁码行，锁后重读来源/目标绑定；并发抢绑同一目标时由部分唯一索引兜底并映射 409 `CODE_INCONSISTENT`（不冒泡 500）。自转移与重复提交在服务端不可区分，统一按幂等 200（不写不审计），UI 不提供当前实体为转移目标。
 - **列表/汇总口径**：`GET /codes` 为实体口径（含无码/软删行，DTO 带 `entityDeleted` 标记回收站），无关键词/展示态过滤时按 `(created_at,id)` keyset 把分页下推到 DB（每类型 limit+1 归并），单实体标签行按主键直取；`GET /codes/summary` 的 `codes.active/retired` 是**家庭级码行计数**（SQL `GROUP BY state` 真值，含换新码历史与硬删历史码），与实体 scope 筛选无关。
@@ -1438,6 +1438,6 @@ data: {"jobId":"job_123","status":"dead","stage":"rendering","code":"MODEL_GENER
 
 - 渲染/预览/批量**一律纯读**；记录唯一写入口是 `POST /label-prints`，在真实动作（下载/分享 resolve/确认贴好）成功后调用；分享取消 0 记录。
 - 位置打印请求参数缺省为 `auto`。预览、单件 PNG/PDF、批量预检/生成与打印记录重算必须使用同一 `locationPrint` 派生字段快照；`renderKey`/批量键由字段快照派生，因此模式变化会改变键。批量预检缓存以「选择集合 + 模板 + 位置模式」为键；前端切换模式时清空预检与已准备字节，分享/记录沿用生成该字节时的模式快照。
-- 预览响应 `previewDataUrl` 固定为 `png_2x`（406dpi）原生渲染结果，浏览器按纸面比例平滑缩放；`widthDots/heightDots` 仍为模板逻辑尺寸，`qrBoxDots` 为 135。单件/批量导出 PNG 仍用 `png_2x`，1× 1-bit 203dpi 原生变体保持不变，打印记录变体矩阵不变。
+- 预览响应 `previewDataUrl` 固定为 `png_2x`（406dpi）原生渲染结果，浏览器按纸面比例平滑缩放；`widthDots/heightDots` 仍为模板逻辑尺寸，`qrBoxDots` 为 205。单件/批量导出 PNG 仍用 `png_2x`，1× 1-bit 203dpi 原生变体保持不变，打印记录变体矩阵不变。
 - 渲染响应头：`Content-Disposition`（ASCII 文件名）、`Cache-Control: private, no-store`、`X-Label-Code/Variant/Width-Dots/Height-Dots/Render-Key`、`X-Request-Id`；记录写响应含 `X-Request-Id`。
 - 分页游标 `base64url(JSON {k:[createdAt],id})`，记录 keyset 使用数据库微秒精度时间文本；非法游标 400 `INVALID_CURSOR`。

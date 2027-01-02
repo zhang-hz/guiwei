@@ -155,6 +155,10 @@ describe("位置选择单一路径", () => {
     expect(
       locationFromSearch(new URLSearchParams("cell=s0:r0:c0&container=cont-1")),
     ).toEqual({ kind: "container", containerId: "cont-1" });
+    expect(locationFromSearch(new URLSearchParams("container=cont-child"))).toEqual({
+      kind: "container",
+      containerId: "cont-child",
+    });
     expect(locationFromSearch(new URLSearchParams())).toEqual({ kind: "inbox" });
   });
 });
@@ -204,6 +208,14 @@ describe("创建请求映射", () => {
     expect(request.placement).toEqual({ containerId: "cont-1" });
     expect(request.description).toBeNull();
     expect(request.photoFileIds).toEqual([]);
+
+    const childRequest = toCreateItemRequest(
+      createAddItemDraft({
+        name: "小格零件",
+        location: { kind: "container", containerId: "cont-child", cellKey: "s0:r0:c0" },
+      }),
+    );
+    expect(childRequest.placement).toEqual({ containerId: "cont-child" });
   });
 });
 

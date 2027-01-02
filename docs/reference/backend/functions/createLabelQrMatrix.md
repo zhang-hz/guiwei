@@ -18,8 +18,8 @@ function createLabelQrMatrix(payload: string): LabelQrMatrix;
 
 [`LabelQrMatrix`](../interfaces/LabelQrMatrix.md)
 
-固定 v6-M 矩阵（41×41）与载荷字节数。
+固定 v5-Q 矩阵（37×37）与载荷字节数。
 
 ## Throws
 
-LabelRenderError('render') 载荷超 84 字节、含非 ASCII 或 QR 几何漂移时抛出。
+LabelRenderError('render') 载荷超 60 字节、含非 ASCII 或 QR 几何漂移时抛出。

@@ -221,7 +221,7 @@ async function readMeasurements(page, spec) {
       const appTop = q(".app-top");
       const tabbar = q(".tabbar");
       const tabGlass = q(".tabbar__glass");
-      const fab = q(".home-fab");
+      const fab = q(".shell-fab");
       const sectionHeader = q(".section-header");
       const targetNodes = target ? document.querySelectorAll(target) : [];
       const targetNode =
@@ -270,16 +270,16 @@ async function readMeasurements(page, spec) {
           tabGlass: styleOf(tabGlass),
           fab: styleOf(fab),
           sectionHeader: styleOf(sectionHeader),
-          greeting: styleOf(q(".home-greeting")),
-          date: styleOf(q(".home-date")),
+          greeting: styleOf(q("[data-testid='home-screen'] .page-head__title")),
+          date: styleOf(q("[data-testid='home-screen'] .page-head__caption")),
         },
         gaps: {
-          homeTools: gapOf(".home-tools"),
-          homeDash: gapOf(".home-dash"),
-          dashBlock: gapOf(".dash-block"),
+          homeStack: gapOf("[data-testid='home-screen'] [data-gap='section']"),
+          homeSearch: gapOf(
+            "[data-testid='home-screen'] [data-direction='horizontal'][data-gap='field']",
+          ),
+          sectionGrid: gapOf(".section-grid"),
           roomGrid: gapOf(".room-grid"),
-          homeInbox: gapOf(".home-inbox"),
-          homeBottom: gapOf(".home-bottom"),
           familyLayout: gapOf(".family-layout"),
           familyBlock: gapOf(".family-block"),
           cardSection: gapOf(".card-section"),
@@ -305,7 +305,7 @@ async function readMeasurements(page, spec) {
           navCircle: rectOf(q("[data-scaffold] .nav-circle")),
           iconCircle: rectOf(q("[data-scaffold] .icon-circle")),
           tab: rectOf(q(".tab")),
-          avatar: rectOf(q(".home-avatar")),
+          avatar: rectOf(q(".page-head__avatar-image")),
         },
         scroll: {
           viewportHeight: window.innerHeight,
@@ -641,15 +641,14 @@ async function runPage(browser, spec) {
     if (spec.homeSpacing) {
       checks.push(
         check(
-          `${spec.label}：同组卡片 12 / 组间 24 / 列表 0`,
-          m.gaps.homeTools?.rowGap === "12px" &&
-            m.gaps.homeDash?.rowGap === "24px" &&
-            m.gaps.dashBlock?.rowGap === "12px" &&
+          `${spec.label}：区块 24 / 搜索行 8 / 区块网格 24 / 房间卡 12 / 列表 0`,
+          m.gaps.homeStack?.rowGap === "24px" &&
+            m.gaps.homeSearch?.rowGap === "8px" &&
+            m.gaps.sectionGrid?.rowGap === "24px" &&
             m.gaps.roomGrid?.rowGap === "12px" &&
             m.gaps.roomGrid?.columnGap === "12px" &&
-            (!m.gaps.homeInbox || m.gaps.homeInbox.marginTop === "24px") &&
-            m.styles.sectionHeader?.marginTop === "0px" &&
-            m.styles.sectionHeader?.marginBottom === "0px",
+            m.gaps.cardSection?.rowGap === "12px" &&
+            m.gaps.listGroup?.rowGap === "0px",
           JSON.stringify(m.gaps),
         ),
       );
@@ -694,9 +693,9 @@ async function runPage(browser, spec) {
           `tabHeight=${round(m.touch.tab?.height)}`,
         ),
         check(
-          `${spec.label}：大标题使用语义字号 28/34/700`,
+          `${spec.label}：页头标题使用 Page title 24/30/700`,
           !m.styles.greeting ||
-            (m.styles.greeting.fontSize === "28px" && m.styles.greeting.fontWeight === "700"),
+            (m.styles.greeting.fontSize === "24px" && m.styles.greeting.fontWeight === "700"),
           `${m.styles.greeting?.fontSize}/${m.styles.greeting?.fontWeight}`,
         ),
       );

@@ -12,17 +12,14 @@ import {
   LABEL_LOCATION_PRINT_OPTIONS,
   LABEL_RECORD_DEFAULT_RANGE,
   LABEL_RECORD_RANGE_OPTIONS,
-  applyCustomSize,
+  DEFAULT_LABEL_SIZE_MM,
   applyLayout,
-  applySizePreset,
   copyTemplateName,
   createLabelRecordFilterState,
   dotsToMm,
   localSpecIssues,
   locationPrintHint,
   mediaHints,
-  mediaPresetMismatchText,
-  mediaPresetsForSize,
   photoBatchText,
   photoBatches,
   preflightChips,
@@ -68,21 +65,21 @@ describe("标签打印记录默认时间范围", () => {
   });
 });
 
-/** 默认物品模板 spec（40×30 标准版式）。 */
+/** 默认物品模板 spec（60×40 标准版式）。 */
 function specFixture(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateSpec {
   return {
     format: 1,
     dpi: 203,
     kind: "item",
     layout: "standard",
-    size: { widthDots: 320, heightDots: 240 },
+    size: { widthDots: 480, heightDots: 320 },
     media: {
-      presetId: "media-40x30-gap",
+      presetId: "media-60x40-gap",
       paper: "gap",
       material: "thermal",
       print: {
-        widthMm: 40,
-        heightMm: 30,
+        widthMm: 60,
+        heightMm: 40,
         widthCorrectionPermille: 0,
         heightCorrectionPermille: 0,
       },
@@ -91,8 +88,8 @@ function specFixture(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateS
       note: "",
     },
     fields: {
-      name: { enabled: true, sizePt: 7, maxLines: 4, align: "left" },
-      location: { enabled: true, sizePt: 6, maxLines: 2, align: "left" },
+      name: { enabled: true, sizePt: 8, maxLines: 4, align: "left" },
+      location: { enabled: true, sizePt: 6.5, maxLines: 2, align: "left" },
       meta: { enabled: false, sizePt: 5.5 },
       footer: { enabled: false, text: "", sizePt: 5.5 },
       separator: false,
@@ -135,51 +132,51 @@ function summaryFixture(overrides: Partial<CodesSummaryView> = {}): CodesSummary
 
 describe("尺寸与介质派生", () => {
   it("dots↔mm 与展示文案按 1 位小数", () => {
-    expect(dotsToMm(320)).toBe(40);
+    expect(dotsToMm(480)).toBe(60);
     expect(dotsToMm(324)).toBe(40.5);
-    expect(sizeText(specFixture())).toBe("40 × 30 毫米");
-    expect(printGuideSize(specFixture())).toEqual({ widthMm: 40, heightMm: 30 });
+    expect(DEFAULT_LABEL_SIZE_MM).toEqual({ width: 60, height: 40 });
+    expect(sizeText(specFixture())).toBe("60 × 40 毫米");
+    expect(printGuideSize(specFixture())).toEqual({ widthMm: 60, heightMm: 40 });
     expect(
       printGuideSize(
         specFixture({
           media: {
             ...specFixture().media,
             print: {
-              widthMm: 40.4,
-              heightMm: 29.7,
+              widthMm: 60.6,
+              heightMm: 39.6,
               widthCorrectionPermille: 10,
               heightCorrectionPermille: -10,
             },
           },
         }),
       ),
-    ).toEqual({ widthMm: 40.4, heightMm: 29.7 });
+    ).toEqual({ widthMm: 60.6, heightMm: 39.6 });
   });
 
-  it("校准 permille 派生打印指引，并在尺寸/校准变化时同步 media.print 宽高", () => {
+  it("校准 permille 派生打印指引，并在校准变化时同步 media.print 宽高", () => {
     const calibrated = specFixture({
       media: {
         ...specFixture().media,
         print: { ...specFixture().media.print, widthCorrectionPermille: 50 },
       },
     });
-    expect(printGuideSize(calibrated)).toEqual({ widthMm: 42, heightMm: 30 });
+    expect(printGuideSize(calibrated)).toEqual({ widthMm: 63, heightMm: 40 });
 
-    const custom = applyCustomSize(specFixture(), { widthDots: 384, heightDots: 320 });
-    expect(custom.size).toEqual({ widthDots: 384, heightDots: 320 });
-    expect(custom.media.presetId).toBe("custom");
-    expect(custom.media.print).toMatchObject({ widthMm: 48, heightMm: 40 });
-
-    const recalibrated = updatePrintCalibration(custom, { widthCorrectionPermille: 50 });
+    const recalibrated = updatePrintCalibration(specFixture(), {
+      widthCorrectionPermille: 50,
+      heightCorrectionPermille: -20,
+    });
     expect(recalibrated.media.print.widthCorrectionPermille).toBe(50);
-    expect(recalibrated.media.print.widthMm).toBe(50.4);
-    expect(recalibrated.media.print.heightMm).toBe(40);
+    expect(recalibrated.media.print.heightCorrectionPermille).toBe(-20);
+    expect(recalibrated.media.print.widthMm).toBe(63);
+    expect(recalibrated.media.print.heightMm).toBe(39.2);
     // 校准不改变布局尺寸（渲染字节/renderKey 不含 media）。
-    expect(recalibrated.size).toEqual(custom.size);
+    expect(recalibrated.size).toEqual({ widthDots: 480, heightDots: 320 });
   });
 
   it("介质提示覆盖宽度/连续纸/合成纸", () => {
-    expect(mediaHints(specFixture()).join()).toContain("40 毫米宽");
+    expect(mediaHints(specFixture()).join()).toContain("60 毫米宽");
     const hints = mediaHints({
       ...specFixture(),
       media: {
@@ -192,11 +189,7 @@ describe("尺寸与介质派生", () => {
     expect(hints).toContain("合成纸");
   });
 
-  it("尺寸预设切换同步介质预设；极简版式关闭不支持槽位", () => {
-    const preset = applySizePreset(specFixture(), "size-48x40");
-    expect(preset.size).toEqual({ widthDots: 384, heightDots: 320 });
-    expect(preset.media.presetId).toBe("media-48x40-gap");
-
+  it("极简版式关闭不支持槽位", () => {
     const minimal = applyLayout(specFixture(), "minimal");
     expect(minimal.fields.location.enabled).toBe(false);
     expect(minimal.fields.meta.enabled).toBe(false);
@@ -217,38 +210,6 @@ describe("尺寸与介质派生", () => {
     const footer = specFixture();
     footer.fields.footer = { enabled: true, text: "   ", sizePt: 5.5 };
     expect(localSpecIssues(footer).length).toBeGreaterThan(0);
-  });
-});
-
-describe("介质预设与尺寸联动", () => {
-  it("介质预设只列与当前尺寸一致的项", () => {
-    expect(mediaPresetsForSize(specFixture().size).map((preset) => preset.presetId)).toEqual([
-      "media-40x30-gap",
-    ]);
-    expect(
-      mediaPresetsForSize({ widthDots: 360, heightDots: 240 }).map((preset) => preset.presetId),
-    ).toEqual(["media-45x30-gap"]);
-  });
-
-  it("30×40 尺寸自动切极简版式并同步介质预设", () => {
-    const next = applySizePreset(specFixture(), "size-30x40");
-    expect(next.size).toEqual({ widthDots: 240, heightDots: 320 });
-    expect(next.layout).toBe("minimal");
-    expect(next.media.presetId).toBe("media-30x40-gap");
-    // 极简版式已关闭不支持的槽位，本地不再阻断保存。
-    expect(localSpecIssues(next)).toEqual([]);
-  });
-
-  it("介质预设与尺寸不一致时本地给出可执行原因", () => {
-    const mismatched = specFixture({
-      media: {
-        ...specFixture().media,
-        presetId: "media-45x30-gap",
-        print: { ...specFixture().media.print, widthMm: 45 },
-      },
-    });
-    expect(mediaPresetMismatchText(mismatched)).toContain("介质预设与标签尺寸不一致");
-    expect(localSpecIssues(mismatched).some((text) => text.includes("介质预设"))).toBe(true);
   });
 });
 

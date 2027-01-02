@@ -56,7 +56,9 @@ ready 内状态：模板「系统/默认/家庭」标记；记录 `canReprint=fa
 | 模板摘要 | `spec` | 种类 · 版式 · 尺寸（mm） |
 | 记录行 | `LabelPrintView` | 动作=导出/分享，变体中文；不出现「打印过」 |
 | 重打禁用 | `canReprint/disabledReason` | 原因：标签已停用 / 实体已删除 |
-| 快照 | `templateSnapshot/fieldsSnapshot/entityNameSnapshot` | 只读 Sheet，无额外端点 |
+| 快照 | `templateSnapshot/fieldsSnapshot/entityNameSnapshot`、记录 `widthDots/heightDots` | 只读 Sheet，无额外端点；只读取当前 60×40 模板格式的快照与记录 |
+
+打印记录功能保留，但升级时由迁移 0048 清空全部既有记录；升级后的列表从空开始，只出现按当前 60×40 格式写入的记录，不解析旧尺寸、旧介质或旧版快照。
 
 ## 7. 交互与焦点
 
@@ -64,7 +66,7 @@ ready 内状态：模板「系统/默认/家庭」标记；记录 `canReprint=fa
 - 模板行：系统模板 → 只读 Sheet（editor 给「复制并编辑」）；家庭模板 → 编辑器。
 - 复制模板：自动加「副本」后缀 → 成功后进入编辑器。
 - 记录「重打」：`canReprint=true` 打开标签 Sheet（当前数据 + 当前默认模板，写新记录）；禁用项说明原因。
-- 删除模板确认：默认模板回退系统模板；历史记录快照保留。
+- 删除模板确认：默认模板回退系统模板；既有打印记录快照保留。
 - 键盘可完成页签切换、模板行动作与记录重打；Esc 关闭 Sheet。
 
 ## 8. 动效
@@ -86,4 +88,4 @@ Segmented 在窄容器换行；记录行动作在窄屏改两行（重打在上�
 - summary 分桶与列表一致（含无码/retired 行）；摘要句与服务端数字一致；
 - 系统模板不可编辑（403），viewer 只读 Sheet 无「复制并编辑」；
 - 记录 `total` 与筛选一致；today/7d 按家庭时区；
-- 重打写新记录；retired/entity_missing 禁用并解释；快照可展示历史模板。
+- 重打写新记录；retired/entity_missing 禁用并解释；快照可展示写入时的模板。

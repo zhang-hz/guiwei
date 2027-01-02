@@ -22,7 +22,7 @@
   }
 
   /* 按压反馈只保留颜色/透明度，不做缩放位移。 */
-  :where(.btn, .tab, .chip, .media-card, .room-card, .tile, .entry-card, .glass-interactive):active {
+  :where(.btn, .tab, .chip, .media-card, .room-card, .tile, .glass-interactive):active {
     transform: none;
   }
 }
@@ -37,7 +37,7 @@
 }
 
 :root[data-still="1"]
-  :where(.btn, .tab, .chip, .media-card, .room-card, .tile, .entry-card, .glass-interactive):active {
+  :where(.btn, .tab, .chip, .media-card, .room-card, .tile, .glass-interactive):active {
   transform: none;
 }
 }

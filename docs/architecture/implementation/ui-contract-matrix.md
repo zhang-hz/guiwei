@@ -36,7 +36,7 @@
 |-----------|----|----|----------|--------|------|-------------|------|
 | App 启动会话引导 | `GET /auth/session` | — | — | `QK.session` | 成员（未登录返回 401→未认证） | checking→ready/unauthenticated；失败=登录页 | 401 统一跳转（frontend §8.1） |
 | TabBar（首页/空间/找物/家庭） | 会话 + 各页面自身查询 | — | — | — | 成员 | 纯客户端 | 唯一来自 `PRIMARY_NAV`；角色可见性由声明驱动；模型库入口不在 TabBar |
-| 模型库入口（iPhone 首页底部；宽屏侧栏；管理台导航） | 同模型库页 | — | — | — | 成员（管理台限 owner/admin） | 纯客户端 | 客户端 `/models` 推入页与管理台 `/admin/models` 复用同一页面组件与 URL 状态；系统/家庭同构，不设独立入口 |
+| 模型库入口（首页底部；宽屏侧栏；管理台导航） | 同模型库页 | — | — | — | 成员（管理台限 owner/admin） | 纯客户端 | 客户端 `/models` 推入页与管理台 `/admin/models` 复用同一页面组件与 URL 状态；系统/家庭同构，不设独立入口 |
 | iPad 顶栏 / 侧栏 / PC 应用侧栏 | 同上 + 计数（`QK.home.summary`） | — | — | `QK.home.summary` | 成员 | 纯客户端 | 计数用首页聚合，不各页自算 |
 | 设备预览切换、PC 管理台入口 | — | — | — | — | 成员（管理台限管理） | 纯客户端 | 仅开发/演示入口；管理台入口按角色显隐 |
 | 全局 Toast / 顶部同步条 / 离线条 | — | — | — | — | — | 全态 | 纯客户端 | 不承载业务结果；业务结果在页面内 |
@@ -210,7 +210,7 @@
 | 条码商品准备 | — | `POST /catalog/barcode/prepare {barcode}` | — | `QK.catalog.prepare` | 编辑 | 图片下载失败→warning；不阻塞 | 只读永久缓存，不调用 ShowAPI；返回商品图 fileId（可为空）/尺寸/warning |
 | 商品图照片 | 准备结果 fileId | — | — | 同上 | 编辑 | 下载失败无图；可删除 | 固定最后一张；用户照片插在前；合计 10 张（有商品图时用户照片最多 9 张） |
 | 表单：库存/批次 | — | 创建物品时随 `POST /items` 提交初始值；编辑时走 inventory/lots 端点 | — | — | 编辑 | 非库存型可只填批次 | ADR-140 |
-| 位置选择器（房间→柜子→格位→收纳盒） | `GET /locations/tree?withContainers=1` | — | — | `QK.locations.tree` | 编辑 | loading/空树；**容量只提示不阻止** | 不允许阻止提交（ADR-131） |
+| 位置选择器（房间→柜子→格位→收纳盒→子盒） | `GET /locations/tree?withContainers=1` | — | — | `QK.locations.tree` | 编辑 | loading/空树；**容量只提示不阻止** | 子盒摘要来自父盒 `children`，父盒与子盒均可选；不允许阻止提交（ADR-131） |
 | 照片管理（主图/附图/排序） | — | 上传 + `POST /items/:id/photos`（或创建时 photoFileIds） | 上传会话 | — | 编辑 | 上传中/失败；主图删除顺延 | 照片总量 ≤10（含主图与商品图）；创建时 `photoFileIds` 第一张为主图、商品图最后 |
 | 保存并归位 | — | `POST /items`（新建）、`PATCH /items/:id`（编辑） | — | 失效 items、场景、home、locations、inbox、admin | 编辑 | submitting→ready/conflict；字段错误内联 | 幂等键 + If-Match；模型建议失败不阻塞保存 |
 | 保存成功后自动绑定（仅 AI 新建且已预选） | — | `PATCH /items/:id/model`（`modelId`/`revisionDigest`） | — | 失效 `QK.item.detail`、`QK.cabinet.scene`、`QK.items.*` | 编辑 | 绑定失败→物品已保存 + 重试/手动选择 | best-effort 一次；不回滚物品；不改模型当前指针 |
@@ -376,7 +376,7 @@
 
 | 组件 | 读 | 写 | SSE/任务 | 缓存键 | 权限 | 页面态/空态 | 说明 |
 |------|----|----|----------|--------|------|-------------|------|
-| 位置选择器（四级） | `GET /locations/tree?withContainers=1` | 由调用方提交 move/create | — | `QK.locations.tree` | 编辑 | loading/空树/error；**容量只提示不阻止** | 同一组件用于添加/移动/盒子移动/批量 |
+| 位置选择器（五级，含子盒） | `GET /locations/tree?withContainers=1` | 由调用方提交 move/create | — | `QK.locations.tree` | 编辑 | loading/空树/error；**容量只提示不阻止** | 同一组件用于添加/移动/盒子移动/批量；子盒与父盒分别可选 |
 | 上传器/照片编辑 | 上传会话 | `POST .../uploads*`、照片挂接/删除 | 上传任务 | — | 编辑 | uploading/processing/failed/done | 进度、重试、取消；不假装成功 |
 | 3D 场景/模型查看器 | 场景或模型 DTO | — | 共享模型内容与渲染器 | 场景键 | 成员 | loading/error/精确模型不可用 | 单 Canvas；列表不用 WebGL |
 | 五视图预览 | `GET /models/:modelId/revisions/:contentDigest`、`GET /model-assets/:sha256` | — | 共享渲染器生成静态图 | `QK.model.revision` | 可见成员（当前 revision）/管理者（任意 revision） | loading/error；视图缺失、资产损坏或 RuntimeProfile 不符显示明确错误 | hero + front/right/back/left；图像身份绑定精确 revision；可选 3D 复用共享渲染；不改造几何取景 |

@@ -11,7 +11,7 @@
 | 层 | 目录/文件 | 允许内容 |
 |---|---|---|
 | L0 Token | `styles/tokens.css`（兼容聚合入口，只 `@import`）与 `styles/tokens/{primitives,semantic,themes,components}.css`（见[设计系统实现契约](./design-system.md) §2）；管理台命名空间 `admin/app/tokens.css` | 原始视觉值：颜色、材质、字号/行高/字重/字距、间距、圆角、阴影、层级、动效、安全区、断点、设备框与插画材质；唯一数值来源 |
-| L1 框架/原语/组件 | `styles/base.css`、`styles/glass.css`、`styles/components.css`（聚合入口，见 §1.1）、`styles/layout-invariants.css`、`styles/layout-primitives.css`、`styles/shell.css`、`styles/page-head.css`、`styles/shell-fab.css`、`styles/pull-refresh.css`、`styles/perf-hud.css`、`styles/desktop.css`（共享桌面浮层骨架：遮罩/命令面板/键帽）、`app/styles/app-shell.css`、`app/states/states.css`、`app/pwa/update-prompt.css`、`components/**/*.css` | 玻璃/材质六层、壳层与脚手架、公共原语（CardSection/SettingsRow/FormField/ChipsScroller/ActionBar/Toolbar/Sheet/StatBlock/EntryCard 等）、按钮/输入/开关/页签、共享桌面组件、单组件样式 |
+| L1 框架/原语/组件 | `styles/base.css`、`styles/glass.css`、`styles/components.css`（聚合入口，见 §1.1）、`styles/layout-invariants.css`、`styles/layout-primitives.css`、`styles/shell.css`、`styles/page-head.css`、`styles/shell-fab.css`、`styles/pull-refresh.css`、`styles/perf-hud.css`、`styles/desktop.css`（共享桌面浮层骨架：遮罩/命令面板/键帽）、`app/styles/app-shell.css`、`app/states/states.css`、`app/pwa/update-prompt.css`、`components/**/*.css` | 玻璃/材质六层、壳层与脚手架、公共原语（CardSection/SettingsRow/FormField/ChipsScroller/ActionBar/Toolbar/Sheet/StatBlock 等）、按钮/输入/开关/页签、共享桌面组件、单组件样式 |
 | L1 管理台镜像 | `admin/app/tokens.css`（L0 命名空间 token：`--adm-*`、暖瓷上下文色板、密度档）、`admin/styles/base.css`、`admin/styles/sidebar.css`、`admin/styles/primitives.css`、`admin/styles/shell.css` | 管理台尺寸/密度/色板 token、`.adm-console` 根表面与上下文排版、通用状态与加载骨架、侧栏内部、视图共享原语、`.adm-header` 与子区域布局 |
 | L2 宽度适配 | `styles/layout-wide.css`（聚合入口）+ `styles/responsive.css`、`styles/tablet-navigation.css`、`styles/wide-shell.css`、`styles/wide-sidebar.css`、`styles/wide-device-preview.css` | 唯一允许写 `@media` / 容器查询宽度变体的位置；按组件/内容块语义适配宽度，不写页面选择器。所有权：`.app` 命名容器与容器查询在 `responsive.css`；设备外框/切换器/standalone 全屏在 `wide-device-preview.css`；宽屏壳层变形在 `wide-shell.css`；侧栏在 `wide-sidebar.css` |
 | L3 页面布局 | `styles/<page>.css` | **只允许布局白名单**：display/grid/flex、position、尺寸、inset、对齐、overflow、order、grid-area、`@container`；不得声明字体/颜色/背景/玻璃/阴影/圆角/边框，也不得声明间距（padding/margin/gap）、行高/字距、z-index 与安全区 `env()` |
@@ -25,7 +25,7 @@
 | 聚合入口 | 子文件职责 |
 |---|---|
 | `styles/components.css` | `navigation`（导航）/`controls`（按钮、chip、页签、switch）/`fields`（表单控件外观唯一来源）/`feedback`（状态条、Toast）/`overlays`（Sheet、Dialog、遮罩）/`primitives`（列表行、图标圆、空状态）/`content-blocks`（内容块：卡片、统计块、内容行） |
-| `styles/screens.css` | 页面布局文件（home/find/family/cabinet/item/install…），一页一文件；认证/引导布局在 `features/auth/auth.css`（一页一文件） |
+| `styles/screens.css` | 页面布局文件（find/family/cabinet/item/install…），一页一文件；认证/引导布局在 `features/auth/auth.css`（一页一文件） |
 | `styles/layout-wide.css` | 宽屏壳层、设备预览与内容块宽度变体；宽屏设备档用媒体查询表达、宽度用 `@container app` 收口 |
 
 ## 2. 壳层与共享原语的所有权

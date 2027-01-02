@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * 模板编辑器测试：字段语义（meta 行标签随模板类型显示颜色/家庭名，名称行数可选 1–4）
- * 与共享数值控件（宽/高修正的草稿、提交、范围与框内单位，自定义尺寸单位仍在框内）。
+ * 与共享数值控件（宽/高修正的草稿、提交、范围与框内单位）；尺寸固定为 60×40。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -43,12 +43,12 @@ function templateFixture(kind: "item" | "container"): LabelTemplateView {
     dpi: 203,
     kind,
     layout: "standard",
-    size: { widthDots: 320, heightDots: 240 },
+    size: { widthDots: 480, heightDots: 320 },
     media: {
-      presetId: "media-40x30-gap",
+      presetId: "media-60x40-gap",
       paper: "gap",
       material: "thermal",
-      print: { widthMm: 40, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
       offsetDots: { x: 0, y: 0 },
       calibratedAt: null,
       note: "",
@@ -79,9 +79,9 @@ function previewFixture(): LabelPreviewResponse {
   return {
     previewDataUrl: "data:image/png;base64,AAA",
     warnings: [],
-    widthDots: 320,
-    heightDots: 240,
-    qrBoxDots: 135,
+    widthDots: 480,
+    heightDots: 320,
+    qrBoxDots: 205,
     previewKey: "preview-key",
   };
 }
@@ -153,7 +153,7 @@ describe("模板编辑器：位置打印选项", () => {
 });
 
 describe("模板编辑器：共享数值控件与单位", () => {
-  it("宽/高修正使用共享 NumberStepper 保留草稿/提交/范围，自定义尺寸单位仍在框内", async () => {
+  it("宽/高修正使用共享 NumberStepper 保留草稿/提交/范围，尺寸与介质固定为 60×40", async () => {
     const template = { ...templateFixture("item"), name: "我的物品模板", system: false };
     const dataSource = createMemoryDataSource({
       labelTemplates: {
@@ -184,7 +184,7 @@ describe("模板编辑器：共享数值控件与单位", () => {
     const describedBy = widthCorrection.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
     expect(document.getElementById(describedBy ?? "")?.textContent).toContain(
-      "在汉码 App 里输入宽 40、高 30",
+      "在汉码 App 里输入宽 60、高 40",
     );
     expect(screen.getByText("宽修正")).toBeTruthy();
     expect(screen.getByText("高修正")).toBeTruthy();
@@ -193,7 +193,7 @@ describe("模板编辑器：共享数值控件与单位", () => {
     expect(screen.getAllByText("‰")).toHaveLength(2);
     expect(screen.getByText("打印宽/高（毫米）")).toBeTruthy();
     const printSize = screen.getByTestId("template-print-size");
-    expect(printSize.textContent).toContain("宽 40、高 30");
+    expect(printSize.textContent).toContain("宽 60、高 40");
 
     fireEvent.focus(widthCorrection);
     fireEvent.change(widthCorrection, { target: { value: "-" } });
@@ -201,7 +201,7 @@ describe("模板编辑器：共享数值控件与单位", () => {
     fireEvent.change(widthCorrection, { target: { value: "-50" } });
     expect(widthCorrection.value).toBe("-50");
     expect(widthCorrection.getAttribute("aria-valuenow")).toBe("-50");
-    expect(printSize.textContent).toContain("宽 38、高 30");
+    expect(printSize.textContent).toContain("宽 57、高 40");
     fireEvent.blur(widthCorrection);
     expect(widthCorrection.value).toBe("-50");
     fireEvent.focus(widthCorrection);
@@ -216,27 +216,12 @@ describe("模板编辑器：共享数值控件与单位", () => {
     fireEvent.keyDown(widthCorrection, { key: "Enter" });
     expect(widthCorrection.value).toBe("100");
     expect(widthCorrection.getAttribute("aria-valuenow")).toBe("100");
-    expect(printSize.textContent).toContain("宽 44、高 30");
+    expect(printSize.textContent).toContain("宽 66、高 40");
 
-    fireEvent.click(screen.getByRole("button", { name: "自定义" }));
-    const width = (await screen.findByLabelText("宽度（毫米）")) as HTMLInputElement;
-    const height = screen.getByLabelText("高度（毫米）") as HTMLInputElement;
-    for (const input of [width, height]) {
-      expect(input.className).toBe("field-affix__input");
-      const shell = input.closest(".field-affix");
-      const suffix = shell?.querySelector(".field-affix__suffix");
-      expect(suffix?.textContent).toBe("毫米");
-      expect(suffix?.getAttribute("aria-hidden")).toBe("true");
-    }
-    expect(width.value).toBe("40");
-    expect(height.value).toBe("30");
-    expect(width.step).toBe("0.1");
-    expect(screen.getByText("宽", { selector: ".form-label" })).toBeTruthy();
-    expect(screen.getByText("高", { selector: ".form-label" })).toBeTruthy();
-    expect(screen.queryByText("宽（毫米）")).toBeNull();
-    expect(screen.queryByText("高（毫米）")).toBeNull();
-    expect(
-      screen.getByText(/宽 26\.5–48 毫米、高 30–100 毫米；超出会被服务端拒绝。/),
-    ).toBeTruthy();
+    expect(screen.queryByTestId("template-size-select")).toBeNull();
+    expect(screen.queryByTestId("template-custom-size")).toBeNull();
+    expect(screen.queryByTestId("template-media-mismatch")).toBeNull();
+    expect(screen.getByTestId("template-size-fixed").textContent).toContain("60 × 40 毫米");
+    expect(screen.getByTestId("template-media-preset").textContent).toContain("60 × 40 毫米缝标");
   });
 });

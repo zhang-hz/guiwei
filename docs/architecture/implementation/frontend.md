@@ -112,11 +112,13 @@ apps/web/src/
 
 ### 3.4 首屏加载与包体预算
 
-首屏加载采用**一次性加载全部静态构建资源、路由切换零代码请求**的策略。具体为：入口 HTML 引入全部页面代码（四个 Tab、物品详情、柜体 3D、扫码、安装、模型库与 PC 管理台）、入口 CSS、图标与首屏必需的静态图；不使用路由级 `lazy()` 或按页动态 `import()`，也不保留按路由拆分的代码预取。路由切换只更新 URL、React 树、转场与查询缓存，不再等待任何代码下载。字体是唯一在首屏之后按需到达的静态资源：自托管 Noto Sans SC 可变字体按三层受控加载（分层与设计约束见[设计系统](../../design/03-design-system.md) §1.2，生成与许可见 `tools/fonts/README.md`），构建期只 preload core 1 个 woff2（`fetchpriority="low"`），ui/ext 由 `unicode-range` 命中触发；首屏字体请求 ≤1 / ≤120 KiB，全站字体产物 3 个 / ≤480 KiB。
+首屏加载采用**一次性加载全部首屏代码与样式、路由切换零代码请求**的策略。具体为：入口 HTML 引入全部页面代码（四个 Tab、物品详情、柜体 3D、扫码、安装、模型库与 PC 管理台）、入口 CSS、图标与首屏必需的静态图；不使用路由级 `lazy()` 或按页动态 `import()`，也不保留按路由拆分的代码预取。路由切换只更新 URL、React 树、转场与查询缓存，不再等待任何代码下载。首屏之后按需到达的静态资源有两类：一是自托管 Noto Sans SC 可变字体按三层受控加载（分层与设计约束见[设计系统](../../design/03-design-system.md) §1.2，生成与许可见 `tools/fonts/README.md`），构建期只 preload core 1 个 woff2（`fetchpriority="low"`），ui/ext 由 `unicode-range` 命中触发，首屏字体请求 ≤1 / ≤120 KiB，全站字体产物 3 个 / ≤480 KiB；二是扫码回退的 zxing-wasm reader WASM（约 959 KB），只在首次打开扫码或相册解码时获取，不进入首屏 preload，构建产物为本地带 hash 资产，首次扫码后由浏览器 HTTP 缓存与 Service Worker 缓存复用，不请求第三方 CDN。
 
-该策略把原本发生在路由切换时的代码加载等待前移到首屏，因此必须同时满足：构建只为体量大、变更频率低的 vendor 单独成组（`three-vendor` 为 `three`/`three-stdlib`，`zxing-vendor` 为扫码解码器；React、查询库、共享 schema、应用与全部页面代码合并进入口，不为单页拆微 chunk）；渲染 Worker 作为独立脚本由构建期插件注入 `modulepreload`；全部页面 CSS 通过 `cssCodeSplit: false` 合并为一个文件；生产构建默认 minify；`/assets/**` 的 JS/CSS 生成同名 `.br`；CDN 基址为绝对 URL 时入口注入 `preconnect`/`dns-prefetch`，阻塞 CSS 与全部 `modulepreload` 排在入口脚本之前，入口脚本与入口 CSS 标记 `fetchpriority="high"`，`boot-poster.js` 使用 `defer`。图片与运行时数据不做全量 preload：首页不预取海报，只有 `/cabinets/:id` 深链由 `boot-poster.js` 按路由注入当前柜体的单张海报 preload；列表缩略图与 API 数据按页面请求。
+该策略把原本发生在路由切换时的代码加载等待前移到首屏，因此必须同时满足：构建只为体量大、变更频率低的 vendor 单独成组（`three-vendor` 为 `three`/`three-stdlib`，`zxing-vendor` 为 zxing-wasm 的 JS 胶水；React、查询库、共享 schema、应用与全部页面代码合并进入口，不为单页拆微 chunk）；渲染 Worker 作为独立脚本由构建期插件注入 `modulepreload`；全部页面 CSS 通过 `cssCodeSplit: false` 合并为一个文件；生产构建默认 minify；`/assets/**` 的 JS/CSS/WASM 生成同名 `.br`；CDN 基址为绝对 URL 时入口注入 `preconnect`/`dns-prefetch`，阻塞 CSS 与全部 `modulepreload` 排在入口脚本之前，入口脚本与入口 CSS 标记 `fetchpriority="high"`，`boot-poster.js` 使用 `defer`。扫码 WASM 通过 Vite `?url` 导入为 `assets/wasm/zxing_reader-[hash].wasm`，由 `prepareZXingModule({ overrides: { wasmBinary }, fireImmediately: true })` 显式注入，覆盖库默认的 jsDelivr `locateFile`，不进入 `modulepreload`。图片与运行时数据不做全量 preload：首页不预取海报，只有 `/cabinets/:id` 深链由 `boot-poster.js` 按路由注入当前柜体的单张海报 preload；列表缩略图与 API 数据按页面请求。
 
-当前生产构建的代码 chunk 由入口（含全部设备壳页面、管理台 16 视图与共享代码）、模块运行时、`react-vendor`、`three-vendor`、`zxing-vendor`、`admin-app`、`app-features` 与独立渲染 Worker 组成；CSS 合并为 1 个文件，字体为 `assets/fonts` 下 3 个 woff2；带 hash 的 JS/CSS 产物都生成 `.br`（woff2 内建 Brotli，不重复压缩）。入口 HTML 直接引用全部代码 chunk、1 个 CSS 与 core 字体 preload；后续路由切换不产生新的代码请求，字体仅在命中尚未下载的层时按需请求。
+站点资源 CDN 模式（`VITE_ASSET_BASE_URL` 为绝对 URL）下，构建把 `assets/**` 的 JS/CSS/WASM 都输出为 `<CDN 基址>/...`，入口 HTML 注入该源的 `preconnect`/`dns-prefetch`；同源模式输出 `/assets/**`。扫码 WASM 的 URL 来自同一条 Vite 资产管线（`assets/wasm/zxing_reader-[hash].wasm`），不绕过 base，也不请求第三方 CDN；跨源加载依赖 `script-src` 的 `'wasm-unsafe-eval'`（保留站点 CDN 源）与 `connect-src` 中的站点 CDN 源。CDN 对 `.wasm` 返回 `application/wasm`、精确允许站点 Origin 的 `Access-Control-Allow-Origin`（无凭据）、`Vary: Accept-Encoding` 与 immutable 缓存，并同时提供 `.br` 与 gzip/Zstd 编码回退；Service Worker 对 `/assets/wasm/*.wasm` 在跨源放行前做 cache-first 缓存。
+
+当前生产构建的代码 chunk 由入口（含全部设备壳页面、管理台 16 视图与共享代码）、模块运行时、`react-vendor`、`three-vendor`、`zxing-vendor`、`admin-app`、`app-features` 与独立渲染 Worker 组成；CSS 合并为 1 个文件，字体为 `assets/fonts` 下 3 个 woff2；扫码 WASM 为 `assets/wasm/zxing_reader-[hash].wasm`，由入口 chunk 内的本地 URL 引用，不由入口 HTML 预载；带 hash 的 JS/CSS/WASM 产物都生成 `.br`（woff2 内建 Brotli，不重复压缩）。入口 HTML 直接引用全部代码 chunk、1 个 CSS 与 core 字体 preload；后续路由切换不产生新的代码请求，字体仅在命中尚未下载的层时按需请求，扫码 WASM 仅在首次扫码时请求。
 
 | 资源/时序 | 预算目标 | 约束 |
 |-----------|----------|------|
@@ -125,7 +127,8 @@ apps/web/src/
 | 首屏 CSS | ≤ 400 KB raw / ≤ 80 KB br | 含三层 `@font-face` 声明（随唯一 `style.css` 合并） |
 | 首屏字体 | ≤ 1 请求 / ≤ 120 KiB woff2 | 只 preload core；ui/ext 由 `unicode-range` 按需；生僻字回退系统字体 |
 | 全站字体产物 | 3 个 woff2 / ≤ 480 KiB | 单一字体族；构建门禁校验文件数、字节、preload 唯一性与文案覆盖 |
-| 最大 chunk | ≤ 2.2 MB raw | 入口承载全部页面；3D/扫码 vendor 单独成组，但仍随首屏加载 |
+| 最大 chunk | ≤ 2.2 MB raw | 入口承载全部页面；3D/扫码 vendor 单独成组，但仍随首屏加载；扫码 WASM 不在 chunk 内 |
+| 扫码 WASM（打开扫码/相册解码时按需） | 1 个 / ≤ 1 MB raw | 本地带 hash 资产（同时生成同名 `.br`）；不进入首屏 `modulepreload`；首次扫码后由 HTTP 缓存与 Service Worker 缓存复用；不请求第三方 CDN |
 | 路由切换新增代码请求 | 0 | 不产生动态 import 或代码预取 |
 | 首屏静态图片 | ≤ 1 张，仅深链海报 | 首页无海报 preload；图片不参与首屏全量预载 |
 | 柜体 3D 首帧 | 缓存 ≤1.2s、4G ≤2.5s（NFR-104） | 代码已随首屏加载，不计二次请求 |
@@ -135,7 +138,7 @@ apps/web/src/
 
 字体交付契约：`tools/fonts/build-fonts.mjs` 以固定源字体（版本与 SHA-256 固定）与许可频率表生成 3 个 woff2、`apps/web/src/assets/fonts/fonts.manifest.json` 与 `apps/web/src/styles/fonts.css`；生成物入库，构建与发布不下载字体、不运行字体工具。`vite build` 的 `fontPreloadPlugin` 在 closeBundle 注入 core preload 后执行 `tools/fonts/verify-fonts.mjs`：字体文件恰 3 个、总字节与 core 字节不超预算、无 woff/ttf/otf、主 CSS 恰 3 个 `@font-face` 且 raw/br 预算内、首屏字体 preload 恰 1 个、dist 与 seed 文案汉字 100% 落在三层 `unicode-range`（源字体确实缺字形的字符记录在清单中按显式边界放行）。文案新增未覆盖汉字会让构建失败并提示重新生成字体。
 
-**传输形态**：构建为 `assets/**` 的 JS/CSS 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中 `.br` 或客户端不接受 br 时由站点级 `encode zstd gzip` 动态回退；该配置由服务器 ops 维护。CDN 分发站点 `/assets/**` 与公开媒体/模型资产能力 URL：`/assets/**` 必须保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）并把 br 能力传到边缘；公开图片/模型资产按内容寻址长期缓存，以 `Access-Control-Allow-Origin: *` 无凭据读取（见[媒体与模型](../backend/media-and-models.md) §6）。源站对无 Range 请求必须返回 200 完整对象，Range 原样透传而不改写；`ops cdn verify` 以浏览器风格 GET 断言 200、缓存命中、Age 增长与解压后摘要。压缩与回源策略属于 `ops cdn` 配置，构建产物不写死 CDN 域名或压缩开关。环境变量只允许公开配置（API 基路径、功能开关展示名），不得注入密钥（[B/S 架构](../browser-server-architecture.md) §8.2）。
+**传输形态**：构建为 `assets/**` 的 JS/CSS/WASM 生成同名 `.br`；入口契约要求服务器 ops 的宿主 Caddy 对 `/assets/*` 使用 `precompressed br gzip` 优先直出 Brotli，未命中 `.br` 或客户端不接受 br 时由站点级 `encode zstd gzip` 动态回退；该配置由服务器 ops 维护。CDN 分发站点 `/assets/**` 与公开媒体/模型资产能力 URL：`/assets/**` 必须保留 `Accept-Encoding` 编码变体（`Vary: Accept-Encoding`）并把 br 能力传到边缘；公开图片/模型资产按内容寻址长期缓存，以 `Access-Control-Allow-Origin: *` 无凭据读取（见[媒体与模型](../backend/media-and-models.md) §6）。源站对无 Range 请求必须返回 200 完整对象，Range 原样透传而不改写；`ops cdn verify` 以浏览器风格 GET 断言 200、缓存命中、Age 增长与解压后摘要。压缩与回源策略属于 `ops cdn` 配置，构建产物不写死 CDN 域名或压缩开关。环境变量只允许公开配置（API 基路径、功能开关展示名），不得注入密钥（[B/S 架构](../browser-server-architecture.md) §8.2）。
 
 ### 3.5 功能复用模型（一份规则，多种壳层）
 
@@ -158,7 +161,7 @@ apps/web/src/
 - **物品编辑**：分类与标签写服务端实体关联（`categoryId`/`tagIds`，目录选项来自 `features/taxonomy/` 查询，手机与 PC 共用 `TaxonomyFields`/`AdminTaxonomyFields`）；颜色仍来自共享 options；编辑状态、校验与 Item 构造来自 `features/item/`；手机添加页与 PC `ItemEditorDialog` 共用，PC 只改布局与字段控件。借出/归还表单与到期文案来自 `features/borrow/`，客户端详情与管理台借还视图共用同一套规则。
 - **标签位置打印**：位置模式（默认/不打印位置/完整位置/相对位置）的唯一控件在 `features/labels`，由单件 Sheet 与批量打印页共用；切换时作废旧已准备字节并以新输入刷新预览，批量页同时清空预检缓存/结果（保留当前选择）。位置模式随预览、单件 PNG/PDF、批量预检/生成、照片与打印记录请求传递，已准备 PDF/照片与待补写记录保存生成时模式快照；模板编辑器的示例预览不接入该选项。
 - **容器与叠放布局**：布局数据、归一化、边界调整、预设与叠放排序属于 feature 模块；`CabinetLayoutDesigner`、`ContainerLayoutDesigner`、`ContainerStackDesigner` 被手机页面、平板页面与管理台对话框共用，平台只传 `variant` 与尺寸。收纳盒表单（名称/类型/颜色/容量/内部隔板）唯一实现为 `ContainerEditorFields` 与 `features/cabinet/container-draft` 的预填/PATCH 映射，客户端 `ContainerDetailSheet` 与管理台 `ContainerEditDialog` 共用；位置与叠放仍走既有移动/叠放入口。柜体结构编辑器的比例/尺寸规则来自 `features/cabinet/layout-sizing.ts`，平台不另写边界。
-- **位置路径**：位置树只把顶层容器放入 `cells[].containers`，其 `children` 携带直接子盒；`features/item/model.ts` 的 `findLocationContainer` 与 `itemLocationText` 统一解析 `房间 / 柜体 / 格位 / 父盒 / 子盒`，物品详情、物品中心与回收站共用这一查找；管理台物品位置索引（`admin/views/items/location-index.ts`，由 `items-model.ts` 再导出）按同一子盒摘要生成容器名称链；位置选择器与叠放消费者仍只读取顶层容器集合，不把子盒当作可选目标。
+- **位置路径**：位置树只把顶层容器放入 `cells[].containers`，其 `children` 携带直接子盒；`features/item/model.ts` 的 `findLocationContainer` 与 `itemLocationText` 统一解析 `房间 / 柜体 / 格位 / 父盒 / 子盒`，物品详情、物品中心与回收站共用这一查找；管理台物品位置索引（`admin/views/items/location-index.ts`，由 `items-model.ts` 再导出）按同一子盒摘要生成容器名称链；位置选择器（`features/placement/model.ts` 的 `flattenPlacementTargets`）把顶层容器与其直接子盒一起展平为可选目标，父盒之后紧跟子盒，目标键、搜索、最近位置与选中/当前标记共用同一路径，叠放消费者仍只读取顶层容器集合。
 - **管理台原生能力**：管理台是同一 SPA 内的独立入口路由（`/admin`，设备壳之外），复用客户端 Provider、数据层、设计 token、基础组件与领域组件；桌面通用组件放 `components/desktop/`（视觉在组件私有 Module，跨组件共用的遮罩/键帽/命令面板浮层在 `styles/desktop.css`），管理台只拥有 `adm-*` 壳层布局（`src/admin/styles/`）与 `--adm-*` token（`src/admin/app/tokens.css`）。柜内 3D 复用共享 `CabinetScene`（只换 HUD/关闭/键盘行为）；CSV 导出与家庭导出复用同一下载/任务组件；邀请、批量移动、模型库与发行链视图只编排已有 DataSource 命令。
 - **跨端任务**：必须依赖手机摄像头等端能力的任务，入口文案明确标注目标端；不允许隐式跳转到另一端的页面完成任务。
 
@@ -196,7 +199,7 @@ apps/web/src/
 | `/manage` | 兼容管理台路径 | — | — | 同一 SPA 内重定向到 `/admin` |
 | `/m` `/pad` `/pc` | 端入口重定向 | 按目标路由 | 入口 | 仅设备档/入口作用 |
 
-Tab 导航固定四项：首页、空间、找物、家庭（`PRIMARY_NAV`）。模型库入口不进入底部/顶部 TabBar：iPhone 为首页底部独立按钮，宽屏为 `PRIMARY_NAV` 的 sidebar-only 入口。推入页不显示 TabBar；PC 应用（`desktop`）显示侧栏并复用共享页面；PC 管理台（`desktop-workspace`）渲染在设备壳之外，其代码属于首屏构建产物，进入 `/admin` 只做渲染切换。
+Tab 导航固定四项：首页、空间、找物、家庭（`PRIMARY_NAV`）。模型库入口不进入底部/顶部 TabBar：首页底部有独立入口行（所有宽度渲染），宽屏 `PRIMARY_NAV` 另有 sidebar-only 的模型入口。推入页不显示 TabBar；PC 应用（`desktop`）显示侧栏并复用共享页面；PC 管理台（`desktop-workspace`）渲染在设备壳之外，其代码属于首屏构建产物，进入 `/admin` 只做渲染切换。
 
 > 管理台入口与壳层的权威实现契约见 [admin-console.md](./admin-console.md)，视觉与交互见 [design/06](../../design/06-admin-console.md)。`/manage` 只做兼容重定向。管理台视图固定为 16 个，不包含问题视图；问题中心只有设计契约，当前运行面不新增独立存储/API/页面（[问题中心](../backend/problem-center.md)）。管理台商品目录按作用域区分：系统目录只读、家庭商品编辑/停用、第三方目录只读且仅可硬删除（`If-Match` + 审计，成功后失效 `catalog` 查询），不提供第三方编辑。
 
@@ -279,16 +282,16 @@ Tab 导航固定四项：首页、空间、找物、家庭（`PRIMARY_NAV`）。
 
 | 关注点 | 实现契约 |
 |--------|----------|
-| 资源加载 | 入口 HTML 一次加载全部静态构建资源：四个 Tab、所有推入页、3D、扫码、安装、模型库与管理台代码，以及入口 CSS、图标与首屏必需静态图；字体 core 层随首屏 preload 到达，ui/ext 按文字命中的 `unicode-range` 按需加载（不参与路由切换等待）；页面模块不使用路由级 `lazy()`/动态 `import()`，不存在按页 chunk 登记表 |
+| 资源加载 | 入口 HTML 一次加载全部首屏代码与样式：四个 Tab、所有推入页、3D、扫码、安装、模型库与管理台代码，以及入口 CSS、图标与首屏必需静态图；字体 core 层随首屏 preload 到达，ui/ext 按文字命中的 `unicode-range` 按需加载（不参与路由切换等待）；扫码 WASM 不在首屏预载，首次进入扫码或相册解码时按需获取；页面模块不使用路由级 `lazy()`/动态 `import()`，不存在按页 chunk 登记表 |
 | 路由切换 | 切换只更新 URL、React 树、转场与查询缓存；不得以代码下载、chunk 解析或模块求值作为切换前置，也不存在「页面 chunk 未就绪」的等待分支 |
-| 构建合并 | 只保留 `three-vendor`、`zxing-vendor` 两个 vendor 组；应用与全部页面合并进入口，渲染 Worker 单独成脚本并由入口 `modulepreload`；chunk 数与字节由 §3.4 的包体门禁约束，禁止为单页拆微 chunk |
+| 构建合并 | 只保留 `three-vendor`、`zxing-vendor` 两个 vendor 组（`zxing-vendor` 为 zxing-wasm JS 胶水，WASM 二进制不属于 chunk）；应用与全部页面合并进入口，渲染 Worker 单独成脚本并由入口 `modulepreload`；chunk 数与字节由 §3.4 的包体门禁约束，禁止为单页拆微 chunk |
 | 等待态边界 | 首屏只渲染与最终布局同形的中性骨架；已进入过页面后，路由切换不因资源等待而保留上一屏。页面数据使用静默骨架 `<PageState state="loading" silent />`，加载语义仅经 `.sr-only` 供读屏；用户主动分页的「加载更多」保留文字 |
 | 数据预热 | `data/query/prefetch.ts` 只用 `QK` 工厂与 `DataSource` 读方法提前触发与页面**相同键、相同参数**的查询（Tab 固定查询、位置树、待归位/通知首屏、物品详情）。分页查询必须用 `prefetchInfiniteQuery` 保证 `{pages, pageParams}` 形状；不重算统计/权限等业务规则 |
 | 图片与海报 | 不做全量图片 preload；首页不预取任何海报，仅 `/cabinets/:id` 深链由 `boot-poster.js` 注入当前柜体的单张海报；列表缩略图与详情大图按页面加载 |
 | 网络门控 | `saveData`、2G/slow-2G、离线时跳过数据预热；代码加载不再有网络门控分支，因为它属于首屏入口 |
 | 失败策略 | 数据预热失败一律静默（不产生未处理 rejection、不写 `console.error`）；页面自身的查询错误态仍是唯一失败出口 |
 
-不变量：路由切换零代码请求是首屏全量加载策略的直接结果，不是额外的缓存技巧；它不改变数据形状、权限判断与页面可用性。首屏收益必须以包体门禁和 LCP/可交互实测验证，不得用「切换很快」的口头结论替代证据。
+不变量：路由切换零代码请求是首屏全量加载策略的直接结果，不是额外的缓存技巧；它不改变数据形状、权限判断与页面可用性。扫码 WASM 是用户动作触发的首屏后按需资源，不属于路由切换代码请求。首屏收益必须以包体门禁和 LCP/可交互实测验证，不得用「切换很快」的口头结论替代证据。
 
 ## 5. 数据层：DataSource 与契约
 
@@ -506,7 +509,7 @@ interface DataSource {
 
 | 项 | 设计 |
 |----|------|
-| 缓存范围 | SW 预缓存：完整构建产物（入口、全部 JS/CSS、图标）；运行时缓存：缩略图与 Clay IR（内容寻址、LRU 上限）。系统字体不需要缓存。业务 API **不经 SW 缓存**（[B/S 架构](../browser-server-architecture.md) §9.3） |
+| 缓存范围 | SW 安装时预缓存应用壳（入口文档、manifest 与品牌图标）；首屏 JS/CSS 与静态资源由入口加载后进入同源运行时 cache-first；字体与扫码 WASM 的跨源 CDN 响应同样 cache-first；缩略图与 Clay IR 使用运行时缓存（内容寻址、LRU 上限）。业务 API **不经 SW 缓存**（[B/S 架构](../browser-server-architecture.md) §9.3） |
 | 离线读 | 查询缓存持久化到 IndexedDB（最近成功的只读快照，按查询键，最多保留 7 天或 200 条）；断网时优先展示缓存并标记 `offline-readonly` |
 | 离线写 | 一律禁用：写按钮显示禁用+原因「离线时只能查看」；不排队、不静默失败、不做离线合并（C-06、E2E-7） |
 | 会话与隐私 | 登出/401/家庭切换时清空查询缓存、IndexedDB 快照与最近搜索；共享设备风险在隐私说明披露 |
@@ -823,7 +826,7 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 - 读：`GET /rooms`（含柜子数、物品数统计）；CRUD：`POST/PATCH/DELETE /rooms`；排序：`POST /rooms/reorder {ids}`。
 - 表单字段：名称、展示图形/色调、说明、排序；删除房间需说明柜子去向（由服务端校验，存在柜子时拒绝或要求先移动——以 data-and-api 为准，不静默级联删除）。
 - 成功后失效：rooms、locations.tree、home、admin.stats；进入空间页立即可见。
-- 入口：空间页「管理房间」与首页「管理空间」都进入本页。
+- 入口：空间页「管理房间」进入本页。
 
 ### 11.6 物品历史（物品详情内）
 
@@ -995,10 +998,10 @@ idle → selecting（本地预检）→ creating（POST /media/uploads）
 | 层级 | 覆盖 |
 |------|------|
 | 单元（Vitest） | `packages/shared/pure` 的格位/布局/容量/路径/条码/库存纯函数 golden test；`features/*/model.ts` 视图模型；错误码→文案映射完整。根 `vitest.config.ts` 同时收集 `apps/web` 的 `.test.tsx` 组件与交互测试（需要 DOM 的文件按 `// @vitest-environment jsdom` 切换）；`apps/web/vitest.config.ts` 只作为包内开发命令，不是独立门禁入口 |
-| 组件（Testing Library） | 表单校验与字段错误、权限禁用态、空态/加载/错误/冲突、上传状态机、位置选择器（容量只提示不阻止） |
+| 组件（Testing Library） | 表单校验与字段错误、权限禁用态、空态/加载/错误/冲突、上传状态机、位置选择器（含子盒目标、容量只提示不阻止） |
 | 契约（MSW + schema） | DataSource 每个方法的请求/响应符合 schema；304/401/403/409/422 分支；幂等键与 If-Match 头存在性 |
 | 集成 | 查询失效矩阵（写后缓存正确重取）、冲突流程、离线只读、SSE 断线轮询回退、批量逐项结果 |
-| E2E（隔离浏览器） | **当前门禁覆盖**：`smoke`（PWA 壳层、未认证会话引导、客户端路由）、`isolation`（网络白名单运行时验证）、`bundle`（生产构建扫描），共 3 条旅程 / 61 条断言，全部在登录前，不连接后端或数据库。**目标覆盖**：注册/邀请加入 → 建房间/柜子 → 添加物品（拍照识别、条码商品弹窗、商品图、模型建议与绑定）→ 库存/批次 → 找物→3D 定位 → 移动/收件箱 → 回收站恢复 → 模型生成→五视图预览→预览确认并绑定 → 管理台模型库审核与发布、发行链预演/Profile 计划 → 管理台批量/导出、商品目录第三方只读/删除；布局审查覆盖页面壳层、滚动、遮挡与安全区 |
+| E2E（隔离浏览器） | **当前门禁覆盖**：`smoke`（PWA 壳层、未认证会话引导、客户端路由）、`isolation`（网络白名单运行时验证）、`bundle`（生产构建扫描），共 3 条旅程 / 67 条断言，全部在登录前，不连接后端或数据库。**目标覆盖**：注册/邀请加入 → 建房间/柜子 → 添加物品（拍照识别、条码商品弹窗、商品图、模型建议与绑定）→ 库存/批次 → 找物→3D 定位 → 移动/收件箱 → 回收站恢复 → 模型生成→五视图预览→预览确认并绑定 → 管理台模型库审核与发布、发行链预演/Profile 计划 → 管理台批量/导出、商品目录第三方只读/删除；布局审查覆盖页面壳层、滚动、遮挡与安全区 |
 | 渲染（render profile） | Clay 编译/渲染回归、21 canonical、五视图完整性、Worker/Harness 阶段检查点 |
 | 可访问性 | axe 扫描全部 P0 页面；键盘走查 Sheet/对话框/表格/3D 列表等价视图 |
 | 性能 | 首屏 LCP/可交互（NFR-103）、场景 P95（NFR-101）、3D 帧率与 draw call（`ops test` 的性能检查）、包体预算（§3.4） |

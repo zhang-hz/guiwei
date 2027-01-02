@@ -144,6 +144,7 @@ export default defineConfig({
             { text: '运行时安全', link: '/architecture/operations/runtime-security-design' },
             { text: '静态资源版本', link: '/architecture/operations/static-asset-versioning' },
             { text: '生产 runbook', link: '/architecture/operations/production-runbook' },
+            { text: '升级指南', link: '/architecture/operations/upgrade-guide' },
             { text: '测试自动化安全', link: '/architecture/test-automation-safety' },
           ],
         },

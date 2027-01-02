@@ -9,13 +9,20 @@
  *
  * 关键不变量：
  * - 布局唯一单位是整数 dots；1 dot = 1/203 inch，标称 8 dots/mm（size→mm 派生用 8，不用 7.992）；
- * - 文本安全边 16 dots（2.0mm）；QR 独立边距 12 dots，QR 盒 135 dots（41 模块 × 3 dots +
- *   每边 2 模块静区），多预设不缩放；
+ * - 文本安全边 16 dots（2.0mm）；QR 独立边距 12 dots，QR 盒 205 dots（37 模块 × 5 dots +
+ *   每边 2 模块静区），唯一 60×40 标签不缩放；
  * - 短码槽高恒 19 dots、字号统一 5.5pt；短码贴底安全边 16 dots；
  * - `LINE_HEIGHT_DOTS` 中 7pt=24 为设计冻结 golden（公式 round(1.25×pt×203/72) 会得 25，
  *   以冻结表为准；其余档位按公式取整），版式坐标断言以本表为准。
  */
-import { MEDIA_PRESETS, type LabelMediaPresetId } from '@guiwei/shared';
+import {
+  LABEL_SIZE_PRESETS,
+  MEDIA_PRESETS,
+  QR_BOX_DOTS as SHARED_QR_BOX_DOTS,
+  QR_DOTS_PER_MODULE,
+  QR_QUIET_ZONE_MODULES,
+  type LabelMediaPresetId,
+} from '@guiwei/shared';
 
 /** 画布 DPI（固定 203）。 */
 export const LABEL_DPI = 203;
@@ -44,29 +51,26 @@ export const PNG_PIXELS_PER_METER_3X = 23976;
 /** QR 独立边距（dots）：1.5mm；QR 盒左上角 (12,12)，不跟随文本安全边 16。 */
 export const QR_EDGE_MARGIN_DOTS = 12;
 
-/** 标准版式 QR 左上角（dots）。 */
+/** QR 盒左上角（dots）；standard 与 minimal 共用 (12,12)。 */
 export const QR_ORIGIN_DOTS = QR_EDGE_MARGIN_DOTS;
 
-/** QR 盒边长（dots）：45 模块 × 3 dots = 135（16.875mm），多预设恒不缩放。 */
-export const QR_BOX_DOTS = 135;
+/** QR 盒边长（dots）：41 模块 × 5 dots = 205（25.625mm），唯一标签尺寸下不缩放。 */
+export const QR_BOX_DOTS = SHARED_QR_BOX_DOTS;
 
-/** 单模块 dots：3（0.375mm，203dpi 下的 3 个打印点）。 */
-export const QR_MODULE_DOTS = 3;
+/** 单模块 dots：5（0.625mm，203dpi 下的 5 个打印点）。 */
+export const QR_MODULE_DOTS = QR_DOTS_PER_MODULE;
 
-/** 静区（每边 2 模块）= 6 dots；与标签独立边距 12 dots 合计 18 dots（6 模块白边）。 */
-export const QR_QUIET_ZONE_DOTS = 6;
+/** 静区（每边 2 模块）= 10 dots；盒外另留 12 dots 独立边距（不要求为整模块）。 */
+export const QR_QUIET_ZONE_DOTS = QR_QUIET_ZONE_MODULES * QR_DOTS_PER_MODULE;
 
-/** QR 可见符号左上角（dots）：盒原点 + 静区 = (18,18)，也是标准版式名称顶部。 */
+/** QR 可见符号左上角（dots）：盒原点 + 静区 = (22,22)，也是标准版式名称顶部与 minimal 名称区顶部。 */
 export const QR_SYMBOL_ORIGIN_DOTS = QR_ORIGIN_DOTS + QR_QUIET_ZONE_DOTS;
 
-/** QR 盒下沿到位置区的额外间隔（dots）：与下静区 6 dots 合计 12 dots = 4 模块。 */
-export const QR_CONTENT_GAP_DOTS = 6;
+/** 文本列 x：QR 盒右沿 217 + 8 = 225（右侧文本安全边仍为 16）；standard 全字段与 minimal 名称共用。 */
+export const RIGHT_COLUMN_X = 225;
 
-/** 标准版式右列 x：12 + 135 + 8 = 155（右侧文本安全边仍为 16）。 */
-export const STANDARD_RIGHT_COLUMN_X = 155;
-
-/** 标准版式右列宽 = widthDots − 171（左缘 155 + 右安全边 16）。 */
-export const STANDARD_RIGHT_COLUMN_OFFSET = 171;
+/** 文本列宽 = widthDots − 241（左缘 225 + 右安全边 16）= 239。 */
+export const RIGHT_COLUMN_OFFSET = 241;
 
 /** 标准/极简短码槽高（dots）：5.5pt 行高 19，底部安全边 16。 */
 export const SHORT_CODE_HEIGHT_DOTS = 19;
@@ -81,13 +85,12 @@ export const SHORT_CODE_SIZE_PT = Object.freeze({ standard: 5.5, minimal: 5.5 } 
 export const SHORT_CODE_HORIZONTAL_MARGIN = 32;
 
 /**
- * 标准版式文本区下界：H − 36。
- * 位置两行时自然结束于 H − 37（短码上方 2 dots）；separator/footer 组合最多使用到 H − 36
- * （与短码槽之间仍留 1 dot，不重叠）。
+ * 文本区下界：H − 36（短码槽自 H−35 开始，仍留 1 dot，不重叠）。
+ * standard 右列全部字段与 minimal 名称都以该下界为硬边界；minimal 名称区另留到 H−37。
  */
-export const STANDARD_CONTENT_BOTTOM_OFFSET = SHORT_CODE_BOTTOM_OFFSET + 1;
+export const CONTENT_BOTTOM_OFFSET = SHORT_CODE_BOTTOM_OFFSET + 1;
 
-/** 标准版式槽位最小间距（dots）。 */
+/** 文本槽位最小间距（dots）。 */
 export const SLOT_GAP_MIN_DOTS = 4;
 
 /** meta 默认 5.5pt 行高参考（dots）；布局按实际字号行高与行数计算。 */
@@ -99,29 +102,11 @@ export const FOOTER_SLOT_HEIGHT_DOTS = 19;
 /** 分隔线高度（dots）。 */
 export const SEPARATOR_HEIGHT_DOTS = 1;
 
-/** minimal 版式：QR 下方 8 dots 开始是名称区（y=12+135+8=155）。 */
-export const MINIMAL_NAME_ZONE_TOP_DOTS = QR_ORIGIN_DOTS + QR_BOX_DOTS + 8;
+/** minimal 版式：名称区与 QR 可见符号同高起始（y=22），位于 QR 右侧文本列。 */
+export const MINIMAL_NAME_ZONE_TOP_DOTS = QR_SYMBOL_ORIGIN_DOTS;
 
 /** minimal 版式：名称区下界距底边 37 dots（H−37，距短码槽 2 dots）。 */
 export const MINIMAL_NAME_ZONE_BOTTOM_OFFSET = SHORT_CODE_BOTTOM_OFFSET + 2;
-
-/** minimal 默认 7pt 名称行高参考（dots）；布局按实际字号行高与名称实际行数计算。 */
-export const MINIMAL_NAME_MIN_LINE_HEIGHT_DOTS = 24;
-
-/** 自定义尺寸范围（dots）：宽 212–384（打印头 48mm 上限）、高 240–800。 */
-export const LABEL_SIZE_LIMITS = Object.freeze({
-  widthDots: { min: 212, max: 384 },
-  heightDots: { min: 240, max: 800 },
-});
-
-/** standard 版式最小尺寸（dots）：低于此右列放不下最小可读文本。 */
-export const STANDARD_MIN_WIDTH_DOTS = 300;
-
-/** standard 版式最小高度（dots）。 */
-export const STANDARD_MIN_HEIGHT_DOTS = 240;
-
-/** minimal 版式最小宽度（dots）：沿用共享尺寸下限 212；135 QR 加两侧独立边距仅需 159。 */
-export const MINIMAL_MIN_WIDTH_DOTS = 212;
 
 /**
  * 行高表（dots）：字号 pt → 行高。
@@ -156,14 +141,8 @@ export function lineHeightDotsFor(sizePt: number): number {
   return Math.round(1.25 * sizePt * DOTS_PER_PT);
 }
 
-/** 尺寸预设（与 shared `LABEL_SIZE_PRESETS` 一致；用于尺寸↔预设 id 校验与页脚尺寸）。 */
-export const RENDER_SIZE_PRESETS = Object.freeze([
-  { presetId: 'size-40x30', widthDots: 320, heightDots: 240 },
-  { presetId: 'size-45x30', widthDots: 360, heightDots: 240 },
-  { presetId: 'size-48x30', widthDots: 384, heightDots: 240 },
-  { presetId: 'size-48x40', widthDots: 384, heightDots: 320 },
-  { presetId: 'size-30x40', widthDots: 240, heightDots: 320 },
-] as const);
+/** 尺寸预设（与 shared `LABEL_SIZE_PRESETS` 一致；仅 60×40）。 */
+export const RENDER_SIZE_PRESETS = LABEL_SIZE_PRESETS;
 
 /** 介质预设与尺寸的对应关系（预设尺寸必须使用对应介质预设）。 */
 export const MEDIA_PRESET_BY_SIZE = Object.freeze(
@@ -180,7 +159,7 @@ export type LabelLayoutKind = 'standard' | 'minimal';
 export type LabelVariantKind = 'png_1x' | 'png_2x' | 'label_pdf' | 'batch_pdf';
 
 /** 渲染器版本（参与 renderKey；渲染行为变化必须升版）。 */
-export const LABEL_RENDERER_VERSION = 'label-renderer/5';
+export const LABEL_RENDERER_VERSION = 'label-renderer/7';
 
 /**
  * dots 转标称毫米（1 位小数，供 PDF 页面/文件名使用）。
@@ -197,7 +176,7 @@ export function dotsToNominalMillimeters(dots: number): number {
  *
  * @param dots 整数 dots。
  * @returns pt。
- * @remarks 40×30 → 113.385827×85.039370pt；45×30/48×40 同公式（误差 0）。
+ * @remarks 60×40 → 170.078740×113.385827pt（误差 0）。
  */
 export function dotsToPagePoints(dots: number): number {
   return (dots / DOTS_PER_MM) * (72 / 25.4);

@@ -11,31 +11,31 @@ import { DOTS_PER_MM, calibratedMmFromDots, nominalMmFromDots, printGuideMm } fr
 describe('标签介质尺寸换算', () => {
   it('标称 mm：dots/8 保留 1 位小数', () => {
     expect(DOTS_PER_MM).toBe(8);
+    expect(nominalMmFromDots(480)).toBe(60);
     expect(nominalMmFromDots(320)).toBe(40);
-    expect(nominalMmFromDots(240)).toBe(30);
     expect(nominalMmFromDots(212)).toBe(26.5);
     expect(nominalMmFromDots(236)).toBe(29.5);
   });
 
   it('校准后 mm = 标称 × (1 + permille/1000)，1 位小数', () => {
-    expect(calibratedMmFromDots(320, 0)).toBe(40);
-    expect(calibratedMmFromDots(320, 50)).toBe(42);
-    expect(calibratedMmFromDots(320, -25)).toBe(39);
-    expect(calibratedMmFromDots(240, 10)).toBe(30.3);
+    expect(calibratedMmFromDots(480, 0)).toBe(60);
+    expect(calibratedMmFromDots(480, 50)).toBe(63);
+    expect(calibratedMmFromDots(480, -25)).toBe(58.5);
+    expect(calibratedMmFromDots(320, 10)).toBe(40.4);
     expect(calibratedMmFromDots(360, -50)).toBe(42.8);
   });
 
   it('±10% 边界仍返回 1 位小数且不出现 -0', () => {
-    expect(calibratedMmFromDots(320, 100)).toBe(44);
-    expect(calibratedMmFromDots(320, -100)).toBe(36);
-    expect(calibratedMmFromDots(240, -1)).toBe(30);
-    expect(Object.is(calibratedMmFromDots(240, -0), -0)).toBe(false);
+    expect(calibratedMmFromDots(480, 100)).toBe(66);
+    expect(calibratedMmFromDots(480, -100)).toBe(54);
+    expect(calibratedMmFromDots(320, -1)).toBe(40);
+    expect(Object.is(calibratedMmFromDots(320, -0), -0)).toBe(false);
   });
 
   it('printGuideMm 组合宽高', () => {
-    expect(printGuideMm({ widthDots: 320, heightDots: 240 }, {
+    expect(printGuideMm({ widthDots: 480, heightDots: 320 }, {
       widthCorrectionPermille: 50,
       heightCorrectionPermille: -20,
-    })).toEqual({ widthMm: 42, heightMm: 29.4 });
+    })).toEqual({ widthMm: 63, heightMm: 39.2 });
   });
 });

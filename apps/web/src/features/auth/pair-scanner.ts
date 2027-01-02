@@ -83,7 +83,7 @@ const NOTICE_DEDUPE_MS = 2500;
 /** 相机权限/设备失败的降级出口（不伪造识别、不自动切换系统相机）。 */
 const CAMERA_FALLBACK_HINT = "改用系统相机扫描电脑屏幕上的二维码";
 
-/** 默认解码器：原生 BarcodeDetector 优先，ZXing 回退（ZXing 在首次调用时才求值）。 */
+/** 默认解码器：原生 BarcodeDetector 优先，zxing-wasm 回退（本地 WASM 在首次调用时加载）。 */
 async function createDefaultDecoders(): Promise<BarcodeDecoder[]> {
   const set = await createQrDecoderSet();
   return set.decoders;
@@ -215,7 +215,7 @@ export function usePairQrScanner(options: PairScannerOptions): PairScannerState 
     try {
       const openStream = options.openStream ?? openLiveCameraStream;
       const createDecoders = options.createDecoders ?? createDefaultDecoders;
-      // 权限弹窗与解码器准备并行：ZXing chunk 已预取，这里只等待模块求值。
+      // 权限弹窗与解码器准备并行：扫码 JS 胶水已预取，这里并行等待本地 WASM 加载。
       const [stream, decoders] = await Promise.all([
         openStream(mediaDevices as MediaDevicesLike),
         createDecoders(),

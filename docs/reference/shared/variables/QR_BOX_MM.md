@@ -4,4 +4,4 @@
 const QR_BOX_MM: number;
 ```
 
-QR 盒边长（mm，203dpi = 8 dots/mm）：135 / 8 = 16.875。
+QR 盒边长（mm，203dpi = 8 dots/mm）：205 / 8 = 25.625。

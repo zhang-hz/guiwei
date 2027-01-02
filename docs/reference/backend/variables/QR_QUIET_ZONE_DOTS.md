@@ -1,7 +1,7 @@
 # Variable: QR\_QUIET\_ZONE\_DOTS
 
 ```ts
-const QR_QUIET_ZONE_DOTS: 6 = 6;
+const QR_QUIET_ZONE_DOTS: number;
 ```
 
-静区（每边 2 模块）= 6 dots；与标签独立边距 12 dots 合计 18 dots（6 模块白边）。
+静区（每边 2 模块）= 10 dots；盒外另留 12 dots 独立边距（不要求为整模块）。

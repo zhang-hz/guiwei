@@ -68,26 +68,26 @@ function readResult<T>(data: T): ReadResult<T> {
   return { data, etag: null, notModified: false };
 }
 
-/** 模板 spec 夹具（40×30 standard，标称=指引值）。 */
+/** 模板 spec 夹具（60×40 standard，标称=指引值）。 */
 function templateSpec(kind: "item" | "container"): LabelTemplateSpec {
   return {
     format: 1,
     dpi: 203,
     kind,
     layout: "standard",
-    size: { widthDots: 320, heightDots: 240 },
+    size: { widthDots: 480, heightDots: 320 },
     media: {
-      presetId: "media-40x30-gap",
+      presetId: "media-60x40-gap",
       paper: "gap",
       material: "thermal",
-      print: { widthMm: 40, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
       offsetDots: { x: 0, y: 0 },
       calibratedAt: null,
       note: "",
     },
     fields: {
-      name: { enabled: true, sizePt: 7, maxLines: 4, align: "left" },
-      location: { enabled: true, sizePt: 6, maxLines: 2, align: "left" },
+      name: { enabled: true, sizePt: 8, maxLines: 4, align: "left" },
+      location: { enabled: true, sizePt: 6.5, maxLines: 2, align: "left" },
       meta: { enabled: false, sizePt: 5.5 },
       footer: { enabled: false, text: "", sizePt: 5.5 },
       separator: false,
@@ -163,9 +163,9 @@ function previewFixture(): LabelPreviewResponse {
   return {
     previewDataUrl: "data:image/png;base64,AAA",
     warnings: [],
-    widthDots: 320,
-    heightDots: 240,
-    qrBoxDots: 135,
+    widthDots: 480,
+    heightDots: 320,
+    qrBoxDots: 205,
     previewKey: "preview-key",
   };
 }
@@ -193,8 +193,8 @@ function recordFixture(): LabelPrintView {
     templateSnapshot: templateSpec("item"),
     fieldsSnapshot,
     variant: "label_pdf",
-    widthDots: 320,
-    heightDots: 240,
+    widthDots: 480,
+    heightDots: 320,
     renderKey: "a".repeat(64),
     rendererVersion: "label-renderer/1",
     createdAt: NOW,
@@ -383,6 +383,18 @@ describe("/labels 标签中心", () => {
     expect(screen.getByTestId("label-record-print-1").textContent).toContain("测试成员");
     expect(screen.getByTestId("label-record-print-1").textContent).not.toContain("导出导出记录");
     expect(screen.queryByTestId("label-record-reprint-print-1")).toBeNull();
+  });
+
+  it("打印记录仍可查看当前格式快照", async () => {
+    renderAt("/labels", labelsDataSource(), "editor");
+    await screen.findByTestId("labels-center");
+    fireEvent.click(screen.getByTestId("labels-tab-records"));
+    await screen.findByTestId("label-record-print-1");
+    fireEvent.click(screen.getByTestId("label-record-snapshot-print-1"));
+    const sheet = await screen.findByTestId("label-print-snapshot-sheet");
+    expect(sheet.textContent).toContain("物品默认模板");
+    expect(sheet.textContent).toContain("示例物品");
+    expect(sheet.textContent).toContain("快照来自当时的模板与字段");
   });
 
   it("viewer 打开模板只读 Sheet 不请求编辑器预览（不会 403）", async () => {

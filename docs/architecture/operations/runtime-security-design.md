@@ -44,7 +44,9 @@
 - CSP 违规报告端点为 `/api/v1/security/csp-report`，应用脱敏后写入审计与日志；CSP 策略本身（含报告模式）由服务器 ops 的入口配置落实，本仓库不生成、不分发、不校验该配置。
 - HSTS、COOP/CORP、XFO、nosniff、Referrer-Policy 与 Permissions-Policy 由服务器 ops 的入口配置落实；应用只依赖入口不剥离这些头，并在测试中验证自己的来源与 Cookie 语义。
 
-CSP 策略的最低要求：不使用 `unsafe-eval`；脚本只放行同源与静态 CDN 源；样式允许 `unsafe-inline` 以支持 React 内联样式与首屏关键 CSS；图片/字体额外放行 CDN；连接允许同源与 CDN 基址（模型资产 `fetch`）；报告发往上述端点。入口 Caddy 不在仓库，`img-src` 与 `connect-src` 加入 CDN 基址是该入口的固定要求，由服务器 ops 配置并验证。生产 HSTS 为一年并覆盖子域；开发宿主 Caddy 在设备信任内部 CA 根证书后再启用。`Referrer-Policy` 保持 `strict-origin-when-cross-origin`：跨源请求只发送来源，能力 URL 不进入跨源 Referer。
+CSP 策略的最低要求：不使用 `unsafe-eval`；脚本只放行同源与静态 CDN 源，`script-src` 必须包含 `'wasm-unsafe-eval'` 以允许站点自托管的扫码 WASM 编译；样式允许 `unsafe-inline` 以支持 React 内联样式与首屏关键 CSS；图片/字体额外放行 CDN；连接允许同源与 CDN 基址（扫码 WASM 与模型资产 `fetch`）；报告发往上述端点。入口 Caddy 不在仓库，`img-src` 与 `connect-src` 加入 CDN 基址、`script-src` 加入 `'wasm-unsafe-eval'` 是该入口的固定要求，由服务器 ops 配置并验证。生产 HSTS 为一年并覆盖子域；开发宿主 Caddy 在设备信任内部 CA 根证书后再启用。`Referrer-Policy` 保持 `strict-origin-when-cross-origin`：跨源请求只发送来源，能力 URL 不进入跨源 Referer。
+
+扫码回退 WASM 从同源 `/assets/wasm/**` 或站点 CDN 的同一路径加载：`script-src` 保留站点 CDN 源与既有 nonce/hash 并追加 `'wasm-unsafe-eval'`（不使用 `'unsafe-eval'`），`connect-src` 保留站点 CDN 源；解码在页面主线程执行，不使用 Worker，`worker-src` 不因该能力变化。站点 CDN 对 `/assets/wasm/*.wasm` 必须返回 `Content-Type: application/wasm`、允许站点 Origin 的 `Access-Control-Allow-Origin`（无凭据）、优先提供 `.br` 或 gzip/Zstd 压缩并回传 `Vary: Accept-Encoding`，缓存为 `public, max-age=31536000, immutable`。
 
 CDN 证书是另一条链：certbot 使用由服务器 ops 宿主 Caddy 响应的 ACME webroot 签发 CDN 域名证书，`ops cdn` 上传、启用与续期；它不是源站入口证书，也不由备份/恢复管理。
 

@@ -76,26 +76,26 @@ function writeResult<T>(data: T): WriteResult<T> {
   return { data, etag: null, replayed: false };
 }
 
-/** 模板 spec 夹具（40×30 standard）。 */
-function templateSpec(kind: "item" | "container", widthDots = 320): LabelTemplateSpec {
+/** 模板 spec 夹具（60×40 standard）。 */
+function templateSpec(kind: "item" | "container"): LabelTemplateSpec {
   return {
     format: 1,
     dpi: 203,
     kind,
     layout: "standard",
-    size: { widthDots, heightDots: 240 },
+    size: { widthDots: 480, heightDots: 320 },
     media: {
-      presetId: "media-40x30-gap",
+      presetId: "media-60x40-gap",
       paper: "gap",
       material: "thermal",
-      print: { widthMm: widthDots / 8, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
       offsetDots: { x: 0, y: 0 },
       calibratedAt: null,
       note: "",
     },
     fields: {
-      name: { enabled: true, sizePt: 7, maxLines: 4, align: "left" },
-      location: { enabled: true, sizePt: 6, maxLines: 2, align: "left" },
+      name: { enabled: true, sizePt: 8, maxLines: 4, align: "left" },
+      location: { enabled: true, sizePt: 6.5, maxLines: 2, align: "left" },
       meta: { enabled: false, sizePt: 5.5 },
       footer: { enabled: false, text: "", sizePt: 5.5 },
       separator: false,
@@ -150,9 +150,9 @@ function previewFixture(): LabelPreviewResponse {
   return {
     previewDataUrl: "data:image/png;base64,AAA",
     warnings: [],
-    widthDots: 320,
-    heightDots: 240,
-    qrBoxDots: 135,
+    widthDots: 480,
+    heightDots: 320,
+    qrBoxDots: 205,
     previewKey: "preview-key",
   };
 }
@@ -180,8 +180,8 @@ function recordFixture(): LabelPrintView {
     templateSnapshot: templateSpec("item"),
     fieldsSnapshot,
     variant: "label_pdf",
-    widthDots: 320,
-    heightDots: 240,
+    widthDots: 480,
+    heightDots: 320,
     renderKey: RENDER_KEY,
     rendererVersion: "label-renderer/1",
     createdAt: NOW,
@@ -197,8 +197,8 @@ function downloadFixture(variant: "label_pdf" | "batch_pdf" | "png_2x" = "label_
     blob: new Blob(["bytes"]),
     filename: variant === "batch_pdf" ? "guiwei-labels-batch-1.pdf" : "guiwei-GW-0123-1000123-0.pdf",
     renderKey: RENDER_KEY,
-    widthDots: 320,
-    heightDots: 240,
+    widthDots: 480,
+    heightDots: 320,
     variant,
     code: "GW-0123-1000123-0",
     contentType: variant === "png_2x" ? "image/png" : "application/pdf",
@@ -239,7 +239,7 @@ function sheetDataSource() {
     isDefault: false,
     system: true,
   });
-  const altTemplate = templateFixture("tpl-alt", "item", { name: "物品 45×30 模板" });
+  const altTemplate = templateFixture("tpl-alt", "item", { name: "物品备用模板" });
   const row = entityRow("item", "item-1", "code-item", "GW-0123-1000123-0", "示例物品");
   const dataSource = createMemoryDataSource({
     codes: {

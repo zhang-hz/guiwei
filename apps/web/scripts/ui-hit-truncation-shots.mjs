@@ -304,7 +304,6 @@ async function collect(page, spec, deviceKey) {
       const titleSelectors = [
         ".page-head__title",
         ".page-head h1",
-        ".home-greeting",
         ".screen__nav-title",
         ".adm-header__title",
         ".model-studio-title",

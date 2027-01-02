@@ -37,12 +37,7 @@ const LabelTemplateListResponse: ZodObject<{
            offsetDots: ZodDefault<ZodObject<..., ...>>;
            paper: ZodDefault<ZodEnum<...>>;
            presetId: ZodEnum<{
-              custom: ...;
-              "media-30x40-gap": ...;
-              "media-40x30-gap": ...;
-              "media-45x30-gap": ...;
-              "media-48x30-gap": ...;
-              "media-48x40-gap": ...;
+              "media-60x40-gap": ...;
            }>;
            print: ZodObject<{
               heightCorrectionPermille: ...;
@@ -52,8 +47,8 @@ const LabelTemplateListResponse: ZodObject<{
            }, $strict>;
         }, $strict>;
         size: ZodObject<{
-           heightDots: ZodNumber;
-           widthDots: ZodNumber;
+           heightDots: ZodLiteral<320>;
+           widthDots: ZodLiteral<480>;
         }, $strict>;
      }, $strict>;
      system: ZodBoolean;

@@ -6,7 +6,7 @@
  * 2. 路由装配与页面元素表不使用 `lazy()` / 动态 `import()` / 旧 chunk 加载器，
  *    保证构建产物不会因路由导航产生新的代码请求。
  *
- * 这里用 `?raw` 检查实现源码，避免为了断言而把全部页面组件（含 three/ZXing）
+ * 这里用 `?raw` 检查实现源码，避免为了断言而把全部页面组件（含 three/zxing-wasm）
  * 加载进 Node 单元测试；元素表键覆盖由 TypeScript 的 `Record<EagerPageRouteId, …>` 强制。
  */
 import { describe, expect, it } from "vitest";

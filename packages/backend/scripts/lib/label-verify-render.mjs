@@ -1,7 +1,7 @@
 /**
  * 标签渲染验收板块三（渲染）：PNG/PDF 尺寸、像素与批量 PDF 断言。
  *
- * 职责：对五预设输出 1×/2× PNG 与 PDF 样张，校验尺寸、位深、pHYs、块序列、纯黑白、QR 模块/静区、
+ * 职责：对 60×40 标准/收纳盒/极简样张输出 1×/2× PNG 与 PDF，校验尺寸、位深、pHYs、块序列、纯黑白、QR 模块/静区、
  * 2× 重绘一致性、PDF MediaBox/文本/栅格 IoU 与 3 页批量顺序，返回 render.json 证据。
  *
  * 边界：不生成解码样本/重采样/缺字/确定性/性能证据；样张写入与断言收集经共享上下文。
@@ -47,29 +47,30 @@ import {
  * 板块三/四：PNG 渲染、PDF 渲染与像素/尺寸断言。
  *
  * @param renderer 已初始化的标签渲染器。
- * @returns 渲染证据（五预设 PNG/PDF 与 3 页批量 PDF）。
+ * @returns 渲染证据（60×40 PNG/PDF 与 3 页批量 PDF）。
  * @throws 渲染、PDF 读取或栅格化工具失败时向上抛出；断言失败只记录。
  */
 export async function verifyRender(renderer) {
   console.log('\n[3/9] PNG/PDF 渲染与尺寸');
   const report = { cases: [] };
   const presets = [
-    { preset: '40x30', spec: makeSpec({ widthDots: 320, heightDots: 240 }), content: { name: '咖啡豆', location: '厨房 · 上柜 · 左侧' } },
-    { preset: '45x30', spec: makeSpec({ widthDots: 360, heightDots: 240 }), content: { name: '二十二个字的超长物品名称测试截断', location: '储藏室 · 顶层货架 · 第 2 层' } },
-    { preset: '48x30', spec: makeSpec({ widthDots: 384, heightDots: 240 }), content: { name: '露营装备收纳箱', location: '车库 · 铁架 · 上层' } },
+    { preset: '60x40-standard', spec: makeSpec(), content: { name: '咖啡豆', location: '厨房 · 上柜 · 左侧' } },
     {
-      preset: '48x40',
+      preset: '60x40-standard-long',
+      spec: makeSpec(),
+      content: { name: '二十二个字的超长物品名称测试截断', location: '储藏室 · 顶层货架 · 第 2 层' },
+    },
+    {
+      preset: '60x40-container',
       spec: makeSpec({
-        widthDots: 384,
-        heightDots: 320,
         kind: 'container',
-        fields: { meta: { enabled: true }, location: { enabled: true, sizePt: 6, maxLines: 2, align: 'left' } },
+        fields: { meta: { enabled: true } },
       }),
       content: { name: '换季衣物收纳盒', location: '卧室 · 衣柜 · 顶层', meta: '浅咖' },
     },
     {
-      preset: '30x40',
-      spec: makeSpec({ widthDots: 240, heightDots: 320, layout: 'minimal', fields: { name: { enabled: true, sizePt: 7, maxLines: 1, align: 'left' } } }),
+      preset: '60x40-minimal',
+      spec: makeSpec({ layout: 'minimal', fields: { name: { enabled: true, sizePt: 8, maxLines: 1, align: 'left' } } }),
       content: { name: '备用钥匙', location: null },
     },
   ];
@@ -191,7 +192,7 @@ export async function verifyRender(renderer) {
   }
 
   // 批量 PDF：3 页顺序与尺寸。
-  const batchSpec = makeSpec({ widthDots: 320, heightDots: 240 });
+  const batchSpec = makeSpec();
   const batchInputs = ['咖啡豆', '茶叶罐', '充电线'].map((name, index) => {
     const code = formatLabelCode('0123', 1, 900 + index);
     return {

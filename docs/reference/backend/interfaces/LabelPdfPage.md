@@ -13,7 +13,7 @@ readonly matrix: {
 };
 ```
 
-QR 矩阵（v6-M 41×41；与 PNG 渲染使用同一矩阵）。
+QR 矩阵（v5-Q 37×37；与 PNG 渲染使用同一矩阵）。
 
 #### moduleCount
 
