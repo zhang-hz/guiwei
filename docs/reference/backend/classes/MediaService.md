@@ -184,7 +184,7 @@ createUpload(scope: FamilyScope, request: {
      | "cabinet_photo"
      | "room_cover"
      | "reference_source";
-  mime: "image/jpeg" | "image/png" | "image/webp" | "image/avif";
+  mime: "image/webp" | "image/jpeg" | "image/png" | "image/avif";
   referenceContext?: "model_generation";
   sha256?: string;
   sizeBytes: number;
@@ -225,7 +225,7 @@ createUpload(scope: FamilyScope, request: {
 
 ###### mime
 
-`"image/jpeg"` \| `"image/png"` \| `"image/webp"` \| `"image/avif"` = `...`
+`"image/webp"` \| `"image/jpeg"` \| `"image/png"` \| `"image/avif"` = `...`
 
 声明 MIME 类型（服务端校验魔数）；首版白名单 jpeg/png/webp/avif（ADR-158，HEIC/HEIF 不接收）。
 

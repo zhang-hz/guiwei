@@ -15,10 +15,7 @@
  * - 上传取消单独标记，页面不应把取消当作错误提示。
  */
 import {
-  createUploadTask,
   createXhrContentWriter,
-  precheckUploadFile,
-  reduceUploadTask,
   UploadClient,
   type DataSource,
   type MediaApi,
@@ -86,34 +83,6 @@ export function createPhotoUploader(
   return {
     async upload(file, options = {}) {
       const localId = options.localId ?? createLocalId();
-      const precheck = precheckUploadFile({
-        fileName: file.name,
-        mime: file.type,
-        sizeBytes: file.size,
-        kind: "item_photo",
-      });
-      if (!precheck.ok) {
-        let task = createUploadTask(localId);
-        task = reduceUploadTask(task, {
-          type: "select",
-          fileName: file.name,
-          mime: file.type,
-          sizeBytes: file.size,
-          kind: "item_photo",
-        });
-        task = reduceUploadTask(task, {
-          type: "precheck-failed",
-          code: precheck.code,
-          message: precheck.message,
-        });
-        return {
-          ok: false,
-          task,
-          error: { code: precheck.code, message: precheck.message },
-          canceled: false,
-        };
-      }
-
       // 上传状态机自身不设超时。这里只用独立 AbortController 监测内容写入的无进度挂起：
       // 不限制总时长，进度事件会重置计时；超时后把任务归一为可续传的 failed。
       const controller = new AbortController();
@@ -140,12 +109,11 @@ export function createPhotoUploader(
       };
       let task: UploadTask;
       try {
-        // 续传路径不会先发出 creating/uploading 事件；先起表，正常流程的首个事件会按阶段重置/停表。
-        armIdleTimer();
+        // 续传路径不会先发出 creating/uploading 事件；内容写入开始时由状态回调启动计时。
         task = await client.upload(
           {
             fileName: file.name,
-            mime: precheck.mime,
+            mime: file.type,
             sizeBytes: file.size,
             data: file,
           },

@@ -2,7 +2,7 @@
  * 标签模板服务：列表/创建（含复制）/原地编辑/删除/设默认/预览/默认解析链。
  *
  * 职责：实现 18 端点中的模板 CRUD、`POST /label-templates/preview`，以及渲染/记录路径共用的
- * 模板解析端口（显式 templateId → 家庭该 kind 默认 → 系统内置名模板）。
+ * 模板解析端口（显式 templateId → 家庭该 kind 默认 → 40×30 系统内置名模板）。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §7.19（标签与码）、
  * `docs/design/pages/label-template-editor.md`（模板字段与默认值）。
@@ -20,7 +20,7 @@
  */
 import {
   formatCodeQrPayload,
-  QR_BOX_DOTS,
+  labelQrGeometryForSize,
   type LabelFieldsSnapshot,
   type LabelLocationPrint,
   type LabelPreviewRequest,
@@ -145,7 +145,7 @@ export class TemplateService implements LabelTemplateResolver {
   }
 
   /**
-   * 列出模板（系统 2 套 + 家庭模板；可按 kind 过滤）。
+   * 列出模板（系统 4 套：每 kind 的 40×30 与 60×40 + 家庭模板；可按 kind 过滤）。
    *
    * @param scope 家庭作用域。
    * @param kind 可选种类过滤。
@@ -353,7 +353,7 @@ export class TemplateService implements LabelTemplateResolver {
     }
     const familyDefault = await getFamilyDefaultTemplate(executor, familyId, kind);
     if (familyDefault !== null) return familyDefault;
-    const system = await getSystemTemplate(executor, kind);
+    const system = await getSystemTemplate(executor, kind, '40x30');
     if (system === null) throw renderFailed('系统模板缺失');
     return system;
   }
@@ -403,12 +403,14 @@ export class TemplateService implements LabelTemplateResolver {
       throw this.renderError(error);
     }
     const warnings = mergeWarnings(built.warnings, rendered.warnings);
+    const qrGeometry = labelQrGeometryForSize(spec.size.widthDots, spec.size.heightDots);
+    if (qrGeometry === null) throw renderFailed('标签尺寸不受支持');
     return {
       previewDataUrl: `data:image/png;base64,${rendered.bytes.toString('base64')}`,
       warnings,
       widthDots: rendered.widthDots,
       heightDots: rendered.heightDots,
-      qrBoxDots: QR_BOX_DOTS,
+      qrBoxDots: qrGeometry.boxDots,
       previewKey: computePreviewKey({
         spec,
         fields: built.snapshot,

@@ -27,7 +27,7 @@ readonly fileName: string;
 ### mime
 
 ```ts
-readonly mime: "image/jpeg" | "image/png" | "image/webp" | "image/avif";
+readonly mime: "image/webp" | "image/jpeg" | "image/png" | "image/avif";
 ```
 
 由文件头归一出的 MIME；必须在上传白名单内。
@@ -41,3 +41,18 @@ readonly requestId: string;
 ```
 
 关联请求 ID（上传审计使用）。
+
+***
+
+### source
+
+```ts
+readonly source: "upload" | "catalog_barcode";
+```
+
+文件来源标记；`catalog_barcode` 表示条码查询下载的商品图。
+
+#### Remarks
+
+条码来源必须原样归档：服务端跳过 WebP 规范化并在 `files.source` /
+`meta.barcodeSource` 留下排除证据。

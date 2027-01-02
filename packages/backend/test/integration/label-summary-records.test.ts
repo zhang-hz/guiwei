@@ -100,6 +100,55 @@ describe('打印记录写入口', () => {
     expect(repeat.items[0]?.id).toBe(stuck.items[0]?.id);
   });
 
+  it('共享标签 PDF：shared + label_pdf 逐码写入；shared 其它 items 变体仍拒绝', async () => {
+    const item = await fixture.createItem('共享标签 PDF 物品');
+    const pdf = await context.renders.renderPdf(context.scope, item.codeId, {});
+    const shared = await context.prints.create(
+      context.scope,
+      {
+        action: 'shared',
+        variant: 'label_pdf',
+        items: [{ codeId: item.codeId, renderKey: pdf.renderKey }],
+      },
+      testMeta(),
+    );
+    expect(shared.idempotent).toBe(false);
+    expect(shared.items[0]).toMatchObject({
+      action: 'shared',
+      variant: 'label_pdf',
+      renderKey: pdf.renderKey,
+    });
+    expect((await fixture.entityRow('item', item.id)).printState).toBe('exported');
+
+    // 逐码 exported + label_pdf 与 shared + label_pdf 同键，保持既有导出规则。
+    const exported = await context.prints.create(
+      context.scope,
+      {
+        action: 'exported',
+        variant: 'label_pdf',
+        items: [{ codeId: item.codeId, renderKey: pdf.renderKey }],
+      },
+      testMeta(),
+    );
+    expect(exported.items[0]).toMatchObject({ action: 'exported', variant: 'label_pdf' });
+
+    // shared 逐码仍不接受 png_1x；矩阵在渲染键重算前拒绝，不落记录。
+    const before = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM label_prints');
+    await expect(
+      context.prints.create(
+        context.scope,
+        {
+          action: 'shared',
+          variant: 'png_1x',
+          items: [{ codeId: item.codeId, renderKey: pdf.renderKey }],
+        },
+        testMeta(),
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    const after = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM label_prints');
+    expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+  });
+
   it('批量 PDF：codeIds 模式用批量键（逐码 key 经服务端重算）；动作/变体矩阵不符 422', async () => {
     const first = await fixture.createItem('批量物品一');
     const second = await fixture.createItem('批量物品二');
@@ -130,6 +179,48 @@ describe('打印记录写入口', () => {
     );
     expect(result.items).toHaveLength(2);
     expect(result.items.every((row) => row.variant === 'batch_pdf')).toBe(true);
+
+    // 同一批量端点显式使用保留的 60×40 系统模板：尺寸/模板快照按 60×40 写入。
+    const system60 = (await context.templates.list(context.scope)).items.find(
+      (entry) => entry.system && entry.name === 'item-standard-60x40',
+    )!;
+    const perCode60: { codeId: string; renderKey: string }[] = [];
+    for (const item of [first, second]) {
+      const rendered = await context.renders.renderPng(context.scope, item.codeId, {
+        scale: 1,
+        templateId: system60.id,
+      });
+      perCode60.push({ codeId: item.codeId, renderKey: rendered.renderKey });
+    }
+    const batchKey60 = computeBatchRenderKey({
+      templateId: system60.id,
+      widthDots: 480,
+      heightDots: 320,
+      rendererVersion: context.renderer.version,
+      fontSha256: context.renderer.fontSha256,
+      items: perCode60,
+    });
+    const result60 = await context.prints.create(
+      context.scope,
+      {
+        action: 'exported',
+        variant: 'batch_pdf',
+        templateId: system60.id,
+        codeIds: [first.codeId, second.codeId],
+        renderKey: batchKey60,
+      },
+      testMeta(),
+    );
+    expect(result60.items).toHaveLength(2);
+    expect(
+      result60.items.every(
+        (row) =>
+          row.variant === 'batch_pdf' &&
+          row.templateNameSnapshot === 'item-standard-60x40' &&
+          row.widthDots === 480 &&
+          row.heightDots === 320,
+      ),
+    ).toBe(true);
 
     await expect(
       context.prints.create(
@@ -214,6 +305,78 @@ describe('打印记录写入口', () => {
         testMeta(),
       ),
     ).rejects.toMatchObject({ code: 'CODE_RETIRED' });
+  });
+
+  it('40×30 默认与 60×40 显式模板都可写记录、贴好并保留尺寸/模板快照', async () => {
+    const templates = (await context.templates.list(context.scope)).items;
+    const system60 = templates.find((template) => template.system && template.name === 'item-standard-60x40')!;
+    const item40 = await fixture.createItem('默认 40×30 物品');
+    const rendered40 = await context.renders.renderPng(context.scope, item40.codeId, { scale: 2 });
+    expect(rendered40.widthDots).toBe(320);
+    expect(rendered40.heightDots).toBe(240);
+    const written40 = await context.prints.create(
+      context.scope,
+      {
+        action: 'exported',
+        variant: 'png_2x',
+        items: [{ codeId: item40.codeId, renderKey: rendered40.renderKey }],
+      },
+      testMeta(),
+    );
+    expect(written40.items[0]).toMatchObject({
+      templateNameSnapshot: 'item-standard-40x30',
+      widthDots: 320,
+      heightDots: 240,
+    });
+    expect(written40.items[0]?.templateSnapshot.size).toEqual({ widthDots: 320, heightDots: 240 });
+    expect(written40.items[0]?.templateSnapshot.media.presetId).toBe('media-40x30-gap');
+    const stuck40 = await context.prints.create(
+      context.scope,
+      { action: 'stuck', items: [{ codeId: item40.codeId }] },
+      testMeta(),
+    );
+    expect(stuck40.idempotent).toBe(false);
+    expect(stuck40.items[0]).toMatchObject({
+      action: 'stuck',
+      templateNameSnapshot: 'item-standard-40x30',
+      widthDots: 320,
+      heightDots: 240,
+    });
+
+    const item60 = await fixture.createItem('显式 60×40 物品');
+    const rendered60 = await context.renders.renderPng(context.scope, item60.codeId, {
+      scale: 2,
+      templateId: system60.id,
+    });
+    expect(rendered60.widthDots).toBe(480);
+    expect(rendered60.heightDots).toBe(320);
+    const written60 = await context.prints.create(
+      context.scope,
+      {
+        action: 'exported',
+        variant: 'png_2x',
+        templateId: system60.id,
+        items: [{ codeId: item60.codeId, renderKey: rendered60.renderKey }],
+      },
+      testMeta(),
+    );
+    expect(written60.items[0]).toMatchObject({
+      templateNameSnapshot: 'item-standard-60x40',
+      widthDots: 480,
+      heightDots: 320,
+    });
+    expect(written60.items[0]?.templateSnapshot.size).toEqual({ widthDots: 480, heightDots: 320 });
+    expect(written60.items[0]?.templateSnapshot.media.presetId).toBe('media-60x40-gap');
+    const stuck60 = await context.prints.create(
+      context.scope,
+      { action: 'stuck', items: [{ codeId: item60.codeId }] },
+      testMeta(),
+    );
+    expect(stuck60.items[0]).toMatchObject({
+      action: 'stuck',
+      widthDots: 480,
+      heightDots: 320,
+    });
   });
 });
 

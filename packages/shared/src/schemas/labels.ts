@@ -12,11 +12,12 @@
  * “介质尺寸与预设是否对应”等业务校验在服务端 `labels` 模块实现，本文件不复制算法。
  *
  * 关键不变量：
- * - 标签只有 60×40 毫米（480×320 dots）一种画布，整数 dots；`media.print.widthMm/heightMm`
+ * - 标签仅支持 40×30 毫米（320×240 dots，默认）与 60×40 毫米（480×320 dots）两种画布，整数 dots；
+ *   尺寸与介质预设必须成对（40×30↔media-40x30-gap、60×40↔media-60x40-gap）；`media.print.widthMm/heightMm`
  *   只用于打印指引，不参与渲染像素与 renderKey；
  * - 系统模板 `familyId=null` 且只读；`minimal` 版式只允许名称 + 短码 + QR（其余槽位必须关闭）；
  * - 打印记录只追加；`templateSnapshot`/`fieldsSnapshot` 是写入时冻结副本，模板删除后仍可展示；
- *   记录只使用当前 60×40 `LabelTemplateSpec` 格式，不解析旧尺寸或旧介质快照。
+ *   记录读取当前两种 `LabelTemplateSpec` 格式（保留既有 60×40 记录与快照），不解析其它旧尺寸或旧介质快照。
  * - 请求中的 `locationPrint`（缺省 `auto`）只驱动字段快照的位置文本，不写入模板 spec/实体位置，
  *   也不改变 `LabelFieldsSnapshot` 结构；模板示例预览（无真实 `sampleCodeId`）忽略该参数。
  */
@@ -44,37 +45,76 @@ export const LABEL_DPI = 203;
 /** 安全边（dots）：16 dots = 2.0mm，内容不得进入。 */
 export const LABEL_SAFE_MARGIN_DOTS = 16;
 
-/** 唯一标签宽度（dots）：60mm × 8 dots/mm。 */
-export const LABEL_WIDTH_DOTS = 480;
+/** 默认标签宽度（dots）：40mm × 8 dots/mm。 */
+export const LABEL_DEFAULT_WIDTH_DOTS = 320;
 
-/** 唯一标签高度（dots）：40mm × 8 dots/mm。 */
-export const LABEL_HEIGHT_DOTS = 320;
+/** 默认标签高度（dots）：30mm × 8 dots/mm。 */
+export const LABEL_DEFAULT_HEIGHT_DOTS = 240;
 
-/** 唯一尺寸预设（dots）：60×40 毫米。 */
+/** 默认标签画布尺寸（dots）：40×30 毫米（新建模板与无家庭默认时的系统默认尺寸）。 */
+export const DEFAULT_LABEL_SIZE_DOTS = Object.freeze({
+  widthDots: LABEL_DEFAULT_WIDTH_DOTS,
+  heightDots: LABEL_DEFAULT_HEIGHT_DOTS,
+});
+
+/** 支持的标签尺寸预设（dots）；40×30 为默认，60×40 保留。 */
 export const LABEL_SIZE_PRESETS = Object.freeze([
-  { presetId: 'size-60x40', widthDots: LABEL_WIDTH_DOTS, heightDots: LABEL_HEIGHT_DOTS },
+  { presetId: 'size-40x30', widthDots: LABEL_DEFAULT_WIDTH_DOTS, heightDots: LABEL_DEFAULT_HEIGHT_DOTS },
+  { presetId: 'size-60x40', widthDots: 480, heightDots: 320 },
 ] as const);
 
-/** 唯一介质预设（只影响打印指引/校验，无表）：60×40 毫米缝标。 */
+/** 尺寸预设（dots）的 TypeScript 类型。 */
+export type LabelSizePreset = (typeof LABEL_SIZE_PRESETS)[number];
+
+/** 支持的介质预设（只影响打印指引/校验，无表）：40×30 与 60×40 毫米缝标。 */
 export const MEDIA_PRESETS = Object.freeze([
+  { presetId: 'media-40x30-gap', widthMm: 40, heightMm: 30, paper: 'gap' },
   { presetId: 'media-60x40-gap', widthMm: 60, heightMm: 40, paper: 'gap' },
 ] as const);
 
+/** 介质预设（mm）的 TypeScript 类型。 */
+export type LabelMediaPreset = (typeof MEDIA_PRESETS)[number];
+
 /**
- * 打印指引宽高允许范围（mm，1 位小数）：由 60×40 尺寸 × 校准修正上下限（±100‰）派生。
+ * 按标签尺寸查找支持的尺寸预设。
  *
- * @remarks 指引值是「标称 mm × (1 + permille/1000)」的校准后结果，合法区间为宽 54.0–66.0mm、
- * 高 36.0–44.0mm。结构校验必须覆盖完整校准区间，否则合法校准组合会在共享 Zod 层被拒
- * （业务一致性由 `spec-policy` 的 ±0.05mm 派生值校验负责）。
+ * @param widthDots 标签宽（dots）。
+ * @param heightDots 标签高（dots）。
+ * @returns 命中的尺寸预设；不支持返回 `undefined`。
+ */
+export function labelSizePresetFor(widthDots: number, heightDots: number): LabelSizePreset | undefined {
+  return LABEL_SIZE_PRESETS.find((preset) => preset.widthDots === widthDots && preset.heightDots === heightDots);
+}
+
+/**
+ * 按标签尺寸查找配对介质预设。
+ *
+ * @param widthDots 标签宽（dots）。
+ * @param heightDots 标签高（dots）。
+ * @returns 命中尺寸对应的介质预设；不支持返回 `undefined`。
+ * @remarks 40×30 → media-40x30-gap；60×40 → media-60x40-gap。
+ */
+export function labelMediaPresetFor(widthDots: number, heightDots: number): LabelMediaPreset | undefined {
+  const widthMm = widthDots / 8;
+  const heightMm = heightDots / 8;
+  return MEDIA_PRESETS.find((preset) => preset.widthMm === widthMm && preset.heightMm === heightMm);
+}
+
+/**
+ * 打印指引宽高允许范围（mm，1 位小数）：由两种支持尺寸 × 校准修正上下限（±100‰）派生。
+ *
+ * @remarks 指引值是「标称 mm × (1 + permille/1000)」的校准后结果；覆盖 40×30 与 60×40 的完整
+ * 校准区间：宽 36.0–66.0mm、高 27.0–44.0mm。具体尺寸的 ±10% 区间由 `spec-policy` 的
+ * ±0.05mm 派生值校验按模板尺寸拦截，共享结构层保留两尺寸的并集范围。
  */
 export const LABEL_PRINT_GUIDE_MM_LIMITS = Object.freeze({
   widthMm: Object.freeze({
-    min: calibratedMmFromDots(LABEL_WIDTH_DOTS, -100),
-    max: calibratedMmFromDots(LABEL_WIDTH_DOTS, 100),
+    min: Math.min(...LABEL_SIZE_PRESETS.map((preset) => calibratedMmFromDots(preset.widthDots, -100))),
+    max: Math.max(...LABEL_SIZE_PRESETS.map((preset) => calibratedMmFromDots(preset.widthDots, 100))),
   }),
   heightMm: Object.freeze({
-    min: calibratedMmFromDots(LABEL_HEIGHT_DOTS, -100),
-    max: calibratedMmFromDots(LABEL_HEIGHT_DOTS, 100),
+    min: Math.min(...LABEL_SIZE_PRESETS.map((preset) => calibratedMmFromDots(preset.heightDots, -100))),
+    max: Math.max(...LABEL_SIZE_PRESETS.map((preset) => calibratedMmFromDots(preset.heightDots, 100))),
   }),
 });
 
@@ -101,7 +141,7 @@ export type LabelMediaPrint = z.infer<typeof LabelMediaPrint>;
  * @remarks 介质/校准不进 `renderKey`、不改变渲染字节；`offsetDots` 仅记录/排障。
  */
 export const LabelMediaProfile = z.strictObject({
-  /** 介质预设 id（唯一 60×40 缝标）。 */
+  /** 介质预设 id（40×30 / 60×40 缝标，必须与模板尺寸成对）。 */
   presetId: LabelMediaPresetId,
   /** 纸张形态：缝标 / 连续纸。 */
   paper: LabelPaper.default('gap'),
@@ -216,17 +256,38 @@ export const LabelTemplateSpec = z.strictObject({
   kind: LabelTemplateKind,
   /** 版式：standard / minimal。 */
   layout: LabelLayout,
-  /** 画布尺寸（整数 dots）：唯一 60×40 = 480×320。 */
+  /** 画布尺寸（整数 dots）：仅允许 40×30 = 320×240 或 60×40 = 480×320，宽高成对。 */
   size: z.strictObject({
-    /** 宽（dots，固定 480）。 */
-    widthDots: z.literal(LABEL_WIDTH_DOTS),
-    /** 高（dots，固定 320）。 */
-    heightDots: z.literal(LABEL_HEIGHT_DOTS),
+    /** 宽（dots）：40×30 为 320，60×40 为 480。 */
+    widthDots: z.union([z.literal(320), z.literal(480)], {
+      error: '标签宽度仅支持 320（40mm）或 480（60mm）dots',
+    }),
+    /** 高（dots）：40×30 为 240，60×40 为 320。 */
+    heightDots: z.union([z.literal(240), z.literal(320)], {
+      error: '标签高度仅支持 240（30mm）或 320（40mm）dots',
+    }),
   }),
   /** 介质档案（内嵌，无新表）。 */
   media: LabelMediaProfile,
   /** 槽位配置。 */
   fields: LabelFields,
+}).superRefine((spec, context) => {
+  if (labelSizePresetFor(spec.size.widthDots, spec.size.heightDots) === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['size'],
+      message: '标签尺寸仅支持 40×30 毫米（320×240 dots）或 60×40 毫米（480×320 dots）',
+    });
+    return;
+  }
+  const expected = labelMediaPresetFor(spec.size.widthDots, spec.size.heightDots);
+  if (expected?.presetId !== spec.media.presetId) {
+    context.addIssue({
+      code: 'custom',
+      path: ['media', 'presetId'],
+      message: '介质预设必须与标签尺寸成对：40×30 用 media-40x30-gap，60×40 用 media-60x40-gap',
+    });
+  }
 });
 /** {@link LabelTemplateSpec} 的 TypeScript 类型（由 Zod schema 推导）。 */
 export type LabelTemplateSpec = z.infer<typeof LabelTemplateSpec>;
@@ -393,7 +454,7 @@ export const LabelPreviewResponse = z.object({
   widthDots: z.number().int().positive(),
   /** 画布高（dots）。 */
   heightDots: z.number().int().positive(),
-  /** QR 盒边长（dots，固定 205）。 */
+  /** QR 盒边长（dots，随模板尺寸：40×30 为 123、60×40 为 205）。 */
   qrBoxDots: z.number().int().positive(),
   /** 缓存键：hash(specCanonical, fieldsCanonical, rendererVersion, fontSha)，不含 media。 */
   previewKey: z.string(),
@@ -589,7 +650,10 @@ export type LabelPrintItem = z.infer<typeof LabelPrintItem>;
  * 写打印记录请求（唯一写入口；三类动作与载荷矩阵）。
  *
  * @remarks `exported`/`shared` 可逐码 `items[{codeId,renderKey}]` 或批量 `codeIds[]+renderKey`；
- * `stuck` 只接受 `items:[{codeId}]`，服务端克隆最近导出/分享记录；混用/变体不匹配 422 `VALIDATION_FAILED`。
+ * `stuck` 只接受 `items:[{codeId}]`，服务端克隆最近导出/分享记录。动作→变体矩阵：`exported`
+ * 逐码接受 `png_1x`/`png_2x`/`label_pdf`、批量接受 `batch_pdf`；`shared` 逐码接受
+ * `png_2x`/`label_pdf`、批量接受 `batch_pdf`；`stuck` 禁止变体。混用/变体不匹配 422
+ * `VALIDATION_FAILED`。
  */
 export const CreateLabelPrintRequest = z
   .strictObject({

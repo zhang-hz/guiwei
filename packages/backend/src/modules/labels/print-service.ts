@@ -17,6 +17,8 @@
  *   实际位置文本冻结在 `fields_snapshot`；
  * - `stuck` 只克隆该码最近一条 exported/shared 记录（变体/键/模板/字段/尺寸），无导出记录 →
  *   422 `LABEL_EXPORT_REQUIRED`；最近记录已是 stuck → 200 返回现有（幂等）；
+ * - 动作→变体矩阵：`exported` items 接受 png_1x/png_2x/label_pdf、批量接受 batch_pdf；
+ *   `shared` items 接受 png_2x/label_pdf、批量接受 batch_pdf；`stuck` 禁止 variant；
  * - 逐码/批量去重后 1..100；单事务写入，任一失败整体回滚。
  */
 import {
@@ -334,7 +336,13 @@ export class PrintService {
     });
   }
 
-  /** 校验 action→variant 矩阵并取变体。 */
+  /**
+   * 校验 action→variant 矩阵并取变体。
+   *
+   * `shared + label_pdf` 用于单件标签 Sheet 系统分享成功的记录；浏览器明确不支持分享文件时
+   * 的降级下载写 `exported + label_pdf`。其它动作/变体组合保持既有约束，不符合矩阵时
+   * 422 `VALIDATION_FAILED`。
+   */
   private requireVariant(input: CreateLabelPrintRequest): LabelVariant {
     const variant = input.variant;
     if (variant === undefined) {
@@ -347,7 +355,7 @@ export class PrintService {
           ? ['png_1x', 'png_2x', 'label_pdf']
           : ['batch_pdf']
         : itemsMode
-          ? ['png_2x']
+          ? ['png_2x', 'label_pdf']
           : ['batch_pdf'];
     if (!allowed.includes(variant)) {
       throw labelValidationFailed([

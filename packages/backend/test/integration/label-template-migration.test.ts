@@ -1,9 +1,10 @@
 /**
- * 迁移 0047/0048（标签模板升级 60×40 + 清空打印历史）真实数据库集成测试。
+ * 迁移 0047/0048/0050（标签模板升级 60×40、清空打印历史与恢复 40×30 系统模板）真实数据库集成测试。
  *
- * 职责：验证空库全量迁移后的系统模板（id/名称/尺寸/介质/字段）与空打印记录；0046→0047 的
- * 家庭模板迁移与校准派生；0048 只清空 label_prints、不动 codes/code_bindings/label_templates；
- * 两份迁移幂等复跑无变化；升级后新打印记录按当前 60×40 schema 可写可读。
+ * 职责：验证空库全量迁移后的 4 套系统模板（每 kind 的 40×30 与 60×40）与空打印记录；
+ * 0046→0047 的家庭模板迁移与校准派生；0048 只清空 label_prints、不动 codes/code_bindings/
+ * label_templates；0050 只新增 40×30 系统模板、保留现有 60×40 模板与打印记录；迁移幂等复跑无变化；
+ * 升级后新打印记录对两种尺寸都可写可读。
  *
  * 边界：不渲染真实图片（渲染契约由 label-render 测试覆盖）；不修改历史迁移文件；
  * 只使用 `guiwei_test` 测试库与迁移运行器。
@@ -35,6 +36,10 @@ import { createTestPool, resetPublicSchema } from '../support/test-database';
 const SYSTEM_ITEM_ID = 'a1b2c3d4-0001-4000-8000-000000002801';
 /** 系统收纳盒模板 id（0028 种子）。 */
 const SYSTEM_CONTAINER_ID = 'a1b2c3d4-0002-4000-8000-000000002802';
+/** 新增 40×30 系统物品模板 id（0050）。 */
+const SYSTEM_ITEM_40X30_ID = 'a1b2c3d4-0003-4000-8000-000000002803';
+/** 新增 40×30 系统收纳盒模板 id（0050）。 */
+const SYSTEM_CONTAINER_40X30_ID = 'a1b2c3d4-0004-4000-8000-000000002804';
 
 let pool: Pool;
 
@@ -71,8 +76,8 @@ async function labelPrintCount(): Promise<number> {
   return Number(result.rows[0]?.count ?? '0');
 }
 
-describe('迁移 0047/0048：60×40 模板升级与打印历史清空', () => {
-  it('空库全量迁移：系统模板当前规格，打印记录为空', async () => {
+describe('迁移 0047/0048/0050：60×40 模板升级、打印历史清空与 40×30 系统模板', () => {
+  it('空库全量迁移：4 套系统模板（40×30 与 60×40），打印记录为空', async () => {
     await freshDatabase();
     await applyMigrations(pool, { embeddingEnabled: false });
 
@@ -91,18 +96,23 @@ describe('迁移 0047/0048：60×40 模板升级与打印历史清空', () => {
           separator: boolean;
         };
       };
-    }>('SELECT id, kind, name, spec FROM label_templates WHERE family_id IS NULL ORDER BY kind');
-    expect(result.rows).toHaveLength(2);
-    const item = result.rows.find((row) => row.kind === 'item');
-    const container = result.rows.find((row) => row.kind === 'container');
-    expect(item).toMatchObject({ id: SYSTEM_ITEM_ID, name: 'item-standard-60x40' });
-    expect(container).toMatchObject({ id: SYSTEM_CONTAINER_ID, name: 'container-standard-60x40' });
+    }>('SELECT id, kind, name, spec FROM label_templates WHERE family_id IS NULL ORDER BY kind, name');
+    expect(result.rows).toHaveLength(4);
+    expect(result.rows.map((row) => [row.id, row.name])).toEqual([
+      [SYSTEM_CONTAINER_40X30_ID, 'container-standard-40x30'],
+      [SYSTEM_CONTAINER_ID, 'container-standard-60x40'],
+      [SYSTEM_ITEM_40X30_ID, 'item-standard-40x30'],
+      [SYSTEM_ITEM_ID, 'item-standard-60x40'],
+    ]);
     for (const row of result.rows) {
-      expect(row.spec.size).toEqual({ widthDots: 480, heightDots: 320 });
+      const is40 = row.name.endsWith('-40x30');
+      expect(row.spec.size).toEqual(
+        is40 ? { widthDots: 320, heightDots: 240 } : { widthDots: 480, heightDots: 320 },
+      );
       expect(row.spec.media).toMatchObject({
-        presetId: 'media-60x40-gap',
+        presetId: is40 ? 'media-40x30-gap' : 'media-60x40-gap',
         paper: 'gap',
-        print: { widthMm: 60, heightMm: 40 },
+        print: is40 ? { widthMm: 40, heightMm: 30 } : { widthMm: 60, heightMm: 40 },
       });
       expect(row.spec.fields.name).toMatchObject({ sizePt: 8, maxLines: 4 });
       expect(row.spec.fields.location).toMatchObject({ sizePt: 6.5, maxLines: 2 });
@@ -116,7 +126,7 @@ describe('迁移 0047/0048：60×40 模板升级与打印历史清空', () => {
     expect(await labelPrintCount()).toBe(0);
   }, 120_000);
 
-  it('0046→0048：家庭模板迁移、0048 仅清空打印记录且幂等，新记录按当前格式可用', async () => {
+  it('0046→0050：家庭模板迁移、0048 仅清空打印记录且幂等、0050 仅新增 40×30 系统模板', async () => {
     await freshDatabase();
     const directory = await migrationsUpTo('0046');
     try {
@@ -351,6 +361,56 @@ describe('迁移 0047/0048：60×40 模板升级与打印历史清空', () => {
       expect(record.templateNameSnapshot).toBe('旧家庭模板');
       expect(record.templateSnapshot.size).toEqual({ widthDots: 480, heightDots: 320 });
       expect(LabelTemplateSpec.safeParse(record.templateSnapshot).success).toBe(true);
+
+      // 0050：只新增 40×30 系统模板；既有 60×40 系统/家庭模板与刚写入的打印记录保持不变。
+      const before50 = await pool.query('SELECT * FROM label_templates ORDER BY id');
+      const printsBefore50 = await pool.query('SELECT * FROM label_prints ORDER BY id');
+      await cp(join(MIGRATIONS_DIRECTORY, '0050_label_40x30.sql'), join(directory, '0050_label_40x30.sql'));
+      const upgraded50 = await applyMigrations(pool, { embeddingEnabled: false, directory });
+      expect(upgraded50.applied).toEqual(['0050']);
+
+      const after50 = await pool.query<{
+        id: string;
+        family_id: string | null;
+        kind: string;
+        name: string;
+        spec: { size: { widthDots: number; heightDots: number }; media: { presetId: string } };
+      }>('SELECT id, family_id, kind, name, spec FROM label_templates ORDER BY id');
+      const originalRows = before50.rows as unknown as {
+        id: string;
+        family_id: string | null;
+        kind: string;
+        name: string;
+        spec: { size: { widthDots: number; heightDots: number }; media: { presetId: string } };
+      }[];
+      for (const original of originalRows) {
+        expect(after50.rows.find((row) => row.id === original.id)).toMatchObject({
+          family_id: original.family_id,
+          kind: original.kind,
+          name: original.name,
+          spec: { size: original.spec.size, media: { presetId: original.spec.media.presetId } },
+        });
+      }
+      expect(
+        after50.rows
+          .filter((row) => row.family_id === null)
+          .map((row) => [row.id, row.kind, row.name, row.spec.size, row.spec.media.presetId]),
+      ).toEqual([
+        [SYSTEM_ITEM_ID, 'item', 'item-standard-60x40', { widthDots: 480, heightDots: 320 }, 'media-60x40-gap'],
+        [SYSTEM_CONTAINER_ID, 'container', 'container-standard-60x40', { widthDots: 480, heightDots: 320 }, 'media-60x40-gap'],
+        [SYSTEM_ITEM_40X30_ID, 'item', 'item-standard-40x30', { widthDots: 320, heightDots: 240 }, 'media-40x30-gap'],
+        [SYSTEM_CONTAINER_40X30_ID, 'container', 'container-standard-40x30', { widthDots: 320, heightDots: 240 }, 'media-40x30-gap'],
+      ]);
+      expect(await labelPrintCount()).toBe(1);
+      expect((await pool.query('SELECT * FROM label_prints ORDER BY id')).rows).toEqual(printsBefore50.rows);
+
+      // 0050 幂等复跑：不新增、不更新任何模板行（含 updated_at）。
+      const templatesAfter50 = await pool.query('SELECT * FROM label_templates ORDER BY id');
+      const sql50 = await readFile(join(MIGRATIONS_DIRECTORY, '0050_label_40x30.sql'), 'utf8');
+      await pool.query(sql50);
+      expect((await pool.query('SELECT * FROM label_templates ORDER BY id')).rows).toEqual(
+        templatesAfter50.rows,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

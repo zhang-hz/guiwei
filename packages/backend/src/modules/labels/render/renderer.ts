@@ -22,13 +22,13 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { LabelPreviewResponse, LabelVariant } from '@guiwei/shared';
+import { labelQrGeometryForSize, type LabelPreviewResponse, type LabelVariant } from '@guiwei/shared';
 
 import { computePreviewKey, computeRenderKey } from '../render-key.js';
 import { LabelRenderError, type LabelGlyphCheckerPort, type LabelRenderInput, type LabelRenderResult, type LabelRendererPort, type LabelRenderWarning } from '../render-port.js';
 import { LabelRenderCache, DEFAULT_CACHE_MAX_BYTES, DEFAULT_CACHE_MAX_ENTRIES, type LabelCacheStats } from './cache.js';
 import { renderLabelCanvas } from './canvas-render.js';
-import { LABEL_RENDERER_VERSION, QR_BOX_DOTS, SHORT_CODE_SIZE_PT } from './constants.js';
+import { LABEL_RENDERER_VERSION, SHORT_CODE_SIZE_PT } from './constants.js';
 import {
   LabelRenderCanceledError,
   LabelRenderScheduler,
@@ -343,12 +343,14 @@ class LabelRendererImpl implements LabelRenderer {
   ): Promise<LabelPreviewRenderResult> {
     const result = await this.render({ ...input, variant: 'png_2x' }, options);
     const previewKey = this.computePreviewKey(input);
+    const qrGeometry = labelQrGeometryForSize(input.spec.size.widthDots, input.spec.size.heightDots);
+    if (qrGeometry === null) throw new LabelRenderError('render', '标签尺寸不受支持');
     return {
       previewDataUrl: `data:image/png;base64,${result.bytes.toString('base64')}`,
       warnings: result.warnings.map((warning) => ({ code: warning.code, message: warning.message, field: warning.field })),
       widthDots: result.widthDots,
       heightDots: result.heightDots,
-      qrBoxDots: QR_BOX_DOTS,
+      qrBoxDots: qrGeometry.boxDots,
       previewKey,
     } satisfies LabelPreviewResponse;
   }

@@ -81,6 +81,14 @@ class RollbackSchemaVerdictTests(unittest.TestCase):
         source = COMPAT_LIB.read_text(encoding="utf-8")
         self.assertIn("OPS_ROLLBACK_FORWARD_COMPATIBLE_MIGRATIONS=(0028 0029 0030)", source)
 
+    def test_label_40x30_migration_rejects_rollback(self) -> None:
+        # 0050 只新增 40×30 系统模板，但旧应用无法解析该尺寸/默认解析会误读新行，
+        # 因此与 0047/0048 一样不登记前向兼容，回滚门禁必须拒绝。
+        self.assertEqual("incompatible:0050", verdict("0048", "0050", "0050"))
+        self.assertEqual(
+            "incompatible:0047 0048 0050", verdict("0046", "0050", "0047 0048 0050")
+        )
+
 
 class RollbackWiringTests(unittest.TestCase):
     """rollback/deploy 必须使用判定函数、写审计/历史，且不再要求严格相等。"""

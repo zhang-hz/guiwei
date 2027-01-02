@@ -199,7 +199,7 @@ export async function createLabelTestContext(pool: Pool): Promise<LabelTestConte
 }
 
 /**
- * 构造默认物品模板 spec（与系统模板一致，测试自定义 spec 时使用）。
+ * 构造 60×40 物品模板 spec（保留尺寸的系统模板口径，测试自定义 spec 时使用）。
  *
  * @param overrides 覆盖字段。
  * @returns 完整 spec。
@@ -229,6 +229,28 @@ export function templateSpec(overrides: Partial<LabelTemplateSpec> = {}): LabelT
     },
     ...overrides,
   };
+}
+
+/**
+ * 构造 40×30 物品模板 spec（默认尺寸的系统模板口径，测试自定义 spec 时使用）。
+ *
+ * @param overrides 覆盖字段。
+ * @returns 完整 spec。
+ */
+export function templateSpec40(overrides: Partial<LabelTemplateSpec> = {}): LabelTemplateSpec {
+  return templateSpec({
+    size: { widthDots: 320, heightDots: 240 },
+    media: {
+      presetId: 'media-40x30-gap',
+      paper: 'gap',
+      material: 'thermal',
+      print: { widthMm: 40, heightMm: 30, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+      offsetDots: { x: 0, y: 0 },
+      calibratedAt: null,
+      note: '',
+    },
+    ...overrides,
+  });
 }
 
 /** 请求元信息（测试）。 */

@@ -25,18 +25,30 @@ function fakeVideo(width = 1200, height = 900, readyState = 4) {
   return { videoWidth: width, videoHeight: height, readyState } as HTMLVideoElement;
 }
 
-/** 假 canvas：记录绘制尺寸并返回固定 JPEG blob。 */
-function fakeCanvas() {
+/** 假 canvas：记录绘制尺寸与编码类型，按浏览器能力返回 WebP 或退化为 PNG。 */
+function fakeCanvas(options: { webpSupported?: boolean } = {}) {
   const drawImage = vi.fn();
+  const encodes: Array<{ type?: string; quality?: number }> = [];
   return {
     canvas: {
       width: 0,
       height: 0,
       getContext: () => ({ drawImage }),
-      toBlob: (callback: (blob: Blob | null) => void) =>
-        callback(new Blob(["jpeg"], { type: "image/jpeg" })),
+      toBlob: (
+        callback: (blob: Blob | null) => void,
+        type?: string,
+        quality?: number,
+      ) => {
+        encodes.push({ type, quality });
+        if (type === "image/webp" && options.webpSupported === false) {
+          callback(new Blob(["png"], { type: "image/png" }));
+          return;
+        }
+        callback(new Blob(["image"], { type: type ?? "image/jpeg" }));
+      },
     },
     drawImage,
+    encodes,
   };
 }
 
@@ -239,15 +251,26 @@ describe("单帧拍照", () => {
     expect(() => captureFrameSize(0, 100)).toThrow(CameraCaptureError);
   });
 
-  it("真实抓帧生成 JPEG File 并调用 canvas 绘制", async () => {
+  it("真实抓帧生成 WebP File 并调用 canvas 绘制", async () => {
     const { canvas, drawImage } = fakeCanvas();
     const file = await captureFrameFile(fakeVideo(), {
       createCanvas: () => canvas,
       now: () => 1234,
     });
-    expect(file.type).toBe("image/jpeg");
-    expect(file.name).toMatch(/^item-photo-[a-z0-9]+\.jpg$/u);
+    expect(file.type).toBe("image/webp");
+    expect(file.name).toMatch(/^item-photo-[a-z0-9]+\.webp$/u);
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 150, 0, 900, 900, 0, 0, 900, 900);
+  });
+
+  it("浏览器不支持 WebP 编码时回退 JPEG，绝不把 JPEG 声明为 WebP", async () => {
+    const { canvas, encodes } = fakeCanvas({ webpSupported: false });
+    const file = await captureFrameFile(fakeVideo(), {
+      createCanvas: () => canvas,
+      now: () => 1234,
+    });
+    expect(file.type).toBe("image/jpeg");
+    expect(file.name).toBe("item-photo-ya.jpg");
+    expect(encodes.map((entry) => entry.type)).toEqual(["image/webp", "image/jpeg"]);
   });
 
   it("画面未就绪/编码失败给出可读错误，不返回假照片", async () => {
@@ -260,7 +283,8 @@ describe("单帧拍照", () => {
   });
 
   it("文件名稳定且可注入；未知错误有通用降级文案", () => {
-    expect(captureFileName(0)).toBe("item-photo-0.jpg");
+    expect(captureFileName(0)).toBe("item-photo-0.webp");
+    expect(captureFileName(0, "jpg")).toBe("item-photo-0.jpg");
     expect(describeCaptureError(new Error("boom"))).toContain("没有拍下来");
     expect(describeCaptureError(new CameraCaptureError("CAPTURE_FAILED", "照片生成失败"))).toBe(
       "照片生成失败",
@@ -269,7 +293,7 @@ describe("单帧拍照", () => {
 });
 
 describe("完整照片优先（ImageCapture）", () => {
-  it("可用时解码 ImageCapture.takePhoto 并按原始分辨率中心裁切", async () => {
+  it("可用时解码 ImageCapture.takePhoto 并按最长边 2560 中心裁切", async () => {
     const blob = new Blob(["photo"], { type: "image/jpeg" });
     const { canvas, drawImage } = fakeCanvas();
     const imageSource = {} as unknown as CanvasImageSource;
@@ -280,9 +304,9 @@ describe("完整照片优先（ImageCapture）", () => {
       createCanvas: () => canvas,
       now: () => 1,
     });
-    expect(file.name).toBe("item-photo-1.jpg");
-    expect(file.type).toBe("image/jpeg");
-    expect(drawImage).toHaveBeenCalledWith(imageSource, 500, 0, 3000, 3000, 0, 0, 3000, 3000);
+    expect(file.name).toBe("item-photo-1.webp");
+    expect(file.type).toBe("image/webp");
+    expect(drawImage).toHaveBeenCalledWith(imageSource, 500, 0, 3000, 3000, 0, 0, 2560, 2560);
   });
 
   it("ImageCapture 报错时回退到 canvas 视频帧", async () => {
@@ -296,11 +320,11 @@ describe("完整照片优先（ImageCapture）", () => {
       }),
       createCanvas: () => canvas,
     });
-    expect(file.type).toBe("image/jpeg");
+    expect(file.type).toBe("image/webp");
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 500, 0, 3000, 3000, 0, 0, 2560, 2560);
   });
 
-  it("ImageCapture 返回不可上传格式（HEIC）时回退到 JPEG 抓帧", async () => {
+  it("ImageCapture 返回不可上传格式（HEIC）时回退到抓帧", async () => {
     const { canvas, drawImage } = fakeCanvas();
     const file = await captureCameraFile(fakeVideo(800, 600), {
       videoTrack: {} as MediaStreamTrack,
@@ -309,13 +333,13 @@ describe("完整照片优先（ImageCapture）", () => {
       }),
       createCanvas: () => canvas,
     });
-    expect(file.type).toBe("image/jpeg");
+    expect(file.type).toBe("image/webp");
     expect(drawImage).toHaveBeenCalled();
   });
 });
 
 describe("系统相机文件（capture 输入）", () => {
-  it("中心裁切为 1:1 JPEG，并保留原始分辨率", async () => {
+  it("中心裁切为 1:1 WebP，并把最长边限制在 2560", async () => {
     const { canvas, drawImage } = fakeCanvas();
     const imageSource = {} as unknown as CanvasImageSource;
     const file = await centerCropSquarePhoto(
@@ -326,9 +350,9 @@ describe("系统相机文件（capture 输入）", () => {
         now: () => 7,
       },
     );
-    expect(file.name).toBe("item-photo-7.jpg");
-    expect(file.type).toBe("image/jpeg");
-    expect(drawImage).toHaveBeenCalledWith(imageSource, 500, 0, 3000, 3000, 0, 0, 3000, 3000);
+    expect(file.name).toBe("item-photo-7.webp");
+    expect(file.type).toBe("image/webp");
+    expect(drawImage).toHaveBeenCalledWith(imageSource, 500, 0, 3000, 3000, 0, 0, 2560, 2560);
   });
 
   it("解码失败时抛出可读错误", async () => {

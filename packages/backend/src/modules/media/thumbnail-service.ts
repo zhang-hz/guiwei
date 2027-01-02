@@ -29,6 +29,7 @@ import {
   selectFileById,
   updateFileMeta,
 } from './repository.js';
+import { readObjectBuffer } from './upload-buffer.js';
 import { readDerivativeState } from './types.js';
 import type { FileRow } from './types.js';
 
@@ -116,7 +117,7 @@ export class ThumbnailService {
       };
     }
     await progress?.('decoding');
-    const buffer = await this.readObjectBuffer(source.storage_key);
+    const buffer = await readObjectBuffer(this.store, source.storage_key);
     if (buffer === null) {
       throw notFound('源文件内容缺失，需重新上传');
     }
@@ -203,20 +204,6 @@ export class ThumbnailService {
     return { sourceFileId, displayFileId, thumbFileId, skipped: false };
   }
 
-  /** 读取对象完整字节（≤100MB 上传上限）。 */
-  private async readObjectBuffer(storageKey: string): Promise<Buffer | null> {
-    const info = await this.store.statObject(storageKey);
-    if (info === null) {
-      return null;
-    }
-    const chunks: Buffer[] = [];
-    for await (const chunk of this.store.getStream(storageKey) as AsyncIterable<unknown>) {
-      chunks.push(
-        Buffer.isBuffer(chunk) ? chunk : typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk as Uint8Array),
-      );
-    }
-    return Buffer.concat(chunks);
-  }
 }
 
 /**

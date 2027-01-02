@@ -13,6 +13,7 @@ import {
   DISPLAY_WIDTH,
   THUMB_QUALITY,
   THUMB_WIDTH,
+  UPLOAD_WEBP_QUALITY,
 } from './image-codec.js';
 
 /** 生成纯色测试图片。 */
@@ -105,5 +106,87 @@ describe('createSharpImageCodec.derive', () => {
     const thumb = variants.find((variant) => variant.variant === 'thumb');
     // 方向纠正后短边 200 为宽、400 为高；缩放到 400w 上限后保持 200x400。
     expect(thumb).toMatchObject({ width: 200, height: 400 });
+  });
+});
+
+describe('createSharpImageCodec.normalizeUpload', () => {
+  it.each(['png', 'jpeg', 'avif'] as const)('非 WebP 的 %s 转为 WebP 并保留尺寸', async (format) => {
+    const source = await makeImage(300, 200, format);
+    const normalized = await createSharpImageCodec().normalizeUpload(source, `image/${format}`);
+    expect(normalized).toMatchObject({
+      mime: 'image/webp',
+      width: 300,
+      height: 200,
+      converted: true,
+      sourceFormat: format,
+    });
+    expect(normalized.sha256Hex).toHaveLength(64);
+    expect((await sharp(normalized.data).metadata()).format).toBe('webp');
+    expect(UPLOAD_WEBP_QUALITY).toBe(82);
+  });
+
+  it('长边超过 2560 时等比缩小，不裁切', async () => {
+    const source = await makeImage(3_000, 1_000, 'jpeg');
+    const normalized = await createSharpImageCodec().normalizeUpload(source, 'image/jpeg');
+    expect(normalized.width).toBe(2560);
+    expect(normalized.height).toBeGreaterThan(0);
+    expect(normalized.height).toBeLessThanOrEqual(2560);
+    expect(normalized.converted).toBe(true);
+  });
+
+  it('已合规 WebP（长边 ≤2560）原样返回，不二次压缩', async () => {
+    const source = await makeImage(320, 200, 'webp');
+    const normalized = await createSharpImageCodec().normalizeUpload(source, 'image/webp');
+    expect(normalized).toMatchObject({
+      converted: false,
+      mime: 'image/webp',
+      width: 320,
+      height: 200,
+      sizeBytes: source.length,
+    });
+    expect(normalized.data.equals(source)).toBe(true);
+  });
+
+  it('超长边 WebP 仍会缩小并重编码', async () => {
+    const source = await makeImage(3_000, 1_000, 'webp');
+    const normalized = await createSharpImageCodec().normalizeUpload(source, 'image/webp');
+    expect(normalized.converted).toBe(true);
+    expect(normalized.width).toBe(2560);
+    expect(normalized.sha256Hex).not.toBe(
+      (await import('node:crypto'))
+        .createHash('sha256')
+        .update(source)
+        .digest('hex'),
+    );
+  });
+
+  it('EXIF 方向纠正：orientation=6 的 400x200 JPEG 输出 200x400', async () => {
+    const base = await makeImage(400, 200, 'jpeg');
+    const oriented = await sharp(base).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const normalized = await createSharpImageCodec().normalizeUpload(oriented, 'image/jpeg');
+    expect(normalized).toMatchObject({ width: 200, height: 400, converted: true });
+  });
+
+  it('透明 PNG 转 WebP 后保留 alpha', async () => {
+    const source = await sharp({
+      create: {
+        width: 80,
+        height: 80,
+        channels: 4,
+        background: { r: 10, g: 20, b: 30, alpha: 0.5 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const normalized = await createSharpImageCodec().normalizeUpload(source, 'image/png');
+    const metadata = await sharp(normalized.data).metadata();
+    expect(metadata.format).toBe('webp');
+    expect(metadata.hasAlpha).toBe(true);
+  });
+
+  it('损坏源图返回 415，不产出伪 WebP', async () => {
+    await expect(
+      createSharpImageCodec().normalizeUpload(Buffer.from('broken'), 'image/png'),
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_FORMAT' });
   });
 });

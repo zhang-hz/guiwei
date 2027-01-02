@@ -34,4 +34,7 @@ const CreateLabelPrintRequest: ZodObject<{
 ## Remarks
 
 `exported`/`shared` 可逐码 `items[{codeId,renderKey}]` 或批量 `codeIds[]+renderKey`；
-`stuck` 只接受 `items:[{codeId}]`，服务端克隆最近导出/分享记录；混用/变体不匹配 422 `VALIDATION_FAILED`。
+`stuck` 只接受 `items:[{codeId}]`，服务端克隆最近导出/分享记录。动作→变体矩阵：`exported`
+逐码接受 `png_1x`/`png_2x`/`label_pdf`、批量接受 `batch_pdf`；`shared` 逐码接受
+`png_2x`/`label_pdf`、批量接受 `batch_pdf`；`stuck` 禁止变体。混用/变体不匹配 422
+`VALIDATION_FAILED`。

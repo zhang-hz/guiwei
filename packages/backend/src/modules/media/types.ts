@@ -103,6 +103,8 @@ export interface UploadSessionRow {
   readonly created_at: Date;
   /** 完成时间。 */
   readonly completed_at: Date | null;
+  /** 规范化后的最终内容摘要（服务端把源图转为 WebP 后写入；旧会话为空）。 */
+  readonly final_sha256: Buffer | null;
 }
 
 /** 创建上传入参（共享 DTO 子集 + 服务端会话身份）。 */

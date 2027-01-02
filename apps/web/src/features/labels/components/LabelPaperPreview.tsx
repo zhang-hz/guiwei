@@ -10,7 +10,7 @@
 import type { LabelPreviewResponse } from "@guiwei/shared";
 
 import { Button } from "../../../components/ui/Button";
-import { formatMm } from "../model";
+import { DEFAULT_LABEL_SIZE_MM, formatMm } from "../model";
 import styles from "./labels-preview.module.css";
 
 export interface LabelPaperPreviewProps {
@@ -53,7 +53,9 @@ export function LabelPaperPreview({
   testId = "label-paper-preview",
 }: LabelPaperPreviewProps) {
   const dots = sizeDots ?? (preview ? { widthDots: preview.widthDots, heightDots: preview.heightDots } : null);
-  const aspectRatio = dots ? `${dots.widthDots} / ${dots.heightDots}` : "3 / 2";
+  const aspectRatio = dots
+    ? `${dots.widthDots} / ${dots.heightDots}`
+    : `${DEFAULT_LABEL_SIZE_MM.width} / ${DEFAULT_LABEL_SIZE_MM.height}`;
 
   return (
     <div className={styles.paperFrame} data-testid={testId}>

@@ -1,8 +1,8 @@
 /**
  * 模板 spec 的服务端业务校验与规范化（共享 Zod 之外的第二层）。
  *
- * 职责：校验共享 Zod 无法表达的业务规则：kind 一致性、minimal 槽位白名单、唯一 60×40 尺寸、
- * 介质预设与尺寸对应关系、介质打印宽高与「标称 mm × 校准修正」一致、footer 显示列上限；
+ * 职责：校验共享 Zod 无法表达的业务规则：kind 一致性、minimal 槽位白名单、支持的 40×30/60×40 尺寸、
+ * 尺寸与介质预设对应关系、介质打印宽高与「标称 mm × 校准修正」一致、footer 显示列上限；
  * 并产出 `LABEL_TEMPLATE_INVALID` / `LABEL_SIZE_UNSUPPORTED` 的聚合阻断项。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §4.9、§7.19（模板 spec 语义）；
@@ -18,11 +18,12 @@
  */
 import type { LabelMediaProfile, LabelTemplateKind, LabelTemplateSpec } from '@guiwei/shared';
 import {
-  LABEL_HEIGHT_DOTS,
+  DEFAULT_LABEL_SIZE_DOTS,
   LABEL_SIZE_PRESETS,
-  LABEL_WIDTH_DOTS,
   MEDIA_PRESETS,
   calibratedMmFromDots,
+  labelMediaPresetFor,
+  labelSizePresetFor,
   nominalMmFromDots,
 } from '@guiwei/shared';
 
@@ -45,16 +46,24 @@ function presetDots(presetId: string): { widthDots: number; heightDots: number }
 /**
  * 按尺寸生成默认介质档案。
  *
- * @returns 60×40 毫米缝标介质档案；`print` 为未校准的标称指引值。
+ * @param size 标签画布尺寸（dots）；缺省为 40×30。
+ * @returns 对应尺寸的缝标介质档案；`print` 为未校准的标称指引值。
+ * @throws RangeError 尺寸不在支持预设内。
  */
-export function defaultMediaProfile(): LabelMediaProfile {
+export function defaultMediaProfile(
+  size: { readonly widthDots: number; readonly heightDots: number } = DEFAULT_LABEL_SIZE_DOTS,
+): LabelMediaProfile {
+  const preset = labelMediaPresetFor(size.widthDots, size.heightDots);
+  if (preset === undefined) {
+    throw new RangeError('标签尺寸不受支持：仅支持 40×30 或 60×40 毫米');
+  }
   return {
-    presetId: 'media-60x40-gap',
+    presetId: preset.presetId,
     paper: 'gap',
     material: 'thermal',
     print: {
-      widthMm: nominalMmFromDots(LABEL_WIDTH_DOTS),
-      heightMm: nominalMmFromDots(LABEL_HEIGHT_DOTS),
+      widthMm: nominalMmFromDots(size.widthDots),
+      heightMm: nominalMmFromDots(size.heightDots),
       widthCorrectionPermille: 0,
       heightCorrectionPermille: 0,
     },
@@ -105,13 +114,13 @@ export function specIssues(spec: LabelTemplateSpec, expectedKind?: LabelTemplate
     }
   }
 
-  // 唯一尺寸 60×40（当前模板 schema 已收紧到 480×320；此处保留业务层的明确错误）。
+  // 尺寸仅支持 40×30 与 60×40（共享 schema 已收紧宽高取值；此处保留配对与业务层的明确错误）。
   const { widthDots, heightDots } = spec.size;
-  if (widthDots !== LABEL_WIDTH_DOTS || heightDots !== LABEL_HEIGHT_DOTS) {
+  if (labelSizePresetFor(widthDots, heightDots) === undefined) {
     issues.push({
       code: 'LABEL_SIZE_UNSUPPORTED',
       field: 'spec.size',
-      message: '标签尺寸仅支持 60×40 毫米（480×320 dots）',
+      message: '标签尺寸仅支持 40×30 毫米（320×240 dots）或 60×40 毫米（480×320 dots）',
     });
   }
 
@@ -195,11 +204,11 @@ export function renderPrecheckIssues(
 }
 
 /**
- * 判断尺寸是否命中唯一共享预设 60×40（供 UI/测试展示）。
+ * 判断尺寸是否命中支持的共享尺寸预设（40×30 / 60×40；供 UI/测试展示）。
  *
  * @param widthDots 宽（dots）。
  * @param heightDots 高（dots）。
- * @returns 预设 id；非 60×40 返回 null。
+ * @returns 预设 id；不支持的尺寸返回 null。
  */
 export function matchedSizePreset(widthDots: number, heightDots: number): string | null {
   return sizePresetName(widthDots, heightDots);

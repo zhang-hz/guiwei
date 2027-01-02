@@ -1,7 +1,7 @@
 /**
  * 标签渲染验收板块五/六/七：二维码解码、重采样鲁棒性与 CJK 缺字拦截。
  *
- * 职责：生成 20 张 60×40 干净样本（标准/收纳盒 meta/极简）用 ZXing/jsQR 双解码，验证 11 类重采样 × 3 样本双解码，
+ * 职责：生成 20 张 40×30/60×40 干净样本（标准/收纳盒 meta/极简）用 ZXing/jsQR 双解码，验证 11 类重采样 × 3 样本双解码，
  * 以及扩展 B/emoji/PUA 必须报 `LabelRenderError('glyph')`，返回 decode/resample/missing-glyph 证据。
  *
  * 边界：不做 PNG/PDF 尺寸断言、不做缓存/性能断言；样本写入与断言收集经共享上下文。
@@ -22,13 +22,26 @@ import { LabelRenderError, QR_PROFILE } from '../../src/modules/labels/render/in
 import { buildResampleVariants, decodeBoth } from './label-verify-lib.mjs';
 import { PUBLIC_ORIGIN, REPO_ROOT, check, fieldsOf, makeSpec, writeBinary } from './label-verify-context.mjs';
 
-/** 60×40 当前样张组合：标准物品、收纳盒 meta、极简名称（不再覆盖已下线尺寸）。 */
+/** 当前样张组合：两种尺寸的标准物品、收纳盒 meta、极简名称（同一 v5-Q profile）。 */
 const PRESETS = [
   { preset: '60x40', spec: makeSpec() },
   { preset: '60x40-container', spec: makeSpec({ kind: 'container', fields: { meta: { enabled: true } } }) },
   {
     preset: '60x40-minimal',
     spec: makeSpec({ layout: 'minimal', fields: { name: { enabled: true, sizePt: 8, maxLines: 1, align: 'left' } } }),
+  },
+  { preset: '40x30', spec: makeSpec({ size: '40x30' }) },
+  {
+    preset: '40x30-container',
+    spec: makeSpec({ size: '40x30', kind: 'container', fields: { meta: { enabled: true } } }),
+  },
+  {
+    preset: '40x30-minimal',
+    spec: makeSpec({
+      size: '40x30',
+      layout: 'minimal',
+      fields: { name: { enabled: true, sizePt: 8, maxLines: 1, align: 'left' } },
+    }),
   },
 ];
 

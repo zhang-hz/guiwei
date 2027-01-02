@@ -366,13 +366,26 @@ describe('18 端点端到端契约', () => {
       { method: 'GET', url: '/api/v1/label-templates' },
     );
     expect(listBefore.statusCode).toBe(200);
-    expect(listBefore.body.items.filter((item) => item.system)).toHaveLength(2);
+    expect(listBefore.body.items.filter((item) => item.system)).toHaveLength(4);
+    expect(
+      listBefore.body.items
+        .filter((item) => item.system)
+        .map((item) => (item as { name?: string }).name)
+        .sort(),
+    ).toEqual([
+      'container-standard-40x30',
+      'container-standard-60x40',
+      'item-standard-40x30',
+      'item-standard-60x40',
+    ]);
     for (const template of listBefore.body.items.filter((item) => item.system)) {
       expect(template.spec.fields.name).toMatchObject({ sizePt: 8, maxLines: 4 });
       expect(template.spec.fields.location).toMatchObject({ sizePt: 6.5, maxLines: 2 });
       expect(template.spec.fields.meta.enabled).toBe(template.kind === 'container');
     }
-    const systemItem = listBefore.body.items.find((item) => item.system && item.kind === 'item')!;
+    const systemItem = listBefore.body.items.find(
+      (item) => item.system && (item as { name?: string }).name === 'item-standard-40x30',
+    )!;
 
     const created = await injectJson<{ id: string; name: string; familyId: string }>(asInjectable(context.app), {
       method: 'POST',
@@ -426,10 +439,51 @@ describe('18 端点端到端契约', () => {
     expect(preview.body.previewDataUrl.startsWith('data:image/png;base64,')).toBe(true);
     // 预览以 png_2x（406dpi）展示，避免 1× 位图在浏览器中被放大成像素块。
     const previewPng = Buffer.from(preview.body.previewDataUrl.slice(preview.body.previewDataUrl.indexOf(',') + 1), 'base64');
-    expect(previewPng.readUInt32BE(16)).toBe(960);
-    expect(previewPng.readUInt32BE(20)).toBe(640);
-    expect(preview.body.qrBoxDots).toBe(205);
+    expect(previewPng.readUInt32BE(16)).toBe(640);
+    expect(previewPng.readUInt32BE(20)).toBe(480);
+    expect(preview.body.qrBoxDots).toBe(123);
     expect(preview.body.previewKey).toHaveLength(64);
+    // 保留的 60×40 模板预览仍输出 960×640（2×）与 205dots QR 盒。
+    const preview60 = await injectJson<{ previewDataUrl: string; qrBoxDots: number }>(
+      asInjectable(context.app),
+      {
+        method: 'POST',
+        url: '/api/v1/label-templates/preview',
+        payload: {
+          spec: {
+            format: 1,
+            dpi: 203,
+            kind: 'item',
+            layout: 'standard',
+            size: { widthDots: 480, heightDots: 320 },
+            media: {
+              presetId: 'media-60x40-gap',
+              paper: 'gap',
+              material: 'thermal',
+              print: { widthMm: 60, heightMm: 40, widthCorrectionPermille: 0, heightCorrectionPermille: 0 },
+              offsetDots: { x: 0, y: 0 },
+              calibratedAt: null,
+              note: '',
+            },
+            fields: {
+              name: { enabled: true, sizePt: 8, maxLines: 4, align: 'left' },
+              location: { enabled: true, sizePt: 6.5, maxLines: 2, align: 'left' },
+              meta: { enabled: false, sizePt: 5.5 },
+              footer: { enabled: false, text: '', sizePt: 5.5 },
+              separator: false,
+            },
+          },
+        },
+      },
+    );
+    expect(preview60.statusCode).toBe(200);
+    expect(preview60.body.qrBoxDots).toBe(205);
+    const previewPng60 = Buffer.from(
+      preview60.body.previewDataUrl.slice(preview60.body.previewDataUrl.indexOf(',') + 1),
+      'base64',
+    );
+    expect(previewPng60.readUInt32BE(16)).toBe(960);
+    expect(previewPng60.readUInt32BE(20)).toBe(640);
     const after = await context.pool.query<{ count: string }>('SELECT count(*)::text AS count FROM label_prints');
     expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
 
@@ -468,7 +522,7 @@ describe('18 端点端到端契约', () => {
     expect(problem.code).toBe('LABEL_TEMPLATE_INVALID');
     expect(Array.isArray((invalid.body as { errors?: unknown[] }).errors)).toBe(true);
 
-    // 已下线的 40×30 尺寸在共享 schema 层即被拒绝（422 VALIDATION_FAILED），不进入业务校验。
+    // 不成对的宽高在共享 schema 层即被拒绝（422 VALIDATION_FAILED），不进入业务校验。
     const legacy = await injectJson<Record<string, unknown>>(asInjectable(context.app), {
       method: 'POST',
       url: '/api/v1/label-templates/preview',
@@ -478,7 +532,7 @@ describe('18 端点端到端契约', () => {
           dpi: 203,
           kind: 'item',
           layout: 'standard',
-          size: { widthDots: 320, heightDots: 240 },
+          size: { widthDots: 320, heightDots: 320 },
           media: {
             presetId: 'media-40x30-gap',
             paper: 'gap',
@@ -512,14 +566,31 @@ describe('18 端点端到端契约', () => {
     const png1 = await injectBinary(context, 'GET', `/api/v1/label-renders/${codeId}/png?scale=1`);
     expect(png1.statusCode).toBe(200);
     expect(png1.headers['content-type']).toContain('image/png');
-    expect(binaryHeader(png1.headers, 'X-Label-Width-Dots')).toBe('480');
+    expect(binaryHeader(png1.headers, 'X-Label-Width-Dots')).toBe('320');
+    expect(binaryHeader(png1.headers, 'X-Label-Height-Dots')).toBe('240');
     expect(binaryHeader(png1.headers, 'X-Label-Render-Key')).toHaveLength(64);
     expect(binaryHeader(png1.headers, 'cache-control')).toBe('private, no-store');
     expect(binaryHeader(png1.headers, 'content-disposition')).toContain('.png');
     const png2 = await injectBinary(context, 'GET', `/api/v1/label-renders/${codeId}/png?scale=2`);
     expect(png2.statusCode).toBe(200);
-    expect(binaryHeader(png2.headers, 'X-Label-Width-Dots')).toBe('480');
+    expect(binaryHeader(png2.headers, 'X-Label-Width-Dots')).toBe('320');
+    expect(binaryHeader(png2.headers, 'X-Label-Height-Dots')).toBe('240');
     expect(binaryHeader(png2.headers, 'X-Label-Variant')).toBe('png_2x');
+
+    // 显式选择 60×40 系统模板：响应头与输出尺寸保持 480×320。
+    const templateList = await injectJson<{ items: Array<{ id: string; name: string }> }>(
+      asInjectable(context.app),
+      { method: 'GET', url: '/api/v1/label-templates' },
+    );
+    const system60 = templateList.body.items.find((item) => item.name === 'item-standard-60x40')!;
+    const png60 = await injectBinary(
+      context,
+      'GET',
+      `/api/v1/label-renders/${codeId}/png?scale=2&templateId=${system60.id}`,
+    );
+    expect(png60.statusCode).toBe(200);
+    expect(binaryHeader(png60.headers, 'X-Label-Width-Dots')).toBe('480');
+    expect(binaryHeader(png60.headers, 'X-Label-Height-Dots')).toBe('320');
 
     const pdf = await injectBinary(context, 'GET', `/api/v1/label-renders/${codeId}/pdf`);
     expect(pdf.statusCode).toBe(200);

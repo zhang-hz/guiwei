@@ -11,11 +11,16 @@
  *   约束会被忽略，不会让整次 getUserMedia 因 OverconstrainedError 失败；
  * - 分辨率按 1920×1080 ideal 请求，设备不支持时由浏览器选择最接近的档位；
  * - 所有新拍照产物（应用内 ImageCapture / canvas 与系统 capture 文件输入）中心裁切为
- *   1:1 JPEG；相册文件不裁切，历史图片不处理；
+ *   1:1 WebP（长边 ≤2560、质量 0.82）；浏览器不支持 WebP 编码时回退 JPEG 并交由服务端
+ *   规范化，绝不把 JPEG 伪装成 WebP；相册文件不裁切，历史图片不处理；
  * - `captureFrameFile` 可注入 canvas 工厂、`captureCameraFile` 可注入 ImageCapture 工厂，
  *   便于在没有真实解码器的测试环境验证尺寸、优先级与错误分支。
  */
-import { UPLOAD_MIME_TYPES } from "@guiwei/shared";
+import {
+  UPLOAD_IMAGE_MAX_EDGE,
+  UPLOAD_IMAGE_WEBP_QUALITY,
+  UPLOAD_MIME_TYPES,
+} from "@guiwei/shared";
 
 /** 相机状态。 */
 export type CameraStatus = "idle" | "starting" | "active" | "denied" | "unsupported" | "error";
@@ -413,10 +418,13 @@ export class CameraCaptureError extends Error {
  * 抓帧目标尺寸：中心裁切为 1:1，边长不超过 2560px。
  *
  * 1600px 在近摄条码/小字时细节不足；2560px 保留包装文字与条码模块，同时把 canvas
- * JPEG 控制在可上传范围内。ImageCapture 可用时优先走完整照片，在解码后按原始分辨率
- * 中心裁切，不受此上限影响。
+ * WebP 控制在可上传范围内。ImageCapture 可用时优先走完整照片，在解码后仍按最长边
+ * 2560 中心裁切，与单帧抓取口径一致。
  */
-export const CAPTURE_MAX_EDGE = 2560;
+export const CAPTURE_MAX_EDGE = UPLOAD_IMAGE_MAX_EDGE;
+
+/** WebP 编码不可用时的 JPEG 回退质量（服务端随后统一转 WebP）。 */
+const CAPTURE_FALLBACK_JPEG_QUALITY = 0.92;
 
 /** 计算中心裁切后的正方形画布尺寸（至少 1px）。 */
 export function captureFrameSize(
@@ -433,9 +441,14 @@ export function captureFrameSize(
   return { width: edge, height: edge };
 }
 
-/** 相机帧 → File 的文件名（仅本地展示/上传声明使用，不作为服务端文件名）。 */
-export function captureFileName(now = Date.now()): string {
-  return `item-photo-${now.toString(36)}.jpg`;
+/**
+ * 相机帧 → File 的文件名（仅本地展示/上传声明使用，不作为服务端文件名）。
+ *
+ * @param now 时间戳（毫秒）；缺省系统时钟。
+ * @param extension 输出扩展名；WebP 编码可用时为 `webp`，回退 JPEG 时为 `jpg`。
+ */
+export function captureFileName(now = Date.now(), extension: "webp" | "jpg" = "webp"): string {
+  return `item-photo-${now.toString(36)}.${extension}`;
 }
 
 /** canvas 工厂：测试可注入返回假 canvas，避免依赖真实解码器。 */
@@ -492,7 +505,23 @@ function createBrowserCaptureCanvas(): CaptureCanvas {
   return canvas as unknown as CaptureCanvas;
 }
 
-async function encodeSquareJpeg(
+/** 把画布编码为指定 MIME 的 Blob；空结果由调用方决定回退或失败。 */
+async function encodeCanvasBlob(
+  canvas: CaptureCanvas,
+  type: string,
+  quality: number,
+): Promise<Blob | null> {
+  return new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((value) => resolve(value), type, quality);
+  });
+}
+
+/**
+ * 中心裁切为 1:1 并编码为 WebP；浏览器不支持 WebP 编码时回退 JPEG（交给服务端转 WebP）。
+ *
+ * @remarks 回退 JPEG 的文件名与 MIME 明确为 JPEG，不把非 WebP 字节声明为 WebP。
+ */
+async function encodeSquareImage(
   source: CanvasImageSource,
   sourceWidth: number,
   sourceHeight: number,
@@ -520,15 +549,29 @@ async function encodeSquareJpeg(
   const sx = Math.floor((sourceWidth - side) / 2);
   const sy = Math.floor((sourceHeight - side) / 2);
   context.drawImage(source, sx, sy, side, side, 0, 0, targetSide, targetSide);
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob((value) => resolve(value), "image/jpeg", options.quality ?? 0.86);
-  });
-  if (!blob) {
+  const now = options.now?.() ?? Date.now();
+  const webp = await encodeCanvasBlob(
+    canvas,
+    "image/webp",
+    options.quality ?? UPLOAD_IMAGE_WEBP_QUALITY,
+  );
+  if (webp !== null && webp.type.toLowerCase() === "image/webp") {
+    return new File([webp], options.fileName ?? captureFileName(now, "webp"), {
+      type: "image/webp",
+      lastModified: now,
+    });
+  }
+  const jpeg = await encodeCanvasBlob(
+    canvas,
+    "image/jpeg",
+    options.quality ?? CAPTURE_FALLBACK_JPEG_QUALITY,
+  );
+  if (jpeg === null || jpeg.type.toLowerCase() !== "image/jpeg") {
     throw new CameraCaptureError("CAPTURE_FAILED", "照片生成失败，请重试或从相册选择。");
   }
-  return new File([blob], options.fileName ?? captureFileName(options.now?.() ?? Date.now()), {
+  return new File([jpeg], options.fileName ?? captureFileName(now, "jpg"), {
     type: "image/jpeg",
-    lastModified: Date.now(),
+    lastModified: now,
   });
 }
 
@@ -580,7 +623,7 @@ async function loadBrowserCaptureImage(blob: Blob): Promise<DecodedCaptureImage 
 }
 
 /**
- * 抓取当前视频帧，中心裁切为 1:1 并生成 JPEG File。
+ * 抓取当前视频帧，中心裁切为 1:1 并生成 WebP File（编码不可用时回退 JPEG）。
  *
  * @param video 正在播放的 `<video>`（或结构相同的测试替身）。
  * @param options 画布工厂、最大边、压缩质量与文件名。
@@ -595,7 +638,7 @@ export async function captureFrameFile(
     throw new CameraCaptureError("CAMERA_NOT_READY", "相机画面还没有准备好，请稍等一秒再拍。");
   }
   const size = captureFrameSize(video.videoWidth, video.videoHeight, options.maxEdge);
-  return encodeSquareJpeg(
+  return encodeSquareImage(
     video as unknown as CanvasImageSource,
     video.videoWidth,
     video.videoHeight,
@@ -605,12 +648,12 @@ export async function captureFrameFile(
 }
 
 /**
- * 把系统 `capture` 文件（或其它相机来源）中心裁切为 1:1 JPEG。
+ * 把系统 `capture` 文件（或其它相机来源）中心裁切为 1:1 WebP（编码不可用时回退 JPEG）。
  *
- * 保持原始分辨率，只保留中心方形区域；不拉伸、不旋转。解码失败时抛出错误，
+ * 只保留中心方形区域，最长边不超过 2560；不拉伸、不旋转。解码失败时抛出错误，
  * 调用方可以选择保留原文件。相册文件不应调用本函数。
  *
- * @throws {@link CameraCaptureError} 图片无法解码或 JPEG 编码失败。
+ * @throws {@link CameraCaptureError} 图片无法解码或 WebP/JPEG 编码失败。
  */
 export async function centerCropSquarePhoto(
   file: File,
@@ -622,12 +665,12 @@ export async function centerCropSquarePhoto(
     throw new CameraCaptureError("CAPTURE_UNSUPPORTED", "照片无法处理，请从相册选择。");
   }
   try {
-    return await encodeSquareJpeg(
+    return await encodeSquareImage(
       image.source,
       image.width,
       image.height,
-      Math.min(image.width, image.height),
-      { ...options, quality: options.quality ?? 0.92 },
+      Math.min(image.width, image.height, CAPTURE_MAX_EDGE),
+      options,
     );
   } finally {
     image.release?.();
@@ -671,7 +714,7 @@ export interface CaptureCameraOptions extends CapturePhotoOptions {
 
 /**
  * 拍一张真实照片：优先 `ImageCapture.takePhoto`，失败/不支持时回退 canvas 抓帧；
- * 两条路径都中心裁切为 1:1 JPEG。
+ * 两条路径都中心裁切为 1:1 WebP（编码不可用时回退 JPEG，由服务端统一规范化）。
  *
  * ImageCapture 能绕过视频流的分辨率限制，在 iPhone 上得到细节更完整的照片；但部分浏览器
  * 只实现了 API 外壳（调用报错）或返回 HEIC 等不可上传格式，因此必须保留 canvas 回退，
@@ -696,12 +739,12 @@ export async function captureCameraFile(
           const image = await loadImage(blob);
           if (image && image.width > 0 && image.height > 0) {
             try {
-              return await encodeSquareJpeg(
+              return await encodeSquareImage(
                 image.source,
                 image.width,
                 image.height,
-                Math.min(image.width, image.height),
-                { ...options, quality: options.quality ?? 0.92 },
+                Math.min(image.width, image.height, CAPTURE_MAX_EDGE),
+                options,
               );
             } finally {
               image.release?.();

@@ -186,7 +186,7 @@ describe('迁移 0028 两段式回填', () => {
     const renamespaces = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM code_namespaces');
     expect(Number(renamespaces.rows[0]?.count)).toBe(3);
 
-    // 推进到当前迁移版本：系统模板升级为唯一 60×40 与最终名称/字段，然后才满足当前 reconcile 口径。
+    // 推进到当前迁移版本：系统模板为 4 套（每 kind 的 40×30 与 60×40）与最终名称/字段，然后才满足当前 reconcile 口径。
     const remainingNames = (await migrationFileNames()).filter((name) => name > '0028');
     for (const name of remainingNames) {
       await cp(join(MIGRATIONS_DIRECTORY, name), join(fullDirectory, name));
@@ -202,15 +202,20 @@ describe('迁移 0028 两段式回填', () => {
         fields: { name: Record<string, unknown>; location: Record<string, unknown>; meta: { enabled: boolean } };
       };
     }>(
-      'SELECT kind, name, spec FROM label_templates WHERE family_id IS NULL ORDER BY kind',
+      'SELECT kind, name, spec FROM label_templates WHERE family_id IS NULL ORDER BY kind, name',
     );
     expect(migratedTemplates.rows.map((row) => row.name)).toEqual([
+      'container-standard-40x30',
       'container-standard-60x40',
+      'item-standard-40x30',
       'item-standard-60x40',
     ]);
     for (const row of migratedTemplates.rows) {
-      expect(row.spec.size).toEqual({ widthDots: 480, heightDots: 320 });
-      expect(row.spec.media.presetId).toBe('media-60x40-gap');
+      const is40 = row.name.endsWith('-40x30');
+      expect(row.spec.size).toEqual(
+        is40 ? { widthDots: 320, heightDots: 240 } : { widthDots: 480, heightDots: 320 },
+      );
+      expect(row.spec.media.presetId).toBe(is40 ? 'media-40x30-gap' : 'media-60x40-gap');
       expect(row.spec.fields.name).toMatchObject({ sizePt: 8, maxLines: 4 });
       expect(row.spec.fields.location).toMatchObject({ sizePt: 6.5, maxLines: 2 });
       expect(row.spec.fields.meta.enabled).toBe(row.kind === 'container');

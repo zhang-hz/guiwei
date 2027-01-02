@@ -1,23 +1,26 @@
 /**
  * LabelsSheet：单件标签核心界面（物品/收纳盒详情与扫码结果共用）。
  *
- * 职责：预览 → 选择模板 → 平台化分享/导出 → 成功后写打印记录 → 贴好确认；
- * 更多入口：模板管理、打印记录、转移标签、停用并换新码、打印指引；位置打印选项只作用于本次预览/打印。
+ * 职责：预览 → 选择模板/位置模式 → 后台预生成 PDF → 单击「打印标签」调用系统分享
+ * （浏览器不支持分享文件时降级下载同一 PDF）→ 成功后写打印记录 → 贴好确认；
+ * 更多入口：模板管理、打印记录、转移标签、停用并换新码；位置打印选项只作用于本次预览/打印。
  *
  * 反馈：写/复制结果用 Sheet 内行内说明（成功 notice / 失败 error），不弹全局 Toast 压浮层。
  * 边界：
- * - 渲染/预览/批量生成是纯读：本组件只在真实动作成功后调用 `POST /label-prints`；
- * - 分享取消（AbortError）不写记录、不弹错误；`NotAllowedError` 给可见降级与重试；
- * - 离线不请求预览、不伪造纸面，禁用分享/导出并解释；
+ * - 预览/预生成 PDF/批量生成是纯读：本组件只在真实分享/下载/贴好成功后调用 `POST /label-prints`；
+ * - 准备完成前主按钮禁用；点击时在同一用户手势链内同步构造 PDF File 并调用系统分享；
+ * - 分享取消（AbortError）不写记录、不弹错误；其它分享失败给可见重试且不降级为下载；
+ * - 浏览器明确不支持分享文件时降级下载同一 PDF，并写 `exported + label_pdf`；
+ * - 离线不请求预览与 PDF、不伪造纸面，禁用打印并解释；
  * - viewer 不打开本 Sheet（入口处已按角色禁用），本组件仍对 !canWrite 给出说明。
- * - 切换模板或位置模式时旧已准备字节作废；分享/记录沿用生成字节时的模板与位置模式快照。
+ * - 切换模板或位置模式时旧已准备字节作废；分享/记录沿用生成字节时的码、模板与位置模式快照。
  *
- * 依赖方向：features/labels → features/codes（读实体行/错误映射）+ DataSource（经 mutations）。
+ * 依赖方向：features/labels → features/codes（读实体行/错误映射）+ DataSource（经 mutations
+ * 与预生成 hook）。
  */
 import { useMemo, useState } from "react";
 import type { LabelEntityType, LabelRenderDownload } from "../../../data/datasource/types";
 
-import { useDataSource } from "../../../data/datasource/context";
 import { useOnlineStatus } from "../../../data/query/use-online-status";
 import { usePlatformNavigate } from "../../../platform/usePlatformNavigate";
 import { Sheet } from "../../../components/layout/Sheet";
@@ -29,15 +32,19 @@ import { useIssueCodeMutation } from "../../codes/mutations";
 import { describeLabelError, entityLabelCaption, labelErrorText } from "../../codes/model";
 import { TransferSheet } from "../../codes/components/TransferSheet";
 import { RetireCodeDialog } from "../../codes/components/RetireCodeDialog";
-import type { LabelLocationPrint, LabelVariant } from "@guiwei/shared";
-import { isAppleMobile, saveBlob, shareFiles } from "../file-actions";
+import type { LabelLocationPrint } from "@guiwei/shared";
+import {
+  canShareFiles,
+  downloadFile,
+  saveBlob,
+  shareFiles,
+  type ShareOutcome,
+} from "../file-actions";
 import { useLabelPreview, useLabelTemplatesQuery } from "../queries";
 import { useCreateLabelPrintMutation } from "../mutations";
 import {
-  DEFAULT_LABEL_SIZE_MM,
   LABEL_LOCATION_PRINT_DEFAULT,
   mediaHints,
-  printGuideSize,
   resolveDefaultTemplate,
   templateSourceText,
   templateSummary,
@@ -45,7 +52,7 @@ import {
 import { LabelLocationPrintControl } from "./LabelLocationPrintControl";
 import { LabelPaperPreview } from "./LabelPaperPreview";
 import { PrintCheckList } from "./PrintCheckList";
-import { PrintGuideSheet } from "./PrintGuideSheet";
+import { usePreparedLabelPdf, type PreparedLabelPdf } from "./usePreparedLabelPdf";
 import styles from "./labels-sheets.module.css";
 import feedbackStyles from "./labels-feedback.module.css";
 import { Button, ChipButton, RowButton } from "../../../components/ui";
@@ -70,7 +77,6 @@ export interface LabelsSheetProps {
 /** 渲染单件标签 Sheet。 */
 export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: LabelsSheetProps) {
   const navigate = usePlatformNavigate();
-  const dataSource = useDataSource();
   const online = useOnlineStatus();
   const rowQuery = useEntityLabelQuery(context?.entityType ?? "item", context?.entityId);
   const row = rowQuery.data?.items[0];
@@ -81,31 +87,21 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   /** 位置打印模式：只影响本次预览/打印，不写入模板与实体。 */
   const [locationPrint, setLocationPrint] = useState<LabelLocationPrint>(LABEL_LOCATION_PRINT_DEFAULT);
-  const [busy, setBusy] = useState<"png" | "pdf" | "share" | "record" | "issue" | null>(null);
-  /**
-   * 已生成待分享的文件 + 渲染时的模板与位置模式快照：分享与记录必须使用同一
-   * renderKey/templateId/locationPrint，否则切换后会把旧字节分享出去。
-   */
-  const [prepared, setPrepared] = useState<{
-    download: LabelRenderDownload;
-    templateId?: string;
-    /** 生成字节时的位置打印模式：分享与记录必须与字节同源。 */
-    locationPrint: LabelLocationPrint;
-  } | null>(null);
-  /** 切换模板后的可见提示（旧字节已作废，需要重新生成）。 */
+  const [busy, setBusy] = useState<"share" | "record" | "issue" | null>(null);
+  /** 切换模板/位置模式后的可见提示。 */
   const [noticeText, setNoticeText] = useState<string | null>(null);
   /**
-   * 409 `LABEL_RENDER_KEY_STALE` 的恢复出口：记录失败时保留失败动作，
-   * 界面给「重新生成」按钮（标签 Sheet 设计要求，不能只能关掉重开）。
+   * 409 `LABEL_RENDER_KEY_STALE` 的恢复出口：旧字节已不可记录/分享，界面给「重新生成」
+   * 按钮按当前输入重新预生成，不能只能关掉重开。
    */
-  const [staleAction, setStaleAction] = useState<"share" | "pdf" | "png" | null>(null);
+  const [regenerateNeeded, setRegenerateNeeded] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [stuckOpen, setStuckOpen] = useState(false);
   /**
-   * 子层（指引/转移/停用换码）：同一时刻只显示一层，先关当前再开下一层，
+   * 子层（转移/停用换码）：同一时刻只显示一层，先关当前再开下一层，
    * 不在标签 Sheet 上叠第二层 Sheet（见 `docs/design/pages/label-sheet.md` 叠层规则）。
    */
-  const [overlay, setOverlay] = useState<"guide" | "transfer" | "retire" | null>(null);
+  const [overlay, setOverlay] = useState<"transfer" | "retire" | null>(null);
   const [transferDone, setTransferDone] = useState(false);
   /**
    * 转移/停用打开时的码快照：转移成功后源码会变 retired，
@@ -124,6 +120,20 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
 
   const activeCode = row?.code?.state === "active" ? row.code : null;
   const canPreview = Boolean(activeCode) && canWrite && online;
+  /**
+   * 预生成条件：Sheet 打开、可写且在线、有活动码、模板列表已结束加载（失败时按服务端
+   * 默认模板生成）。模板未加载前不请求，避免先按默认模板生成再被真实默认模板作废。
+   */
+  const templateReady = !templates.isPending;
+  const preparedHandle = usePreparedLabelPdf({
+    codeId: activeCode?.id ?? null,
+    ...(template ? { templateId: template.id } : {}),
+    locationPrint,
+    enabled: open && canPreview && templateReady,
+  });
+  const prepared = preparedHandle.prepared;
+  const preparing = preparedHandle.preparing;
+  const prepareError = preparedHandle.errorText;
   const previewInput = canPreview
     ? {
         templateId: template?.id,
@@ -136,10 +146,6 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   const previewData = preview.state.data;
   const previewError =
     preview.state.status === "error" ? describeLabelError(preview.state.error).title : null;
-  const size = template
-    ? printGuideSize(template.spec)
-    : { widthMm: DEFAULT_LABEL_SIZE_MM.width, heightMm: DEFAULT_LABEL_SIZE_MM.height };
-  const platformApple = useMemo(() => isAppleMobile(), []);
   const sourceText = templateSourceText(template);
   /** 预览 422 聚合错误 → 校验清单（不只显示 title）。 */
   const previewIssues = useMemo(
@@ -159,46 +165,46 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     return texts;
   }, [row?.contentUpdated, template]);
 
-  /** 切换模板：旧模板字节立即作废，主操作回到「重新生成」；预览按新模板重排。 */
+  /** 切换模板：旧 PDF 立即作废并按新模板重新准备；预览同步重排。 */
   const chooseTemplate = (nextId: string) => {
     if (nextId === template?.id) return;
+    preparedHandle.invalidate();
     setSelectedTemplateId(nextId);
-    setPrepared(null);
-    setStaleAction(null);
+    setRegenerateNeeded(false);
     setErrorText(null);
-    setNoticeText("已切换模板，请重新生成图片或 PDF 后再分享。");
+    setNoticeText("已切换模板，标签将按新模板准备。");
   };
 
   /**
-   * 切换位置打印选项：旧字节立即作废（预览请求由 hook 按新输入刷新），
-   * 分享/记录必须使用重新生成后的字节与模式快照。
+   * 切换位置打印选项：旧 PDF 立即作废并按新位置模式重新准备；
+   * 预览请求由 hook 按新输入刷新，分享/记录使用新字节与模式快照。
    */
   const chooseLocationPrint = (next: LabelLocationPrint) => {
     if (next === locationPrint) return;
+    preparedHandle.invalidate();
     setLocationPrint(next);
-    setPrepared(null);
-    setStaleAction(null);
+    setRegenerateNeeded(false);
     setErrorText(null);
-    setNoticeText("已切换位置显示方式，请重新生成图片或 PDF 后再分享。");
+    setNoticeText("已切换位置显示方式，标签将按新设置准备。");
   };
 
   /**
    * 记录写入：仅在真实动作成功后调用。
    *
-   * 使用**渲染时**的模板与位置模式快照（`renderTemplateId`/`renderLocationPrint`），不取可变的
-   * 当前选择：两步分享中切换后旧字节已作废，但记录仍必须与生成字节同源；服务端按模板与模式
-   * 重算 renderKey 不一致会 409。
-   * 409 `LABEL_RENDER_KEY_STALE` 时清掉旧字节并留下「重新生成」出口。
+   * 使用**生成字节时**的码、模板与位置模式快照（`codeId`/`renderTemplateId`/`renderLocationPrint`），
+   * 不取可变的当前选择：分享是异步结果，期间实体行刷新可能换码或切换模板；已发起的分享/下载
+   * 仍必须与生成字节同源，否则记录会落到别的码或服务端按模板与模式重算 renderKey 不一致而 409。
+   * 非 stuck 动作统一写 `label_pdf` 变体。
+   * 409 `LABEL_RENDER_KEY_STALE` 时作废旧字节并留下「重新生成」出口。
    */
   const writeRecord = async (
     action: "exported" | "shared" | "stuck",
-    variant: LabelVariant | null,
+    codeId: string | null,
     download: LabelRenderDownload | null,
     renderTemplateId: string | undefined,
     renderLocationPrint: LabelLocationPrint | undefined,
-    staleRetry: "share" | "pdf" | "png" | null,
   ): Promise<boolean> => {
-    if (!activeCode) return false;
+    if (!codeId) return false;
     if (action !== "stuck" && (!download || !download.renderKey)) {
       setErrorText("标签内容没有生成完整，请重新生成。");
       return false;
@@ -207,178 +213,103 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     try {
       await printMutation.mutateAsync({
         action,
-        ...(variant ? { variant } : {}),
+        ...(action === "stuck" ? {} : { variant: "label_pdf" as const }),
         ...(action !== "stuck" && renderTemplateId ? { templateId: renderTemplateId } : {}),
         ...(action !== "stuck" && renderLocationPrint ? { locationPrint: renderLocationPrint } : {}),
         ...(action === "stuck"
-          ? { items: [{ codeId: activeCode.id }] }
-          : { items: [{ codeId: activeCode.id, renderKey: download?.renderKey ?? "" }] }),
+          ? { items: [{ codeId }] }
+          : { items: [{ codeId, renderKey: download?.renderKey ?? "" }] }),
       });
       onChanged?.();
       return true;
     } catch (error) {
       const view = describeLabelError(error);
-      if (view.action === "regenerate") {
-        // 渲染键失效：旧文件不可再分享/记录，清准备态并给可恢复动作。
-        setPrepared(null);
-        setStaleAction(staleRetry);
-        setErrorText(labelErrorText(error));
-      } else {
-        const prefix =
-          action === "exported" ? "已生成，但记录失败。" : action === "shared" ? "已分享，但记录失败。" : "";
-        setErrorText(`${prefix}${labelErrorText(error)}`);
+      const prefix =
+        action === "exported" ? "已生成，但记录失败。" : action === "shared" ? "已分享，但记录失败。" : "";
+      if (view.action === "regenerate" && action !== "stuck") {
+        // 渲染键失效：旧字节不可再分享/记录，清准备态并给可恢复动作。
+        preparedHandle.invalidate();
+        setRegenerateNeeded(true);
       }
+      setErrorText(`${prefix}${labelErrorText(error)}`);
       return false;
     } finally {
       setBusy(null);
     }
   };
 
-  /** 数据源取渲染字节（0 写；记录只在下载/分享成功后写；渲染与记录同模板、同位置模式）。 */
-  const fetchRender = async (
-    kind: "png" | "pdf",
-  ): Promise<{
-    download: LabelRenderDownload;
-    templateId?: string;
-    locationPrint: LabelLocationPrint;
-  }> => {
-    if (!activeCode) throw new Error("标签码不可用");
-    const templateId = template?.id;
-    const renderLocationPrint = locationPrint;
-    const download =
-      kind === "png"
-        ? await dataSource.labelRenders.png(activeCode.id, {
-            scale: 2,
-            ...(templateId ? { templateId } : {}),
-            locationPrint: renderLocationPrint,
-          })
-        : await dataSource.labelRenders.pdf(activeCode.id, {
-            ...(templateId ? { templateId } : {}),
-            locationPrint: renderLocationPrint,
-          });
-    return { download, templateId, locationPrint: renderLocationPrint };
-  };
-
-  /** 下载 PDF（桌面主路径）：字节返回并触发下载后写 exported+label_pdf。 */
-  const downloadPdf = async () => {
-    if (!activeCode) return;
-    setBusy("pdf");
-    setErrorText(null);
-    setNoticeText(null);
-    setStaleAction(null);
+  /** 分享结果收尾：分享成功才写 `shared + label_pdf`；取消不写记录不报错；其它失败给重试。 */
+  const settleShare = async (
+    pending: Promise<ShareOutcome>,
+    snapshot: PreparedLabelPdf,
+  ): Promise<void> => {
+    let outcome: ShareOutcome;
     try {
-      const {
-        download,
-        templateId: renderTemplateId,
-        locationPrint: renderLocationPrint,
-      } = await fetchRender("pdf");
-      saveBlob(download.blob, download.filename);
-      const recorded = await writeRecord(
-        "exported",
-        "label_pdf",
-        download,
-        renderTemplateId,
-        renderLocationPrint,
-        "pdf",
-      );
-      if (recorded) setNoticeText("已导出 PDF，可以打印了");
-    } catch (error) {
-      setErrorText(labelErrorText(error));
-    } finally {
+      outcome = await pending;
+    } catch {
+      setErrorText("分享没有成功，请再试一次。");
       setBusy(null);
+      return;
     }
-  };
-
-  /** 下载 PNG：保存成功写 exported+png_2x（iOS 次操作「保存 PNG」同源）。 */
-  const downloadPng = async () => {
-    if (!activeCode) return;
-    setBusy("png");
-    setErrorText(null);
-    setNoticeText(null);
-    setStaleAction(null);
     try {
-      const {
-        download,
-        templateId: renderTemplateId,
-        locationPrint: renderLocationPrint,
-      } = await fetchRender("png");
-      saveBlob(download.blob, download.filename);
-      const recorded = await writeRecord(
-        "exported",
-        "png_2x",
-        download,
-        renderTemplateId,
-        renderLocationPrint,
-        "png",
-      );
-      if (recorded) setNoticeText("标签图片已保存");
-    } catch (error) {
-      setErrorText(labelErrorText(error));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** 两步分享：第一步生成并准备文件；第二步在用户手势内分享。 */
-  const prepareShare = async () => {
-    setBusy("share");
-    setErrorText(null);
-    setNoticeText(null);
-    setStaleAction(null);
-    try {
-      const preparedRender = await fetchRender("png");
-      setPrepared(preparedRender);
-    } catch (error) {
-      setErrorText(labelErrorText(error));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const sharePrepared = async () => {
-    if (!prepared) return;
-    setBusy("share");
-    setErrorText(null);
-    setNoticeText(null);
-    try {
-      const file = new File([prepared.download.blob], prepared.download.filename, {
-        type: prepared.download.contentType || "image/png",
-      });
-      const outcome = await shareFiles([file]);
       if (outcome === "shared") {
         const recorded = await writeRecord(
           "shared",
-          "png_2x",
-          prepared.download,
-          prepared.templateId,
-          prepared.locationPrint,
-          "share",
+          snapshot.codeId,
+          snapshot.download,
+          snapshot.templateId,
+          snapshot.locationPrint,
         );
-        if (recorded) {
-          setNoticeText("已分享。贴好后记得点「已贴好」");
-          setPrepared(null);
-        }
+        if (recorded) setNoticeText("已分享。贴好后记得点「标签贴好了」。");
       } else if (outcome === "blocked") {
-        setErrorText("分享没有成功。可以再试一次，或保存 PNG / 导出 PDF 后用汉码 App 打印。");
+        setErrorText("分享没有成功，请再试一次。");
       }
     } finally {
       setBusy(null);
     }
   };
 
-  /** 409 渲染键失效后的「重新生成」：按失败的动作重新取字节并回到可重试状态。 */
-  const regenerate = () => {
-    const failed = staleAction;
-    setStaleAction(null);
+  /**
+   * 主操作：单击时同步构造 PDF File，并在同一用户手势链内调用系统分享（此前不 await）。
+   * 只有浏览器明确不能分享文件时，才在同一手势内同步下载同一 PDF 并写 `exported + label_pdf`；
+   * 其它分享失败保留已准备 PDF 供重试，不降级为下载。
+   */
+  const printPrepared = () => {
+    if (!prepared || !activeCode || busy !== null) return;
+    const snapshot = prepared;
     setErrorText(null);
     setNoticeText(null);
-    if (failed === "pdf") void downloadPdf();
-    else if (failed === "png") void downloadPng();
-    else void prepareShare();
+    setRegenerateNeeded(false);
+    const file = downloadFile(snapshot.download);
+    if (!canShareFiles([file])) {
+      saveBlob(snapshot.download.blob, snapshot.download.filename);
+      setNoticeText("这个浏览器不能直接分享文件，已改为下载同一份 PDF。");
+      void writeRecord(
+        "exported",
+        snapshot.codeId,
+        snapshot.download,
+        snapshot.templateId,
+        snapshot.locationPrint,
+      );
+      return;
+    }
+    setBusy("share");
+    const pending = shareFiles([file]);
+    void settleShare(pending, snapshot);
+  };
+
+  /** 409 渲染键失效后的「重新生成」：按当前模板与位置模式重新预生成。 */
+  const regenerate = () => {
+    setRegenerateNeeded(false);
+    setErrorText(null);
+    setNoticeText(null);
+    preparedHandle.retry();
   };
 
   const confirmStuck = async () => {
-    const recorded = await writeRecord("stuck", null, null, undefined, undefined, null);
+    setErrorText(null);
+    setRegenerateNeeded(false);
+    const recorded = await writeRecord("stuck", activeCode?.id ?? null, null, undefined, undefined);
     if (recorded) {
       setStuckOpen(false);
       setNoticeText("已记录为已贴好");
@@ -406,8 +337,8 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
   };
 
   const close = () => {
-    setPrepared(null);
-    setStaleAction(null);
+    preparedHandle.invalidate();
+    setRegenerateNeeded(false);
     setLocationPrint(LABEL_LOCATION_PRINT_DEFAULT);
     setNoticeText(null);
     setErrorText(null);
@@ -416,6 +347,16 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
     setTransferDone(false);
     setTransferCode(null);
     onClose();
+  };
+
+  /**
+   * 「更多 → 模板管理/打印记录」：先关闭当前 Sheet 再跳转。
+   *
+   * 本 Sheet 会内嵌在标签中心（重打入口）；只改 URL 而不关闭，Sheet 会继续盖住目标页签。
+   */
+  const openLabelCenter = (tab: "templates" | "records") => {
+    close();
+    navigate(`/labels?tab=${tab}`);
   };
 
   /** 转移子层关闭：成功后关闭整个标签 Sheet（成功页已由用户点「完成」），取消则回到标签 Sheet。 */
@@ -569,7 +510,7 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
         {errorText && (
           <div className={feedbackStyles.inlineErrorBox} role="alert" data-testid="labels-sheet-error">
             <p>{errorText}</p>
-            {staleAction && (
+            {regenerateNeeded && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -581,6 +522,23 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
             )}
           </div>
         )}
+        {prepareError && !prepared && (
+          <div
+            className={feedbackStyles.inlineErrorBox}
+            role="alert"
+            data-testid="labels-sheet-prepare-error"
+          >
+            <p>标签还没有准备好。{prepareError}</p>
+            <Button
+              variant="ghost"
+              size="sm"
+              testId="labels-prepare-retry"
+              onClick={preparedHandle.retry}
+            >
+              重试
+            </Button>
+          </div>
+        )}
         {preview.state.status === "rate-limited" && (
           <p className={feedbackStyles.inlineNote}>预览太频繁，请稍等几秒；结果会自动更新。</p>
         )}
@@ -588,56 +546,32 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
         {canWrite && online && (
           <div className={styles.sheetSection}>
             <ActionBar
-              primary={
-                platformApple
-                  ? {
-                      label:
-                        busy === "share"
-                          ? "正在准备…"
-                          : prepared
-                            ? "分享标签图片"
-                            : "生成标签图片",
-                      onClick: () => void (prepared ? sharePrepared() : prepareShare()),
-                      busy: busy === "share",
-                      testId: "labels-share",
-                    }
-                  : {
-                      label: busy === "pdf" ? "正在生成…" : "下载打印 PDF",
-                      onClick: () => void downloadPdf(),
-                      busy: busy === "pdf",
-                      testId: "labels-pdf",
-                    }
-              }
-              secondary={
-                platformApple
-                  ? { label: "导出 PDF", onClick: () => void downloadPdf(), testId: "labels-pdf" }
-                  : { label: "下载 PNG", onClick: () => void downloadPng(), testId: "labels-png" }
-              }
+              primary={{
+                label: "打印标签",
+                onClick: printPrepared,
+                busy: preparing || busy === "share" || busy === "record",
+                busyLabel: preparing
+                  ? "正在准备…"
+                  : busy === "share"
+                    ? "正在分享…"
+                    : busy === "record"
+                      ? "正在记录…"
+                      : undefined,
+                disabled: !prepared,
+                testId: "labels-print",
+              }}
             />
-            {platformApple && (
+            {row.printState === "exported" && (
               <Button
-                variant="ghost"
+                variant="tint"
                 block
-                size="sm"
-                testId="labels-save-png"
-                onClick={() => void downloadPng()}
-              >
-                保存 PNG
-              </Button>
-            )}
-            {canWrite && online && row.printState === "exported" && (
-              <Button variant="tint" block testId="labels-confirm-stuck" onClick={() => setStuckOpen(true)}
+                testId="labels-confirm-stuck"
+                onClick={() => setStuckOpen(true)}
               >
                 标签贴好了
               </Button>
             )}
             <div className={styles.moreList}>
-              <RowButton layout="row" onClick={() => setOverlay("guide")}>
-                <span>在汉码 App 里打印</span>
-                <span className={styles.moreRowCaption}>
-                  {size.widthMm} × {size.heightMm} 毫米
-                </span>
-              </RowButton>
               <RowButton
                 layout="row"
                 testId="labels-more-toggle"
@@ -648,11 +582,19 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
               </RowButton>
               {moreOpen && (
                 <>
-                  <RowButton layout="row" onClick={() => navigate("/labels?tab=templates")}>
+                  <RowButton
+                    layout="row"
+                    testId="labels-more-templates"
+                    onClick={() => openLabelCenter("templates")}
+                  >
                     <span>模板管理</span>
                     <Icon name="chevronRight" size={16} strokeWidth={2} />
                   </RowButton>
-                  <RowButton layout="row" onClick={() => navigate("/labels?tab=records")}>
+                  <RowButton
+                    layout="row"
+                    testId="labels-more-records"
+                    onClick={() => openLabelCenter("records")}
+                  >
                     <span>打印记录</span>
                     <Icon name="chevronRight" size={16} strokeWidth={2} />
                   </RowButton>
@@ -736,12 +678,6 @@ export function LabelsSheet({ open, context, canWrite, onClose, onChanged }: Lab
           }}
         />
       )}
-      <PrintGuideSheet
-        open={open && overlay === "guide"}
-        onClose={() => setOverlay(null)}
-        spec={template?.spec ?? null}
-        context={platformApple ? "iphone" : "desktop"}
-      />
       <ConfirmDialog
         open={stuckOpen}
         title="标签贴好了吗？"

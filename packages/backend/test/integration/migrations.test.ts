@@ -24,7 +24,7 @@ import {
 /**
  * 空库全量迁移验收（L4 迁移层）。
  *
- * 覆盖：0001→0048 在空库顺序执行（embedding 开/关两套）、迁移版本/校验和记录、重复执行幂等、
+ * 覆盖：0001→0050 在空库顺序执行（embedding 开/关两套）、迁移版本/校验和记录、重复执行幂等、
  * 校验和漂移显式失败、并发执行由 advisory lock 串行化、以及迁移状态检查对 `/readyz` 的语义。
  *
  * 隔离：使用 `guiwei_test` 库并在每个用例前重建 `public` schema（见 test/support/test-database.ts）；
@@ -80,6 +80,8 @@ const EXPECTED_VERSIONS_OFF = [
   '0046',
   '0047',
   '0048',
+  '0049',
+  '0050',
 ];
 
 /** embedding=on 时应当执行的版本（在 0010 与 0012 之间插入条件迁移 0011）。 */
@@ -128,7 +130,7 @@ async function countForeignKeys(): Promise<number> {
 }
 
 describe('迁移运行器（空库全量迁移）', () => {
-  it('embedding=off：执行 0001→0048 且跳过 0011', async () => {
+  it('embedding=off：执行 0001→0050 且跳过 0011', async () => {
     await freshDatabase();
 
     const result = await applyMigrations(pool, { embeddingEnabled: false });
@@ -137,13 +139,14 @@ describe('迁移运行器（空库全量迁移）', () => {
     expect(result.skipped).toEqual(['0011']);
     expect(result.alreadyApplied).toEqual([]);
     // 78 为 0036 之前业务表；0037 新增 7 张模型库表；0039 删除 9 张旧目录/发布/发行/审查表：
-    // 85 - 9 = 76。
-    expect(await countPublicTables()).toBe(76);
+    // 85 - 9 = 76；0049 新增 media_file_migrations → 77。
+    expect(await countPublicTables()).toBe(77);
     // 全量 DDL 的跨表外键基线：149（初始）+ 8（0026）+ 7（0027 导入批次与归还人）+ 11（0028 标签域）
     // + 11（0033 系统模型库队列与归因）+ 15（0037 模型库 schema）+ 1（0038 物品绑定摘要）
-    // = 202；0039 删除旧表（-34）与保留表上的旧批次归因外键（-2），共 166。
+    // = 202；0039 删除旧表（-34）与保留表上的旧批次归因外键（-2），共 166；0049 新增
+    // media_file_migrations.old_file_id → files(id) 一个外键 → 167。
     // 新增迁移改变外键数量时同步更新此断言以保持可追溯。
-    expect(await countForeignKeys()).toBe(166);
+    expect(await countForeignKeys()).toBe(167);
 
     const embeddingColumn = await pool.query(
       "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'item_search_index' AND column_name = 'embedding'",
@@ -177,7 +180,8 @@ describe('迁移运行器（空库全量迁移）', () => {
     // 0040：第三方缓存公共字段、源图信息与 scope 部分唯一索引；0041 为纯数据迁移，不改变表/外键数量。
     // 0042/0043/0044 只更新系统标签模板的默认字段、meta 与名称行数；0045 只修复 cells 派生列；
     // 0046 只软删含无法唯一映射活动格位的空柜；0047 只更新标签模板尺寸/介质/名称；
-    // 0048 只清空 label_prints 历史记录；均不改变表/外键数量。
+    // 0048 只清空 label_prints 历史记录；0049 只新增迁移映射表、upload_sessions.final_sha256
+    // 与索引（表 +1、外键 +1）；0050 只插入两套 40×30 系统标签模板（不改变表/外键数量）。
     const thirdPartyColumns = await pool.query(
       `SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'catalog_products'
@@ -191,10 +195,22 @@ describe('迁移运行器（空库全量迁移）', () => {
     );
     expect(thirdPartySourceIndex.rowCount).toBe(1);
 
+    // 0049：历史 WebP 迁移记录表与上传会话最终摘要列。
+    const migrationTable = await pool.query(
+      `SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name = 'media_file_migrations'`,
+    );
+    expect(migrationTable.rowCount).toBe(1);
+    const finalShaColumn = await pool.query(
+      `SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'upload_sessions' AND column_name = 'final_sha256'`,
+    );
+    expect(finalShaColumn.rowCount).toBe(1);
+
     const status = await getMigrationStatus(pool, { embeddingEnabled: false });
     expect(status.ok).toBe(true);
     expect(status.issues).toEqual([]);
-    expect(status.currentVersion).toBe(48);
+    expect(status.currentVersion).toBe(50);
     expect(status.pending).toHaveLength(0);
 
     // 全量迁移后：审计口径（外键首列无任何索引）应为 0 个缺口。
@@ -329,9 +345,10 @@ describe('迁移运行器（空库全量迁移）', () => {
     // 与 third_party_cache 的来源唯一索引；0041 把历史颜色名归一为规范 hex；0042 调整系统
     // 标签模板的默认可读字段；0043 开启系统收纳盒模板的颜色 meta；0044 放宽系统模板名称
     // 行数；0045 修复活动格位的分区/行/格序号与类型；0046 一次性软删含无法唯一映射活动格位的空柜；
-    // 0047 把系统/家庭标签模板升级到唯一 60×40 尺寸与介质；0048 清空 label_prints 历史记录
-    // （八者均为纯数据迁移，不改变表与外键数量）。
-    expect(migrations.slice(-9).map((migration) => migration.version)).toEqual([
+    // 0047 把系统/家庭标签模板升级到唯一 60×40 尺寸与介质；0048 清空 label_prints 历史记录；
+    // 0049 新增历史 WebP 迁移映射表与上传会话最终摘要列；0050 新增两套 40×30 系统标签模板
+    // （0041–0048 与 0050 为纯数据迁移，不改变表与外键数量）。
+    expect(migrations.slice(-11).map((migration) => migration.version)).toEqual([
       '0040',
       '0041',
       '0042',
@@ -341,8 +358,10 @@ describe('迁移运行器（空库全量迁移）', () => {
       '0046',
       '0047',
       '0048',
+      '0049',
+      '0050',
     ]);
-    expect(migrations.at(-1)?.fileName).toBe('0048_label_print_history_reset.sql');
+    expect(migrations.at(-1)?.fileName).toBe('0050_label_40x30.sql');
   }, 60_000);
 
   it("0030 重定义标签函数：函数体 schema 限定 + SET search_path（dump/restore search_path=''）", async () => {

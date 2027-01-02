@@ -74,6 +74,16 @@ readonly family_id: string;
 
 ***
 
+### final\_sha256
+
+```ts
+readonly final_sha256: Buffer<ArrayBufferLike> | null;
+```
+
+规范化后的最终内容摘要（服务端把源图转为 WebP 后写入；旧会话为空）。
+
+***
+
 ### id
 
 ```ts

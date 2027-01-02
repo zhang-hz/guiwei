@@ -205,7 +205,7 @@ list(scope: LabelsScope, query: {
               y: number;
            };
            paper: "gap" | "continuous";
-           presetId: "media-60x40-gap";
+           presetId: "media-40x30-gap" | "media-60x40-gap";
            print: {
               heightCorrectionPermille: number;
               heightMm: number;
@@ -214,8 +214,8 @@ list(scope: LabelsScope, query: {
            };
         };
         size: {
-           heightDots: 320;
-           widthDots: 480;
+           heightDots: 240 | 320;
+           widthDots: 320 | 480;
         };
      };
      variant: "png_1x" | "png_2x" | "label_pdf" | "batch_pdf";
@@ -354,7 +354,7 @@ list(scope: LabelsScope, query: {
               `y`: `number`;
            \};
            `paper`: `"gap"` \| `"continuous"`;
-           `presetId`: `"media-60x40-gap"`;
+           `presetId`: `"media-40x30-gap"` \| `"media-60x40-gap"`;
            `print`: \{
               `heightCorrectionPermille`: `number`;
               `heightMm`: `number`;
@@ -363,8 +363,8 @@ list(scope: LabelsScope, query: {
            \};
         \};
         `size`: \{
-           `heightDots`: `320`;
-           `widthDots`: `480`;
+           `heightDots`: `240` \| `320`;
+           `widthDots`: `320` \| `480`;
         \};
      \};
      `variant`: `"png_1x"` \| `"png_2x"` \| `"label_pdf"` \| `"batch_pdf"`;

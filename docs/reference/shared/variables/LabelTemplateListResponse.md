@@ -37,6 +37,7 @@ const LabelTemplateListResponse: ZodObject<{
            offsetDots: ZodDefault<ZodObject<..., ...>>;
            paper: ZodDefault<ZodEnum<...>>;
            presetId: ZodEnum<{
+              "media-40x30-gap": ...;
               "media-60x40-gap": ...;
            }>;
            print: ZodObject<{
@@ -47,8 +48,8 @@ const LabelTemplateListResponse: ZodObject<{
            }, $strict>;
         }, $strict>;
         size: ZodObject<{
-           heightDots: ZodLiteral<320>;
-           widthDots: ZodLiteral<480>;
+           heightDots: ZodUnion<readonly [..., ...]>;
+           widthDots: ZodUnion<readonly [..., ...]>;
         }, $strict>;
      }, $strict>;
      system: ZodBoolean;

@@ -9,9 +9,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  QR_BOX_DOTS,
-  QR_BOX_MM,
-  QR_DOTS_PER_MODULE,
   QR_ERROR_CORRECTION,
   QR_MODULE_COUNT,
   QR_PAYLOAD_MAX_BYTES,
@@ -19,6 +16,7 @@ import {
   QR_TOTAL_MODULES,
   QR_VERSION,
   formatCodeQrPayload,
+  labelQrGeometryForSize,
   normalizePublicOrigin,
   parseCodeQrPayload,
 } from './label-payload.js';
@@ -114,16 +112,28 @@ describe('origin 规范化', () => {
   });
 });
 
-describe('QR 几何常量（固定 v5/Q）', () => {
-  it('37+每边 2 模块静区=41 模块 × 5 dots → 205 dots = 25.625mm', () => {
+describe('QR 几何常量（固定 v5/Q；模块点径按尺寸）', () => {
+  it('37+每边 2 模块静区=41 模块；40×30 用 3 dots/盒 123，60×40 用 5 dots/盒 205', () => {
     expect(QR_VERSION).toBe(5);
     expect(QR_ERROR_CORRECTION).toBe('Q');
     expect(QR_MODULE_COUNT).toBe(37);
     expect(QR_QUIET_ZONE_MODULES).toBe(2);
     expect(QR_TOTAL_MODULES).toBe(41);
-    expect(QR_DOTS_PER_MODULE).toBe(5);
-    expect(QR_BOX_DOTS).toBe(205);
-    expect(QR_BOX_MM).toBe(25.625);
     expect(QR_PAYLOAD_MAX_BYTES).toBe(60);
+    expect(labelQrGeometryForSize(320, 240)).toEqual({
+      moduleDots: 3,
+      quietZoneDots: 6,
+      totalModules: 41,
+      boxDots: 123,
+      boxMm: 15.375,
+    });
+    expect(labelQrGeometryForSize(480, 320)).toEqual({
+      moduleDots: 5,
+      quietZoneDots: 10,
+      totalModules: 41,
+      boxDots: 205,
+      boxMm: 25.625,
+    });
+    expect(labelQrGeometryForSize(360, 240)).toBeNull();
   });
 });

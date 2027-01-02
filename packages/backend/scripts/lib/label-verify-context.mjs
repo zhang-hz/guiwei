@@ -136,18 +136,22 @@ export function stats(samples) {
 }
 
 /**
- * 构造 60×40 模板 spec（布局容量验收使用系统模板字段 8/6.5pt；可覆盖槽位与介质）。
+ * 构造模板 spec（布局容量验收使用系统模板字段 8/6.5pt；可覆盖尺寸、槽位与介质）。
  *
- * @param options 版式/种类/槽位覆盖/介质覆盖；画布固定 480×320 dots。
+ * @param options 版式/种类/尺寸/槽位覆盖/介质覆盖；`size` 缺省 60×40（480×320 dots）。
  * @returns 完整 `LabelTemplateSpec`。
  */
 export function makeSpec(options = {}) {
   const {
     kind = 'item',
     layout = 'standard',
+    size = '60x40',
     fields = {},
     media = {},
   } = options;
+  const is40 = size === '40x30';
+  const widthDots = is40 ? 320 : 480;
+  const heightDots = is40 ? 240 : 320;
   const baseFields = {
     name: { enabled: true, sizePt: 8, maxLines: 4, align: 'left' },
     location: { enabled: layout !== 'minimal', sizePt: 6.5, maxLines: 2, align: 'left' },
@@ -160,14 +164,14 @@ export function makeSpec(options = {}) {
     dpi: 203,
     kind,
     layout,
-    size: { widthDots: 480, heightDots: 320 },
+    size: { widthDots, heightDots },
     media: {
-      presetId: 'media-60x40-gap',
+      presetId: is40 ? 'media-40x30-gap' : 'media-60x40-gap',
       paper: 'gap',
       material: 'thermal',
       print: {
-        widthMm: 60,
-        heightMm: 40,
+        widthMm: is40 ? 40 : 60,
+        heightMm: is40 ? 30 : 40,
         widthCorrectionPermille: 0,
         heightCorrectionPermille: 0,
       },

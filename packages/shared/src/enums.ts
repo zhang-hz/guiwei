@@ -485,8 +485,8 @@ export const CodeBindingCloseReason = z.enum(['transferred', 'retired', 'entity_
 /** {@link CodeBindingCloseReason} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type CodeBindingCloseReason = z.infer<typeof CodeBindingCloseReason>;
 
-/** 介质预设（shared 常量 `MEDIA_PRESETS` 的唯一键：60×40 毫米缝标；无表）。 */
-export const LabelMediaPresetId = z.enum(['media-60x40-gap']);
+/** 介质预设（shared 常量 `MEDIA_PRESETS` 的唯一键：40×30 / 60×40 毫米缝标；无表）。 */
+export const LabelMediaPresetId = z.enum(['media-40x30-gap', 'media-60x40-gap']);
 /** {@link LabelMediaPresetId} 的 TypeScript 类型（由 Zod 枚举推导）。 */
 export type LabelMediaPresetId = z.infer<typeof LabelMediaPresetId>;
 

@@ -4,8 +4,9 @@
  * 职责：实现 data-and-api §6.8 上传协议的服务端流程：
  * 1. `createUpload`：声明校验（MIME 白名单/大小/kind/referenceContext）+ 配额/并发/磁盘水位预检 + 写 `upload_sessions`；
  * 2. `writeContent`：流式写临时文件（边写边算 sha256，超声明立即中止）+ 魔数嗅探；
- * 3. `complete`：哈希/魔数/解码/尺寸校验 → 内容寻址归档 → 单事务写 `files` + 会话完成 + 审计 + 入队 `media.thumbnail`；
- *    同家庭相同 sha256 秒传复用 `files` 行；跨家庭相同内容 409 `CONFLICT`（不泄露 fileId，ADR-158）；
+ * 3. `complete`：哈希/魔数/解码/尺寸校验 → 用户上传规范化 WebP（条码服务端导入显式跳过）→
+ *    内容寻址归档 → 单事务写 `files` + 会话完成 + 审计 + 入队 `media.thumbnail`；
+ *    同家庭相同最终内容 sha256 秒传复用 `files` 行；跨家庭相同内容 409 `CONFLICT`（不泄露 fileId，ADR-158）；
  * 4. `abort`/`getStatus`：取消与状态查询（仅创建者可见，跨用户统一 404）。
  *
  * 权威文档：`docs/architecture/implementation/data-and-api.md` §6.8、§6.10、§7.11；
@@ -20,25 +21,39 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { CreateUploadRequest, CreateUploadResponse, UploadContentResponse, UploadStatusResponse } from '@guiwei/shared';
+import {
+  toWebpFileName,
+  type CreateUploadRequest,
+  type CreateUploadResponse,
+  type UploadContentResponse,
+  type UploadStatusResponse,
+} from '@guiwei/shared';
 
 import type { FamilyScope } from '../../db/scope.js';
 import type { SqlExecutor } from '../../db/query.js';
 import type { UnitOfWork } from '../../db/uow.js';
 import type { AppLogger } from '../../observability/logger.js';
 
-import { MediaError, isMediaError, notFound, payloadTooLarge, unsupportedFormat, uploadStateInvalid } from './errors.js';
+import { MediaError, notFound, payloadTooLarge, unsupportedFormat, uploadStateInvalid } from './errors.js';
 import type { ImageCodec } from './image-codec.js';
 import { isUploadImageMime, UPLOAD_IMAGE_MIMES, type UploadImageMime } from './image-sniff.js';
-import { storageKeyForSha, type MediaStore } from './media-store.js';
+import { type MediaStore } from './media-store.js';
 import type { QuotaService } from './quota-service.js';
+import { auditUploadRejection } from './upload-audit.js';
+import { bufferChunks } from './upload-buffer.js';
+import {
+  findCompletedFile,
+  isCompliantWebpFile,
+  readUploadSource as readUploadSourceBytes,
+} from './upload-completion.js';
+import { sanitizeUploadFileName } from './upload-filename.js';
 import {
   countOpenUploadSessions,
   insertCommittedFile,
   insertMediaAudit,
   insertUploadSession,
   markUploadSessionAborted,
-  insertMediaRejectionAudit,
+  markFileBarcodeSource,
   markUploadSessionCompleted,
   mapUploadSessionRow,
   selectAccessibleFile,
@@ -61,42 +76,6 @@ export const UPLOAD_SESSION_TTL_MS = 60 * 60 * 1_000;
 
 /** 上传会话允许的文件类型。 */
 export const UPLOAD_KINDS = ['item_photo', 'avatar', 'cabinet_photo', 'room_cover', 'reference_source'] as const;
-
-/** 文件名最大长度（字符）；与共享 `CreateUploadRequest.fileName` 约束一致。 */
-export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
-
-/**
- * 清洗并校验客户端声明的原始文件名。
- *
- * 文件名只用于展示与审计关联，不参与磁盘路径（存储使用内容寻址键）；仍显式拒绝路径分隔符、
- * `.`/`..`、NUL 与控制字符，避免把路径穿越语义或日志注入带入下游。空文件名按「未提供」处理。
- *
- * @param raw 客户端声明的文件名。
- * @returns 清洗后的文件名；空字符串表示未提供。
- * @throws {@link MediaError} `VALIDATION_FAILED`：含路径分隔符、`.`/`..`、控制字符或超长。
- */
-export function sanitizeUploadFileName(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return '';
-  }
-  if (trimmed === '.' || trimmed === '..') {
-    throw new MediaError('VALIDATION_FAILED', '文件名非法');
-  }
-  if (trimmed.includes('/') || trimmed.includes('\\')) {
-    throw new MediaError('VALIDATION_FAILED', '文件名不能包含路径分隔符');
-  }
-  for (const character of trimmed) {
-    const code = character.codePointAt(0) ?? 0;
-    if (code < 0x20 || code === 0x7f) {
-      throw new MediaError('VALIDATION_FAILED', '文件名包含不可见控制字符');
-    }
-  }
-  if (trimmed.length > UPLOAD_FILE_NAME_MAX_LENGTH) {
-    throw new MediaError('VALIDATION_FAILED', `文件名超过 ${UPLOAD_FILE_NAME_MAX_LENGTH} 字符上限`);
-  }
-  return trimmed;
-}
 
 /** `media.thumbnail` 任务入队端口（由组合根注入 jobs 基础设施）。 */
 export interface MediaJobPort {
@@ -121,6 +100,13 @@ export interface ImportImageInput {
   readonly mime: UploadImageMime;
   /** 归档后的原始文件名（仅展示/审计）。 */
   readonly fileName: string;
+  /**
+   * 文件来源标记；`catalog_barcode` 表示条码查询下载的商品图。
+   *
+   * @remarks 条码来源必须原样归档：服务端跳过 WebP 规范化并在 `files.source` /
+   * `meta.barcodeSource` 留下排除证据。
+   */
+  readonly source: 'upload' | 'catalog_barcode';
   /** 关联请求 ID（上传审计使用）。 */
   readonly requestId: string;
 }
@@ -133,6 +119,19 @@ export interface ImportedImage {
   readonly width: number;
   /** 图片像素高度。 */
   readonly height: number;
+}
+
+/** 上传内容来源（服务端登记，不由客户端声明）。 */
+export type UploadFileSource = 'upload' | 'catalog_barcode';
+
+/** 完成上传的可选服务端语义。 */
+export interface CompleteUploadOptions {
+  /**
+   * 文件来源；缺省 `upload`。
+   *
+   * @remarks 只有服务端条码商品图导入传 `catalog_barcode`，此时强制跳过 WebP 规范化。
+   */
+  readonly source?: UploadFileSource;
 }
 
 /** 上传服务构造选项。 */
@@ -201,18 +200,20 @@ export class UploadService {
     try {
       return await this.createUploadInternal(scope, request);
     } catch (error) {
-      await this.auditRejection(
+      await auditUploadRejection({
+        uow: this.uow,
         scope,
-        'create',
+        stage: 'create',
         error,
-        requestId ?? `media.upload.create:${scope.userId}`,
-        {
+        requestId: requestId ?? `media.upload.create:${scope.userId}`,
+        summary: {
           kind: typeof request.kind === 'string' ? request.kind.slice(0, 32) : null,
           mime: typeof request.mime === 'string' ? request.mime.slice(0, 64) : null,
           sizeBytes: Number.isInteger(request.sizeBytes) ? request.sizeBytes : null,
           nameLength: typeof request.fileName === 'string' ? request.fileName.length : 0,
         },
-      );
+        ...(this.logger === undefined ? {} : { logger: this.logger }),
+      });
       throw error;
     }
   }
@@ -299,14 +300,16 @@ export class UploadService {
     try {
       return await this.writeContentInternal(scope, uploadId, source);
     } catch (error) {
-      await this.auditRejection(
+      await auditUploadRejection({
+        uow: this.uow,
         scope,
-        'content',
+        stage: 'content',
         error,
-        requestId ?? `media.upload.content:${uploadId}`,
-        {},
-        uploadId,
-      );
+        requestId: requestId ?? `media.upload.content:${uploadId}`,
+        summary: {},
+        entityId: uploadId,
+        ...(this.logger === undefined ? {} : { logger: this.logger }),
+      });
       throw error;
     }
   }
@@ -362,6 +365,7 @@ export class UploadService {
    * @param uploadId 上传会话 ID。
    * @param sha256Hex 请求体声明的整体 sha256。
    * @param requestId 请求标识（审计）。
+   * @param options 服务端来源语义；条码商品图导入必须传 `catalog_barcode` 以跳过 WebP 规范化。
    * @returns 完成响应（201）；同家庭秒传返回既有 fileId 与派生状态。
    * @throws {@link MediaError} 会话状态/哈希/格式/配额/跨家庭冲突等失败。
    */
@@ -370,11 +374,22 @@ export class UploadService {
     uploadId: string,
     sha256Hex: string,
     requestId: string,
+    options: CompleteUploadOptions = {},
   ): Promise<CompleteUploadResult> {
+    const source = options.source ?? 'upload';
     try {
-      return await this.completeInternal(scope, uploadId, sha256Hex, requestId);
+      return await this.completeInternal(scope, uploadId, sha256Hex, requestId, source);
     } catch (error) {
-      await this.auditRejection(scope, 'complete', error, requestId, {}, uploadId);
+      await auditUploadRejection({
+        uow: this.uow,
+        scope,
+        stage: 'complete',
+        error,
+        requestId,
+        summary: { source },
+        entityId: uploadId,
+        ...(this.logger === undefined ? {} : { logger: this.logger }),
+      });
       throw error;
     }
   }
@@ -385,65 +400,66 @@ export class UploadService {
     uploadId: string,
     sha256Hex: string,
     requestId: string,
+    source: UploadFileSource,
   ): Promise<CompleteUploadResult> {
     const session = await this.loadOwnSession(scope, uploadId);
     if (session.status === 'completed') {
-      const existing = await this.loadCommittedBySha(scope, sha256Hex);
+      const existing = await this.uow.run(
+        scope,
+        { requestId: `media.upload.completed:${uploadId}`, timeoutMs: 5_000 },
+        async (tx) => findCompletedFile(tx, session, scope, sha256Hex),
+      );
       if (existing !== null) {
         return this.toCompleteResult(existing, null);
       }
       throw uploadStateInvalid('上传会话已完成');
     }
     this.assertSessionOpen(session);
-    // 秒传：同家庭已存在相同内容时直接复用，不要求临时文件。
-    const deduped = await this.loadCommittedBySha(scope, sha256Hex);
-    if (deduped !== null) {
-      return this.reuseExisting(scope, session, deduped, requestId);
+    const normalize = source !== 'catalog_barcode';
+    // 秒传仅用于内容不会被服务端改写的场景：条码导入，或声明且实际已是合规 WebP。
+    // JPEG/PNG/AVIF 与超长边 WebP 必须读取字节后才能判断最终内容，不能按源摘要复用旧原图。
+    if (!normalize || session.declared_mime === 'image/webp') {
+      const deduped = await this.loadCommittedBySha(scope, sha256Hex);
+      if (deduped !== null && (!normalize || isCompliantWebpFile(deduped))) {
+        return this.reuseExisting(scope, session, deduped, requestId, source, sha256Hex);
+      }
     }
-    const tempStat = await this.store.statUploadTemp(uploadId);
-    let actualSha: string;
-    let buffer: Buffer;
-    let promoted: { storageKey: string; sha256Hex: string; sizeBytes: number };
-    if (tempStat === null) {
-      // 重试路径：上一次 complete 已把对象归档但事务未提交（或临时文件被 GC 清理）。
-      const retryStorageKey = storageKeyForSha(sha256Hex);
-      const objectStat = await this.store.statObject(retryStorageKey);
-      if (objectStat === null || objectStat.sizeBytes !== session.declared_size) {
-        throw uploadStateInvalid('尚未写入上传内容，请先上传文件字节');
-      }
-      actualSha = sha256Hex;
-      promoted = { storageKey: retryStorageKey, sha256Hex, sizeBytes: objectStat.sizeBytes };
-      const objectBuffer = await readObjectBuffer(this.store, retryStorageKey);
-      if (objectBuffer === null) {
-        throw uploadStateInvalid('上传内容不存在，请重新上传');
-      }
-      buffer = objectBuffer;
-    } else {
-      if (tempStat.sizeBytes !== session.declared_size) {
-        throw new MediaError(
-          'VALIDATION_FAILED',
-          `上传字节数与声明不一致（声明 ${session.declared_size}，实际 ${tempStat.sizeBytes}）`,
-        );
-      }
-      const computedSha = await this.store.hashUploadTemp(uploadId);
-      if (computedSha === null) {
-        throw uploadStateInvalid('上传内容不存在，请重新上传');
-      }
-      if (computedSha !== sha256Hex) {
-        throw new MediaError('VALIDATION_FAILED', '上传内容哈希与请求声明不一致，请重新上传');
-      }
-      const tempBuffer = await this.store.readUploadTemp(uploadId);
-      if (tempBuffer === null) {
-        throw uploadStateInvalid('上传内容不存在，请重新上传');
-      }
-      actualSha = computedSha;
-      buffer = tempBuffer;
-      promoted = await this.store.promoteUpload(uploadId, actualSha);
-    }
-    if (session.sha256_expected !== null && session.sha256_expected.toString('hex') !== actualSha) {
+    const uploadSource = await readUploadSourceBytes(this.store, uploadId, session, sha256Hex);
+    if (session.sha256_expected !== null && session.sha256_expected.toString('hex') !== uploadSource.actualSha) {
       throw new MediaError('VALIDATION_FAILED', '上传内容哈希与会话声明不一致，请重新上传');
     }
-    const probe = await this.codec.probe(buffer, session.declared_mime);
+    const normalized = normalize
+      ? await this.codec.normalizeUpload(uploadSource.buffer, session.declared_mime)
+      : null;
+    const probe =
+      normalized === null
+        ? await this.codec.probe(uploadSource.buffer, session.declared_mime)
+        : null;
+    const final = normalized === null
+      ? {
+          mime: session.declared_mime,
+          width: probe!.width,
+          height: probe!.height,
+          sha256Hex: uploadSource.actualSha,
+          sizeBytes: uploadSource.promoted.sizeBytes,
+          converted: false,
+        }
+      : {
+          mime: normalized.mime,
+          width: normalized.width,
+          height: normalized.height,
+          sha256Hex: normalized.sha256Hex,
+          sizeBytes: normalized.sizeBytes,
+          converted: normalized.converted,
+        };
+    const stored =
+      normalized !== null && normalized.converted
+        ? await this.store.putBuffer(normalized.data)
+        : uploadSource.promoted;
+    const originalName =
+      normalize && session.declared_name !== null && session.declared_name.length > 0
+        ? toWebpFileName(session.declared_name)
+        : session.declared_name;
     const now = this.now();
     const finalized = await this.uow.run(
       scope,
@@ -454,38 +470,67 @@ export class UploadService {
           throw notFound('上传会话不存在');
         }
         if (current.status === 'completed') {
-          const existing = await selectCommittedFileBySha(tx, actualSha, scope.familyId);
+          const existing = await findCompletedFile(tx, current, scope, sha256Hex);
           if (existing !== null) {
             return { file: existing, jobId: null as string | null, deduped: true };
           }
         }
         this.assertSessionOpen(current);
+        const sameFamily = await selectCommittedFileBySha(tx, final.sha256Hex, scope.familyId);
+        if (sameFamily !== null) {
+          await markUploadSessionCompleted(tx, uploadId, current.declared_size, final.sha256Hex);
+          if (source === 'catalog_barcode') {
+            await markFileBarcodeSource(tx, sameFamily.id);
+          }
+          await insertMediaAudit(tx, {
+            familyId: scope.familyId,
+            actorUserId: scope.userId,
+            action: 'media.upload.dedupe',
+            entityType: 'file',
+            entityId: sameFamily.id,
+            summary: {
+              kind: sameFamily.kind,
+              sizeBytes: sameFamily.size_bytes,
+              sha256: final.sha256Hex.slice(0, 16),
+              mime: final.mime,
+              source,
+              converted: final.converted,
+            },
+            requestId,
+          });
+          return { file: sameFamily, jobId: null as string | null, deduped: true };
+        }
         await this.quota.assertCompleteAllowed(
           tx,
           scope.familyId,
-          current.declared_size,
+          final.sizeBytes,
           current.declared_size,
           now,
         );
         let file: FileRow;
+        const meta: Record<string, unknown> = {
+          derivatives: { status: 'queued', displayFileId: null, thumbFileId: null },
+          ...(source === 'catalog_barcode' ? { barcodeSource: true } : {}),
+        };
         const inserted = await insertCommittedFile(tx, {
           familyId: scope.familyId,
-          storageKey: promoted.storageKey,
-          sha256Hex: actualSha,
-          mime: current.declared_mime,
-          originalName: current.declared_name,
-          sizeBytes: promoted.sizeBytes,
+          storageKey: stored.storageKey,
+          sha256Hex: final.sha256Hex,
+          mime: final.mime,
+          originalName,
+          sizeBytes: final.sizeBytes,
           kind: current.kind,
-          source: 'upload',
-          width: probe.width,
-          height: probe.height,
-          meta: { derivatives: { status: 'queued', displayFileId: null, thumbFileId: null } },
+          source,
+          width: final.width,
+          height: final.height,
+          meta,
         });
+        let deduped = false;
         if (inserted !== null) {
           file = inserted;
         } else {
           // 唯一约束命中：同家庭内容并发完成 → 复用；其他家庭 → 409（不泄露 fileId）。
-          const race = await selectCommittedFileBySha(tx, actualSha, null);
+          const race = await selectCommittedFileBySha(tx, final.sha256Hex, null);
           if (race === null) {
             throw new MediaError('INTERNAL', '文件内容冲突但未找到既有记录，请稍后重试');
           }
@@ -493,8 +538,12 @@ export class UploadService {
             throw new MediaError('CONFLICT', '相同内容已存在于其他家庭，暂不支持跨家庭去重');
           }
           file = race;
+          deduped = true;
+          if (source === 'catalog_barcode') {
+            await markFileBarcodeSource(tx, race.id);
+          }
         }
-        await markUploadSessionCompleted(tx, uploadId, current.declared_size);
+        await markUploadSessionCompleted(tx, uploadId, current.declared_size, final.sha256Hex);
         await insertMediaAudit(tx, {
           familyId: scope.familyId,
           actorUserId: scope.userId,
@@ -504,13 +553,17 @@ export class UploadService {
           summary: {
             kind: file.kind,
             sizeBytes: file.size_bytes,
-            sha256: actualSha.slice(0, 16),
+            sha256: final.sha256Hex.slice(0, 16),
             mime: file.mime,
+            source,
+            converted: final.converted,
           },
           requestId,
         });
-        const jobId = await this.jobs.enqueueThumbnail(tx, { fileId: file.id, familyId: scope.familyId });
-        return { file, jobId, deduped: false };
+        const jobId = deduped
+          ? null
+          : await this.jobs.enqueueThumbnail(tx, { fileId: file.id, familyId: scope.familyId });
+        return { file, jobId, deduped };
       },
     );
     await this.store.cleanupUploadTemp(uploadId).catch(() => undefined);
@@ -528,6 +581,8 @@ export class UploadService {
     session: UploadSessionRow,
     existing: FileRow,
     requestId: string,
+    source: UploadFileSource,
+    finalSha256Hex: string,
   ): Promise<CompleteUploadResult> {
     await this.uow.run(
       scope,
@@ -538,14 +593,22 @@ export class UploadService {
           throw notFound('上传会话不存在');
         }
         if (current.status === 'open') {
-          await markUploadSessionCompleted(tx, session.id, current.declared_size);
+          await markUploadSessionCompleted(tx, session.id, current.declared_size, finalSha256Hex);
+          if (source === 'catalog_barcode') {
+            await markFileBarcodeSource(tx, existing.id);
+          }
           await insertMediaAudit(tx, {
             familyId: scope.familyId,
             actorUserId: scope.userId,
             action: 'media.upload.dedupe',
             entityType: 'file',
             entityId: existing.id,
-            summary: { kind: existing.kind, sizeBytes: existing.size_bytes, sha256: existing.sha256.toString('hex').slice(0, 16) },
+            summary: {
+              kind: existing.kind,
+              sizeBytes: existing.size_bytes,
+              sha256: existing.sha256.toString('hex').slice(0, 16),
+              source,
+            },
             requestId,
           });
         }
@@ -609,12 +672,13 @@ export class UploadService {
    * 服务端导入图片：复用上传三段式归档为 `item_photo`，返回文件 ID 与像素尺寸。
    *
    * @param scope 家庭作用域（文件归属与内容寻址去重范围）。
-   * @param input 已校验的字节、MIME、文件名与请求 ID。
+   * @param input 已校验的字节、MIME、文件名、来源标记与请求 ID。
    * @returns 已提交文件 ID 与像素宽高；同家庭相同内容复用既有文件。
    * @throws {@link MediaError} 配额/格式/大小/存储失败；失败时尽力中止上传会话释放临时文件。
    *
    * @remarks 供商品图准备等「服务端来源」复用上传协议，不经过 HTTP 上传端点；
    * 文件流与解码仍在数据库事务外执行，完成事务只写 `files`、审计与缩略图任务。
+   * `source='catalog_barcode'` 时强制跳过 WebP 规范化，原样归档并写入条码来源标记。
    */
   public async importImage(scope: FamilyScope, input: ImportImageInput): Promise<ImportedImage> {
     const sha256Hex = createHash('sha256').update(input.bytes).digest('hex');
@@ -633,7 +697,9 @@ export class UploadService {
       );
       uploadId = created.uploadId;
       await this.writeContent(scope, uploadId, bufferChunks(input.bytes), input.requestId);
-      const completed = await this.complete(scope, uploadId, sha256Hex, input.requestId);
+      const completed = await this.complete(scope, uploadId, sha256Hex, input.requestId, {
+        source: input.source,
+      });
       const file = await this.uow.run(
         scope,
         { requestId: `media.import.committed:${completed.fileId}`, timeoutMs: 5_000 },
@@ -648,49 +714,6 @@ export class UploadService {
         await this.abort(scope, uploadId, `${input.requestId}:import-abort`).catch(() => undefined);
       }
       throw error;
-    }
-  }
-
-  /**
-   * 记录一次上传拒绝审计。
-   *
-   * 审计在业务事务之外以系统事务追加：业务事务失败会回滚，但仍需留下拒绝证据。
-   * 摘要只包含阶段、错误码、声明类型/大小与文件名字符数；不记录文件名原文、字节内容或磁盘路径。
-   *
-   * @param scope 家庭作用域（操作者）。
-   * @param stage 拒绝发生的阶段。
-   * @param error 原始错误（用于提取稳定错误码）。
-   * @param requestId 关联请求 ID。
-   * @param summary 阶段相关摘要字段。
-   * @param entityId 上传会话 ID（创建阶段没有）。
-   */
-  private async auditRejection(
-    scope: FamilyScope,
-    stage: 'create' | 'content' | 'complete',
-    error: unknown,
-    requestId: string,
-    summary: Readonly<Record<string, unknown>>,
-    entityId?: string,
-  ): Promise<void> {
-    const failureCode = isMediaError(error) ? error.code : 'INTERNAL';
-    try {
-      await this.uow.runSystem({ requestId: `media.upload.rejected:${requestId}`, timeoutMs: 2_000 }, async (tx) => {
-        await insertMediaRejectionAudit(tx, {
-          familyId: scope.familyId,
-          actorUserId: scope.userId,
-          action: 'upload.rejected',
-          entityType: 'upload_session',
-          entityId: entityId !== undefined && isUuid(entityId) ? entityId : null,
-          failureCode,
-          summary: { stage, ...summary },
-          requestId,
-        });
-      });
-    } catch (auditError) {
-      this.logger?.warn(
-        { err: auditError, requestId, familyId: scope.familyId, stage },
-        '上传拒绝审计写入失败',
-      );
     }
   }
 
@@ -744,29 +767,6 @@ export class UploadService {
       },
     };
   }
-}
-
-/** 把已完整读入内存的图片切成上传服务可消费的字节流。 */
-async function* bufferChunks(bytes: Buffer): AsyncGenerator<Uint8Array> {
-  const chunkSize = 64 * 1024;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    yield bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
-  }
-}
-
-/** 读取对象完整字节（≤ 单文件上限，内存安全）。 */
-async function readObjectBuffer(store: MediaStore, storageKey: string): Promise<Buffer | null> {
-  const info = await store.statObject(storageKey);
-  if (info === null) {
-    return null;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of store.getStream(storageKey) as AsyncIterable<unknown>) {
-    chunks.push(
-      Buffer.isBuffer(chunk) ? chunk : typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk as Uint8Array),
-    );
-  }
-  return Buffer.concat(chunks);
 }
 
 /** 上传服务依赖装配函数（组合根使用）。 */

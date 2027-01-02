@@ -7,7 +7,7 @@
  * - 批量页始终显式携带当前模板，混合类型行不可勾选；
  * - 桌面批量 PDF 下载后用响应头 renderKey 写 exported+batch_pdf 记录；
  * - 照片批次记录失败时不显示成功、保留该批并以「重试记录」收口；
- * - 单件两步分享准备后切换模板：旧字节作废、记录用渲染时模板；409 给「重新生成」出口；
+ * - 单件 Sheet 打开后后台预生成 PDF，换模板重新准备且记录用生成时模板；409 给「重新生成」出口；
  * - 分批照片批次索引随换选重置、多批完成后可重新开始。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,23 +44,30 @@ import { LabelsSheet } from "./LabelsSheet";
 
 const harness = vi.hoisted(() => ({
   apple: false,
+  canShare: true,
   saveBlob: vi.fn(),
-  shareFiles: vi.fn(async () => "shared" as const),
+  shareFiles: vi.fn(async (_files: File[]): Promise<"shared" | "cancelled" | "blocked"> => "shared"),
 }));
 
-vi.mock("../file-actions", () => ({
-  isAppleMobile: () => harness.apple,
-  saveBlob: harness.saveBlob,
-  shareFiles: harness.shareFiles,
-}));
+vi.mock("../file-actions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../file-actions")>();
+  return {
+    ...actual,
+    isAppleMobile: () => harness.apple,
+    canShareFiles: () => harness.canShare,
+    saveBlob: harness.saveBlob,
+    shareFiles: harness.shareFiles,
+  };
+});
 
 beforeEach(() => {
   // Sheet 通过 portal 挂载到宿主 `.app` 容器；测试需复现真实壳层根节点。
   document.body.innerHTML = '<div class="app"></div>';
   harness.apple = false;
+  harness.canShare = true;
   harness.saveBlob.mockClear();
   harness.shareFiles.mockReset();
-  harness.shareFiles.mockResolvedValue("shared");
+  harness.shareFiles.mockResolvedValue("shared" as const);
 });
 afterEach(() => {
   cleanup();
@@ -236,8 +243,8 @@ function renderInApp(ui: React.ReactElement, dataSource: DataSource, role: "owne
   );
 }
 
-describe("单件标签 Sheet：换模板贯通渲染与记录", () => {
-  it("选择非默认模板后，PDF 渲染与 exported 记录都携带同一 templateId", async () => {
+describe("单件标签 Sheet：换模板贯通预生成与记录", () => {
+  it("选择非默认模板后，PDF 预生成与 shared 记录都携带同一 templateId", async () => {
     const defaultTemplate = templateFixture("tpl-item-default", "item", {
       name: "物品默认模板",
       isDefault: true,
@@ -279,23 +286,34 @@ describe("单件标签 Sheet：换模板贯通渲染与记录", () => {
     );
 
     await screen.findByTestId("labels-sheet-body");
-    fireEvent.click(await screen.findByTestId("labels-template-tpl-item-alt"));
-    fireEvent.click(screen.getByTestId("labels-pdf"));
-
+    // 打开即后台预生成默认模板 PDF（0 写）。
     await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(1));
     expect(dataSource.labelRenders.pdf).toHaveBeenCalledWith("code-item", {
+      templateId: "tpl-item-default",
+      locationPrint: "auto",
+    });
+    expect(dataSource.labelPrints.create).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByTestId("labels-template-tpl-item-alt"));
+    // 切模板后作废旧字节，按新模板重新准备。
+    await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(2));
+    expect(dataSource.labelRenders.pdf).toHaveBeenLastCalledWith("code-item", {
       templateId: "tpl-item-alt",
       locationPrint: "auto",
     });
+    await waitFor(() => expect(screen.getByTestId("labels-print").hasAttribute("disabled")).toBe(false));
+    expect(dataSource.labelRenders.png).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByTestId("labels-print"));
+    expect(harness.shareFiles).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(dataSource.labelPrints.create).toHaveBeenCalledTimes(1));
     const createInput = vi.mocked(dataSource.labelPrints.create).mock
       .calls[0]![0] as CreateLabelPrintRequest;
-    expect(createInput.action).toBe("exported");
+    expect(createInput.action).toBe("shared");
     expect(createInput.variant).toBe("label_pdf");
     expect(createInput.templateId).toBe("tpl-item-alt");
     expect(createInput.items?.[0]).toEqual({ codeId: "code-item", renderKey: RENDER_KEY });
-    expect(harness.saveBlob).toHaveBeenCalledTimes(1);
+    expect(harness.saveBlob).not.toHaveBeenCalled();
   });
 });
 
@@ -539,65 +557,8 @@ function photoBatchDataSource(count: number) {
   });
 }
 
-describe("单件两步分享：准备后切换模板", () => {
-  it("切换模板后旧字节作废；重新生成后分享与记录使用新模板", async () => {
-    harness.apple = true;
-    const { dataSource } = sheetDataSource();
-
-    renderInApp(
-      <LabelsSheet
-        open
-        context={{ entityType: "item", entityId: "item-1", entityName: "示例物品" }}
-        canWrite
-        onClose={() => undefined}
-      />,
-      dataSource,
-    );
-
-    await screen.findByTestId("labels-sheet-body");
-    // 第一步：生成图片（默认系统模板）。
-    fireEvent.click(await screen.findByTestId("labels-share"));
-    await waitFor(() => expect(dataSource.labelRenders.png).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(dataSource.labelRenders.png).mock.calls[0]![1]).toEqual({
-      scale: 2,
-      templateId: "tpl-default",
-      locationPrint: "auto",
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),
-    );
-
-    // 切换模板：旧字节清空，主操作回到「生成标签图片」，并给出可见提示。
-    fireEvent.click(screen.getByTestId("labels-template-tpl-alt"));
-    await screen.findByTestId("labels-sheet-notice");
-    expect(screen.getByTestId("labels-sheet-notice").textContent).toContain("已切换模板");
-    expect(screen.getByTestId("labels-share").textContent).toContain("生成标签图片");
-    expect(harness.shareFiles).not.toHaveBeenCalled();
-
-    // 重新生成 → 用新模板取字节，再分享。
-    fireEvent.click(screen.getByTestId("labels-share"));
-    await waitFor(() => expect(dataSource.labelRenders.png).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(dataSource.labelRenders.png).mock.calls[1]![1]).toEqual({
-      scale: 2,
-      templateId: "tpl-alt",
-      locationPrint: "auto",
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),
-    );
-    fireEvent.click(screen.getByTestId("labels-share"));
-    await waitFor(() => expect(harness.shareFiles).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(dataSource.labelPrints.create).toHaveBeenCalledTimes(1));
-
-    const createInput = vi.mocked(dataSource.labelPrints.create).mock
-      .calls[0]![0] as CreateLabelPrintRequest;
-    expect(createInput.action).toBe("shared");
-    expect(createInput.templateId).toBe("tpl-alt");
-    expect(createInput.items?.[0]).toEqual({ codeId: "code-item", renderKey: RENDER_KEY });
-  });
-
-  it("记录 409 LABEL_RENDER_KEY_STALE：清空旧字节并提供「重新生成」入口", async () => {
-    harness.apple = true;
+describe("单件标签 Sheet：预生成与渲染键失效", () => {
+  it("记录 409 LABEL_RENDER_KEY_STALE：作废旧 PDF 并提供「重新生成」入口", async () => {
     const { dataSource } = sheetDataSource({ createFails: "stale" });
 
     renderInApp(
@@ -611,26 +572,27 @@ describe("单件两步分享：准备后切换模板", () => {
     );
 
     await screen.findByTestId("labels-sheet-body");
-    fireEvent.click(await screen.findByTestId("labels-share"));
-    await waitFor(() =>
-      expect(screen.getByTestId("labels-share").textContent).toContain("分享标签图片"),
-    );
-    fireEvent.click(screen.getByTestId("labels-share"));
+    await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId("labels-print").hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByTestId("labels-print"));
 
     const errorBox = await screen.findByTestId("labels-sheet-error");
     expect(errorBox.textContent).toContain("重新生成");
     const regenerate = await screen.findByTestId("labels-stale-regenerate");
-    // 旧字节已清空：主操作回到生成，不再指向旧 prepared。
-    await waitFor(() =>
-      expect(screen.getByTestId("labels-share").textContent).toContain("生成标签图片"),
-    );
+    // 旧字节已清空：主操作禁用，不再指向旧 PDF。
+    await waitFor(() => expect(screen.getByTestId("labels-print").hasAttribute("disabled")).toBe(true));
+    expect(screen.getByTestId("labels-print").textContent).toContain("打印标签");
 
-    const pngCalls = vi.mocked(dataSource.labelRenders.png).mock.calls.length;
+    const pdfCalls = vi.mocked(dataSource.labelRenders.pdf).mock.calls.length;
     fireEvent.click(regenerate);
-    await waitFor(() =>
-      expect(dataSource.labelRenders.png).toHaveBeenCalledTimes(pngCalls + 1),
-    );
+    await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalledTimes(pdfCalls + 1));
     await waitFor(() => expect(screen.queryByTestId("labels-sheet-error")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("labels-print").hasAttribute("disabled")).toBe(false));
+    expect(dataSource.labelPrints.create).toHaveBeenCalledTimes(1);
+    const createInput = vi.mocked(dataSource.labelPrints.create).mock
+      .calls[0]![0] as CreateLabelPrintRequest;
+    expect(createInput.action).toBe("shared");
+    expect(createInput.variant).toBe("label_pdf");
   });
 });
 

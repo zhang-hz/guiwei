@@ -1,7 +1,7 @@
 /**
  * 标签渲染验收板块三（渲染）：PNG/PDF 尺寸、像素与批量 PDF 断言。
  *
- * 职责：对 60×40 标准/收纳盒/极简样张输出 1×/2× PNG 与 PDF，校验尺寸、位深、pHYs、块序列、纯黑白、QR 模块/静区、
+ * 职责：对 40×30 与 60×40 标准/收纳盒/极简样张输出 1×/2× PNG 与 PDF，校验尺寸、位深、pHYs、块序列、纯黑白、QR 模块/静区、
  * 2× 重绘一致性、PDF MediaBox/文本/栅格 IoU 与 3 页批量顺序，返回 render.json 证据。
  *
  * 边界：不生成解码样本/重采样/缺字/确定性/性能证据；样张写入与断言收集经共享上下文。
@@ -47,7 +47,7 @@ import {
  * 板块三/四：PNG 渲染、PDF 渲染与像素/尺寸断言。
  *
  * @param renderer 已初始化的标签渲染器。
- * @returns 渲染证据（60×40 PNG/PDF 与 3 页批量 PDF）。
+ * @returns 渲染证据（40×30/60×40 PNG/PDF 与 3 页批量 PDF）。
  * @throws 渲染、PDF 读取或栅格化工具失败时向上抛出；断言失败只记录。
  */
 export async function verifyRender(renderer) {
@@ -71,6 +71,21 @@ export async function verifyRender(renderer) {
     {
       preset: '60x40-minimal',
       spec: makeSpec({ layout: 'minimal', fields: { name: { enabled: true, sizePt: 8, maxLines: 1, align: 'left' } } }),
+      content: { name: '备用钥匙', location: null },
+    },
+    { preset: '40x30-standard', spec: makeSpec({ size: '40x30' }), content: { name: '咖啡豆', location: '厨房 · 上柜 · 左侧' } },
+    {
+      preset: '40x30-container',
+      spec: makeSpec({ size: '40x30', kind: 'container', fields: { meta: { enabled: true } } }),
+      content: { name: '换季衣物收纳盒', location: '卧室 · 衣柜 · 顶层', meta: '浅咖' },
+    },
+    {
+      preset: '40x30-minimal',
+      spec: makeSpec({
+        size: '40x30',
+        layout: 'minimal',
+        fields: { name: { enabled: true, sizePt: 8, maxLines: 1, align: 'left' } },
+      }),
       content: { name: '备用钥匙', location: null },
     },
   ];

@@ -93,6 +93,7 @@ const LabelPrintView: ZodObject<{
            gap: "gap";
         }>>;
         presetId: ZodEnum<{
+           "media-40x30-gap": "media-40x30-gap";
            "media-60x40-gap": "media-60x40-gap";
         }>;
         print: ZodObject<{
@@ -103,8 +104,8 @@ const LabelPrintView: ZodObject<{
         }, $strict>;
      }, $strict>;
      size: ZodObject<{
-        heightDots: ZodLiteral<320>;
-        widthDots: ZodLiteral<480>;
+        heightDots: ZodUnion<readonly [ZodLiteral<240>, ZodLiteral<320>]>;
+        widthDots: ZodUnion<readonly [ZodLiteral<320>, ZodLiteral<480>]>;
      }, $strict>;
   }, $strict>;
   variant: ZodEnum<{

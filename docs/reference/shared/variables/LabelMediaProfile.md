@@ -17,6 +17,7 @@ const LabelMediaProfile: ZodObject<{
      gap: "gap";
   }>>;
   presetId: ZodEnum<{
+     "media-40x30-gap": "media-40x30-gap";
      "media-60x40-gap": "media-60x40-gap";
   }>;
   print: ZodObject<{

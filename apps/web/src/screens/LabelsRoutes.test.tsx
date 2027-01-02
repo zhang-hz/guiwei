@@ -5,6 +5,7 @@
  * 覆盖修复项：
  * - E7 `/s/:code` 登录回跳进入结果页（不是取景页），`?code=` 直达解析（P1-4）；
  * - `/labels` viewer 无写入口/无死按钮、记录行文案与操作者、模板加载失败有错误态（P2-11/12/13）；
+ * - 标签中心记录重打 Sheet 的「更多 → 模板管理/打印记录」先关闭当前 Sheet 再显示目标页签；
  * - `/labels` 与 `/labels/batch` 离线细条与错误态（P2-13/15）；
  * - `/labels/templates/:id` 切换模板时未保存修改必须确认（P1-7）；
  * - `/scan/code` 手输 Sheet 打开聚焦输入框（P2-02）。
@@ -33,7 +34,7 @@ import { ToastProvider } from "../app/providers/ToastProvider";
 import { DataSourceProvider } from "../data/datasource/context";
 import type { FixtureRole } from "../data/datasource/memory-datasource";
 import { createMemoryDataSource, createSessionFixture } from "../data/datasource/memory-datasource";
-import type { DataSource } from "../data/datasource/types";
+import type { DataSource, LabelRenderDownload } from "../data/datasource/types";
 import { AppError } from "../data/http/app-error";
 import type { ReadResult } from "../data/http/types";
 import { createAppQueryClient } from "../data/query/query-client";
@@ -286,6 +287,13 @@ function labelsDataSource(options: { templatesError?: boolean } = {}) {
   ];
   return createMemoryDataSource({
     codes: {
+      list: vi.fn(async () =>
+        readResult<LabelEntityListResponse>({
+          items: [entityRow()],
+          nextCursor: null,
+          hasMore: false,
+        }),
+      ),
       summary: vi.fn(async () => readResult(summaryFixture())),
     },
     labelTemplates: {
@@ -296,6 +304,18 @@ function labelsDataSource(options: { templatesError?: boolean } = {}) {
         return readResult<LabelTemplateListResponse>({ items: templates });
       }),
       preview: vi.fn(async () => readResult(previewFixture())),
+    },
+    labelRenders: {
+      pdf: vi.fn(async (): Promise<LabelRenderDownload> => ({
+          blob: new Blob(["pdf"], { type: "application/pdf" }),
+          filename: `guiwei-${ITEM_CODE}.pdf`,
+          renderKey: "a".repeat(64),
+          widthDots: 480,
+          heightDots: 320,
+          variant: "label_pdf",
+          code: ITEM_CODE,
+          contentType: "application/pdf",
+      })),
     },
     labelPrints: {
       list: vi.fn(async () =>
@@ -423,6 +443,25 @@ describe("/labels 标签中心", () => {
     renderAt("/labels", labelsDataSource(), "editor", { online: false });
     await screen.findByTestId("labels-offline-bar");
     expect(screen.getByTestId("labels-offline-bar").textContent).toContain("离线");
+  });
+
+  it.each([
+    ["模板管理", "labels-more-templates", "labels-template-tab"],
+    ["打印记录", "labels-more-records", "labels-records-tab"],
+  ])("记录重打 Sheet：更多 → %s 先关闭 Sheet 再显示目标页签", async (_label, entryTestId, targetTab) => {
+    const dataSource = labelsDataSource();
+    renderAt("/labels?tab=records", dataSource, "editor");
+    await screen.findByTestId("labels-center");
+    fireEvent.click(screen.getByTestId("labels-tab-records"));
+    await screen.findByTestId("label-record-print-1");
+    fireEvent.click(screen.getByTestId("label-record-reprint-print-1"));
+    await screen.findByTestId("labels-sheet-body");
+    await waitFor(() => expect(dataSource.labelRenders.pdf).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByTestId("labels-more-toggle"));
+    fireEvent.click(await screen.findByTestId(entryTestId));
+    await waitFor(() => expect(screen.queryByTestId("labels-sheet")).toBeNull());
+    expect(await screen.findByTestId(targetTab)).toBeTruthy();
   });
 });
 

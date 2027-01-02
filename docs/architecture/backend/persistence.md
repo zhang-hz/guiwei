@@ -43,7 +43,7 @@
 | 物品与库存 | `items` `item_photos` `item_moves` `item_events` `categories` `tags` `item_tags` `borrow_records` `item_inventory` `item_lots` `stock_logs` `item_favorites` | 物品、照片、移动与事件历史、分类标签、借还、库存聚合、批次、流水、成员收藏 |
 | 商品目录 | `catalog_products` `product_barcodes` `catalog_lookup_cache` | 商品资料、条码映射、第三方永久正缓存（`scope='third_party_cache'`）与 7 天未收录负缓存；不承载模型目录 |
 | 模型库 | `models` `model_revisions` `model_targets` `model_batches` `model_runs` `library_state` | 模型身份与作用域、不可变 revision 与审核当前状态、生产工作台 target/batch/run、当前发布指针、目录版本与当前发行摘要 |
-| 媒体与渲染 | `files` `file_refs` `upload_sessions` `upload_parts` `clay_render_clients` `clay_render_tasks` `model_sessions` `tool_artifacts` | 内容寻址文件与引用保护、上传会话/分片、客户端渲染租约与内容生产链会话/工具产物 |
+| 媒体与渲染 | `files` `file_refs` `upload_sessions` `upload_parts` `media_file_migrations` `clay_render_clients` `clay_render_tasks` `model_sessions` `tool_artifacts` | 内容寻址文件与引用保护、上传会话/分片、历史展示原图旧→新迁移映射与保留、客户端渲染租约与内容生产链会话/工具产物 |
 | 检索 | `item_search_index` | 物品种子索引（全文/trigram/可选向量） |
 | 任务与运行 | `jobs` `runs` `run_steps` `job_events` `profiles` `profile_tool_switches` `system_memory` `ai_usage` `ai_quotas` `ai_cache` `idempotency_keys` `reminders` `notifications` `export_jobs` `audit_logs` | 任务队列、Run、Profile、系统记忆、AI 计量/配额/缓存、幂等、提醒/通知、导出、审计 |
 
@@ -122,6 +122,7 @@
 | 通知 / AI 用量 / 配额 | 已读 90 天、未读 180 天 / 365 天 / 12 个月 | `notifications-retention` 与 `history-retention` 分批清理；配额按周期行保留 |
 | 审计 `audit_logs` | 365 天 | `audit-retention` 分批删除；家庭注销按政策清理 |
 | 导出产物 / 文件 | 7 天 / 随业务生命周期 | 导出过期由 `export-retention` 释放文件引用并软删文件；字节在引用归零后由 `media.gc` 宽限期物理回收；物理回收后的 `files` 元数据行（`meta.purged=true`）90 天后由 `history-retention` 删除 |
+| 历史展示上传原图 | 永久（迁移旧文件）；新文件随业务引用 | WebP 迁移为每条旧文件写 `media_file_migrations`；`applied` 记录使旧文件不被引用对账/GC 清理，旧 URL 持续可读；新文件由迁移后的业务引用保护 |
 | 客户端渲染任务 / 客户端 | 终态 30 天 / 离线 7 天 | `render-retention` 分批删除；在途任务与在线/排空中客户端保留（租约扫描器负责状态收敛）；内部对象无用户 UI |
 | 模型库工作台记录 | 终态 target/batch 30 天、终态 run 90 天 | `model-workbench` 分批删除；进行中与等待人工的 run 不清理；清理不改变 revision、当前指针与绑定 |
 | 模型库资产 | 随业务引用 + 24h 宽限期 | `model-assets` 由媒体 GC 按引用与宽限期物理回收；导入暂存由 `model-release-staging` 到期解除引用；已发布当前 revision 的资产不得回收 |
@@ -144,8 +145,7 @@
 |---|------|------|
 | Q1 | RLS 启用时点（随多家庭切换一起还是提前加固） | 授权模型与迁移工作量；见[架构决策](../decisions.md) ADR-118 |
 | Q2 | `stock_logs`/`audit_logs`/`jobs` 的大表分区阈值与归档目标（同库归档表 vs 冷存储） | 容量与清理任务 |
-| Q3 | 图片原图是否长期保留（当前与展示图同生命周期，原图不长期保留） | 媒体体积与隐私 |
-| Q4 | 备份存储/保留策略的重访条件：单 OSS bucket/region 是否需跨区域复制、是否收紧 RPO | RPO、成本与运维复杂度 |
+| Q3 | 备份存储/保留策略的重访条件：单 OSS bucket/region 是否需跨区域复制、是否收紧 RPO | RPO、成本与运维复杂度 |
 
 ## 12. 交叉引用
 

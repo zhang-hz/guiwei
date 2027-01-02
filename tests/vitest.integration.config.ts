@@ -11,6 +11,8 @@
  * - `tests/integration/**`：跨包测试基建自检（独立 schema 隔离，见 tests/helpers/test-database.ts）；
  * - `packages/<pkg>/test/integration/**`：包内模块集成测试（迁移/UoW/仓储等，由包自带 test/support
  *   管理数据库连接与 schema 重置）；
+ * - `packages/backend/test/media/**`：媒体上传/派生/GC/历史 WebP 迁移集成测试（真实 sharp、
+ *   临时 MediaStore 与迁移后的测试库；由本配置与 db profile 统一收集）；
  * - `apps/<app>/test/integration/**`：应用外壳集成测试（API 插件/路由/SSE 等；apps/api 用例自建 fixture，
  *   并注明依赖 `@guiwei/backend` 等 workspace 包的构建产物，跑前需 `pnpm -w build`）。
  * 三类测试连接同一本机测试库、各自隔离，不得互相依赖执行顺序。
@@ -32,6 +34,7 @@ export default defineConfig({
     include: [
       'tests/integration/**/*.test.ts',
       'packages/*/test/integration/**/*.test.ts',
+      'packages/backend/test/media/**/*.test.ts',
       'apps/*/test/integration/**/*.test.ts',
     ],
     environment: 'node',

@@ -74,6 +74,7 @@ export { isPresetSize, validateLabelRenderInput } from './validate.js';
 export type { LabelRenderPrecheckInput, LabelRenderPrecheckOptions } from './validate.js';
 
 export {
+  DEFAULT_LABEL_LAYOUT_METRICS,
   DOTS_PER_MM,
   DOTS_PER_PT,
   FONT_SIZE_TIERS,
@@ -85,18 +86,21 @@ export {
   PNG_PIXELS_PER_METER_2X,
   PNG_PIXELS_PER_METER_3X,
   PT_PER_DOT,
-  QR_BOX_DOTS,
-  QR_MODULE_DOTS,
-  QR_QUIET_ZONE_DOTS,
+  QR_CONTENT_GAP_DOTS,
   RENDER_SIZE_PRESETS,
-  RIGHT_COLUMN_X,
   SAFE_MARGIN_DOTS,
   SHORT_CODE_SIZE_PT,
   dotsToNominalMillimeters,
   dotsToPagePoints,
+  labelLayoutMetricsFor,
   lineHeightDotsFor,
 } from './constants.js';
-export type { LabelLayoutKind, LabelVariantKind } from './constants.js';
+export type {
+  LabelLayoutKind,
+  LabelLayoutMetrics,
+  LabelStandardLayoutStrategy,
+  LabelVariantKind,
+} from './constants.js';
 
 export { QR_PROFILE, createLabelQrMatrix, isDarkModule, resetQrMatrixCacheForTests } from './qr.js';
 export type { LabelQrMatrix } from './qr.js';

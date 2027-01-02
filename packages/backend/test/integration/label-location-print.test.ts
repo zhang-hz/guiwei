@@ -543,7 +543,7 @@ describe('缺字预检与位置模式', () => {
         sampleCodeId: codeId,
         locationPrint: 'off',
       }),
-    ).resolves.toMatchObject({ qrBoxDots: 205 });
+    ).resolves.toMatchObject({ qrBoxDots: 123 });
     await expect(
       templates.preview(fixture.context.scope, {
         kind: 'item',

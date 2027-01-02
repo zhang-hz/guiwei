@@ -514,8 +514,8 @@ interface CodeService {                                                         
   transfer(scope, codeId, input: TransferCodeRequest, meta): Promise<TransferCodeResponse>; // editor；单事务；目标旧码同事务 retired(replaced_by_transfer)
   retire(scope, codeId, input: RetireCodeRequest, meta): Promise<CodeView>;                // editor；终态；重复调用 200 幂等不重复审计
 }
-interface TemplateService extends LabelTemplateResolver {                                   // CRUD + 默认解析链（显式 → 家庭默认 → 系统内置）
-  list(scope, kind?): Promise<{ items: LabelTemplateView[] }>;                              // 系统 2 套 + 家庭模板
+interface TemplateService extends LabelTemplateResolver {                                   // CRUD + 默认解析链（显式 → 家庭默认 → 40×30 系统内置）
+  list(scope, kind?): Promise<{ items: LabelTemplateView[] }>;                              // 系统 4 套（每 kind 两尺寸）+ 家庭模板
   create(scope, input: CreateLabelTemplateRequest, meta): Promise<LabelTemplateView>;       // 复制/自定义 spec；名称家庭内唯一
   patch(scope, id, input: PatchLabelTemplateRequest, meta): Promise<LabelTemplateView>;     // 原地编辑；系统模板 403
   remove(scope, id, meta): Promise<void>;                                                   // 默认删除后该 kind 回退系统内置
@@ -537,14 +537,14 @@ interface RenderService {                                                       
 - 只读端口：`entities`（`LabelEntityReadPort`，items/spaces 实现，含 `FOR KEY SHARE` 行锁）与 `family`（`LabelFamilyReadPort`，authFamily 实现）；labels 不写/不 JOIN 其它域业务表。
 - 渲染端口：`LabelRendererPort`（`labels/render-port.ts`）由 `labels/render/` 的 `createLabelRenderer()` 实现；`rendererVersion`（当前 `label-renderer/7`）/`fontSha256` 参与 renderKey，字体资产缺失在启动即失败；可选键 `LABEL_FONT_DIR`（默认模块 `render/assets`，镜像内 `/app/assets/fonts`）。
 - 标签共享字体：CJK 静态子集覆盖 GB2312 全量 7445 字、可打印 ASCII 95 字与位置分隔符 U+00B7（`gb2312.txt` 保持纯 GB2312），mono 归档专用于短码度量与绘制；字形预检只按 CJK 子集 cmap 判定，短码 ASCII 亦由该子集覆盖，不回退 mono 或系统字体。
-- 渲染几何：`url-v1` 固定 v5-Q、37×37 模块、每边 2 模块静区（10 dots）、5 dots/模块，QR 盒 205 dots、独立边距 12 dots、盒左上 `(12,12)`，载荷上限 60 字节；文本安全边 16 dots。standard 与 minimal 共用 QR 右侧文本列（`x=225`、宽 239）：standard 在列内按名称→位置→meta→分隔线→footer 紧凑堆叠（名称顶部 22，间隔 4 dots，按实际 1–4 行计高），位置不再在 QR 下方通栏；minimal 只显示名称，在 `y=22..H−37` 的列内按实际 1–4 行居中。短码 5.5pt、槽高 19 dots、`y=H−35`，文本区下界 `H−36`，不与文本重叠。预览固定 `png_2x`；导出 `png_2x` 与 1× 1-bit 203dpi 原生变体不变。
-- 系统模板两套 60×40 标准版式（`item-standard-60x40`/`container-standard-60x40`）：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 meta 开启并显示 `containerColorLabel(entity.color)` 从共享命名色板的收纳盒视图识别出的中文色名（缺失/未知隐藏且不告警，不显示件数），物品 meta 保持家庭名语义、默认关闭。
+- 渲染几何：`url-v1` 固定 v5-Q、37×37 模块、每边 2 模块静区、载荷上限 60 字节、独立边距 12 dots、盒左上 `(12,12)`；模块点径按尺寸适配：40×30 为 3 dots（静区 6、盒 123），60×40 为 5 dots（静区 10、盒 205）。文本安全边 16 dots。60×40 standard 文本列在 QR 右侧（`x=225`、宽 239），在列内按名称→位置→meta→分隔线→footer 紧凑堆叠（名称顶部 22，间隔 4 dots，按实际 1–4 行计高）；40×30 standard 右列为 `x=143`、宽 161（名称/meta 在右列），位置/分隔线/footer 在 QR 下方通栏（`x=16`、宽 288，起点取 `max(QR 盒下沿+6, 右列底+4)`）。minimal 两尺寸均为 QR 左 + 右列名称：名称在 QR 可见符号顶..`H−37` 的列内按实际 1–4 行居中。短码 5.5pt、槽高 19 dots、`y=H−35`，文本区下界 `H−36`，不与文本重叠。预览固定 `png_2x`；导出 `png_2x` 与 1× 1-bit 203dpi 原生变体不变；60×40 的布局、QR 几何与渲染键保持既有口径。
+- 系统模板四套标准版式（`item-standard-40x30`/`container-standard-40x30` 与 `item-standard-60x40`/`container-standard-60x40`）：名称 8pt/最多 4 行、位置 6.5pt/最多 2 行；收纳盒 meta 开启并显示 `containerColorLabel(entity.color)` 从共享命名色板的收纳盒视图识别出的中文色名（缺失/未知隐藏且不告警，不显示件数），物品 meta 保持家庭名语义、默认关闭。默认解析先家庭默认，再无家庭默认时按固定内置名取 40×30 系统模板；60×40 系统模板保留在列表并可按 id 使用。
 - 实体投影的 `cellLabel` 由 items/spaces label-reader 按真实 `cabinet.structure` 生成；同时读取 `containerChain`（物品为直接容器 + 父盒，收纳盒为父盒，由外到内、不含自身名称，一次 JOIN 无 N+1）。`locationShort` 在物品位于盒内时取盒名、位于格位时取该文案，待归位为 `null`，不输出 raw `cellKey`；其口径不随位置打印模式变化。
 - 标签字段快照只对 location 槽位把 U+00B7 两侧空格收紧为 `·`，`displayWidths` 与截断按收紧后的文本计算，仍最多 2 行自然换行；`locationShort` 与扫码路径保持 ` · ` 写法。`sameFieldContent` 按紧凑快照字面比较，不兼容旧式带空格写法。
 - 位置打印（`LabelLocationPrint`）由 `snapshot.ts` 的 `resolveLabelLocationPrint`/`entityLocationText` 统一解析：`auto` 对盒内物品/收纳盒为 relative、对不在盒内的物品为 off；full 为「房间·柜体·格位·容器链」，relative 有容器祖先时从最外层盒开始（子盒仅作片段），无容器祖先时同 full；无有效放置（无格位或父链未落位）时为空。`entityFields` 在 off 时不发 `LABEL_TEXT_HIDDEN`，并只把非空槽位交给 `labelGlyphTextOf` 做缺字预检；真实样本预览沿用该入口，模板示例预览保留既有示例字段。预览合并渲染层警告时只保留本地已存在的 location 隐藏警告，避免有意不打印的位置被渲染布局层重新带回提示。
 - 渲染/打印记录服务把请求中的 `locationPrint`（缺省 auto）传给字段快照；单件 PNG/PDF、批量预检/PDF 与记录写入口的 renderKey 重算同源。打印记录不保存位置模式，`contentUpdated` 通过 `entityContentMatchesAnyLocationPrint` 遍历全部可选模式重算比较。
-- 打印记录：记录写入口、历史列表、内容更新/打印状态/贴好门禁全部保留；迁移 0048 清空升级前 `label_prints` 的全部记录，当前代码与 DTO 只读写 60×40 当前模板/字段快照，不保留旧尺寸、旧介质或旧版快照解析。
-- 记录写入口服务端按当前 spec/fields 重算 renderKey；`exported/shared` 逐码或批量 `codeIds+renderKey`，`stuck` 克隆最近导出记录；非 stuck 请求携带的 `locationPrint` 参与重算，缺省 auto；不一致 409 `LABEL_RENDER_KEY_STALE`。
+- 打印记录：记录写入口、历史列表、内容更新/打印状态/贴好门禁全部保留；迁移 0048 清空升级前 `label_prints` 的全部记录，0050 不改写历史与记录；当前代码与 DTO 读写 40×30 与 60×40 两种当前模板/字段快照（既有 60×40 记录继续可读），不解析其它旧尺寸、旧介质或旧版快照。
+- 记录写入口服务端按当前 spec/fields 重算 renderKey；`exported/shared` 逐码或批量 `codeIds+renderKey`，`stuck` 克隆最近导出记录；非 stuck 请求携带的 `locationPrint` 参与重算，缺省 auto；不一致 409 `LABEL_RENDER_KEY_STALE`。动作→变体矩阵：`exported` 逐码接受 `png_1x`/`png_2x`/`label_pdf`、批量接受 `batch_pdf`；`shared` 逐码接受 `png_2x`/`label_pdf`、批量接受 `batch_pdf`；`stuck` 不接受变体；其它组合 422 `VALIDATION_FAILED`。
 - 端点与错误码以共享 OpenAPI 与 `docs/architecture/implementation/data-and-api.md` §7.19 为准（18 端点：7 GET + 11 非 GET）。
 
 ---
