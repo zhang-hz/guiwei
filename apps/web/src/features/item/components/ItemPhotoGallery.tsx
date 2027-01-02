@@ -27,6 +27,7 @@ import { Sheet } from "../../../components/layout/Sheet";
 import { useDataSource } from "../../../data/datasource/context";
 import { useItemPhotoMutations } from "../mutations";
 import { createPhotoUploader } from "../../media/upload-flow";
+import { centerCropSquarePhoto } from "../../media/live-camera";
 import { Icon } from "../../../lib/icons";
 import {
   canAddPhoto,
@@ -148,6 +149,19 @@ export function ItemPhotoGalleryView({
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
     files.forEach((file) => onAddFile(file));
+  };
+
+  /** 系统相机文件：先中心裁切为 1:1，再交给与相册相同的上传路径；相册选择不经过这里。 */
+  const pickCamera = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = "";
+    for (const file of files) {
+      try {
+        onAddFile(await centerCropSquarePhoto(file));
+      } catch {
+        onAddFile(file);
+      }
+    }
   };
 
   const openManage = () => {
@@ -305,7 +319,7 @@ export function ItemPhotoGalleryView({
         accept="image/*"
         capture="environment"
         hidden
-        onChange={pick}
+        onChange={(event) => void pickCamera(event)}
         data-testid="item-photo-camera-input"
       />
 

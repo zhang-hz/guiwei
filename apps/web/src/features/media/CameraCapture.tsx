@@ -4,6 +4,7 @@
  * 与扫码取景共用同一套相机能力，但产物是上传用的照片文件。真实相机不可用时
  * 展示可读原因，并保留「系统相机」「相册」「手动填写」三个真实出口；
  * 快门只有在视频真正播放（`status=active`）时才可点，拍照失败不进入上传/识别。
+ * 取景视口为居中 1:1，视频以 cover 居中显示；它对应最终照片的中心方形裁切。
  *
  * 视觉归属：取景壳层与状态说明在 `components/screens/AddCameraStage.module.css`
  * （与识别阶段共用），本组件不携带独立样式文件。相机取景属视觉例外域，
@@ -156,17 +157,6 @@ export function CameraCapture({
       data-status={camera.status}
     >
       <div className={styles.stageBg} />
-      <video
-        ref={videoRef}
-        className={styles.liveVideo}
-        data-testid="add-camera-video"
-        data-status={camera.status}
-        autoPlay
-        muted
-        playsInline
-        aria-label="相机取景画面"
-      />
-
       <header className={styles.top}>
         <button className={styles.camBtn} onClick={onClose} aria-label="关闭相机">
           <Icon name="close" size={19} strokeWidth={2.2} />
@@ -177,11 +167,23 @@ export function CameraCapture({
         </button>
       </header>
 
-      <div className={styles.frame}>
-        <span className={`${styles.corner} ${styles.cornerTl}`} />
-        <span className={`${styles.corner} ${styles.cornerTr}`} />
-        <span className={`${styles.corner} ${styles.cornerBl}`} />
-        <span className={`${styles.corner} ${styles.cornerBr}`} />
+      <div className={`${styles.frame} ${styles.liveFrame}`}>
+        <div className={styles.viewfinder} data-testid="add-camera-viewfinder">
+          <video
+            ref={videoRef}
+            className={styles.liveVideo}
+            data-testid="add-camera-video"
+            data-status={camera.status}
+            autoPlay
+            muted
+            playsInline
+            aria-label="相机取景画面"
+          />
+          <span className={`${styles.corner} ${styles.cornerTl}`} />
+          <span className={`${styles.corner} ${styles.cornerTr}`} />
+          <span className={`${styles.corner} ${styles.cornerBl}`} />
+          <span className={`${styles.corner} ${styles.cornerBr}`} />
+        </div>
         {unavailable && (
           <div
             className={styles.liveNote}

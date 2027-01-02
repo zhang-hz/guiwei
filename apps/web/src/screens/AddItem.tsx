@@ -749,7 +749,7 @@ export function AddItemScreen() {
         accept="image/*"
         capture="environment"
         hidden
-        onChange={photoFlow.onFileInput}
+        onChange={photoFlow.onCameraFileInput}
       />
       <input ref={albumInputRef} type="file" accept="image/*" hidden onChange={photoFlow.onFileInput} />
       </div>

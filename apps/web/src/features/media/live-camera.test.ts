@@ -8,6 +8,7 @@ import {
   captureFileName,
   captureFrameFile,
   captureFrameSize,
+  centerCropSquarePhoto,
   describeCaptureError,
   describeLiveCameraError,
   formatLiveCameraInfo,
@@ -231,10 +232,10 @@ describe("取景挂载", () => {
 });
 
 describe("单帧拍照", () => {
-  it("按长边等比缩放，长边不超过 2560", () => {
-    expect(captureFrameSize(1200, 900)).toEqual({ width: 1200, height: 900 });
-    expect(captureFrameSize(3200, 1600)).toEqual({ width: 2560, height: 1280 });
-    expect(captureFrameSize(400, 800)).toEqual({ width: 400, height: 800 });
+  it("中心裁切为正方形，边长不超过 2560", () => {
+    expect(captureFrameSize(1200, 900)).toEqual({ width: 900, height: 900 });
+    expect(captureFrameSize(3200, 1600)).toEqual({ width: 1600, height: 1600 });
+    expect(captureFrameSize(400, 800)).toEqual({ width: 400, height: 400 });
     expect(() => captureFrameSize(0, 100)).toThrow(CameraCaptureError);
   });
 
@@ -246,7 +247,7 @@ describe("单帧拍照", () => {
     });
     expect(file.type).toBe("image/jpeg");
     expect(file.name).toMatch(/^item-photo-[a-z0-9]+\.jpg$/u);
-    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1200, 900);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 150, 0, 900, 900, 0, 0, 900, 900);
   });
 
   it("画面未就绪/编码失败给出可读错误，不返回假照片", async () => {
@@ -268,18 +269,20 @@ describe("单帧拍照", () => {
 });
 
 describe("完整照片优先（ImageCapture）", () => {
-  it("可用时使用 ImageCapture.takePhoto，不走 canvas 缩放", async () => {
+  it("可用时解码 ImageCapture.takePhoto 并按原始分辨率中心裁切", async () => {
     const blob = new Blob(["photo"], { type: "image/jpeg" });
     const { canvas, drawImage } = fakeCanvas();
+    const imageSource = {} as unknown as CanvasImageSource;
     const file = await captureCameraFile(fakeVideo(4000, 3000), {
       videoTrack: {} as MediaStreamTrack,
       createImageCapture: () => ({ takePhoto: async () => blob }),
+      loadImage: async () => ({ source: imageSource, width: 4000, height: 3000 }),
       createCanvas: () => canvas,
       now: () => 1,
     });
     expect(file.name).toBe("item-photo-1.jpg");
     expect(file.type).toBe("image/jpeg");
-    expect(drawImage).not.toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(imageSource, 500, 0, 3000, 3000, 0, 0, 3000, 3000);
   });
 
   it("ImageCapture 报错时回退到 canvas 视频帧", async () => {
@@ -294,7 +297,7 @@ describe("完整照片优先（ImageCapture）", () => {
       createCanvas: () => canvas,
     });
     expect(file.type).toBe("image/jpeg");
-    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2560, 1920);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 500, 0, 3000, 3000, 0, 0, 2560, 2560);
   });
 
   it("ImageCapture 返回不可上传格式（HEIC）时回退到 JPEG 抓帧", async () => {
@@ -308,5 +311,31 @@ describe("完整照片优先（ImageCapture）", () => {
     });
     expect(file.type).toBe("image/jpeg");
     expect(drawImage).toHaveBeenCalled();
+  });
+});
+
+describe("系统相机文件（capture 输入）", () => {
+  it("中心裁切为 1:1 JPEG，并保留原始分辨率", async () => {
+    const { canvas, drawImage } = fakeCanvas();
+    const imageSource = {} as unknown as CanvasImageSource;
+    const file = await centerCropSquarePhoto(
+      new File(["photo"], "IMG_0001.jpeg", { type: "image/jpeg" }),
+      {
+        loadImage: async () => ({ source: imageSource, width: 4000, height: 3000 }),
+        createCanvas: () => canvas,
+        now: () => 7,
+      },
+    );
+    expect(file.name).toBe("item-photo-7.jpg");
+    expect(file.type).toBe("image/jpeg");
+    expect(drawImage).toHaveBeenCalledWith(imageSource, 500, 0, 3000, 3000, 0, 0, 3000, 3000);
+  });
+
+  it("解码失败时抛出可读错误", async () => {
+    await expect(
+      centerCropSquarePhoto(new File(["broken"], "broken.jpg", { type: "image/jpeg" }), {
+        loadImage: async () => null,
+      }),
+    ).rejects.toThrow("照片无法处理");
   });
 });
